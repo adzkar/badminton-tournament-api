@@ -11,8 +11,39 @@ This document defines the full normalized PostgreSQL schema for the tournament m
 - Running balances are never stored — always computed via SQL window functions.
 - Timestamps use `TIMESTAMPTZ` (timezone-aware). Dates without time use `DATE`.
 - `NULL` on a foreign key or timestamp means "not yet assigned / not yet occurred."
-- Soft deletes are not used. Records are hard-deleted where appropriate, with cascade rules enforced at the DB level.
+- **Soft deletes** are used across most tables via a `deleted_at TIMESTAMPTZ NULL` column. A non-null value means the record is deleted. All queries must filter `WHERE deleted_at IS NULL` unless explicitly fetching deleted records.
+- `matches` and `match_sets` have **no delete operation at all** — not soft, not hard. Once created, they are permanent. Score corrections are made via UPDATE only.
+- Lookup/seed tables (`roles`, `transaction_types`) are never deleted.
 - Tournament format (group-only, group+playoff+knockout, pure knockout) is determined entirely by which `phases` rows exist and how `matches.next_match_id` is wired — not by any enum or flag on the tournament itself.
+
+---
+
+## 🗑 Delete Policy Per Module
+
+| Module                  | Soft Delete | Hard Delete | No Delete           |
+| ----------------------- | ----------- | ----------- | ------------------- |
+| `users`                 | ✅          | —           | —                   |
+| `user_roles`            | —           | ✅          | —                   |
+| `tournaments`           | ✅          | —           | —                   |
+| `communities`           | ✅          | —           | —                   |
+| `players`               | ✅          | —           | —                   |
+| `pairs`                 | ✅          | —           | —                   |
+| `groups`                | ✅          | —           | —                   |
+| `group_members`         | —           | ✅          | —                   |
+| `group_standings`       | —           | —           | ✅ (update only)    |
+| `second_place_rankings` | —           | —           | ✅ (update only)    |
+| `courts`                | ✅          | —           | —                   |
+| `phases`                | ✅          | —           | —                   |
+| `rounds`                | ✅          | —           | —                   |
+| `matches`               | —           | —           | ✅ (no delete ever) |
+| `match_sets`            | —           | —           | ✅ (no delete ever) |
+| `ledger_periods`        | ✅          | —           | —                   |
+| `transactions`          | ✅          | —           | —                   |
+| `prize_ranks`           | ✅          | —           | —                   |
+| `roles`                 | —           | —           | ✅ (seed only)      |
+| `transaction_types`     | —           | —           | ✅ (seed only)      |
+
+**Soft delete pattern:** All soft-deletable tables carry `deleted_at TIMESTAMPTZ NULL`. The service layer sets this to `now()` on delete. It is never unset (no restore feature). All repository queries must include `WHERE deleted_at IS NULL` by default.
 
 ---
 
@@ -43,10 +74,11 @@ Stores all authenticated users of the system.
 | `password_hash` | VARCHAR(255) | NOT NULL                | bcrypt hash      |
 | `created_at`    | TIMESTAMPTZ  | NOT NULL, DEFAULT now() |                  |
 | `updated_at`    | TIMESTAMPTZ  | NOT NULL, DEFAULT now() |                  |
+| `deleted_at`    | TIMESTAMPTZ  | NULL                    | Soft delete      |
 
 ### `roles`
 
-Lookup table for role definitions. Seeded at migration time, not user-editable.
+Lookup table for role definitions. Seeded at migration time, not user-editable. No delete.
 
 | Column | Type        | Constraints      | Notes                           |
 | ------ | ----------- | ---------------- | ------------------------------- |
@@ -63,7 +95,7 @@ Lookup table for role definitions. Seeded at migration time, not user-editable.
 
 ### `user_roles`
 
-Junction table allowing a user to hold multiple roles.
+Junction table allowing a user to hold multiple roles. Hard delete only — removing a role from a user is deliberate with no audit trail needed.
 
 | Column    | Type     | Constraints                       | Notes |
 | --------- | -------- | --------------------------------- | ----- |
@@ -78,34 +110,23 @@ Junction table allowing a user to hold multiple roles.
 
 ### `tournaments`
 
-One row per tournament event. All financial parameters and scoring rules are stored here so they can differ between cups.
+One row per tournament event. Financial parameters live here since they can differ between cups. Scoring config (`points_to_win`) is defined per match, not here.
 
-| Column             | Type         | Constraints                   | Notes                                             |
-| ------------------ | ------------ | ----------------------------- | ------------------------------------------------- |
-| `id`               | UUID         | PK                            |                                                   |
-| `name`             | VARCHAR(150) | NOT NULL                      | e.g. "Ramadan Cup 2026"                           |
-| `location`         | VARCHAR(150) |                               | e.g. "Gor Masgun"                                 |
-| `started_at`       | DATE         |                               |                                                   |
-| `ended_at`         | DATE         |                               |                                                   |
-| `registration_fee` | INTEGER      | NOT NULL, DEFAULT 0           | Per person, in IDR                                |
-| `shuttle_deposit`  | INTEGER      | NOT NULL, DEFAULT 0           | Per person, in IDR                                |
-| `shuttle_price`    | INTEGER      | NOT NULL, DEFAULT 0           | Per shuttlecock, in IDR                           |
-| `scoring_format`   | VARCHAR(20)  | NOT NULL, DEFAULT 'best_of_3' | `best_of_1`, `best_of_3`, `best_of_5`             |
-| `points_per_set`   | SMALLINT     | NOT NULL, DEFAULT 21          | Max points to win a set                           |
-| `deuce_enabled`    | BOOLEAN      | NOT NULL, DEFAULT true        | Must win by 2 points                              |
-| `deuce_cap`        | SMALLINT     |                               | Hard cap when deuce is on, e.g. 30. NULL = no cap |
-| `status`           | VARCHAR(20)  | NOT NULL, DEFAULT 'draft'     | `draft`, `active`, `completed`                    |
-| `created_by`       | UUID         | FK → `users.id`               |                                                   |
-| `created_at`       | TIMESTAMPTZ  | NOT NULL, DEFAULT now()       |                                                   |
-| `updated_at`       | TIMESTAMPTZ  | NOT NULL, DEFAULT now()       |                                                   |
-
-**Scoring examples:**
-
-| Format             | `scoring_format` | `points_per_set` | `deuce_enabled` | `deuce_cap` |
-| ------------------ | ---------------- | ---------------- | --------------- | ----------- |
-| Standard badminton | `best_of_3`      | 21               | true            | 30          |
-| Quick format       | `best_of_3`      | 21               | false           | NULL        |
-| Marathon format    | `best_of_3`      | 42               | false           | NULL        |
+| Column             | Type         | Constraints               | Notes                          |
+| ------------------ | ------------ | ------------------------- | ------------------------------ |
+| `id`               | UUID         | PK                        |                                |
+| `name`             | VARCHAR(150) | NOT NULL                  | e.g. "Ramadan Cup 2026"        |
+| `location`         | VARCHAR(150) | NULL                      | e.g. "Gor Masgun"              |
+| `started_at`       | DATE         | NULL                      |                                |
+| `ended_at`         | DATE         | NULL                      |                                |
+| `registration_fee` | INTEGER      | NOT NULL, DEFAULT 0       | Per person, in IDR             |
+| `shuttle_deposit`  | INTEGER      | NOT NULL, DEFAULT 0       | Per person, in IDR             |
+| `shuttle_price`    | INTEGER      | NOT NULL, DEFAULT 0       | Per shuttlecock, in IDR        |
+| `status`           | VARCHAR(20)  | NOT NULL, DEFAULT 'draft' | `draft`, `active`, `completed` |
+| `created_by`       | UUID         | FK → `users.id`           |                                |
+| `created_at`       | TIMESTAMPTZ  | NOT NULL, DEFAULT now()   |                                |
+| `updated_at`       | TIMESTAMPTZ  | NOT NULL, DEFAULT now()   |                                |
+| `deleted_at`       | TIMESTAMPTZ  | NULL                      | Soft delete                    |
 
 ---
 
@@ -122,20 +143,22 @@ Scoped per tournament. The same community name may appear across multiple tourna
 | `name`          | VARCHAR(100) | NOT NULL                                | e.g. "Kiniminton", "SKB", "RMC" |
 | `created_at`    | TIMESTAMPTZ  | NOT NULL, DEFAULT now()                 |                                 |
 | `updated_at`    | TIMESTAMPTZ  | NOT NULL, DEFAULT now()                 |                                 |
+| `deleted_at`    | TIMESTAMPTZ  | NULL                                    | Soft delete                     |
 
 ### `players`
 
 Individual participants. Each player belongs to one community within a tournament.
 
-| Column          | Type         | Constraints                             | Notes |
-| --------------- | ------------ | --------------------------------------- | ----- |
-| `id`            | UUID         | PK                                      |       |
-| `tournament_id` | UUID         | FK → `tournaments.id` ON DELETE CASCADE |       |
-| `community_id`  | UUID         | FK → `communities.id`                   |       |
-| `name`          | VARCHAR(100) | NOT NULL                                |       |
-| `phone`         | VARCHAR(20)  |                                         |       |
-| `created_at`    | TIMESTAMPTZ  | NOT NULL, DEFAULT now()                 |       |
-| `updated_at`    | TIMESTAMPTZ  | NOT NULL, DEFAULT now()                 |       |
+| Column          | Type         | Constraints                             | Notes       |
+| --------------- | ------------ | --------------------------------------- | ----------- |
+| `id`            | UUID         | PK                                      |             |
+| `tournament_id` | UUID         | FK → `tournaments.id` ON DELETE CASCADE |             |
+| `community_id`  | UUID         | FK → `communities.id`                   |             |
+| `name`          | VARCHAR(100) | NOT NULL                                |             |
+| `phone`         | VARCHAR(20)  | NULL                                    |             |
+| `created_at`    | TIMESTAMPTZ  | NOT NULL, DEFAULT now()                 |             |
+| `updated_at`    | TIMESTAMPTZ  | NOT NULL, DEFAULT now()                 |             |
+| `deleted_at`    | TIMESTAMPTZ  | NULL                                    | Soft delete |
 
 ### `pairs`
 
@@ -148,9 +171,10 @@ A doubles pair competing in a tournament. Each pair is made up of exactly two pl
 | `player1_id`    | UUID        | FK → `players.id`                       |                              |
 | `player2_id`    | UUID        | FK → `players.id`                       |                              |
 | `status`        | VARCHAR(20) | NOT NULL, DEFAULT 'active'              | `active`, `disqualified`     |
-| `notes`         | TEXT        |                                         | e.g. disqualification reason |
+| `notes`         | TEXT        | NULL                                    | e.g. disqualification reason |
 | `created_at`    | TIMESTAMPTZ | NOT NULL, DEFAULT now()                 |                              |
 | `updated_at`    | TIMESTAMPTZ | NOT NULL, DEFAULT now()                 |                              |
+| `deleted_at`    | TIMESTAMPTZ | NULL                                    | Soft delete                  |
 
 **Constraint:** `player1_id <> player2_id`
 
@@ -168,10 +192,11 @@ Logical groups within a tournament (e.g. Group A through Group J).
 | `tournament_id` | UUID        | FK → `tournaments.id` ON DELETE CASCADE |                    |
 | `name`          | VARCHAR(10) | NOT NULL                                | e.g. "A", "B", "J" |
 | `created_at`    | TIMESTAMPTZ | NOT NULL, DEFAULT now()                 |                    |
+| `deleted_at`    | TIMESTAMPTZ | NULL                                    | Soft delete        |
 
 ### `group_members`
 
-Which pairs belong to which group.
+Which pairs belong to which group. Hard delete — reassigning a pair to a group is a deliberate correction with no audit trail needed.
 
 | Column     | Type | Constraints                        | Notes |
 | ---------- | ---- | ---------------------------------- | ----- |
@@ -183,43 +208,51 @@ Which pairs belong to which group.
 
 ### `group_standings`
 
-Computed standings per pair within their group. Updated after each group stage match completes.
+Computed standings per pair within their group. Updated after each group stage match completes. No delete — standings are either present or reset via UPDATE. PF, PA, and PD are **set-based** (sets won/lost), not point-based.
 
-| Column           | Type        | Constraints                        | Notes                                                            |
-| ---------------- | ----------- | ---------------------------------- | ---------------------------------------------------------------- |
-| `id`             | UUID        | PK                                 |                                                                  |
-| `group_id`       | UUID        | FK → `groups.id` ON DELETE CASCADE |                                                                  |
-| `pair_id`        | UUID        | FK → `pairs.id`                    |                                                                  |
-| `matches_played` | SMALLINT    | NOT NULL, DEFAULT 0                |                                                                  |
-| `wins`           | SMALLINT    | NOT NULL, DEFAULT 0                |                                                                  |
-| `losses`         | SMALLINT    | NOT NULL, DEFAULT 0                |                                                                  |
-| `sets_won`       | SMALLINT    | NOT NULL, DEFAULT 0                |                                                                  |
-| `sets_lost`      | SMALLINT    | NOT NULL, DEFAULT 0                |                                                                  |
-| `points_won`     | SMALLINT    | NOT NULL, DEFAULT 0                | Total points scored across all sets                              |
-| `points_lost`    | SMALLINT    | NOT NULL, DEFAULT 0                |                                                                  |
-| `position`       | SMALLINT    |                                    | 1 = group winner, 2 = runner-up. NULL until group stage complete |
-| `updated_at`     | TIMESTAMPTZ | NOT NULL, DEFAULT now()            |                                                                  |
+| Column           | Type        | Constraints                        | Notes                                                                                      |
+| ---------------- | ----------- | ---------------------------------- | ------------------------------------------------------------------------------------------ |
+| `id`             | UUID        | PK                                 |                                                                                            |
+| `group_id`       | UUID        | FK → `groups.id` ON DELETE CASCADE |                                                                                            |
+| `pair_id`        | UUID        | FK → `pairs.id`                    |                                                                                            |
+| `matches_played` | SMALLINT    | NOT NULL, DEFAULT 0                |                                                                                            |
+| `wins`           | SMALLINT    | NOT NULL, DEFAULT 0                |                                                                                            |
+| `losses`         | SMALLINT    | NOT NULL, DEFAULT 0                |                                                                                            |
+| `pf`             | SMALLINT    | NOT NULL, DEFAULT 0                | Points For — total sets won across all group matches                                       |
+| `pa`             | SMALLINT    | NOT NULL, DEFAULT 0                | Points Against — total sets lost across all group matches                                  |
+| `pd`             | SMALLINT    | NOT NULL, DEFAULT 0                | Point Differential — `pf - pa`, stored for sort performance, kept in sync by service layer |
+| `position`       | SMALLINT    | NULL                               | 1 = group winner, 2 = runner-up. NULL until group stage complete                           |
+| `updated_at`     | TIMESTAMPTZ | NOT NULL, DEFAULT now()            |                                                                                            |
+
+**PF / PA / PD example:**
+
+A pair plays 2 group matches:
+
+- Match 1: wins 2–1 sets → PF +2, PA +1
+- Match 2: wins 2–0 sets → PF +2, PA +0
+
+Result: `pf = 4`, `pa = 1`, `pd = 3`
 
 **Tiebreaker order (applied by the service layer, not the DB):**
 
 1. Wins (descending)
-2. Set ratio: `sets_won / (sets_won + sets_lost)` (descending)
-3. Points ratio: `points_won / (points_won + points_lost)` (descending)
+2. PD — `pf - pa` (descending)
+3. PF (descending)
 4. Head-to-head result
 
 ### `second_place_rankings`
 
-Ranks all runner-ups across groups against each other to determine who advances directly to knockout vs who must go through the playoff round.
+Ranks all runner-ups across groups against each other to determine who advances directly to knockout vs who must go through the playoff round. No delete — update only.
 
-| Column          | Type        | Constraints                             | Notes                                        |
-| --------------- | ----------- | --------------------------------------- | -------------------------------------------- |
-| `id`            | UUID        | PK                                      |                                              |
-| `tournament_id` | UUID        | FK → `tournaments.id` ON DELETE CASCADE |                                              |
-| `pair_id`       | UUID        | FK → `pairs.id`                         |                                              |
-| `group_id`      | UUID        | FK → `groups.id`                        | Source group                                 |
-| `rank`          | SMALLINT    |                                         | Overall rank among all 2nd places (1 = best) |
-| `advancement`   | VARCHAR(20) |                                         | `direct_knockout`, `playoff`, `eliminated`   |
-| `updated_at`    | TIMESTAMPTZ | NOT NULL, DEFAULT now()                 |                                              |
+| Column          | Type        | Constraints                             | Notes                                                             |
+| --------------- | ----------- | --------------------------------------- | ----------------------------------------------------------------- |
+| `id`            | UUID        | PK                                      |                                                                   |
+| `tournament_id` | UUID        | FK → `tournaments.id` ON DELETE CASCADE |                                                                   |
+| `pair_id`       | UUID        | FK → `pairs.id`                         |                                                                   |
+| `group_id`      | UUID        | FK → `groups.id`                        | Source group                                                      |
+| `rank`          | SMALLINT    | NULL                                    | Overall rank among all 2nd places (1 = best). NULL until computed |
+| `advancement`   | VARCHAR(20) | NULL                                    | `direct_knockout`, `playoff`, `eliminated`. NULL until decided    |
+| `updated_at`    | TIMESTAMPTZ | NOT NULL, DEFAULT now()                 |                                                                   |
 
 ---
 
@@ -234,6 +267,7 @@ Physical courts available in the tournament venue(s).
 | `id`            | UUID         | PK                                      |                              |
 | `tournament_id` | UUID         | FK → `tournaments.id` ON DELETE CASCADE |                              |
 | `name`          | VARCHAR(100) | NOT NULL                                | e.g. "Gor Masgun - Lapang 1" |
+| `deleted_at`    | TIMESTAMPTZ  | NULL                                    | Soft delete                  |
 
 ---
 
@@ -252,6 +286,7 @@ Defines the high-level stages of a tournament. Only phases that actually apply a
 | `type`          | VARCHAR(20)  | NOT NULL                                | `group`, `playoff`, `knockout`                          |
 | `name`          | VARCHAR(100) | NOT NULL                                | e.g. "Group Stage", "Playoff Round", "Top 32"           |
 | `sequence`      | SMALLINT     | NOT NULL                                | Ordering: group=1, playoff=2 (if exists), knockout=last |
+| `deleted_at`    | TIMESTAMPTZ  | NULL                                    | Soft delete                                             |
 
 **Format examples:**
 
@@ -265,35 +300,37 @@ Defines the high-level stages of a tournament. Only phases that actually apply a
 
 A round within a phase. E.g. the knockout phase has Round of 32, Quarterfinals, Semifinals, Final.
 
-| Column     | Type         | Constraints                        | Notes                                    |
-| ---------- | ------------ | ---------------------------------- | ---------------------------------------- |
-| `id`       | UUID         | PK                                 |                                          |
-| `phase_id` | UUID         | FK → `phases.id` ON DELETE CASCADE |                                          |
-| `name`     | VARCHAR(100) | NOT NULL                           | e.g. "Round of 32", "Semifinal", "Final" |
-| `sequence` | SMALLINT     | NOT NULL                           | Ordering within the phase                |
+| Column       | Type         | Constraints                        | Notes                                    |
+| ------------ | ------------ | ---------------------------------- | ---------------------------------------- |
+| `id`         | UUID         | PK                                 |                                          |
+| `phase_id`   | UUID         | FK → `phases.id` ON DELETE CASCADE |                                          |
+| `name`       | VARCHAR(100) | NOT NULL                           | e.g. "Round of 32", "Semifinal", "Final" |
+| `sequence`   | SMALLINT     | NOT NULL                           | Ordering within the phase                |
+| `deleted_at` | TIMESTAMPTZ  | NULL                               | Soft delete                              |
 
 ### `matches`
 
-One row per match. Self-referential via `next_match_id` to wire the bracket — when a match completes, the winner is automatically placed into the correct slot of the next match.
+One row per match. Self-referential via `next_match_id` to wire the bracket. **No delete ever** — not soft, not hard. Score corrections are done via UPDATE on `match_sets` only. `points_to_win` is the only scoring config in the schema and lives here since it can vary per match.
 
-| Column            | Type        | Constraints                             | Notes                                                   |
-| ----------------- | ----------- | --------------------------------------- | ------------------------------------------------------- |
-| `id`              | UUID        | PK                                      |                                                         |
-| `tournament_id`   | UUID        | FK → `tournaments.id` ON DELETE CASCADE |                                                         |
-| `round_id`        | UUID        | FK → `rounds.id`                        |                                                         |
-| `pair_a_id`       | UUID        | FK → `pairs.id` NULL                    | NULL until pair is known (bracket not yet seeded)       |
-| `pair_b_id`       | UUID        | FK → `pairs.id` NULL                    | NULL until pair is known                                |
-| `winner_id`       | UUID        | FK → `pairs.id` NULL                    | NULL until match is completed                           |
-| `loser_id`        | UUID        | FK → `pairs.id` NULL                    | NULL until match is completed                           |
-| `next_match_id`   | UUID        | FK → `matches.id` NULL                  | Where the winner advances to. NULL for the Final        |
-| `next_match_slot` | VARCHAR(10) | NULL                                    | `pair_a` or `pair_b` — which slot to fill in next match |
-| `court_id`        | UUID        | FK → `courts.id` NULL                   | Assigned court                                          |
-| `scheduled_at`    | TIMESTAMPTZ | NULL                                    |                                                         |
-| `started_at`      | TIMESTAMPTZ | NULL                                    |                                                         |
-| `completed_at`    | TIMESTAMPTZ | NULL                                    |                                                         |
-| `status`          | VARCHAR(20) | NOT NULL, DEFAULT 'pending'             | `pending`, `ongoing`, `completed`, `walkover`           |
-| `created_at`      | TIMESTAMPTZ | NOT NULL, DEFAULT now()                 |                                                         |
-| `updated_at`      | TIMESTAMPTZ | NOT NULL, DEFAULT now()                 |                                                         |
+| Column            | Type        | Constraints                             | Notes                                                                    |
+| ----------------- | ----------- | --------------------------------------- | ------------------------------------------------------------------------ |
+| `id`              | UUID        | PK                                      |                                                                          |
+| `tournament_id`   | UUID        | FK → `tournaments.id` ON DELETE CASCADE |                                                                          |
+| `round_id`        | UUID        | FK → `rounds.id`                        |                                                                          |
+| `pair_a_id`       | UUID        | FK → `pairs.id` NULL                    | NULL until bracket is seeded                                             |
+| `pair_b_id`       | UUID        | FK → `pairs.id` NULL                    | NULL until bracket is seeded                                             |
+| `winner_id`       | UUID        | FK → `pairs.id` NULL                    | NULL until match is completed                                            |
+| `loser_id`        | UUID        | FK → `pairs.id` NULL                    | NULL until match is completed                                            |
+| `next_match_id`   | UUID        | FK → `matches.id` NULL                  | Where the winner advances to. NULL for the Final                         |
+| `next_match_slot` | VARCHAR(10) | NULL                                    | `pair_a` or `pair_b` — slot to fill in the next match                    |
+| `court_id`        | UUID        | FK → `courts.id` NULL                   | Assigned court                                                           |
+| `points_to_win`   | SMALLINT    | NULL                                    | Points needed to win a set e.g. 21, 30, 42. NULL = decided at match time |
+| `scheduled_at`    | TIMESTAMPTZ | NULL                                    |                                                                          |
+| `started_at`      | TIMESTAMPTZ | NULL                                    |                                                                          |
+| `completed_at`    | TIMESTAMPTZ | NULL                                    |                                                                          |
+| `status`          | VARCHAR(20) | NOT NULL, DEFAULT 'pending'             | `pending`, `ongoing`, `completed`, `walkover`                            |
+| `created_at`      | TIMESTAMPTZ | NOT NULL, DEFAULT now()                 |                                                                          |
+| `updated_at`      | TIMESTAMPTZ | NOT NULL, DEFAULT now()                 |                                                                          |
 
 **How bracket progression works:**
 
@@ -308,7 +345,7 @@ For the **Final**, `next_match_id` is NULL. The winner is written to `prize_rank
 
 ### `match_sets`
 
-Individual set scores within a match. Number of rows per match depends on `scoring_format` and how many sets were actually played.
+Individual set scores within a match. **No delete ever** — corrections are via UPDATE only. Number of rows per match depends on how many sets were actually played.
 
 | Column        | Type        | Constraints                         | Notes                |
 | ------------- | ----------- | ----------------------------------- | -------------------- |
@@ -327,7 +364,7 @@ Individual set scores within a match. Number of rows per match depends on `scori
 
 ### `transaction_types`
 
-Lookup table for transaction categories. Seeded at migration time.
+Lookup table for transaction categories. Seeded at migration time. No delete.
 
 | Column | Type        | Constraints      | Notes |
 | ------ | ----------- | ---------------- | ----- |
@@ -357,12 +394,13 @@ Groups transactions into lockable periods (e.g. by week or phase). Locking a per
 | `locked_by`     | UUID         | FK → `users.id` NULL                    | Who locked the period                                |
 | `created_at`    | TIMESTAMPTZ  | NOT NULL, DEFAULT now()                 |                                                      |
 | `updated_at`    | TIMESTAMPTZ  | NOT NULL, DEFAULT now()                 |                                                      |
+| `deleted_at`    | TIMESTAMPTZ  | NULL                                    | Soft delete                                          |
 
-**Locking rule:** Before any INSERT, UPDATE, or DELETE on `transactions`, the service layer checks `ledger_periods.locked_at` for the target `period_id`. If non-null, the operation is rejected with a domain error. A Postgres trigger can be added as a secondary enforcement layer.
+**Locking rule:** Before any INSERT, UPDATE, or soft DELETE on `transactions`, the service layer checks `ledger_periods.locked_at` for the target `period_id`. If non-null, the operation is rejected with a domain error. A Postgres trigger can be added as a secondary enforcement layer.
 
 ### `transactions`
 
-Append-oriented ledger. Each row is one financial event for one player. `amount` is signed: positive = money in, negative = money out.
+One row per financial event per player. `amount` is signed: positive = money in, negative = money out.
 
 | Column             | Type        | Constraints                             | Notes                                                  |
 | ------------------ | ----------- | --------------------------------------- | ------------------------------------------------------ |
@@ -373,11 +411,12 @@ Append-oriented ledger. Each row is one financial event for one player. `amount`
 | `transaction_type` | SMALLINT    | FK → `transaction_types.id`             |                                                        |
 | `payment_method`   | VARCHAR(20) | NOT NULL                                | `transfer`, `cash`                                     |
 | `amount`           | INTEGER     | NOT NULL                                | Positive = debit (in), negative = credit (out), in IDR |
-| `notes`            | TEXT        |                                         |                                                        |
+| `notes`            | TEXT        | NULL                                    |                                                        |
 | `transacted_at`    | DATE        | NOT NULL                                | Actual transaction date                                |
 | `created_by`       | UUID        | FK → `users.id`                         |                                                        |
 | `created_at`       | TIMESTAMPTZ | NOT NULL, DEFAULT now()                 |                                                        |
 | `updated_at`       | TIMESTAMPTZ | NOT NULL, DEFAULT now()                 |                                                        |
+| `deleted_at`       | TIMESTAMPTZ | NULL                                    | Soft delete — only allowed when period is unlocked     |
 
 **Running balance query (never stored, always computed):**
 
@@ -391,6 +430,7 @@ SELECT
     ) AS running_balance
 FROM transactions t
 WHERE t.tournament_id = $1
+  AND t.deleted_at IS NULL
 ORDER BY t.transacted_at, t.created_at;
 ```
 
@@ -412,6 +452,7 @@ Records final standings and prize amounts. `shuttle_deduction` is calculated fro
 | `shuttle_deduction` | INTEGER     | NOT NULL, DEFAULT 0                     | Shuttlecocks used × shuttle_price, in IDR          |
 | `net_amount`        | INTEGER     | NOT NULL                                | `gross_amount - shuttle_deduction`, in IDR         |
 | `created_at`        | TIMESTAMPTZ | NOT NULL, DEFAULT now()                 |                                                    |
+| `deleted_at`        | TIMESTAMPTZ | NULL                                    | Soft delete                                        |
 
 ---
 
@@ -419,26 +460,25 @@ Records final standings and prize amounts. `shuttle_deduction` is calculated fro
 
 ```
 tournaments
-  ├── scoring config (inline fields)
   ├── phases
   │   └── rounds
   │       └── matches ──────────────────────┐
   │           ├── match_sets                │ self-ref (next_match_id)
   │           └── next_match_id ────────────┘
   ├── groups
-  │   ├── group_members       (→ pairs)
-  │   ├── group_standings     (→ pairs)
+  │   ├── group_members         (→ pairs)
+  │   ├── group_standings       (→ pairs)
   │   └── second_place_rankings (→ pairs)
   ├── communities
-  ├── players                 (→ communities)
-  ├── pairs                   (→ player1, player2)
+  ├── players                   (→ communities)
+  ├── pairs                     (→ player1, player2)
   ├── courts
   ├── ledger_periods
-  │   └── transactions        (→ players, transaction_types)
-  └── prize_ranks             (→ pairs)
+  │   └── transactions          (→ players, transaction_types)
+  └── prize_ranks               (→ pairs)
 
 users
-  └── user_roles              (→ roles)
+  └── user_roles                (→ roles)
 ```
 
 ---
@@ -447,12 +487,17 @@ users
 
 When generating migrations, queries, or Rust domain models from this schema, follow these rules:
 
-- **Never store derived values.** Running balance, set ratios, and points ratios are always computed at query time. Do not add columns for them.
-- **Respect NULL semantics.** A NULL `pair_a_id` on a match means the slot is not yet filled — it is not an error. Do not add NOT NULL to bracket slot columns.
-- **Locking check is mandatory.** Any write to `transactions` must first verify `ledger_periods.locked_at IS NULL` for the target period. This check belongs in the service layer, not a handler.
+- **Soft deletes are the default.** All queries against soft-deletable tables must include `WHERE deleted_at IS NULL` unless explicitly fetching deleted records. Never omit this filter.
+- **`matches` and `match_sets` have no delete operation.** Do not generate DELETE queries, soft or hard, for these tables under any circumstances. Score corrections go through UPDATE on `match_sets` only.
+- **`roles` and `transaction_types` have no delete operation.** These are seed-only tables.
+- **Never store derived values.** Running balance is always computed via window function at query time. Do not add a stored running balance column.
+- **PD must stay in sync.** Whenever `pf` or `pa` is updated on `group_standings`, the service layer must also recompute and write `pd = pf - pa` in the same UPDATE statement.
+- **Scoring config lives on `matches` only.** `points_to_win` is the only scoring parameter in the schema. Do not add scoring fields to `tournaments`, `phases`, or `rounds`.
+- **Respect NULL semantics.** A NULL `pair_a_id` or `pair_b_id` on a match means the bracket slot is not yet filled — it is not an error. Do not add NOT NULL constraints to bracket slot columns.
+- **Locking check is mandatory.** Any write to `transactions` (including soft delete) must first verify `ledger_periods.locked_at IS NULL` for the target period. This check belongs in the service layer, not a handler.
 - **Bracket wiring is app-side.** The `next_match_id` chain is built by the service layer during bracket generation — not by database triggers or stored procedures.
 - **Tiebreakers are service-side.** Group standings position and second-place rankings are computed and written by the service layer after each group stage match completes. The DB stores the result, not the logic.
-- **Monetary values are INTEGER in IDR.** Never use DECIMAL or FLOAT for money columns. Never store amounts in other currencies.
+- **Monetary values are INTEGER in IDR.** Never use DECIMAL or FLOAT for money columns.
 - **UUIDs are app-generated.** Do not use `gen_random_uuid()` as a column default. The application layer provides the UUID on INSERT.
 - **All timestamps are TIMESTAMPTZ.** Never use TIMESTAMP WITHOUT TIME ZONE.
 - **Cascade deletes follow tournament scope.** Any table with `tournament_id` as a FK should use `ON DELETE CASCADE`. Records do not outlive their tournament.
