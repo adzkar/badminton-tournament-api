@@ -36,6 +36,45 @@ src/
 
 ---
 
+## 🗺 Layer Hierarchy
+
+The four layers are strictly nested — each layer may only depend on the one directly inside it. The `domain` layer sits at the center and has zero external dependencies.
+
+```
+┌─────────────────────────────────────────────────────────┐
+│  1. API Layer  (src/api/)                               │
+│  HTTP, routing, DTOs, Axum handlers                     │
+│                                                         │
+│  ┌───────────────────────────────────────────────────┐  │
+│  │  2. Service Layer  (src/services/)                │  │
+│  │  Business logic, orchestration                    │  │
+│  │                                                   │  │
+│  │  ┌─────────────────────────────────────────────┐  │  │
+│  │  │  3. Domain Layer  (src/domain/)             │  │  │
+│  │  │  Models + repository traits (pure Rust)     │  │  │
+│  │  │                                             │  │  │
+│  │  │  ┌───────────────────────────────────────┐  │  │  │
+│  │  │  │  4. Infrastructure Layer              │  │  │  │
+│  │  │  │  (src/infrastructure/)                │  │  │  │
+│  │  │  │  Implements domain traits             │  │  │  │
+│  │  │  │  (Postgres, Redis, external APIs)     │  │  │  │
+│  │  │  └───────────────────────────────────────┘  │  │  │
+│  │  └─────────────────────────────────────────────┘  │  │
+│  └───────────────────────────────────────────────────┘  │
+└─────────────────────────────────────────────────────────┘
+
+  HTTP request ──▶ API ──▶ Service ──▶ Domain trait
+                                           ▲
+                                           │ implements
+                                    Infrastructure
+```
+
+**Dependency direction:** Arrows flow inward only. The `api` layer calls `services`; `services` call `domain` traits; `infrastructure` implements those traits. No layer may skip a level or reach outward.
+
+**Dependency inversion at the domain boundary:** `services` depend on the _trait_ defined in `domain`, not on the concrete `infrastructure` implementation. This is what allows you to swap Postgres for any other store without touching service code.
+
+---
+
 ## 🧱 Layer Breakdown
 
 ### 1. API Layer (`src/api/`)
