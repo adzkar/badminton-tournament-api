@@ -1,4 +1,3 @@
-use async_std::main;
 use sea_orm_migration::prelude::*;
 
 #[async_std::main]
