@@ -77,6 +77,9 @@ def make_http_call(method, path, token=None, body=None):
 # ==============================================================================
 # 3. SMOKE TEST RUNNER
 # ==============================================================================
+# NOTE: Customize this section based on your API's actual endpoints.
+# The default below assumes standard CRUD operations.
+# For non-CRUD APIs (e.g., auth), you may need to add/remove test calls.
 
 print(f"🚀 Starting Dynamic Smoke Test for '{ENTITY_PLURAL}' against {BASE_URL}...")
 
@@ -87,7 +90,7 @@ if USE_AUTH:
     if status not in (200, 201):
         print(f"❌ Login failed! Status: {status}, Response: {auth_res}")
         exit(1)
-    
+
     # Adjust this key based on your actual login response structure (e.g., auth_res["data"]["token"])
     token = auth_res.get("token") or auth_res.get("access_token")
     if not token:
@@ -95,6 +98,8 @@ if USE_AUTH:
         exit(1)
     print("✔ Token acquired.")
 
+# === CUSTOMIZE YOUR TESTS BELOW ===
+# Example for standard CRUD:
 print(f"🧪 Testing POST /{ENTITY_PLURAL} (Success)...")
 status_201, example_single = make_http_call("POST", f"/{ENTITY_PLURAL}", token, CREATE_BODY_SUCCESS)
 if status_201 != 201:
@@ -112,6 +117,7 @@ status_200, example_list = make_http_call("GET", f"/{ENTITY_PLURAL}", token)
 if status_200 != 200:
     print(f"❌ Expected 200, got {status_200}. Response: {example_list}")
     exit(1)
+# === END CUSTOM TESTS ===
 
 print("✅ Smoke tests passed. Real data captured successfully.")
 
@@ -122,14 +128,20 @@ example_404 = {"error": f"{ENTITY} with id 999999 not found"}
 # ==============================================================================
 # 4. POSTMAN COLLECTION BUILDER
 # ==============================================================================
+# NOTE: Customize this section based on your API's actual endpoints.
+# The default below assumes standard CRUD operations.
+# For non-CRUD APIs (e.g., auth), you may need to add/remove items and set auth_required=False for public endpoints.
 
-def build_pm_request(method, path, body=None):
+def build_pm_request(method, path, body=None, auth_required=True):
+    headers = [
+        {"key": "Content-Type", "value": "application/json"},
+    ]
+    if auth_required:
+        headers.append({"key": "Authorization", "value": "Bearer {{token}}"})
+
     req = {
         "method": method,
-        "header": [
-            {"key": "Content-Type", "value": "application/json"},
-            {"key": "Authorization", "value": "Bearer {{token}}"}
-        ],
+        "header": headers,
         "url": {
             "raw": f"{{{{base_url}}}}{path}",
             "host": ["{{base_url}}"],
@@ -143,44 +155,53 @@ def build_pm_request(method, path, body=None):
 def pm_item(name, request, responses=None):
     return {"name": name, "request": request, "response": responses or []}
 
-def pm_response(name, status, code, body):
+def pm_response(name, status, code, body, original_request=None):
     return {
         "name": name,
-        "originalRequest": {},
+        "originalRequest": original_request or {},
         "status": status,
         "code": code,
         "_postman_previewlanguage": "json",
         "header": [{"key": "Content-Type", "value": "application/json"}],
         "body": json.dumps(body, indent=2) if body else ""
-    }
+   }
+
+# === CUSTOMIZE YOUR COLLECTION ITEMS BELOW ===
+# Example for standard CRUD:
+list_req = build_pm_request("GET", f"/{ENTITY_PLURAL}")
+create_req = build_pm_request("POST", f"/{ENTITY_PLURAL}", CREATE_BODY_SUCCESS)
+create_bad_req = build_pm_request("POST", f"/{ENTITY_PLURAL}", CREATE_BODY_BAD_REQUEST)
+get_req = build_pm_request("GET", f"/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}")
+update_req = build_pm_request("PUT", f"/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}", UPDATE_BODY)
+delete_req = build_pm_request("DELETE", f"/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}")
 
 collection = {
     "info": {
         "name": f"{ENTITY_PLURAL.capitalize()} API",
         "description": f"Auto-generated dynamically from a live smoke test.\nGenerated: {datetime.utcnow().isoformat()}Z",
-        "schema": "[https://schema.getpostman.com/json/collection/v2.1.0/collection.json](https://schema.getpostman.com/json/collection/v2.1.0/collection.json)"
+        "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
     },
     "variable": [
         {"key": "base_url", "value": BASE_URL, "type": "string"},
         {"key": "token", "value": "", "type": "string"}
     ],
     "item": [
-        pm_item(f"List {ENTITY_PLURAL.capitalize()}", build_pm_request("GET", f"/{ENTITY_PLURAL}"), [
-            pm_response("200 OK — Default", "OK", 200, example_list),
+        pm_item(f"List {ENTITY_PLURAL.capitalize()}", list_req, [
+            pm_response("200 OK — Default", "OK", 200, example_list, list_req),
         ]),
-        pm_item(f"Create {ENTITY.capitalize()}", build_pm_request("POST", f"/{ENTITY_PLURAL}", CREATE_BODY_SUCCESS), [
-            pm_response("201 Created", "Created", 201, example_single),
-            pm_response("400 Bad Request", "Bad Request", 400, example_400),
+        pm_item(f"Create {ENTITY.capitalize()}", create_req, [
+            pm_response("201 Created", "Created", 201, example_single, create_req),
+            pm_response("400 Bad Request", "Bad Request", 400, example_400, create_bad_req),
         ]),
-        pm_item(f"Get {ENTITY.capitalize()} by ID", build_pm_request("GET", f"/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}"), [
-            pm_response("200 OK", "OK", 200, example_single),
-            pm_response("404 Not Found", "Not Found", 404, example_404),
+        pm_item(f"Get {ENTITY.capitalize()} by ID", get_req, [
+            pm_response("200 OK", "OK", 200, example_single, get_req),
+            pm_response("404 Not Found", "Not Found", 404, example_404, get_req),
         ]),
-        pm_item(f"Update {ENTITY.capitalize()}", build_pm_request("PUT", f"/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}", UPDATE_BODY), [
-            pm_response("200 OK", "OK", 200, {**example_single, **UPDATE_BODY}),
+        pm_item(f"Update {ENTITY.capitalize()}", update_req, [
+            pm_response("200 OK", "OK", 200, {**example_single, **UPDATE_BODY}, update_req),
         ]),
-        pm_item(f"Delete {ENTITY.capitalize()}", build_pm_request("DELETE", f"/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}"), [
-            pm_response("204 No Content", "No Content", 204, None),
+        pm_item(f"Delete {ENTITY.capitalize()}", delete_req, [
+            pm_response("204 No Content", "No Content", 204, None, delete_req),
         ]),
     ],
     "event": [
@@ -201,6 +222,7 @@ collection = {
         }
     ]
 }
+# === END CUSTOM COLLECTION ITEMS ===
 
 if __name__ == "__main__":
     out_dir = os.path.join(os.path.dirname(__file__), "..", "postman")
