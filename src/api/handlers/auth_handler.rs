@@ -3,14 +3,14 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::api::dto::auth_dto::{LoginDto, LoginResponseDto, RegisterDto, UserProfileDto};
-use crate::error::AppError;
+use crate::error::{AppError, JsonExtractor};
 use crate::services::auth_service::{AuthService, Claims};
 
 /// POST /auth/login
 /// Returns JWT token + user info on success.
 pub async fn login(
     State(auth_service): State<Arc<AuthService>>,
-    Json(dto): Json<LoginDto>,
+    JsonExtractor(dto): JsonExtractor<LoginDto>,
 ) -> Result<Json<LoginResponseDto>, AppError> {
     let response = auth_service.login(dto).await?;
     Ok(Json(response))
@@ -20,7 +20,7 @@ pub async fn login(
 /// Creates a new user account and returns user profile.
 pub async fn register(
     State(auth_service): State<Arc<AuthService>>,
-    Json(dto): Json<RegisterDto>,
+    JsonExtractor(dto): JsonExtractor<RegisterDto>,
 ) -> Result<Json<UserProfileDto>, AppError> {
     let profile = auth_service
         .register(dto.email, dto.password, dto.name)

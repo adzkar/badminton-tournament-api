@@ -1,5 +1,7 @@
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
+use axum::Json;
+use serde::de::DeserializeOwned;
 use thiserror::Error;
 
 // Note: project uses thiserror 2.x — the derive syntax is identical to 1.x,
@@ -30,6 +32,9 @@ pub enum AppError {
 
     #[error("Password hashing error")]
     PasswordHash,
+
+    #[error("Invalid request: {0}")]
+    BadRequest(String),
 }
 
 impl IntoResponse for AppError {
@@ -42,6 +47,7 @@ impl IntoResponse for AppError {
             AppError::EmailAlreadyTaken(_) => StatusCode::CONFLICT,
             AppError::Database(_) => StatusCode::INTERNAL_SERVER_ERROR,
             AppError::PasswordHash => StatusCode::INTERNAL_SERVER_ERROR,
+            AppError::BadRequest(_) => StatusCode::BAD_REQUEST,
         };
 
         let body = axum::Json(serde_json::json!({
@@ -49,5 +55,23 @@ impl IntoResponse for AppError {
         }));
 
         (status, body).into_response()
+    }
+}
+
+// Custom JSON extractor that returns proper JSON error on deserialization failure
+pub struct JsonExtractor<T>(pub T);
+
+impl<T, S> axum::extract::FromRequest<S> for JsonExtractor<T>
+where
+    T: DeserializeOwned,
+    S: Send + Sync,
+{
+    type Rejection = AppError;
+
+    async fn from_request(req: axum::extract::Request, state: &S) -> Result<Self, Self::Rejection> {
+        let Json(value) = Json::<T>::from_request(req, state)
+            .await
+            .map_err(|rejection| AppError::BadRequest(rejection.body_text()))?;
+        Ok(JsonExtractor(value))
     }
 }
