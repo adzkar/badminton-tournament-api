@@ -77,6 +77,7 @@ impl AuthService {
                 email: user.email,
                 roles: role_names,
                 created_at: user.created_at,
+                updated_at: user.updated_at,
             },
         })
     }
@@ -97,6 +98,7 @@ impl AuthService {
             email: user.email,
             roles: role_names,
             created_at: user.created_at,
+            updated_at: user.updated_at,
         })
     }
 }

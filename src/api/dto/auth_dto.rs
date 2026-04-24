@@ -19,6 +19,7 @@ pub struct UserProfileDto {
     pub email: String,
     pub roles: Vec<String>,
     pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
 }
 
 #[derive(Serialize)]
