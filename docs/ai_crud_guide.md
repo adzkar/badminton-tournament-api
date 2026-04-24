@@ -105,7 +105,27 @@ Add the corresponding HTTP mappings inside the existing `IntoResponse` implement
 - `EmptyRequiredField` → `400`
 - `AlreadyDeleted` → `409`
 
+**Note:** The `BadRequest(String)` variant already exists in `AppError` for JSON deserialization errors. Do not add another string-based error variant.
+
 Do not create a new error file. Append to the existing `AppError` enum and its `IntoResponse` impl.
+
+---
+
+### Step 4b — Custom JSON Extractor
+
+The project uses a custom `JsonExtractor<T>` in `src/error.rs` instead of Axum's standard `Json` extractor. This ensures that JSON deserialization errors return proper JSON error responses instead of plain text strings.
+
+Import it in handlers:
+
+```rust
+use crate::error::{AppError, JsonExtractor};
+```
+
+Use it in handler signatures:
+
+```rust
+JsonExtractor(dto): JsonExtractor<CreateDto>
+```
 
 ---
 
@@ -190,6 +210,8 @@ pub struct Paginated<Entity>ResponseDto {
 | `delete_<entity>`  | DELETE | `/<entities>/:id`         |
 | `restore_<entity>` | POST   | `/<entities>/:id/restore` |
 
+- Import the custom extractor: `use crate::error::{AppError, JsonExtractor};`
+- For POST/PUT handlers that accept JSON bodies, use `JsonExtractor(dto): JsonExtractor<CreateDto>` instead of `Json(dto): Json<CreateDto>`.
 - `list_<entities>` extracts `Query<<Entity>QueryParams>`, builds a `<Entity>ListParams` (applying defaults: page defaults to 1, page_size defaults to 10, include_deleted defaults to false), calls both `service.list()` and `service.count()` concurrently with `tokio::join!`, and returns `Paginated<Entity>ResponseDto`. **Crucially: Add an inline comment in this handler warning that `service.count()` may become a performance bottleneck on large tables and might need to be cached or made optional in the future.**
 - `create_<entity>` returns `StatusCode::CREATED` on success.
 - `delete_<entity>` returns `StatusCode::NO_CONTENT` on success (soft delete — record is still in DB).
@@ -454,9 +476,10 @@ pm.collectionVariables.set("<entity>_id", json.id);
 - Never return a SeaORM entity model outside of the infrastructure layer. Always map to a domain model first.
 - Never add `use` imports from `infrastructure` inside `domain`. Dependency arrow is one-way: infrastructure implements domain traits, domain never imports infrastructure.
 - Never use `.unwrap()` or `.expect()` in library code. Only `.expect()` is permitted in `main.rs` during startup.
-- Never add a new `AppError` variant with a bare `String` payload. Always attach typed, meaningful data.
+- Never add a new `AppError` variant with a bare `String` payload, except for `BadRequest(String)` which already exists for JSON deserialization errors. Always attach typed, meaningful data for new error variants.
 - Never perform a hard `DELETE` — always set `deleted_at`. The only exception is a dedicated admin purge endpoint, which is out of scope here.
 - When adding a `cargo add`, run it from the correct directory (`migration/` or project root) depending on which crate needs the dependency.
+- Always use `JsonExtractor<T>` instead of `Json<T>` for request bodies in handlers to ensure proper JSON error responses on deserialization failure.
 
 ---
 
