@@ -3,7 +3,6 @@ use axum::{extract::Request, http::StatusCode, middleware::Next, response::Respo
 use jsonwebtoken::{decode, DecodingKey, Validation};
 
 /// JWT authentication middleware function
-#[allow(dead_code)]
 pub async fn auth_middleware(request: Request, next: Next) -> Result<Response, StatusCode> {
     let auth_header = request
         .headers()
