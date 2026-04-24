@@ -27,3 +27,6 @@ Thumbs.db
 
 # ── Docker volumes (if bound locally) ────────────────────────────
 pg_data/
+
+# ── Generated Postman collections ─────────────────────────────────
+postman/
