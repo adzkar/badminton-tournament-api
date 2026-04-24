@@ -24,7 +24,19 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let config = AppConfig::from_env();
 
     // 3. Database
-    let db = sea_orm::Database::connect(&config.database_url).await?;
+    let db = sea_orm::Database::connect(&config.database_url)
+        .await
+        .map_err(|e| {
+            tracing::error!("❌ Failed to connect to database: {}", e);
+            e
+        })?;
+
+    // Verify database connection
+    db.ping().await.map_err(|e| {
+        tracing::error!("❌ Database ping failed: {}", e);
+        e
+    })?;
+    tracing::info!("✅ Database connection established successfully");
 
     // 4. Services
     let user_repo = Arc::new(SeaUserRepository::new(Arc::new(db)));
