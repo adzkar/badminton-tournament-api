@@ -8,11 +8,19 @@ use axum::{
 use std::sync::Arc;
 
 pub fn auth_routes(auth_service: Arc<AuthService>) -> Router {
-    Router::new()
+    let public_routes = Router::new()
         .route("/auth/login", post(auth_handler::login))
         .route("/auth/register", post(auth_handler::register))
         .route("/auth/logout", post(auth_handler::logout))
+        .with_state(auth_service.clone());
+
+    let protected_routes = Router::new()
         .route("/auth/profile", get(auth_handler::profile))
-        .route_layer(axum::middleware::from_fn(auth_middleware))
-        .with_state(auth_service)
+        .route_layer(axum::middleware::from_fn_with_state(
+            auth_service.clone(),
+            auth_middleware,
+        ))
+        .with_state(auth_service);
+
+    public_routes.merge(protected_routes)
 }
