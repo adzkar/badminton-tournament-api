@@ -30,17 +30,21 @@ impl MigrationTrait for Migration {
 #[derive(DeriveIden)]
 enum UserRoles {
     Table,
+    #[allow(dead_code)]
     UserId,
+    #[allow(dead_code)]
     RoleId,
 }
 
 #[derive(DeriveIden)]
+#[allow(dead_code)]
 enum Users {
     Table,
     Id,
 }
 
 #[derive(DeriveIden)]
+#[allow(dead_code)]
 enum Roles {
     Table,
     Id,
