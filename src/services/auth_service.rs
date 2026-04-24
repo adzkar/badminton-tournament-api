@@ -20,7 +20,7 @@ use crate::error::AppError;
 
 pub struct AuthService {
     user_repo: Arc<dyn UserRepository>,
-    jwt_secret: String,
+    pub jwt_secret: String,
 }
 
 impl AuthService {

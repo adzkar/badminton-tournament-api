@@ -1,9 +1,19 @@
-use crate::services::auth_service::Claims;
-use axum::{extract::Request, http::StatusCode, middleware::Next, response::Response};
+use crate::services::auth_service::{AuthService, Claims};
+use axum::{
+    extract::{Request, State},
+    http::StatusCode,
+    middleware::Next,
+    response::Response,
+};
 use jsonwebtoken::{decode, DecodingKey, Validation};
+use std::sync::Arc;
 
 /// JWT authentication middleware function
-pub async fn auth_middleware(request: Request, next: Next) -> Result<Response, StatusCode> {
+pub async fn auth_middleware(
+    State(auth_service): State<Arc<AuthService>>,
+    mut request: Request,
+    next: Next,
+) -> Result<Response, StatusCode> {
     let auth_header = request
         .headers()
         .get("authorization")
@@ -11,14 +21,26 @@ pub async fn auth_middleware(request: Request, next: Next) -> Result<Response, S
         .and_then(|h| h.strip_prefix("Bearer "))
         .ok_or(StatusCode::UNAUTHORIZED)?;
 
-    let secret = std::env::var("JWT_SECRET").unwrap_or_default();
+    let secret = &auth_service.jwt_secret;
+    eprintln!("DEBUG: JWT secret length: {}", secret.len());
 
-    let _token_data = decode::<Claims>(
+    let token_data = decode::<Claims>(
         auth_header,
         &DecodingKey::from_secret(secret.as_bytes()),
         &Validation::default(),
     )
-    .map_err(|_| StatusCode::UNAUTHORIZED)?;
+    .map_err(|e| {
+        eprintln!("DEBUG: Token decode error: {:?}", e);
+        StatusCode::UNAUTHORIZED
+    })?;
+
+    eprintln!(
+        "DEBUG: Token validated for user: {}",
+        token_data.claims.email
+    );
+
+    // Store claims in request extensions for handlers to use
+    request.extensions_mut().insert(token_data.claims);
 
     Ok(next.run(request).await)
 }

@@ -1,10 +1,10 @@
-use axum::{extract::State, Json};
+use axum::{extract::State, Extension, Json};
 use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::api::dto::auth_dto::{LoginDto, LoginResponseDto, RegisterDto, UserProfileDto};
 use crate::error::AppError;
-use crate::services::auth_service::AuthService;
+use crate::services::auth_service::{AuthService, Claims};
 
 /// POST /auth/login
 /// Returns JWT token + user info on success.
@@ -39,10 +39,9 @@ pub async fn logout() -> Json<serde_json::Value> {
 /// Protected — requires valid Bearer token.
 pub async fn profile(
     State(auth_service): State<Arc<AuthService>>,
-    // TODO: Add AuthUser extractor when middleware is fixed
-    user_id: String, // Temporary: will get from JWT token
+    Extension(claims): Extension<Claims>,
 ) -> Result<Json<UserProfileDto>, AppError> {
-    let user_id = Uuid::parse_str(&user_id).map_err(|_| AppError::Unauthorized)?;
+    let user_id = Uuid::parse_str(&claims.sub).map_err(|_| AppError::Unauthorized)?;
 
     let profile = auth_service.get_profile(user_id).await?;
     Ok(Json(profile))
