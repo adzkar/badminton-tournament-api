@@ -44,9 +44,10 @@ Run the following command to generate the SeaORM entity from the live schema. Do
 ```bash
 sea-orm-cli generate entity \
   --database-url postgres://postgres:password@localhost:5432/todos_db \
-  --output-dir src/infrastructure/database/entities \
-  --with-serde both
+  --output-dir src/infrastructure/database/entities
 ```
+
+_Note: Do not generate Serde traits for the database entities. Serialization is handled exclusively by API DTOs._
 
 Register the new entity module in `src/infrastructure/database/entities/mod.rs` if it is not already present.
 
@@ -189,7 +190,7 @@ pub struct Paginated<Entity>ResponseDto {
 | `delete_<entity>`  | DELETE | `/<entities>/:id`         |
 | `restore_<entity>` | POST   | `/<entities>/:id/restore` |
 
-- `list_<entities>` extracts `Query<<Entity>QueryParams>`, builds a `<Entity>ListParams` (applying defaults: page defaults to 1, page_size defaults to 10, include_deleted defaults to false), calls both `service.list()` and `service.count()` concurrently with `tokio::join!`, and returns `Paginated<Entity>ResponseDto`.
+- `list_<entities>` extracts `Query<<Entity>QueryParams>`, builds a `<Entity>ListParams` (applying defaults: page defaults to 1, page_size defaults to 10, include_deleted defaults to false), calls both `service.list()` and `service.count()` concurrently with `tokio::join!`, and returns `Paginated<Entity>ResponseDto`. **Crucially: Add an inline comment in this handler warning that `service.count()` may become a performance bottleneck on large tables and might need to be cached or made optional in the future.**
 - `create_<entity>` returns `StatusCode::CREATED` on success.
 - `delete_<entity>` returns `StatusCode::NO_CONTENT` on success (soft delete — record is still in DB).
 - `restore_<entity>` returns the restored resource with `StatusCode::OK`.
@@ -279,203 +280,153 @@ The smoke test is considered passing only when `exit 0` is returned.
 
 ### Step 10 — Generate Postman Collection
 
-After the smoke tests pass, run the following Node.js script to auto-generate a Postman Collection v2.1 JSON file.
+After the smoke tests pass, run the following Python script to auto-generate a Postman Collection v2.1 JSON file.
 
-**Create `scripts/gen_postman_<entity_plural>.js`:**
+**Create `scripts/gen_postman_<entity_plural>.py`:**
 
-```javascript
-#!/usr/bin/env node
-/**
- * Generates a Postman Collection v2.1 for the <Entity> resource.
- * Usage: BASE_URL=http://localhost:3000 node scripts/gen_postman_<entity_plural>.js
- * Output: postman/<entity_plural>_collection.json
- */
+```python
+#!/usr/bin/env python3
+"""
+Generates a Postman Collection v2.1 for the <Entity> resource.
+Usage: BASE_URL=http://localhost:3000 python3 scripts/gen_postman_<entity_plural>.py
+Output: postman/<entity_plural>_collection.json
+"""
 
-const fs = require("fs");
-const path = require("path");
+import os
+import json
+from datetime import datetime
 
-const BASE_URL = process.env.BASE_URL || "http://localhost:3000";
-const ENTITY = "<entity>"; // singular, snake_case
-const ENTITY_PLURAL = "<entity_plural>"; // plural, snake_case
+BASE_URL = os.environ.get("BASE_URL", "http://localhost:3000")
+ENTITY = "<entity>"  # singular, snake_case
+ENTITY_PLURAL = "<entity_plural>"  # plural, snake_case
 
-// ── Inline example data (edit to match your actual fields) ──────────────────
-const CREATE_BODY_SUCCESS = {
-  title: "Example title",
-  done: false,
-};
+# ── Inline example data (edit to match your actual fields) ──────────────────
+CREATE_BODY_SUCCESS = {
+    "title": "Example title",
+    "done": False,
+}
 
-const CREATE_BODY_MISSING_FIELD = {
-  // deliberately omit `title` to trigger 400
-  done: false,
-};
+CREATE_BODY_MISSING_FIELD = {
+    "done": False,  # deliberately omit `title` to trigger 400
+}
 
-const UPDATE_BODY = {
-  title: "Updated title",
-  done: true,
-};
+UPDATE_BODY = {
+    "title": "Updated title",
+    "done": True,
+}
 
-// ── Response examples (copy from actual smoke test output) ──────────────────
-const EXAMPLE_SINGLE = {
-  id: 1,
-  title: "Example title",
-  done: false,
-  deleted_at: null,
-};
+# ── Response examples (copy from actual smoke test output) ──────────────────
+EXAMPLE_SINGLE = {
+    "id": 1,
+    "title": "Example title",
+    "done": False,
+    "deleted_at": None,
+}
 
-const EXAMPLE_LIST = {
-  results: [EXAMPLE_SINGLE],
-  page: 1,
-  page_size: 10,
-  total: 1,
-};
+EXAMPLE_LIST = {
+    "results": [EXAMPLE_SINGLE],
+    "page": 1,
+    "page_size": 10,
+    "total": 1,
+}
 
-const EXAMPLE_404 = { error: `${ENTITY} with id 999999 not found` };
-const EXAMPLE_400 = { error: "title must not be empty" };
-const EXAMPLE_409 = { error: `${ENTITY} with id 1 is already deleted` };
+EXAMPLE_404 = {"error": f"{ENTITY} with id 999999 not found"}
+EXAMPLE_400 = {"error": "title must not be empty"}
+EXAMPLE_409 = {"error": f"{ENTITY} with id 1 is already deleted"}
 
-// ── Helpers ─────────────────────────────────────────────────────────────────
-function makeRequest(method, path, body = null) {
-  const req = {
-    method,
-    header: [
-      { key: "Content-Type", value: "application/json" },
-      { key: "Authorization", value: "Bearer {{token}}" },
+# ── Helpers ─────────────────────────────────────────────────────────────────
+def make_request(method, path, body=None):
+    req = {
+        "method": method,
+        "header": [
+            {"key": "Content-Type", "value": "application/json"},
+            {"key": "Authorization", "value": "Bearer {{token}}"}
+        ],
+        "url": {
+            "raw": f"{{{{base_url}}}}{path}",
+            "host": ["{{base_url}}"],
+            "path": path.lstrip("/").split("/")
+        }
+    }
+    if body:
+        req["body"] = {"mode": "raw", "raw": json.dumps(body, indent=2)}
+    return req
+
+def item(name, request, responses=None):
+    return {"name": name, "request": request, "response": responses or []}
+
+def example_response(name, status, code, body):
+    return {
+        "name": name,
+        "originalRequest": {},
+        "status": status,
+        "code": code,
+        "_postman_previewlanguage": "json",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": json.dumps(body, indent=2)
+    }
+
+# ── Build collection ─────────────────────────────────────────────────────────
+collection = {
+    "info": {
+        "name": f"{ENTITY_PLURAL} API",
+        "description": f"Auto-generated Postman collection for the {ENTITY_PLURAL} resource.\nGenerated: {datetime.utcnow().isoformat()}Z",
+        "schema": "[https://schema.getpostman.com/json/collection/v2.1.0/collection.json](https://schema.getpostman.com/json/collection/v2.1.0/collection.json)"
+    },
+    "variable": [
+        {"key": "base_url", "value": BASE_URL, "type": "string"},
+        {"key": "token", "value": "", "type": "string", "description": "Bearer token for Authorization header"}
     ],
-    url: {
-      raw: `{{base_url}}${path}`,
-      host: ["{{base_url}}"],
-      path: path.replace(/^\//, "").split("/"),
-    },
-  };
-  if (body) req.body = { mode: "raw", raw: JSON.stringify(body, null, 2) };
-  return req;
+    "item": [
+        item(f"List {ENTITY_PLURAL}", make_request("GET", f"/{ENTITY_PLURAL}"), [
+            example_response("200 OK — default list", "OK", 200, EXAMPLE_LIST),
+            example_response("200 OK — with search", "OK", 200, EXAMPLE_LIST),
+            example_response("200 OK — include deleted", "OK", 200, {
+                **EXAMPLE_LIST,
+                "results": [{**EXAMPLE_SINGLE, "deleted_at": "2024-01-15T10:30:00Z"}]
+            }),
+        ]),
+        item(f"Create {ENTITY}", make_request("POST", f"/{ENTITY_PLURAL}", CREATE_BODY_SUCCESS), [
+            example_response("201 Created", "Created", 201, EXAMPLE_SINGLE),
+            example_response("400 Bad Request — missing field", "Bad Request", 400, EXAMPLE_400),
+        ]),
+        item(f"Get {ENTITY} by ID", make_request("GET", f"/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}"), [
+            example_response("200 OK", "OK", 200, EXAMPLE_SINGLE),
+            example_response("404 Not Found", "Not Found", 404, EXAMPLE_404),
+        ]),
+        item(f"Update {ENTITY}", make_request("PUT", f"/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}", UPDATE_BODY), [
+            example_response("200 OK", "OK", 200, {**EXAMPLE_SINGLE, **UPDATE_BODY}),
+            example_response("404 Not Found", "Not Found", 404, EXAMPLE_404),
+        ]),
+        item(f"Delete {ENTITY} (soft)", make_request("DELETE", f"/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}"), [
+            example_response("204 No Content", "No Content", 204, None),
+            example_response("404 Not Found", "Not Found", 404, EXAMPLE_404),
+            example_response("409 Conflict — already deleted", "Conflict", 409, EXAMPLE_409),
+        ]),
+        item(f"Restore {ENTITY}", make_request("POST", f"/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}/restore"), [
+            example_response("200 OK — restored", "OK", 200, EXAMPLE_SINGLE),
+            example_response("404 Not Found", "Not Found", 404, EXAMPLE_404),
+        ]),
+    ]
 }
 
-function item(name, request, responses = []) {
-  return { name, request, response: responses };
-}
+# ── Write output ─────────────────────────────────────────────────────────────
+if __name__ == "__main__":
+    out_dir = os.path.join(os.path.dirname(__file__), "..", "postman")
+    os.makedirs(out_dir, exist_ok=True)
+    out_file = os.path.join(out_dir, f"{ENTITY_PLURAL}_collection.json")
 
-function exampleResponse(name, status, code, body) {
-  return {
-    name,
-    originalRequest: {},
-    status,
-    code,
-    _postman_previewlanguage: "json",
-    header: [{ key: "Content-Type", value: "application/json" }],
-    body: JSON.stringify(body, null, 2),
-  };
-}
+    with open(out_file, "w") as f:
+        json.dump(collection, f, indent=2)
 
-// ── Build collection ─────────────────────────────────────────────────────────
-const collection = {
-  info: {
-    name: `${ENTITY_PLURAL} API`,
-    description: `Auto-generated Postman collection for the ${ENTITY_PLURAL} resource.\nGenerated: ${new Date().toISOString()}`,
-    schema:
-      "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-  },
-  variable: [
-    { key: "base_url", value: BASE_URL, type: "string" },
-    {
-      key: "token",
-      value: "",
-      type: "string",
-      description: "Bearer token for Authorization header",
-    },
-  ],
-  item: [
-    // ── List ──────────────────────────────────────────────────────────────
-    item(`List ${ENTITY_PLURAL}`, makeRequest("GET", `/${ENTITY_PLURAL}`), [
-      exampleResponse("200 OK — default list", "OK", 200, EXAMPLE_LIST),
-      exampleResponse("200 OK — with search", "OK", 200, { ...EXAMPLE_LIST }),
-      exampleResponse("200 OK — include deleted", "OK", 200, {
-        ...EXAMPLE_LIST,
-        results: [{ ...EXAMPLE_SINGLE, deleted_at: "2024-01-15T10:30:00Z" }],
-      }),
-    ]),
-
-    // ── Create ────────────────────────────────────────────────────────────
-    item(
-      `Create ${ENTITY}`,
-      makeRequest("POST", `/${ENTITY_PLURAL}`, CREATE_BODY_SUCCESS),
-      [
-        exampleResponse("201 Created", "Created", 201, EXAMPLE_SINGLE),
-        exampleResponse(
-          "400 Bad Request — missing field",
-          "Bad Request",
-          400,
-          EXAMPLE_400,
-        ),
-      ],
-    ),
-
-    // ── Get by ID ─────────────────────────────────────────────────────────
-    item(
-      `Get ${ENTITY} by ID`,
-      makeRequest("GET", `/${ENTITY_PLURAL}/{{${ENTITY}_id}}`),
-      [
-        exampleResponse("200 OK", "OK", 200, EXAMPLE_SINGLE),
-        exampleResponse("404 Not Found", "Not Found", 404, EXAMPLE_404),
-      ],
-    ),
-
-    // ── Update ────────────────────────────────────────────────────────────
-    item(
-      `Update ${ENTITY}`,
-      makeRequest("PUT", `/${ENTITY_PLURAL}/{{${ENTITY}_id}}`, UPDATE_BODY),
-      [
-        exampleResponse("200 OK", "OK", 200, {
-          ...EXAMPLE_SINGLE,
-          ...UPDATE_BODY,
-        }),
-        exampleResponse("404 Not Found", "Not Found", 404, EXAMPLE_404),
-      ],
-    ),
-
-    // ── Soft Delete ───────────────────────────────────────────────────────
-    item(
-      `Delete ${ENTITY} (soft)`,
-      makeRequest("DELETE", `/${ENTITY_PLURAL}/{{${ENTITY}_id}}`),
-      [
-        exampleResponse("204 No Content", "No Content", 204, null),
-        exampleResponse("404 Not Found", "Not Found", 404, EXAMPLE_404),
-        exampleResponse(
-          "409 Conflict — already deleted",
-          "Conflict",
-          409,
-          EXAMPLE_409,
-        ),
-      ],
-    ),
-
-    // ── Restore ───────────────────────────────────────────────────────────
-    item(
-      `Restore ${ENTITY}`,
-      makeRequest("POST", `/${ENTITY_PLURAL}/{{${ENTITY}_id}}/restore`),
-      [
-        exampleResponse("200 OK — restored", "OK", 200, EXAMPLE_SINGLE),
-        exampleResponse("404 Not Found", "Not Found", 404, EXAMPLE_404),
-      ],
-    ),
-  ],
-};
-
-// ── Write output ─────────────────────────────────────────────────────────────
-const outDir = path.join(__dirname, "..", "postman");
-const outFile = path.join(outDir, `${ENTITY_PLURAL}_collection.json`);
-fs.mkdirSync(outDir, { recursive: true });
-fs.writeFileSync(outFile, JSON.stringify(collection, null, 2));
-console.log(`✔ Postman collection written to ${outFile}`);
-console.log(
-  `  Import into Postman, then set the 'base_url' and 'token' variables.`,
-);
+    print(f"✔ Postman collection written to {out_file}")
+    print("  Import into Postman, then set the 'base_url' and 'token' variables.")
 ```
 
 Run it with:
 
 ```bash
-BASE_URL=http://localhost:3000 node scripts/gen_postman_<entity_plural>.js
+BASE_URL=http://localhost:3000 python3 scripts/gen_postman_<entity_plural>.py
 ```
 
 The output file at `postman/<entity_plural>_collection.json` can be imported directly into Postman or Insomnia.
@@ -523,3 +474,7 @@ The task is complete when all of the following are satisfied:
 ---
 
 _To use this, fill in `<ENTITY_NAME>` and the field list at the top, then hand it to SWE-1.5. Everything else is self-contained._
+
+```
+
+```
