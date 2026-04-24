@@ -1,5 +1,6 @@
 use async_trait::async_trait;
-use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
+use chrono::Utc;
+use sea_orm::{ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, Set};
 use std::sync::Arc;
 use uuid::Uuid;
 
@@ -74,5 +75,43 @@ impl UserRepository for SeaUserRepository {
                 name: r.name,
             })
             .collect())
+    }
+
+    async fn create(
+        &self,
+        email: String,
+        password_hash: String,
+        name: String,
+    ) -> Result<User, AppError> {
+        let new_user = users::ActiveModel {
+            id: Set(Uuid::new_v4()),
+            name: Set(name),
+            email: Set(email),
+            password_hash: Set(password_hash),
+            created_at: Set(Utc::now().into()),
+            updated_at: Set(Utc::now().into()),
+            deleted_at: Set(None),
+        };
+
+        let result = new_user.insert(self.db.as_ref()).await?;
+
+        Ok(User {
+            id: result.id,
+            name: result.name,
+            email: result.email,
+            password_hash: result.password_hash,
+            created_at: result.created_at.to_utc(),
+            updated_at: result.updated_at.to_utc(),
+        })
+    }
+
+    async fn assign_role(&self, user_id: Uuid, role_id: i16) -> Result<(), AppError> {
+        let user_role = user_roles::ActiveModel {
+            user_id: Set(user_id),
+            role_id: Set(role_id),
+        };
+
+        user_role.insert(self.db.as_ref()).await?;
+        Ok(())
     }
 }
