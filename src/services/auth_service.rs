@@ -101,4 +101,42 @@ impl AuthService {
             updated_at: user.updated_at,
         })
     }
+
+    pub async fn register(
+        &self,
+        email: String,
+        password: String,
+        name: String,
+    ) -> Result<UserProfileDto, AppError> {
+        // Check if email already exists
+        if self.user_repo.find_by_email(&email).await?.is_some() {
+            return Err(AppError::EmailAlreadyTaken(email));
+        }
+
+        // Hash password
+        let password_hash =
+            bcrypt::hash(&password, bcrypt::DEFAULT_COST).map_err(|_| AppError::PasswordHash)?;
+
+        // Create user
+        let user = self.user_repo.create(email, password_hash, name).await?;
+
+        // Assign default role (user)
+        let user_role = crate::domain::models::role::Role {
+            id: 2,
+            name: "user".to_string(),
+        };
+        self.user_repo.assign_role(user.id, user_role.id).await?;
+
+        let roles = self.user_repo.find_roles_by_user_id(user.id).await?;
+        let role_names: Vec<String> = roles.iter().map(|r| r.name.clone()).collect();
+
+        Ok(UserProfileDto {
+            id: user.id,
+            name: user.name,
+            email: user.email,
+            roles: role_names,
+            created_at: user.created_at,
+            updated_at: user.updated_at,
+        })
+    }
 }
