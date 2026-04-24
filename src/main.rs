@@ -1,0 +1,48 @@
+use axum::{routing::get, Router};
+use std::sync::Arc;
+use tower_http::cors::{Any, CorsLayer};
+
+mod api;
+mod config;
+mod domain;
+mod entities;
+mod error;
+mod infrastructure;
+mod services;
+
+use api::router;
+use config::AppConfig;
+use infrastructure::database::sea_user_repository::SeaUserRepository;
+use services::auth_service::AuthService;
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // 1. Tracing
+    tracing_subscriber::fmt::init();
+
+    // 2. Config
+    let config = AppConfig::from_env();
+
+    // 3. Database
+    let db = sea_orm::Database::connect(&config.database_url).await?;
+
+    // 4. Services
+    let user_repo = Arc::new(SeaUserRepository::new(Arc::new(db)));
+    let auth_service = Arc::new(AuthService::new(user_repo, config.jwt_secret));
+
+    // 5. Router
+    let app = Router::new()
+        .merge(router::auth_routes(auth_service))
+        .layer(CorsLayer::permissive().allow_origin(Any))
+        .route(
+            "/health",
+            get(|| async { axum::Json(serde_json::json!({ "status": "ok" })) }),
+        );
+
+    // 6. Server
+    tracing::info!("🚀 Badminton Tournament API listening on 0.0.0.0:3000");
+    let listener = tokio::net::TcpListener::bind("0.0.0.0:3000").await?;
+    axum::serve(listener, app).await?;
+
+    Ok(())
+}
