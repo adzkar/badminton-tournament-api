@@ -2,7 +2,7 @@ use axum::{extract::State, Json};
 use std::sync::Arc;
 use uuid::Uuid;
 
-use crate::api::dto::auth_dto::{LoginDto, LoginResponseDto, UserProfileDto};
+use crate::api::dto::auth_dto::{LoginDto, LoginResponseDto, RegisterDto, UserProfileDto};
 use crate::error::AppError;
 use crate::services::auth_service::AuthService;
 
@@ -14,6 +14,18 @@ pub async fn login(
 ) -> Result<Json<LoginResponseDto>, AppError> {
     let response = auth_service.login(dto).await?;
     Ok(Json(response))
+}
+
+/// POST /auth/register
+/// Creates a new user account and returns user profile.
+pub async fn register(
+    State(auth_service): State<Arc<AuthService>>,
+    Json(dto): Json<RegisterDto>,
+) -> Result<Json<UserProfileDto>, AppError> {
+    let profile = auth_service
+        .register(dto.email, dto.password, dto.name)
+        .await?;
+    Ok(Json(profile))
 }
 
 /// POST /auth/logout
