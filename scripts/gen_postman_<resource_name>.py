@@ -1,0 +1,213 @@
+#!/usr/bin/env python3
+"""
+Dynamic Postman Collection Generator.
+Performs a live smoke test against the API to capture real responses,
+then generates a Postman v2.1 compatible JSON collection.
+"""
+
+import os
+import json
+import urllib.request
+import urllib.error
+from datetime import datetime
+
+# ==============================================================================
+# 1. CONFIGURATION & PAYLOADS
+# ==============================================================================
+
+BASE_URL = os.environ.get("BASE_URL", "http://localhost:3000")
+
+# Target Entity
+ENTITY = "user"          
+ENTITY_PLURAL = "users"  
+
+# Auth Configuration
+USE_AUTH = True
+LOGIN_PATH = "/auth/login"
+LOGIN_PAYLOAD = {
+    "email": "admin@example.com",
+    "password": "password123"
+}
+
+# --- Request Payloads for Smoke Test ---
+CREATE_BODY_SUCCESS = {
+    "name": "Jane Doe",
+    "email": "jane.doe@example.com",
+    "role": "admin"
+}
+
+CREATE_BODY_BAD_REQUEST = {
+    "name": "Jane Doe" # Missing required 'email' to trigger 400
+}
+
+UPDATE_BODY = {
+    "name": "Jane Doe (Updated)",
+    "role": "user"
+}
+
+
+# ==============================================================================
+# 2. API CLIENT (No external dependencies)
+# ==============================================================================
+
+def make_http_call(method, path, token=None, body=None):
+    url = f"{BASE_URL}{path}"
+    headers = {"Content-Type": "application/json"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+
+    req = urllib.request.Request(url, method=method, headers=headers)
+    if body:
+        req.data = json.dumps(body).encode("utf-8")
+
+    try:
+        with urllib.request.urlopen(req) as response:
+            res_body = response.read().decode()
+            try:
+                return response.status, json.loads(res_body) if res_body else None
+            except json.JSONDecodeError:
+                return response.status, res_body if res_body else None
+    except urllib.error.HTTPError as e:
+        res_body = e.read().decode()
+        try:
+            return e.code, json.loads(res_body) if res_body else None
+        except json.JSONDecodeError:
+            return e.code, res_body if res_body else None
+
+# ==============================================================================
+# 3. SMOKE TEST RUNNER
+# ==============================================================================
+
+print(f"🚀 Starting Dynamic Smoke Test for '{ENTITY_PLURAL}' against {BASE_URL}...")
+
+token = None
+if USE_AUTH:
+    print(f"🔑 Authenticating via {LOGIN_PATH}...")
+    status, auth_res = make_http_call("POST", LOGIN_PATH, body=LOGIN_PAYLOAD)
+    if status not in (200, 201):
+        print(f"❌ Login failed! Status: {status}, Response: {auth_res}")
+        exit(1)
+    
+    # Adjust this key based on your actual login response structure (e.g., auth_res["data"]["token"])
+    token = auth_res.get("token") or auth_res.get("access_token")
+    if not token:
+        print("❌ Could not extract token from login response!")
+        exit(1)
+    print("✔ Token acquired.")
+
+print(f"🧪 Testing POST /{ENTITY_PLURAL} (Success)...")
+status_201, example_single = make_http_call("POST", f"/{ENTITY_PLURAL}", token, CREATE_BODY_SUCCESS)
+if status_201 != 201:
+    print(f"❌ Expected 201, got {status_201}. Response: {example_single}")
+    exit(1)
+
+print(f"🧪 Testing POST /{ENTITY_PLURAL} (Bad Request)...")
+status_400, example_400 = make_http_call("POST", f"/{ENTITY_PLURAL}", token, CREATE_BODY_BAD_REQUEST)
+if status_400 != 400:
+    print(f"❌ Expected 400, got {status_400}. Response: {example_400}")
+    exit(1)
+
+print(f"🧪 Testing GET /{ENTITY_PLURAL}...")
+status_200, example_list = make_http_call("GET", f"/{ENTITY_PLURAL}", token)
+if status_200 != 200:
+    print(f"❌ Expected 200, got {status_200}. Response: {example_list}")
+    exit(1)
+
+print("✅ Smoke tests passed. Real data captured successfully.")
+
+# Generate fallback for 404 manually to avoid creating/deleting unnecessary data during the run
+example_404 = {"error": f"{ENTITY} with id 999999 not found"}
+
+
+# ==============================================================================
+# 4. POSTMAN COLLECTION BUILDER
+# ==============================================================================
+
+def build_pm_request(method, path, body=None):
+    req = {
+        "method": method,
+        "header": [
+            {"key": "Content-Type", "value": "application/json"},
+            {"key": "Authorization", "value": "Bearer {{token}}"}
+        ],
+        "url": {
+            "raw": f"{{{{base_url}}}}{path}",
+            "host": ["{{base_url}}"],
+            "path": [p for p in path.split("/") if p]
+        }
+    }
+    if body:
+        req["body"] = {"mode": "raw", "raw": json.dumps(body, indent=2)}
+    return req
+
+def pm_item(name, request, responses=None):
+    return {"name": name, "request": request, "response": responses or []}
+
+def pm_response(name, status, code, body):
+    return {
+        "name": name,
+        "originalRequest": {},
+        "status": status,
+        "code": code,
+        "_postman_previewlanguage": "json",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": json.dumps(body, indent=2) if body else ""
+    }
+
+collection = {
+    "info": {
+        "name": f"{ENTITY_PLURAL.capitalize()} API",
+        "description": f"Auto-generated dynamically from a live smoke test.\nGenerated: {datetime.utcnow().isoformat()}Z",
+        "schema": "[https://schema.getpostman.com/json/collection/v2.1.0/collection.json](https://schema.getpostman.com/json/collection/v2.1.0/collection.json)"
+    },
+    "variable": [
+        {"key": "base_url", "value": BASE_URL, "type": "string"},
+        {"key": "token", "value": "", "type": "string"}
+    ],
+    "item": [
+        pm_item(f"List {ENTITY_PLURAL.capitalize()}", build_pm_request("GET", f"/{ENTITY_PLURAL}"), [
+            pm_response("200 OK — Default", "OK", 200, example_list),
+        ]),
+        pm_item(f"Create {ENTITY.capitalize()}", build_pm_request("POST", f"/{ENTITY_PLURAL}", CREATE_BODY_SUCCESS), [
+            pm_response("201 Created", "Created", 201, example_single),
+            pm_response("400 Bad Request", "Bad Request", 400, example_400),
+        ]),
+        pm_item(f"Get {ENTITY.capitalize()} by ID", build_pm_request("GET", f"/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}"), [
+            pm_response("200 OK", "OK", 200, example_single),
+            pm_response("404 Not Found", "Not Found", 404, example_404),
+        ]),
+        pm_item(f"Update {ENTITY.capitalize()}", build_pm_request("PUT", f"/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}", UPDATE_BODY), [
+            pm_response("200 OK", "OK", 200, {**example_single, **UPDATE_BODY}),
+        ]),
+        pm_item(f"Delete {ENTITY.capitalize()}", build_pm_request("DELETE", f"/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}"), [
+            pm_response("204 No Content", "No Content", 204, None),
+        ]),
+    ],
+    "event": [
+        {
+            "listen": "test",
+            "script": {
+                "type": "text/javascript",
+                "exec": [
+                    "// Auto-capture ID on successful POST to reuse in subsequent requests",
+                    "if (pm.request.method === 'POST' && pm.response.code === 201) {",
+                    "    try {",
+                    "        var jsonData = pm.response.json();",
+                    f"        pm.collectionVariables.set('{ENTITY}_id', jsonData.id);",
+                    "    } catch(e) {}",
+                    "}"
+                ]
+            }
+        }
+    ]
+}
+
+if __name__ == "__main__":
+    out_dir = os.path.join(os.path.dirname(__file__), "..", "postman")
+    os.makedirs(out_dir, exist_ok=True)
+    out_file = os.path.join(out_dir, f"{ENTITY_PLURAL}_collection.json")
+    
+    with open(out_file, "w") as f:
+        json.dump(collection, f, indent=2)
+        
+    print(f"📄 Postman collection written to: {out_file}")
