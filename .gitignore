@@ -1,0 +1,29 @@
+# ── Rust build artifacts ──────────────────────────────────────────
+/target/
+migration/target/
+
+# ── Dependency lock (keep Cargo.lock for binaries) ────────────────
+# Cargo.lock is intentionally tracked for binary crates.
+# Do NOT add Cargo.lock here.
+
+# ── Environment & secrets ─────────────────────────────────────────
+.env
+.env.*
+!.env.example
+
+# ── SeaORM generated entities ─────────────────────────────────────
+# Re-generated from DB on demand via sea-orm-cli generate entity.
+# Tracking these causes noise on every schema change.
+src/entities/
+
+# ── IDE & editor ──────────────────────────────────────────────────
+.idea/
+.vscode/
+*.iml
+
+# ── OS ────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+
+# ── Docker volumes (if bound locally) ────────────────────────────
+pg_data/
