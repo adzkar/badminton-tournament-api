@@ -22,6 +22,7 @@ pub enum AppError {
     UserNotFound(uuid::Uuid),
 
     #[error("Email already taken: {0}")]
+    #[allow(dead_code)]
     EmailAlreadyTaken(String),
 
     // Infrastructure errors
