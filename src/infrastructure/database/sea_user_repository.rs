@@ -143,6 +143,18 @@ impl UserRepository for SeaUserRepository {
             .collect())
     }
 
+    async fn find_tournament_ids_by_user_id(&self, user_id: Uuid) -> Result<Vec<Uuid>, AppError> {
+        let tournament_admin_rows = tournament_admins::Entity::find()
+            .filter(tournament_admins::Column::UserId.eq(user_id))
+            .all(self.db.as_ref())
+            .await?;
+
+        Ok(tournament_admin_rows
+            .into_iter()
+            .map(|r| r.tournament_id)
+            .collect())
+    }
+
     async fn create(
         &self,
         email: String,
@@ -172,6 +184,23 @@ impl UserRepository for SeaUserRepository {
     }
 
     async fn assign_role(&self, user_id: Uuid, role_id: i16) -> Result<(), AppError> {
+        let user_role = user_roles::ActiveModel {
+            user_id: Set(user_id),
+            role_id: Set(role_id),
+        };
+
+        user_role.insert(self.db.as_ref()).await?;
+        Ok(())
+    }
+
+    async fn update_role(&self, user_id: Uuid, role_id: i16) -> Result<(), AppError> {
+        // Delete existing role assignment
+        user_roles::Entity::delete_many()
+            .filter(user_roles::Column::UserId.eq(user_id))
+            .exec(self.db.as_ref())
+            .await?;
+
+        // Assign new role
         let user_role = user_roles::ActiveModel {
             user_id: Set(user_id),
             role_id: Set(role_id),

@@ -21,6 +21,7 @@ pub struct UserListDto {
     pub name: String,
     pub email: String,
     pub roles: Vec<String>,
+    pub tournament_ids: Vec<Uuid>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
@@ -29,7 +30,8 @@ pub struct UserListDto {
 pub struct UpdateUserDto {
     pub name: Option<String>,
     pub email: Option<String>,
-    pub tournament_admins: Option<Vec<Uuid>>,
+    pub role_id: Option<i16>,
+    pub tournament_ids: Option<Vec<Uuid>>,
 }
 
 #[derive(Deserialize)]
@@ -38,7 +40,7 @@ pub struct CreateUserDto {
     pub email: String,
     pub password: String,
     pub role_id: i16,
-    pub tournament_admins: Option<Vec<Uuid>>,
+    pub tournament_ids: Option<Vec<Uuid>>,
 }
 
 #[derive(Serialize)]
@@ -47,6 +49,7 @@ pub struct UserDetailDto {
     pub name: String,
     pub email: String,
     pub roles: Vec<String>,
+    pub tournament_ids: Vec<Uuid>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }

@@ -19,6 +19,7 @@ pub trait UserRepository: Send + Sync {
     async fn find_by_email(&self, email: &str) -> Result<Option<User>, AppError>;
     async fn find_by_id(&self, id: Uuid) -> Result<User, AppError>;
     async fn find_roles_by_user_id(&self, user_id: Uuid) -> Result<Vec<Role>, AppError>;
+    async fn find_tournament_ids_by_user_id(&self, user_id: Uuid) -> Result<Vec<Uuid>, AppError>;
     async fn create(
         &self,
         email: String,
@@ -34,6 +35,7 @@ pub trait UserRepository: Send + Sync {
     async fn delete(&self, id: Uuid) -> Result<(), AppError>;
     async fn restore(&self, id: Uuid) -> Result<User, AppError>;
     async fn assign_role(&self, user_id: Uuid, role_id: i16) -> Result<(), AppError>;
+    async fn update_role(&self, user_id: Uuid, role_id: i16) -> Result<(), AppError>;
     async fn assign_tournament_admins(
         &self,
         user_id: Uuid,

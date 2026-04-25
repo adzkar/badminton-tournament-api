@@ -30,7 +30,7 @@ pub async fn create_user(
 
     user_repository.assign_role(user.id, dto.role_id).await?;
 
-    if let Some(tournament_ids) = dto.tournament_admins {
+    if let Some(tournament_ids) = dto.tournament_ids {
         if !tournament_ids.is_empty() {
             user_repository
                 .assign_tournament_admins(user.id, tournament_ids)
@@ -41,11 +41,16 @@ pub async fn create_user(
     let roles = user_repository.find_roles_by_user_id(user.id).await?;
     let role_names: Vec<String> = roles.into_iter().map(|r| r.name).collect();
 
+    let tournament_ids = user_repository
+        .find_tournament_ids_by_user_id(user.id)
+        .await?;
+
     let user_dto = UserDetailDto {
         id: user.id,
         name: user.name,
         email: user.email,
         roles: role_names,
+        tournament_ids,
         created_at: user.created_at,
         updated_at: user.updated_at,
     };
@@ -82,11 +87,16 @@ pub async fn list_users(
         let roles = user_repository.find_roles_by_user_id(user.id).await?;
         let role_names: Vec<String> = roles.into_iter().map(|r| r.name).collect();
 
+        let tournament_ids = user_repository
+            .find_tournament_ids_by_user_id(user.id)
+            .await?;
+
         user_dtos.push(UserListDto {
             id: user.id,
             name: user.name,
             email: user.email,
             roles: role_names,
+            tournament_ids,
             created_at: user.created_at,
             updated_at: user.updated_at,
         });
@@ -118,11 +128,16 @@ pub async fn get_user(
     let roles = user_repository.find_roles_by_user_id(user.id).await?;
     let role_names: Vec<String> = roles.into_iter().map(|r| r.name).collect();
 
+    let tournament_ids = user_repository
+        .find_tournament_ids_by_user_id(user.id)
+        .await?;
+
     let user_dto = UserDetailDto {
         id: user.id,
         name: user.name,
         email: user.email,
         roles: role_names,
+        tournament_ids,
         created_at: user.created_at,
         updated_at: user.updated_at,
     };
@@ -144,7 +159,11 @@ pub async fn update_user(
 ) -> Result<Json<SuccessResponse<UserDetailDto>>, AppError> {
     let user = user_repository.update(id, dto.name, dto.email).await?;
 
-    if let Some(tournament_ids) = dto.tournament_admins {
+    if let Some(role_id) = dto.role_id {
+        user_repository.update_role(user.id, role_id).await?;
+    }
+
+    if let Some(tournament_ids) = dto.tournament_ids {
         // First, remove all existing tournament admin assignments for this user
         // This is a simple approach - replace all assignments with the new list
         // For a more sophisticated approach, we would diff the lists
@@ -163,11 +182,16 @@ pub async fn update_user(
     let roles = user_repository.find_roles_by_user_id(user.id).await?;
     let role_names: Vec<String> = roles.into_iter().map(|r| r.name).collect();
 
+    let tournament_ids = user_repository
+        .find_tournament_ids_by_user_id(user.id)
+        .await?;
+
     let user_dto = UserDetailDto {
         id: user.id,
         name: user.name,
         email: user.email,
         roles: role_names,
+        tournament_ids,
         created_at: user.created_at,
         updated_at: user.updated_at,
     };
@@ -209,11 +233,16 @@ pub async fn restore_user(
     let roles = user_repository.find_roles_by_user_id(user.id).await?;
     let role_names: Vec<String> = roles.into_iter().map(|r| r.name).collect();
 
+    let tournament_ids = user_repository
+        .find_tournament_ids_by_user_id(user.id)
+        .await?;
+
     let user_dto = UserDetailDto {
         id: user.id,
         name: user.name,
         email: user.email,
         roles: role_names,
+        tournament_ids,
         created_at: user.created_at,
         updated_at: user.updated_at,
     };
