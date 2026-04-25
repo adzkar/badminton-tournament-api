@@ -67,7 +67,13 @@ This will start PostgreSQL 16 with the required database and user.
 cargo run --bin migration
 ```
 
-### 5. Start the API Server
+### 5. Generate Sea-ORM Entities
+
+```bash
+sea-orm-cli generate entity -o src/entities
+```
+
+### 6. Start the API Server
 
 ```bash
 cargo run
