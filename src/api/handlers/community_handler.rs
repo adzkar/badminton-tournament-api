@@ -1,0 +1,144 @@
+use axum::{
+    extract::{Path, Query, State},
+    Extension, Json,
+};
+use std::sync::Arc;
+use uuid::Uuid;
+
+use crate::api::dto::community_dto::{
+    CommunityDetailDto, CommunityListDto, CommunityListQueryParams, CreateCommunityDto,
+    UpdateCommunityDto,
+};
+use crate::api::dto::response_dto::{ListResponse, SuccessResponse};
+use crate::error::{AppError, JsonExtractor};
+use crate::services::auth_service::Claims;
+use crate::services::community_service::CommunityService;
+
+/// GET /communities
+/// Protected — requires valid Bearer token.
+/// Returns a paginated list of communities.
+/// Contextual filtering: superadmins see all communities, admins only see communities from their assigned tournaments.
+pub async fn list_communities(
+    State(community_service): State<Arc<CommunityService>>,
+    Extension(claims): Extension<Claims>,
+    Query(params): Query<CommunityListQueryParams>,
+) -> Result<Json<SuccessResponse<ListResponse<CommunityListDto>>>, AppError> {
+    // Extract user_id from claims
+    let user_id = uuid::Uuid::parse_str(&claims.sub)
+        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
+
+    // Check if user is superadmin
+    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
+
+    let communities = community_service
+        .list(
+            params.page,
+            params.page_size,
+            params.search.clone(),
+            params.include_deleted,
+            params.tournament_id,
+            Some(user_id),
+            is_superadmin,
+        )
+        .await?;
+    let total = community_service
+        .count(params.search, params.tournament_id)
+        .await?;
+
+    let response = ListResponse::new(
+        communities,
+        total as i64,
+        params.page as i64,
+        params.page_size as i64,
+    );
+    Ok(Json(SuccessResponse::new(
+        "Communities retrieved successfully",
+        response,
+    )))
+}
+
+/// GET /communities/:id
+/// Protected — requires valid Bearer token.
+/// Returns a single community by ID.
+pub async fn get_community(
+    State(community_service): State<Arc<CommunityService>>,
+    Extension(_claims): Extension<Claims>,
+    Path(id): Path<String>,
+) -> Result<Json<SuccessResponse<CommunityDetailDto>>, AppError> {
+    let id = Uuid::parse_str(&id)
+        .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
+    let community = community_service.find_by_id(id).await?;
+
+    Ok(Json(SuccessResponse::new(
+        "Community retrieved successfully",
+        community,
+    )))
+}
+
+/// POST /communities
+/// Protected — requires valid Bearer token.
+/// Creates a new community.
+pub async fn create_community(
+    State(community_service): State<Arc<CommunityService>>,
+    Extension(_claims): Extension<Claims>,
+    JsonExtractor(dto): JsonExtractor<CreateCommunityDto>,
+) -> Result<Json<SuccessResponse<CommunityDetailDto>>, AppError> {
+    let community = community_service.create(dto).await?;
+
+    Ok(Json(SuccessResponse::new(
+        "Community created successfully",
+        community,
+    )))
+}
+
+/// PUT /communities/:id
+/// Protected — requires valid Bearer token.
+/// Updates a community.
+pub async fn update_community(
+    State(community_service): State<Arc<CommunityService>>,
+    Extension(_claims): Extension<Claims>,
+    Path(id): Path<Uuid>,
+    JsonExtractor(dto): JsonExtractor<UpdateCommunityDto>,
+) -> Result<Json<SuccessResponse<CommunityDetailDto>>, AppError> {
+    let community = community_service.update(id, dto).await?;
+
+    Ok(Json(SuccessResponse::new(
+        "Community updated successfully",
+        community,
+    )))
+}
+
+/// DELETE /communities/:id
+/// Protected — requires valid Bearer token.
+/// Soft deletes a community.
+pub async fn delete_community(
+    State(community_service): State<Arc<CommunityService>>,
+    Extension(_claims): Extension<Claims>,
+    Path(id): Path<String>,
+) -> Result<Json<SuccessResponse<serde_json::Value>>, AppError> {
+    let id = Uuid::parse_str(&id)
+        .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
+    community_service.delete(id).await?;
+    Ok(Json(SuccessResponse::new(
+        "Community deleted successfully",
+        serde_json::json!({}),
+    )))
+}
+
+/// POST /communities/:id/restore
+/// Protected — requires valid Bearer token.
+/// Restores a soft-deleted community.
+pub async fn restore_community(
+    State(community_service): State<Arc<CommunityService>>,
+    Extension(_claims): Extension<Claims>,
+    Path(id): Path<String>,
+) -> Result<Json<SuccessResponse<CommunityDetailDto>>, AppError> {
+    let id = Uuid::parse_str(&id)
+        .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
+    let community = community_service.restore(id).await?;
+
+    Ok(Json(SuccessResponse::new(
+        "Community restored successfully",
+        community,
+    )))
+}

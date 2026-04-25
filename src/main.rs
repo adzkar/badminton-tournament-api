@@ -11,10 +11,12 @@ mod services;
 
 use api::router;
 use config::AppConfig;
+use infrastructure::database::sea_community_repository::SeaCommunityRepository;
 use infrastructure::database::sea_role_repository::SeaRoleRepository;
 use infrastructure::database::sea_tournament_repository::SeaTournamentRepository;
 use infrastructure::database::sea_user_repository::SeaUserRepository;
 use services::auth_service::AuthService;
+use services::community_service::CommunityService;
 use services::tournament_service::TournamentService;
 
 #[tokio::main]
@@ -45,15 +47,21 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let user_repo = Arc::new(SeaUserRepository::new(db_arc.clone()));
     let role_repo = Arc::new(SeaRoleRepository::new(db_arc.clone()));
     let tournament_repo = Arc::new(SeaTournamentRepository::new(db_arc.clone()));
+    let community_repo = Arc::new(SeaCommunityRepository::new(db_arc.clone()));
     let auth_service = Arc::new(AuthService::new(user_repo.clone(), config.jwt_secret));
     let tournament_service = Arc::new(TournamentService::new(tournament_repo));
+    let community_service = Arc::new(CommunityService::new(community_repo));
 
     // 5. Router
     let app = Router::new()
         .merge(router::auth_routes(auth_service.clone()))
         .merge(router::user_routes(user_repo, auth_service.clone()))
         .merge(router::role_routes(role_repo, auth_service.clone()))
-        .merge(router::tournament_routes(tournament_service, auth_service))
+        .merge(router::tournament_routes(
+            tournament_service,
+            auth_service.clone(),
+        ))
+        .merge(router::community_routes(community_service, auth_service))
         .layer(CorsLayer::permissive().allow_origin(Any))
         .route(
             "/health",

@@ -1,4 +1,5 @@
 use super::handlers::auth_handler;
+use super::handlers::community_handler;
 use super::handlers::role_handler;
 use super::handlers::tournament_handler;
 use super::handlers::user_handler;
@@ -7,6 +8,7 @@ use super::middleware::rbac::{require_admin_or_superadmin, require_superadmin};
 use crate::domain::repositories::role_repository::RoleRepository;
 use crate::domain::repositories::user_repository::UserRepository;
 use crate::services::auth_service::AuthService;
+use crate::services::community_service::CommunityService;
 use crate::services::tournament_service::TournamentService;
 use axum::{
     routing::{delete, get, post, put},
@@ -112,6 +114,46 @@ pub fn tournament_routes(
             auth_middleware,
         ))
         .with_state(tournament_service);
+
+    read_routes.merge(mutation_routes)
+}
+
+pub fn community_routes(
+    community_service: Arc<CommunityService>,
+    auth_service: Arc<AuthService>,
+) -> Router {
+    // Read-only routes - admin and superadmin can access
+    let read_routes = Router::new()
+        .route("/communities", get(community_handler::list_communities))
+        .route("/communities/{id}", get(community_handler::get_community))
+        .route_layer(axum::middleware::from_fn(require_admin_or_superadmin))
+        .route_layer(axum::middleware::from_fn_with_state(
+            auth_service.clone(),
+            auth_middleware,
+        ))
+        .with_state(community_service.clone());
+
+    // Mutation routes - only superadmin can access
+    let mutation_routes = Router::new()
+        .route("/communities", post(community_handler::create_community))
+        .route(
+            "/communities/{id}",
+            put(community_handler::update_community),
+        )
+        .route(
+            "/communities/{id}",
+            delete(community_handler::delete_community),
+        )
+        .route(
+            "/communities/{id}/restore",
+            post(community_handler::restore_community),
+        )
+        .route_layer(axum::middleware::from_fn(require_superadmin))
+        .route_layer(axum::middleware::from_fn_with_state(
+            auth_service,
+            auth_middleware,
+        ))
+        .with_state(community_service);
 
     read_routes.merge(mutation_routes)
 }
