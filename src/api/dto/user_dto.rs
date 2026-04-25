@@ -29,6 +29,16 @@ pub struct UserListDto {
 pub struct UpdateUserDto {
     pub name: Option<String>,
     pub email: Option<String>,
+    pub tournament_admins: Option<Vec<Uuid>>,
+}
+
+#[derive(Deserialize)]
+pub struct CreateUserDto {
+    pub name: String,
+    pub email: String,
+    pub password: String,
+    pub role_id: i16,
+    pub tournament_admins: Option<Vec<Uuid>>,
 }
 
 #[derive(Serialize)]
