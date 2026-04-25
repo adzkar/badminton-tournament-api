@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Badminton Tournament API",
-    "description": "Auto-generated dynamically from live smoke tests.\nGenerated: 2026-04-25T16:20:30.425218Z",
+    "description": "Auto-generated dynamically from live smoke tests.\nGenerated: 2026-04-25T16:45:49.168523Z",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -142,7 +142,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"testuser@example.com\",\n  \"password\": \"password123\"\n}"
+              "raw": "{\n  \"email\": \"superadmin@test.com\",\n  \"password\": \"superadmin123\"\n}"
             }
           },
           "response": [
@@ -168,7 +168,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"email\": \"testuser@example.com\",\n  \"password\": \"password123\"\n}"
+                  "raw": "{\n  \"email\": \"superadmin@test.com\",\n  \"password\": \"superadmin123\"\n}"
                 }
               },
               "status": "OK",
@@ -180,7 +180,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Login successful\",\n  \"data\": {\n    \"token\": \"eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhZDA3NThkNC1hZjU3LTQwNDktOGVjYy1lMGM5Zjk4N2U2NjgiLCJlbWFpbCI6InRlc3R1c2VyQGV4YW1wbGUuY29tIiwicm9sZXMiOltdLCJleHAiOjE3NzcyMDI0NzZ9.tTo1h2J3PaszNHWstBZpgWN9wTjmlIHOTwMjGmEO3_c\",\n    \"user\": {\n      \"id\": \"ad0758d4-af57-4049-8ecc-e0c9f987e668\",\n      \"name\": \"Test User\",\n      \"email\": \"testuser@example.com\",\n      \"roles\": [],\n      \"created_at\": \"2026-04-25T07:58:14.051737Z\",\n      \"updated_at\": \"2026-04-25T07:58:14.051750Z\"\n    }\n  }\n}"
+              "body": "{\n  \"message\": \"Login successful\",\n  \"data\": {\n    \"token\": \"eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJzdWIiOiI1NTBlODQwMC1lMjliLTQxZDQtYTcxNi00NDY2NTU0NDAwMDEiLCJlbWFpbCI6InN1cGVyYWRtaW5AdGVzdC5jb20iLCJyb2xlcyI6WyJzdXBlcmFkbWluIl0sImV4cCI6MTc3NzIyMTk0N30.Rr53irhoiLnJnlIl_hg--SAEuiU-9T7XvHHp6_jX5ug\",\n    \"user\": {\n      \"id\": \"550e8400-e29b-41d4-a716-446655440001\",\n      \"name\": \"Super Admin (Updated)\",\n      \"email\": \"superadmin@test.com\",\n      \"roles\": [\n        \"superadmin\"\n      ],\n      \"created_at\": \"2026-04-25T11:56:18.557501Z\",\n      \"updated_at\": \"2026-04-25T14:10:09.935651Z\"\n    }\n  }\n}"
             },
             {
               "name": "401 Unauthorized",
@@ -304,7 +304,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Profile retrieved successfully\",\n  \"data\": {\n    \"id\": \"ad0758d4-af57-4049-8ecc-e0c9f987e668\",\n    \"name\": \"Test User\",\n    \"email\": \"testuser@example.com\",\n    \"roles\": [],\n    \"created_at\": \"2026-04-25T07:58:14.051737Z\",\n    \"updated_at\": \"2026-04-25T07:58:14.051750Z\"\n  }\n}"
+              "body": "{\n  \"message\": \"Profile retrieved successfully\",\n  \"data\": {\n    \"id\": \"550e8400-e29b-41d4-a716-446655440001\",\n    \"name\": \"Super Admin (Updated)\",\n    \"email\": \"superadmin@test.com\",\n    \"roles\": [\n      \"superadmin\"\n    ],\n    \"created_at\": \"2026-04-25T11:56:18.557501Z\",\n    \"updated_at\": \"2026-04-25T14:10:09.935651Z\"\n  }\n}"
             },
             {
               "name": "401 Unauthorized",
@@ -456,6 +456,60 @@
                 }
               ],
               "body": "{\n  \"message\": \"Badminton Tournament API\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/health",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "health"
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/health",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "health"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"ok\"\n}"
             }
           ]
         }
@@ -2249,7 +2303,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Communities retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"d27d9cde-9332-4255-ad3c-f8267ab7949a\",\n        \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n        \"name\": \"Test Community\",\n        \"created_at\": \"2026-04-25T16:20:30.385605Z\",\n        \"updated_at\": \"2026-04-25T16:20:30.385607Z\",\n        \"deleted_at\": null\n      },\n      {\n        \"id\": \"facdd9fd-a344-417f-819d-b97bd96504c8\",\n        \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n        \"name\": \"Test Community\",\n        \"created_at\": \"2026-04-25T16:20:09.163366Z\",\n        \"updated_at\": \"2026-04-25T16:20:09.163368Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 2,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
+              "body": "{\n  \"message\": \"Communities retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"f13254e1-2403-4b4b-9a3f-75654c665844\",\n        \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n        \"name\": \"Komunitas Nepak\",\n        \"created_at\": \"2026-04-25T16:39:53.167656Z\",\n        \"updated_at\": \"2026-04-25T16:39:53.167658Z\",\n        \"deleted_at\": null\n      },\n      {\n        \"id\": \"06bb8672-3842-4378-aa2a-e39559819d49\",\n        \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n        \"name\": \"Komunitas Nepak\",\n        \"created_at\": \"2026-04-25T16:33:12.746956Z\",\n        \"updated_at\": \"2026-04-25T16:33:12.746958Z\",\n        \"deleted_at\": null\n      },\n      {\n        \"id\": \"4115e9d1-5644-4ac8-98bd-600271e02629\",\n        \"tournament_id\": \"eac58aff-f95b-410c-aeeb-95e004446c33\",\n        \"name\": \"SukaBadminton\",\n        \"created_at\": \"2026-04-25T16:27:07.673249Z\",\n        \"updated_at\": \"2026-04-25T16:28:05.496947Z\",\n        \"deleted_at\": null\n      },\n      {\n        \"id\": \"d27d9cde-9332-4255-ad3c-f8267ab7949a\",\n        \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n        \"name\": \"Test Community\",\n        \"created_at\": \"2026-04-25T16:20:30.385605Z\",\n        \"updated_at\": \"2026-04-25T16:20:30.385607Z\",\n        \"deleted_at\": null\n      },\n      {\n        \"id\": \"facdd9fd-a344-417f-819d-b97bd96504c8\",\n        \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n        \"name\": \"Test Community\",\n        \"created_at\": \"2026-04-25T16:20:09.163366Z\",\n        \"updated_at\": \"2026-04-25T16:20:09.163368Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 5,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
             }
           ],
           "event": [
@@ -2452,7 +2506,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Communities retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"d27d9cde-9332-4255-ad3c-f8267ab7949a\",\n        \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n        \"name\": \"Test Community\",\n        \"created_at\": \"2026-04-25T16:20:30.385605Z\",\n        \"updated_at\": \"2026-04-25T16:20:30.385607Z\",\n        \"deleted_at\": null\n      },\n      {\n        \"id\": \"facdd9fd-a344-417f-819d-b97bd96504c8\",\n        \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n        \"name\": \"Test Community\",\n        \"created_at\": \"2026-04-25T16:20:09.163366Z\",\n        \"updated_at\": \"2026-04-25T16:20:09.163368Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 2,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
+              "body": "{\n  \"message\": \"Communities retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"f13254e1-2403-4b4b-9a3f-75654c665844\",\n        \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n        \"name\": \"Komunitas Nepak\",\n        \"created_at\": \"2026-04-25T16:39:53.167656Z\",\n        \"updated_at\": \"2026-04-25T16:39:53.167658Z\",\n        \"deleted_at\": null\n      },\n      {\n        \"id\": \"06bb8672-3842-4378-aa2a-e39559819d49\",\n        \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n        \"name\": \"Komunitas Nepak\",\n        \"created_at\": \"2026-04-25T16:33:12.746956Z\",\n        \"updated_at\": \"2026-04-25T16:33:12.746958Z\",\n        \"deleted_at\": null\n      },\n      {\n        \"id\": \"4115e9d1-5644-4ac8-98bd-600271e02629\",\n        \"tournament_id\": \"eac58aff-f95b-410c-aeeb-95e004446c33\",\n        \"name\": \"SukaBadminton\",\n        \"created_at\": \"2026-04-25T16:27:07.673249Z\",\n        \"updated_at\": \"2026-04-25T16:28:05.496947Z\",\n        \"deleted_at\": null\n      },\n      {\n        \"id\": \"d27d9cde-9332-4255-ad3c-f8267ab7949a\",\n        \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n        \"name\": \"Test Community\",\n        \"created_at\": \"2026-04-25T16:20:30.385605Z\",\n        \"updated_at\": \"2026-04-25T16:20:30.385607Z\",\n        \"deleted_at\": null\n      },\n      {\n        \"id\": \"facdd9fd-a344-417f-819d-b97bd96504c8\",\n        \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n        \"name\": \"Test Community\",\n        \"created_at\": \"2026-04-25T16:20:09.163366Z\",\n        \"updated_at\": \"2026-04-25T16:20:09.163368Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 5,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
             }
           ]
         },
@@ -2471,7 +2525,7 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/communities?page=1&page_size=10&tournament_id=00000000-0000-0000-0000-000000000001",
+              "raw": "{{base_url}}/communities?page=1&page_size=10&tournament_id={{tournament_id}}",
               "host": [
                 "{{base_url}}"
               ],
@@ -2489,7 +2543,7 @@
                 },
                 {
                   "key": "tournament_id",
-                  "value": "00000000-0000-0000-0000-000000000001"
+                  "value": "{{tournament_id}}"
                 }
               ]
             }
@@ -2510,7 +2564,7 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/communities?page=1&page_size=10&tournament_id=00000000-0000-0000-0000-000000000001",
+                  "raw": "{{base_url}}/communities?page=1&page_size=10&tournament_id={{tournament_id}}",
                   "host": [
                     "{{base_url}}"
                   ],
@@ -2528,7 +2582,7 @@
                     },
                     {
                       "key": "tournament_id",
-                      "value": "00000000-0000-0000-0000-000000000001"
+                      "value": "{{tournament_id}}"
                     }
                   ]
                 }
@@ -2542,7 +2596,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Communities retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"d27d9cde-9332-4255-ad3c-f8267ab7949a\",\n        \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n        \"name\": \"Test Community\",\n        \"created_at\": \"2026-04-25T16:20:30.385605Z\",\n        \"updated_at\": \"2026-04-25T16:20:30.385607Z\",\n        \"deleted_at\": null\n      },\n      {\n        \"id\": \"facdd9fd-a344-417f-819d-b97bd96504c8\",\n        \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n        \"name\": \"Test Community\",\n        \"created_at\": \"2026-04-25T16:20:09.163366Z\",\n        \"updated_at\": \"2026-04-25T16:20:09.163368Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 2,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
+              "body": "{\n  \"message\": \"Communities retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"f13254e1-2403-4b4b-9a3f-75654c665844\",\n        \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n        \"name\": \"Komunitas Nepak\",\n        \"created_at\": \"2026-04-25T16:39:53.167656Z\",\n        \"updated_at\": \"2026-04-25T16:39:53.167658Z\",\n        \"deleted_at\": null\n      },\n      {\n        \"id\": \"06bb8672-3842-4378-aa2a-e39559819d49\",\n        \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n        \"name\": \"Komunitas Nepak\",\n        \"created_at\": \"2026-04-25T16:33:12.746956Z\",\n        \"updated_at\": \"2026-04-25T16:33:12.746958Z\",\n        \"deleted_at\": null\n      },\n      {\n        \"id\": \"4115e9d1-5644-4ac8-98bd-600271e02629\",\n        \"tournament_id\": \"eac58aff-f95b-410c-aeeb-95e004446c33\",\n        \"name\": \"SukaBadminton\",\n        \"created_at\": \"2026-04-25T16:27:07.673249Z\",\n        \"updated_at\": \"2026-04-25T16:28:05.496947Z\",\n        \"deleted_at\": null\n      },\n      {\n        \"id\": \"d27d9cde-9332-4255-ad3c-f8267ab7949a\",\n        \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n        \"name\": \"Test Community\",\n        \"created_at\": \"2026-04-25T16:20:30.385605Z\",\n        \"updated_at\": \"2026-04-25T16:20:30.385607Z\",\n        \"deleted_at\": null\n      },\n      {\n        \"id\": \"facdd9fd-a344-417f-819d-b97bd96504c8\",\n        \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n        \"name\": \"Test Community\",\n        \"created_at\": \"2026-04-25T16:20:09.163366Z\",\n        \"updated_at\": \"2026-04-25T16:20:09.163368Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 5,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
             }
           ]
         },
@@ -2571,7 +2625,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n  \"name\": \"Test Community\"\n}"
+              "raw": "{\n  \"tournament_id\": \"{{tournament_id}}\",\n  \"name\": \"Komunitas Nepak\"\n}"
             }
           },
           "response": [
@@ -2600,7 +2654,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n  \"name\": \"Test Community\"\n}"
+                  "raw": "{\n  \"tournament_id\": \"{{tournament_id}}\",\n  \"name\": \"Komunitas Nepak\"\n}"
                 }
               },
               "status": "Created",
@@ -2612,7 +2666,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Community created successfully\",\n  \"data\": {\n    \"id\": \"d27d9cde-9332-4255-ad3c-f8267ab7949a\",\n    \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n    \"name\": \"Test Community\",\n    \"created_at\": \"2026-04-25T16:20:30.385605Z\",\n    \"updated_at\": \"2026-04-25T16:20:30.385607Z\",\n    \"deleted_at\": null\n  }\n}"
+              "body": "{\n  \"message\": \"Community created successfully\",\n  \"data\": {\n    \"id\": \"f13254e1-2403-4b4b-9a3f-75654c665844\",\n    \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n    \"name\": \"Komunitas Nepak\",\n    \"created_at\": \"2026-04-25T16:39:53.167656Z\",\n    \"updated_at\": \"2026-04-25T16:39:53.167658Z\",\n    \"deleted_at\": null\n  }\n}"
             },
             {
               "name": "400 Bad Request",
@@ -2639,7 +2693,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"Test Community\"\n}"
+                  "raw": "{\n  \"name\": \"Komunitas Nepak\"\n}"
                 }
               },
               "status": "Bad Request",
@@ -2651,7 +2705,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Invalid request: Failed to deserialize the JSON body into the target type: missing field `tournament_id` at line 1 column 26\",\n  \"error\": {}\n}"
+              "body": "{\n  \"message\": \"Invalid request: Failed to deserialize the JSON body into the target type: missing field `tournament_id` at line 1 column 27\",\n  \"error\": {}\n}"
             }
           ],
           "event": [
@@ -2738,7 +2792,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Community created successfully\",\n  \"data\": {\n    \"id\": \"d27d9cde-9332-4255-ad3c-f8267ab7949a\",\n    \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n    \"name\": \"Test Community\",\n    \"created_at\": \"2026-04-25T16:20:30.385605Z\",\n    \"updated_at\": \"2026-04-25T16:20:30.385607Z\",\n    \"deleted_at\": null\n  }\n}"
+              "body": "{\n  \"message\": \"Community created successfully\",\n  \"data\": {\n    \"id\": \"f13254e1-2403-4b4b-9a3f-75654c665844\",\n    \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n    \"name\": \"Komunitas Nepak\",\n    \"created_at\": \"2026-04-25T16:39:53.167656Z\",\n    \"updated_at\": \"2026-04-25T16:39:53.167658Z\",\n    \"deleted_at\": null\n  }\n}"
             },
             {
               "name": "404 Not Found",
@@ -2804,7 +2858,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Test Community (Updated)\"\n}"
+              "raw": "{\n  \"name\": \"Komunitas Nepak (Updated)\"\n}"
             }
           },
           "response": [
@@ -2834,7 +2888,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"Test Community (Updated)\"\n}"
+                  "raw": "{\n  \"name\": \"Komunitas Nepak (Updated)\"\n}"
                 }
               },
               "status": "OK",
@@ -2846,7 +2900,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Community created successfully\",\n  \"data\": {\n    \"id\": \"d27d9cde-9332-4255-ad3c-f8267ab7949a\",\n    \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n    \"name\": \"Test Community\",\n    \"created_at\": \"2026-04-25T16:20:30.385605Z\",\n    \"updated_at\": \"2026-04-25T16:20:30.385607Z\",\n    \"deleted_at\": null\n  },\n  \"name\": \"Test Community (Updated)\"\n}"
+              "body": "{\n  \"message\": \"Community created successfully\",\n  \"data\": {\n    \"id\": \"f13254e1-2403-4b4b-9a3f-75654c665844\",\n    \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n    \"name\": \"Komunitas Nepak\",\n    \"created_at\": \"2026-04-25T16:39:53.167656Z\",\n    \"updated_at\": \"2026-04-25T16:39:53.167658Z\",\n    \"deleted_at\": null\n  },\n  \"name\": \"Komunitas Nepak (Updated)\"\n}"
             }
           ]
         },
@@ -2976,7 +3030,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Community created successfully\",\n  \"data\": {\n    \"id\": \"d27d9cde-9332-4255-ad3c-f8267ab7949a\",\n    \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n    \"name\": \"Test Community\",\n    \"created_at\": \"2026-04-25T16:20:30.385605Z\",\n    \"updated_at\": \"2026-04-25T16:20:30.385607Z\",\n    \"deleted_at\": null\n  }\n}"
+              "body": "{\n  \"message\": \"Community created successfully\",\n  \"data\": {\n    \"id\": \"f13254e1-2403-4b4b-9a3f-75654c665844\",\n    \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n    \"name\": \"Komunitas Nepak\",\n    \"created_at\": \"2026-04-25T16:39:53.167656Z\",\n    \"updated_at\": \"2026-04-25T16:39:53.167658Z\",\n    \"deleted_at\": null\n  }\n}"
             },
             {
               "name": "404 Not Found",
