@@ -226,21 +226,6 @@ impl UserRepository for SeaUserRepository {
         Ok(())
     }
 
-    async fn remove_tournament_admins(
-        &self,
-        user_id: Uuid,
-        tournament_ids: Vec<Uuid>,
-    ) -> Result<(), AppError> {
-        for tournament_id in tournament_ids {
-            tournament_admins::Entity::delete_many()
-                .filter(tournament_admins::Column::UserId.eq(user_id))
-                .filter(tournament_admins::Column::TournamentId.eq(tournament_id))
-                .exec(self.db.as_ref())
-                .await?;
-        }
-        Ok(())
-    }
-
     async fn remove_all_tournament_admins(&self, user_id: Uuid) -> Result<(), AppError> {
         tournament_admins::Entity::delete_many()
             .filter(tournament_admins::Column::UserId.eq(user_id))

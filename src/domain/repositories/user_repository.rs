@@ -41,10 +41,5 @@ pub trait UserRepository: Send + Sync {
         user_id: Uuid,
         tournament_ids: Vec<Uuid>,
     ) -> Result<(), AppError>;
-    async fn remove_tournament_admins(
-        &self,
-        user_id: Uuid,
-        tournament_ids: Vec<Uuid>,
-    ) -> Result<(), AppError>;
     async fn remove_all_tournament_admins(&self, user_id: Uuid) -> Result<(), AppError>;
 }
