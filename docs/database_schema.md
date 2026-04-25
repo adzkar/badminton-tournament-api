@@ -24,6 +24,7 @@ This document defines the full normalized PostgreSQL schema for the tournament m
 | ----------------------- | ----------- | ----------- | ------------------- |
 | `users`                 | ✅          | —           | —                   |
 | `user_roles`            | —           | ✅          | —                   |
+| `tournament_admins`     | —           | ✅          | —                   |
 | `tournaments`           | ✅          | —           | —                   |
 | `communities`           | ✅          | —           | —                   |
 | `players`               | ✅          | —           | —                   |
@@ -103,6 +104,24 @@ Junction table allowing a user to hold multiple roles. Hard delete only — remo
 | `role_id` | SMALLINT | FK → `roles.id`                   |       |
 
 **Primary key:** (`user_id`, `role_id`)
+
+### `tournament_admins`
+
+Junction table assigning admin users to specific tournaments for contextual access control. Non-superadmin users can only manage tournaments they are explicitly assigned to. Hard delete only.
+
+| Column          | Type        | Constraints                             | Notes                           |
+| --------------- | ----------- | --------------------------------------- | ------------------------------- |
+| `tournament_id` | UUID        | FK → `tournaments.id` ON DELETE CASCADE |                                 |
+| `user_id`       | UUID        | FK → `users.id` ON DELETE CASCADE       |                                 |
+| `granted_at`    | TIMESTAMPTZ | NOT NULL, DEFAULT now()                 | When the assignment was created |
+
+**Primary key:** (`tournament_id`, `user_id`)
+
+**Contextual Access Control:**
+
+- Superadmins can access all tournaments without entries in this table
+- Admin users can only access tournaments where they have a corresponding entry in `tournament_admins`
+- This table enables resource-level permissions for tournament management
 
 ---
 
@@ -477,7 +496,8 @@ tournaments
   └── prize_ranks               (→ pairs)
 
 users
-  └── user_roles                (→ roles)
+  ├── user_roles                (→ roles)
+  └── tournament_admins         (→ tournaments) [contextual access]
 ```
 
 ---

@@ -9,6 +9,7 @@
 
 ## Users
 
+- `POST /users` - Create user (authenticated, superadmin only)
 - `GET /users` - List users (authenticated, superadmin only)
 - `GET /users/:id` - Get user by ID (authenticated, superadmin only)
 - `PUT /users/:id` - Update user (authenticated, superadmin only)

@@ -17,8 +17,8 @@ The system defines three roles with different access levels:
 ### 2. admin
 
 - **ID**: 2
-- **Access**: Auth endpoints only
-- **Use Case**: Administrative users who can authenticate but have no management access
+- **Access**: Auth endpoints + assigned tournaments (contextual)
+- **Use Case**: Administrative users who can manage specific tournaments they are assigned to via the `tournament_admins` junction table
 
 ### 3. viewer
 
@@ -40,12 +40,14 @@ The system defines three roles with different access levels:
 | `/users/:id`               | DELETE | ✓          | ✗     | ✗      |
 | `/users/:id/restore`       | POST   | ✓          | ✗     | ✗      |
 | `/roles`                   | GET    | ✓          | ✗     | ✗      |
-| `/tournaments`             | GET    | ✓          | ✗     | ✗      |
-| `/tournaments/:id`         | GET    | ✓          | ✗     | ✗      |
+| `/tournaments`             | GET    | ✓          | ✓\*   | ✗      |
+| `/tournaments/:id`         | GET    | ✓          | ✓\*   | ✗      |
 | `/tournaments`             | POST   | ✓          | ✗     | ✗      |
-| `/tournaments/:id`         | PUT    | ✓          | ✗     | ✗      |
-| `/tournaments/:id`         | DELETE | ✓          | ✗     | ✗      |
-| `/tournaments/:id/restore` | POST   | ✓          | ✗     | ✗      |
+| `/tournaments/:id`         | PUT    | ✓          | ✓\*   | ✗      |
+| `/tournaments/:id`         | DELETE | ✓          | ✓\*   | ✗      |
+| `/tournaments/:id/restore` | POST   | ✓          | ✓\*   | ✗      |
+
+\*Admin access to tournament endpoints is **contextual** — admins can only access tournaments they are explicitly assigned to via the `tournament_admins` junction table. Superadmins have access to all tournaments.
 
 ## Implementation Details
 
@@ -64,6 +66,13 @@ INSERT INTO roles (id, name) VALUES
 
 - Links users to roles (many-to-many relationship)
 - Hard delete only (no soft delete)
+
+**tournament_admins junction table**:
+
+- Links admin users to specific tournaments for contextual access control
+- Non-superadmin users can only manage tournaments they are assigned to
+- Hard delete only (no soft delete)
+- Composite primary key: (tournament_id, user_id)
 
 ### JWT Token Structure
 
@@ -121,14 +130,54 @@ Routes are protected at different levels in `src/api/router.rs`:
 The system implements a role hierarchy where higher roles inherit lower role permissions:
 
 - `superadmin` has all permissions (tournaments, users, roles)
-- `admin` has auth endpoints only
+- `admin` has auth endpoints + contextual tournament access (assigned tournaments only)
 - `viewer` has auth endpoints only
+
+### Contextual Tournament Access
+
+The system implements resource-level permissions for tournament management through the `tournament_admins` junction table:
+
+**Implementation:**
+
+1. **JWT Claims Extraction**: The handler extracts `user_id` and `roles` from JWT claims
+2. **Superadmin Check**: If user has `superadmin` role, they bypass contextual filtering
+3. **Admin Filtering**: Non-superadmin users are filtered to only show tournaments where they have an entry in `tournament_admins`
+4. **Repository Layer**: The `TournamentRepository.list()` method accepts `user_id` and `is_superadmin` parameters for contextual filtering
+
+**Example flow:**
+
+```rust
+// Handler extracts context
+let user_id = uuid::Uuid::parse_str(&claims.sub)?;
+let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
+
+// Service passes context to repository
+let tournaments = tournament_service.list(
+    page,
+    page_size,
+    search,
+    include_deleted,
+    Some(user_id),
+    is_superadmin,
+);
+
+// Repository applies filtering
+if !params.is_superadmin {
+    if let Some(user_id) = params.user_id {
+        query = query.join(JoinType::InnerJoin, tournaments::Relation::TournamentAdmins.def())
+            .filter(tournament_admins::Column::UserId.eq(user_id));
+    }
+}
+```
 
 ### Permission Check Function
 
 The authorization logic checks:
 
-1. **For tournament endpoints**: User must have `superadmin` role
+1. **For tournament endpoints**:
+   - Superadmin: Full access to all tournaments
+   - Admin: Contextual access to assigned tournaments only
+   - Viewer: No access
 2. **For user endpoints**: User must have `superadmin` role
 3. **For roles endpoint**: User must have `superadmin` role
 4. **For auth endpoints**: Any authenticated user can access
@@ -220,7 +269,7 @@ To properly test the RBAC system with Postman:
    **admin@test.com**:
    - All auth endpoints: ✓
    - User endpoints: ✗ (403 Forbidden)
-   - Tournament endpoints: ✗ (403 Forbidden)
+   - Tournament endpoints: ✓ (contextual - only assigned tournaments)
    - Roles endpoint: ✗ (403 Forbidden)
 
    **viewer@test.com**:
@@ -270,7 +319,7 @@ To update the scripts for RBAC testing:
 Potential improvements to the RBAC system:
 
 1. **Fine-grained permissions**: Replace role-based with permission-based access control
-2. **Resource-level permissions**: Allow users to access only their own resources
+2. **Resource-level permissions**: Extend contextual access to other resources (communities, players, etc.)
 3. **Role expiration**: Add time-based role assignments
 4. **Audit logging**: Track all permission checks and denials
 5. **Token refresh**: Implement refresh token mechanism
