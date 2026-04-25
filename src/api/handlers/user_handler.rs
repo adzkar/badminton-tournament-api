@@ -1,10 +1,11 @@
-use axum::{extract::Query, extract::State, Extension, Json};
+use axum::{extract::{Path, Query, State}, Extension, Json};
 use std::sync::Arc;
+use uuid::Uuid;
 
 use crate::api::dto::response_dto::{ListResponse, SuccessResponse};
-use crate::api::dto::user_dto::{UserListDto, UserListQueryParams};
+use crate::api::dto::user_dto::{UpdateUserDto, UserDetailDto, UserListDto, UserListQueryParams};
 use crate::domain::repositories::user_repository::{UserListParams, UserRepository};
-use crate::error::AppError;
+use crate::error::{AppError, JsonExtractor};
 use crate::services::auth_service::Claims;
 
 /// GET /users
@@ -43,4 +44,89 @@ pub async fn list_users(
 
     let response = ListResponse::new(user_dtos, total as i64, params.page as i64, params.page_size as i64);
     Ok(Json(SuccessResponse::new("Users retrieved successfully", response)))
+}
+
+/// GET /users/:id
+/// Protected — requires valid Bearer token.
+/// Returns a single user by ID with their roles.
+pub async fn get_user(
+    State(user_repository): State<Arc<dyn UserRepository>>,
+    Extension(_claims): Extension<Claims>,
+    Path(id): Path<Uuid>,
+) -> Result<Json<SuccessResponse<UserDetailDto>>, AppError> {
+    let user = user_repository.find_by_id(id).await?;
+    let roles = user_repository.find_roles_by_user_id(user.id).await?;
+    let role_names: Vec<String> = roles.into_iter().map(|r| r.name).collect();
+
+    let user_dto = UserDetailDto {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        roles: role_names,
+        created_at: user.created_at,
+        updated_at: user.updated_at,
+    };
+
+    Ok(Json(SuccessResponse::new("User retrieved successfully", user_dto)))
+}
+
+/// PUT /users/:id
+/// Protected — requires valid Bearer token.
+/// Updates a user's name and/or email.
+pub async fn update_user(
+    State(user_repository): State<Arc<dyn UserRepository>>,
+    Extension(_claims): Extension<Claims>,
+    Path(id): Path<Uuid>,
+    JsonExtractor(dto): JsonExtractor<UpdateUserDto>,
+) -> Result<Json<SuccessResponse<UserDetailDto>>, AppError> {
+    let user = user_repository.update(id, dto.name, dto.email).await?;
+    let roles = user_repository.find_roles_by_user_id(user.id).await?;
+    let role_names: Vec<String> = roles.into_iter().map(|r| r.name).collect();
+
+    let user_dto = UserDetailDto {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        roles: role_names,
+        created_at: user.created_at,
+        updated_at: user.updated_at,
+    };
+
+    Ok(Json(SuccessResponse::new("User updated successfully", user_dto)))
+}
+
+/// DELETE /users/:id
+/// Protected — requires valid Bearer token.
+/// Soft deletes a user.
+pub async fn delete_user(
+    State(user_repository): State<Arc<dyn UserRepository>>,
+    Extension(_claims): Extension<Claims>,
+    Path(id): Path<Uuid>,
+) -> Result<Json<SuccessResponse<serde_json::Value>>, AppError> {
+    user_repository.delete(id).await?;
+    Ok(Json(SuccessResponse::new("User deleted successfully", serde_json::json!({}))))
+}
+
+/// POST /users/:id/restore
+/// Protected — requires valid Bearer token.
+/// Restores a soft-deleted user.
+pub async fn restore_user(
+    State(user_repository): State<Arc<dyn UserRepository>>,
+    Extension(_claims): Extension<Claims>,
+    Path(id): Path<Uuid>,
+) -> Result<Json<SuccessResponse<UserDetailDto>>, AppError> {
+    let user = user_repository.restore(id).await?;
+    let roles = user_repository.find_roles_by_user_id(user.id).await?;
+    let role_names: Vec<String> = roles.into_iter().map(|r| r.name).collect();
+
+    let user_dto = UserDetailDto {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        roles: role_names,
+        created_at: user.created_at,
+        updated_at: user.updated_at,
+    };
+
+    Ok(Json(SuccessResponse::new("User restored successfully", user_dto)))
 }

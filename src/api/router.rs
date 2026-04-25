@@ -4,7 +4,7 @@ use super::middleware::auth::auth_middleware;
 use crate::domain::repositories::user_repository::UserRepository;
 use crate::services::auth_service::AuthService;
 use axum::{
-    routing::{get, post},
+    routing::{delete, get, post, put},
     Router,
 };
 use std::sync::Arc;
@@ -39,6 +39,10 @@ pub fn user_routes(
 ) -> Router {
     let protected_routes = Router::new()
         .route("/users", get(user_handler::list_users))
+        .route("/users/:id", get(user_handler::get_user))
+        .route("/users/:id", put(user_handler::update_user))
+        .route("/users/:id", delete(user_handler::delete_user))
+        .route("/users/:id/restore", post(user_handler::restore_user))
         .route_layer(axum::middleware::from_fn_with_state(
             auth_service,
             auth_middleware,
