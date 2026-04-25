@@ -119,42 +119,9 @@ The database uses a comprehensive normalized schema with the following key featu
 
 For detailed schema information, see [docs/database_schema.md](docs/database_schema.md)
 
-## API Endpoints
-
-### Authentication
-
-- `POST /auth/login` - User login
-- `POST /auth/register` - User registration
-- `POST /auth/logout` - User logout
-- `GET /auth/profile` - Get user profile (authenticated)
-
-### Users
-
-- `GET /users` - List users (authenticated)
-- `GET /users/:id` - Get user by ID (authenticated)
-- `PUT /users/:id` - Update user (authenticated, admin+)
-- `DELETE /users/:id` - Soft delete user (authenticated, admin+)
-- `POST /users/:id/restore` - Restore deleted user (authenticated, admin+)
-
-### Roles
-
-- `GET /roles` - List roles (authenticated)
-
-### Tournaments
-
-- `GET /tournaments` - List tournaments (authenticated, superadmin only)
-- `GET /tournaments/:id` - Get tournament by ID (authenticated, superadmin only)
-- `POST /tournaments` - Create tournament (authenticated, superadmin only)
-- `PUT /tournaments/:id` - Update tournament (authenticated, superadmin only)
-- `DELETE /tournaments/:id` - Soft delete tournament (authenticated, superadmin only)
-- `POST /tournaments/:id/restore` - Restore tournament (authenticated, superadmin only)
-
-### Health Check
-
-- `GET /` - API root message
-
 ## Documentation
 
+- [API Endpoints](docs/api_endpoints.md) - Complete API reference
 - [Database Schema](docs/database_schema.md) - Complete database design
 - [Project Architecture](docs/axum_project_architecture.md) - Architecture patterns
 - [AI Development Guide](docs/ai_init_guide.md) - AI assistant development guidelines
