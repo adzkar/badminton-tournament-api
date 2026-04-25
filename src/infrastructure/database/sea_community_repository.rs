@@ -8,9 +8,7 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::domain::models::community::Community;
-use crate::domain::repositories::community_repository::{
-    CommunityListParams, CommunityRepository,
-};
+use crate::domain::repositories::community_repository::{CommunityListParams, CommunityRepository};
 use crate::error::AppError;
 use crate::infrastructure::database::entities::communities;
 
@@ -70,7 +68,11 @@ impl CommunityRepository for SeaCommunityRepository {
         Ok(results.into_iter().map(Self::to_domain).collect())
     }
 
-    async fn count(&self, search: Option<&str>, tournament_id: Option<Uuid>) -> Result<u64, AppError> {
+    async fn count(
+        &self,
+        search: Option<&str>,
+        tournament_id: Option<Uuid>,
+    ) -> Result<u64, AppError> {
         let mut query = communities::Entity::find();
 
         // Apply tournament filter
@@ -105,11 +107,7 @@ impl CommunityRepository for SeaCommunityRepository {
         Ok(Self::to_domain(result))
     }
 
-    async fn create(
-        &self,
-        tournament_id: Uuid,
-        name: String,
-    ) -> Result<Community, AppError> {
+    async fn create(&self, tournament_id: Uuid, name: String) -> Result<Community, AppError> {
         if name.trim().is_empty() {
             return Err(AppError::CommunityEmptyRequiredField("name"));
         }
@@ -131,11 +129,7 @@ impl CommunityRepository for SeaCommunityRepository {
         Ok(Self::to_domain(result))
     }
 
-    async fn update(
-        &self,
-        id: Uuid,
-        name: Option<String>,
-    ) -> Result<Community, AppError> {
+    async fn update(&self, id: Uuid, name: Option<String>) -> Result<Community, AppError> {
         // Find the community first to check if it exists and is not deleted
         let community = communities::Entity::find_by_id(id)
             .filter(communities::Column::DeletedAt.is_null())
