@@ -28,9 +28,10 @@ impl RoleRepository for SeaRoleRepository {
 
         let mut query = roles::Entity::find();
 
-        // Apply search filter
+        // Apply search filter (case-insensitive)
         if let Some(search) = &params.search {
-            query = query.filter(roles::Column::Name.like(format!("%{}%", search)));
+            let search_lower = search.to_lowercase();
+            query = query.filter(roles::Column::Name.like(format!("%{}%", search_lower)));
         }
 
         // Apply pagination
@@ -53,9 +54,10 @@ impl RoleRepository for SeaRoleRepository {
     async fn count(&self, search: Option<&str>) -> Result<u64, AppError> {
         let mut query = roles::Entity::find();
 
-        // Apply search filter
+        // Apply search filter (case-insensitive)
         if let Some(search) = search {
-            query = query.filter(roles::Column::Name.like(format!("%{}%", search)));
+            let search_lower = search.to_lowercase();
+            query = query.filter(roles::Column::Name.like(format!("%{}%", search_lower)));
         }
 
         let count = query
