@@ -41,16 +41,16 @@ LOGIN_PAYLOAD = {
 }
 
 # --- Request Payloads for Smoke Test ---
+import uuid
 CREATE_BODY = {
     "name": "New Test User",
-    "email": "newuser@test.com",
+    "email": f"newuser{uuid.uuid4().hex[:8]}@test.com",
     "password": "password123",
     "role_id": 3  # viewer role
 }
 
 UPDATE_BODY = {
-    "name": "Super Admin (Updated)",
-    "email": "superadmin.updated@test.com"
+    "name": "Super Admin (Updated)"
 }
 
 

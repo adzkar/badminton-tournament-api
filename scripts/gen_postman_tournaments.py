@@ -31,13 +31,13 @@ USE_AUTH = True
 REGISTER_PATH = "/auth/register"
 LOGIN_PATH = "/auth/login"
 REGISTER_PAYLOAD = {
-    "email": "testuser@example.com",
-    "password": "password123",
-    "name": "Test User"
+    "email": "superadmin@test.com",
+    "password": "superadmin123",
+    "name": "Super Admin"
 }
 LOGIN_PAYLOAD = {
-    "email": "testuser@example.com",
-    "password": "password123"
+    "email": "superadmin@test.com",
+    "password": "superadmin123"
 }
 
 # --- Request Payloads for Smoke Test ---
