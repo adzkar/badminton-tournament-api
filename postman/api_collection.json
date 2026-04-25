@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Badminton Tournament API",
-    "description": "Auto-generated dynamically from live smoke tests.\nGenerated: 2026-04-25T09:10:56.486891Z",
+    "description": "Auto-generated dynamically from live smoke tests.\nGenerated: 2026-04-25T09:38:23.836714Z",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -503,12 +503,22 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/users",
+              "raw": "{{base_url}}/users?page=1&limit=10",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
                 "users"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
               ]
             }
           },
@@ -528,12 +538,22 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/users",
+                  "raw": "{{base_url}}/users?page=1&limit=10",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "users"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "10"
+                    }
                   ]
                 }
               },
@@ -546,7 +566,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Users retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"e2815066-d050-47d1-9198-6c28bb2caec4\",\n        \"name\": \"Admin Bro\",\n        \"email\": \"admin@admin.com\",\n        \"roles\": [\n          \"admin\"\n        ],\n        \"created_at\": \"2026-04-25T08:10:10.452220Z\",\n        \"updated_at\": \"2026-04-25T08:10:10.452223Z\"\n      },\n      {\n        \"id\": \"ad0758d4-af57-4049-8ecc-e0c9f987e668\",\n        \"name\": \"Test User\",\n        \"email\": \"testuser@example.com\",\n        \"roles\": [\n          \"admin\"\n        ],\n        \"created_at\": \"2026-04-25T07:58:14.051737Z\",\n        \"updated_at\": \"2026-04-25T07:58:14.051750Z\"\n      }\n    ],\n    \"total\": 2,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
+              "body": "{\n  \"message\": \"Users retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"e2815066-d050-47d1-9198-6c28bb2caec4\",\n        \"name\": \"Jane Doe\",\n        \"email\": \"jane.updated@example.com\",\n        \"roles\": [\n          \"admin\"\n        ],\n        \"created_at\": \"2026-04-25T08:10:10.452220Z\",\n        \"updated_at\": \"2026-04-25T09:14:48.988495Z\"\n      },\n      {\n        \"id\": \"ad0758d4-af57-4049-8ecc-e0c9f987e668\",\n        \"name\": \"Test User\",\n        \"email\": \"testuser@example.com\",\n        \"roles\": [\n          \"admin\"\n        ],\n        \"created_at\": \"2026-04-25T07:58:14.051737Z\",\n        \"updated_at\": \"2026-04-25T07:58:14.051750Z\"\n      }\n    ],\n    \"total\": 2,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
             }
           ]
         },
@@ -610,7 +630,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"User retrieved successfully\",\n  \"data\": {\n    \"id\": \"e2815066-d050-47d1-9198-6c28bb2caec4\",\n    \"name\": \"Admin Bro\",\n    \"email\": \"admin@admin.com\",\n    \"roles\": [\n      \"admin\"\n    ],\n    \"created_at\": \"2026-04-25T08:10:10.452220Z\",\n    \"updated_at\": \"2026-04-25T08:10:10.452223Z\"\n  }\n}"
+              "body": "{\n  \"message\": \"User retrieved successfully\",\n  \"data\": {\n    \"id\": \"e2815066-d050-47d1-9198-6c28bb2caec4\",\n    \"name\": \"Jane Doe\",\n    \"email\": \"jane.updated@example.com\",\n    \"roles\": [\n      \"admin\"\n    ],\n    \"created_at\": \"2026-04-25T08:10:10.452220Z\",\n    \"updated_at\": \"2026-04-25T09:14:48.988495Z\"\n  }\n}"
             },
             {
               "name": "404 Not Found",
@@ -718,7 +738,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"User updated successfully\",\n  \"data\": {\n    \"id\": \"e2815066-d050-47d1-9198-6c28bb2caec4\",\n    \"name\": \"Jane Doe (Updated)\",\n    \"email\": \"jane.updated@example.com\",\n    \"roles\": [\n      \"admin\"\n    ],\n    \"created_at\": \"2026-04-25T08:10:10.452220Z\",\n    \"updated_at\": \"2026-04-25T09:10:56.433918Z\"\n  }\n}"
+              "body": "{\n  \"message\": \"User updated successfully\",\n  \"data\": {\n    \"id\": \"e2815066-d050-47d1-9198-6c28bb2caec4\",\n    \"name\": \"Jane Doe (Updated)\",\n    \"email\": \"jane.updated@example.com\",\n    \"roles\": [\n      \"admin\"\n    ],\n    \"created_at\": \"2026-04-25T08:10:10.452220Z\",\n    \"updated_at\": \"2026-04-25T09:38:23.785376Z\"\n  }\n}"
             }
           ]
         },
@@ -848,7 +868,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"User restored successfully\",\n  \"data\": {\n    \"id\": \"e2815066-d050-47d1-9198-6c28bb2caec4\",\n    \"name\": \"Jane Doe (Updated)\",\n    \"email\": \"jane.updated@example.com\",\n    \"roles\": [\n      \"admin\"\n    ],\n    \"created_at\": \"2026-04-25T08:10:10.452220Z\",\n    \"updated_at\": \"2026-04-25T09:10:56.465340Z\"\n  }\n}"
+              "body": "{\n  \"message\": \"User restored successfully\",\n  \"data\": {\n    \"id\": \"e2815066-d050-47d1-9198-6c28bb2caec4\",\n    \"name\": \"Jane Doe (Updated)\",\n    \"email\": \"jane.updated@example.com\",\n    \"roles\": [\n      \"admin\"\n    ],\n    \"created_at\": \"2026-04-25T08:10:10.452220Z\",\n    \"updated_at\": \"2026-04-25T09:38:23.818550Z\"\n  }\n}"
             }
           ]
         }
