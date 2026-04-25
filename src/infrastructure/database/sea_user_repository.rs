@@ -51,7 +51,8 @@ impl UserRepository for SeaUserRepository {
             .order_by(users::Column::CreatedAt, Order::Desc)
             .paginate(self.db.as_ref(), page_size)
             .fetch_page(offset as u64)
-            .await?;
+            .await
+            .map_err(AppError::from_db_err)?;
 
         Ok(results
             .into_iter()
@@ -83,7 +84,10 @@ impl UserRepository for SeaUserRepository {
             );
         }
 
-        let count = query.count(self.db.as_ref()).await?;
+        let count = query
+            .count(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
         Ok(count)
     }
 
@@ -92,7 +96,8 @@ impl UserRepository for SeaUserRepository {
             .filter(users::Column::Email.eq(email))
             .filter(users::Column::DeletedAt.is_null()) // soft delete filter — always required
             .one(self.db.as_ref())
-            .await?;
+            .await
+            .map_err(AppError::from_db_err)?;
 
         Ok(result.map(|m| User {
             id: m.id,
@@ -108,7 +113,8 @@ impl UserRepository for SeaUserRepository {
         let result = users::Entity::find_by_id(id)
             .filter(users::Column::DeletedAt.is_null()) // soft delete filter — always required
             .one(self.db.as_ref())
-            .await?
+            .await
+            .map_err(AppError::from_db_err)?
             .ok_or(crate::error::AppError::UserNotFound(id))?;
 
         Ok(User {
@@ -125,14 +131,16 @@ impl UserRepository for SeaUserRepository {
         let user_role_rows = user_roles::Entity::find()
             .filter(user_roles::Column::UserId.eq(user_id))
             .all(self.db.as_ref())
-            .await?;
+            .await
+            .map_err(AppError::from_db_err)?;
 
         let role_ids: Vec<i16> = user_role_rows.iter().map(|r| r.role_id).collect();
 
         let role_rows = roles::Entity::find()
             .filter(roles::Column::Id.is_in(role_ids))
             .all(self.db.as_ref())
-            .await?;
+            .await
+            .map_err(AppError::from_db_err)?;
 
         Ok(role_rows
             .into_iter()
@@ -147,7 +155,8 @@ impl UserRepository for SeaUserRepository {
         let tournament_admin_rows = tournament_admins::Entity::find()
             .filter(tournament_admins::Column::UserId.eq(user_id))
             .all(self.db.as_ref())
-            .await?;
+            .await
+            .map_err(AppError::from_db_err)?;
 
         Ok(tournament_admin_rows
             .into_iter()
@@ -171,7 +180,10 @@ impl UserRepository for SeaUserRepository {
             deleted_at: Set(None),
         };
 
-        let result = new_user.insert(self.db.as_ref()).await?;
+        let result = new_user
+            .insert(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
 
         Ok(User {
             id: result.id,
@@ -189,7 +201,10 @@ impl UserRepository for SeaUserRepository {
             role_id: Set(role_id),
         };
 
-        user_role.insert(self.db.as_ref()).await?;
+        user_role
+            .insert(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
         Ok(())
     }
 
@@ -198,7 +213,8 @@ impl UserRepository for SeaUserRepository {
         user_roles::Entity::delete_many()
             .filter(user_roles::Column::UserId.eq(user_id))
             .exec(self.db.as_ref())
-            .await?;
+            .await
+            .map_err(AppError::from_db_err)?;
 
         // Assign new role
         let user_role = user_roles::ActiveModel {
@@ -206,7 +222,10 @@ impl UserRepository for SeaUserRepository {
             role_id: Set(role_id),
         };
 
-        user_role.insert(self.db.as_ref()).await?;
+        user_role
+            .insert(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
         Ok(())
     }
 
@@ -221,7 +240,10 @@ impl UserRepository for SeaUserRepository {
                 user_id: Set(user_id),
                 granted_at: Set(Utc::now().into()),
             };
-            tournament_admin.insert(self.db.as_ref()).await?;
+            tournament_admin
+                .insert(self.db.as_ref())
+                .await
+                .map_err(AppError::from_db_err)?;
         }
         Ok(())
     }
@@ -230,7 +252,8 @@ impl UserRepository for SeaUserRepository {
         tournament_admins::Entity::delete_many()
             .filter(tournament_admins::Column::UserId.eq(user_id))
             .exec(self.db.as_ref())
-            .await?;
+            .await
+            .map_err(AppError::from_db_err)?;
         Ok(())
     }
 
@@ -244,7 +267,8 @@ impl UserRepository for SeaUserRepository {
         let user = users::Entity::find_by_id(id)
             .filter(users::Column::DeletedAt.is_null())
             .one(self.db.as_ref())
-            .await?
+            .await
+            .map_err(AppError::from_db_err)?
             .ok_or(AppError::UserNotFound(id))?;
 
         let mut user_active: users::ActiveModel = user.into_active_model();
@@ -257,7 +281,10 @@ impl UserRepository for SeaUserRepository {
         }
         user_active.updated_at = Set(Utc::now().into());
 
-        let result = user_active.update(self.db.as_ref()).await?;
+        let result = user_active
+            .update(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
 
         Ok(User {
             id: result.id,
@@ -273,7 +300,8 @@ impl UserRepository for SeaUserRepository {
         // Check if user exists and is not already deleted
         let user = users::Entity::find_by_id(id)
             .one(self.db.as_ref())
-            .await?
+            .await
+            .map_err(AppError::from_db_err)?
             .ok_or(AppError::UserNotFound(id))?;
 
         if user.deleted_at.is_some() {
@@ -282,7 +310,10 @@ impl UserRepository for SeaUserRepository {
 
         let mut user_active: users::ActiveModel = user.into_active_model();
         user_active.deleted_at = Set(Some(Utc::now().into()));
-        user_active.update(self.db.as_ref()).await?;
+        user_active
+            .update(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
 
         Ok(())
     }
@@ -291,7 +322,8 @@ impl UserRepository for SeaUserRepository {
         // Check if user exists and is deleted
         let user = users::Entity::find_by_id(id)
             .one(self.db.as_ref())
-            .await?
+            .await
+            .map_err(AppError::from_db_err)?
             .ok_or(AppError::UserNotFound(id))?;
 
         if user.deleted_at.is_none() {
@@ -302,7 +334,10 @@ impl UserRepository for SeaUserRepository {
         user_active.deleted_at = Set(None);
         user_active.updated_at = Set(Utc::now().into());
 
-        let result = user_active.update(self.db.as_ref()).await?;
+        let result = user_active
+            .update(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
 
         Ok(User {
             id: result.id,
