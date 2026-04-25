@@ -12,7 +12,6 @@ pub async fn require_superadmin(request: Request, next: Next) -> Result<Response
     if !claims.roles.contains(&"superadmin".to_string()) {
         return Err(AppError::Forbidden);
     }
-
     Ok(next.run(request).await)
 }
 

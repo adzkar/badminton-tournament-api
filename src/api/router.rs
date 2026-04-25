@@ -49,11 +49,11 @@ pub fn user_routes(
         .route("/users/{id}", put(user_handler::update_user))
         .route("/users/{id}", delete(user_handler::delete_user))
         .route("/users/{id}/restore", post(user_handler::restore_user))
+        .route_layer(axum::middleware::from_fn(require_superadmin))
         .route_layer(axum::middleware::from_fn_with_state(
             auth_service,
             auth_middleware,
         ))
-        .route_layer(axum::middleware::from_fn(require_superadmin))
         .with_state(user_repository);
 
     protected_routes
@@ -65,11 +65,11 @@ pub fn role_routes(
 ) -> Router {
     let protected_routes = Router::new()
         .route("/roles", get(role_handler::list_roles))
+        .route_layer(axum::middleware::from_fn(require_admin_or_superadmin))
         .route_layer(axum::middleware::from_fn_with_state(
             auth_service,
             auth_middleware,
         ))
-        .route_layer(axum::middleware::from_fn(require_admin_or_superadmin))
         .with_state(role_repository);
 
     protected_routes
@@ -95,11 +95,11 @@ pub fn tournament_routes(
             "/tournaments/{id}/restore",
             post(tournament_handler::restore_tournament),
         )
+        .route_layer(axum::middleware::from_fn(require_superadmin))
         .route_layer(axum::middleware::from_fn_with_state(
             auth_service,
             auth_middleware,
         ))
-        .route_layer(axum::middleware::from_fn(require_superadmin))
         .with_state(tournament_service);
 
     protected_routes
