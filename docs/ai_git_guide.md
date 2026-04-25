@@ -9,10 +9,11 @@
 ## Commit Rules (Non-Negotiable)
 
 1. **One commit per meaningful step.** Every step that creates or modifies a file gets its own commit the moment that step succeeds. Do not batch multiple steps into one commit.
-2. **Verify before committing.** Only commit after the step's own success condition is met (file exists, `cargo check` passes, migration applies, etc.). Never commit a broken state.
-3. **Never commit secrets.** `.env` is always in `.gitignore`. Never stage it under any circumstance.
-4. **Never commit generated or build artifacts.** `target/`, `src/entities/` (SeaORM generated), and DB volumes are always ignored.
-5. **Commit message format — Conventional Commits:**
+2. **Separate unrelated changes.** If you have changes to different files that are not part of the same logical step, commit them separately. For example, a `.gitignore` change and a `README.md` documentation change should be two separate commits with their own commit messages.
+3. **Verify before committing.** Only commit after the step's own success condition is met (file exists, `cargo check` passes, migration applies, etc.). Never commit a broken state.
+4. **Never commit secrets.** `.env` is always in `.gitignore`. Never stage it under any circumstance.
+5. **Never commit generated or build artifacts.** `target/`, `src/entities/` (SeaORM generated), and DB volumes are always ignored.
+6. **Commit message format — Conventional Commits:**
 
 ```
 <type>(<optional scope>): <short description in lowercase>
@@ -249,6 +250,7 @@ Each domain file is its own commit — the domain layer is the most stable layer
 ## Common Mistakes to Avoid
 
 - **Do not `git add .`** — always stage specific files. This prevents accidentally committing `.env`, `target/`, or generated entities.
+- **Do not batch unrelated changes.** A `.gitignore` change and a `README.md` change are two separate commits. Each commit should have a single, focused purpose.
 - **Do not amend a commit that has already been pushed.** If a fix is needed after a push, make a new `fix:` commit.
 - **Do not commit if `cargo check` fails.** Fix the error first, then commit.
 - **Do not skip the `.env.example` commit.** It is the only safe way to document required environment variables without exposing secrets.
