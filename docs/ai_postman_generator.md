@@ -1,8 +1,15 @@
 # Dynamic API Postman Collection Generator
 
-This directory contains a utility for generating **Postman Collection v2.1 JSON** files for our REST APIs.
+This directory contains a utility for generating a **single Postman Collection v2.1 JSON** file for all REST APIs.
 
-Instead of hardcoding examples or manually constructing collections in the Postman UI, this script performs a live **Smoke Test** against your running API. It authenticates, hits the endpoints with success and failure payloads, captures the _actual_ JSON responses, and packages them into a ready-to-import Postman collection.
+Instead of hardcoding examples or manually constructing collections in the Postman UI, this script performs a live **Smoke Test** against your running API. It authenticates, hits the endpoints with success and failure payloads, captures the _actual_ JSON responses, and appends them to a single Postman collection organized by folders.
+
+## Key Features
+
+- **Single Collection**: All resources are added to one `api_collection.json` file
+- **Folder Organization**: Each resource gets its own folder following URL patterns
+- **Append Mode**: Scripts add/update folders without overwriting existing ones
+- **Live Testing**: Captures real API responses during smoke tests
 
 ## Prerequisites
 
@@ -13,14 +20,20 @@ Instead of hardcoding examples or manually constructing collections in the Postm
 
 ### 1. Create the Script
 
-Duplicate the template script below and name it `scripts/gen_postman_<resource_name>.py` (e.g., `gen_postman_users.py`).
+Duplicate the template script and name it `scripts/gen_postman_<resource_name>.py` (e.g., `gen_postman_users.py`).
 
 ### 2. Configure the Live Test
 
 Open the script and configure the **"Configuration & Payloads"** section.
 
-- Set up the `LOGIN_PAYLOAD` so the script can get a Bearer token.
-- Provide the `CREATE_BODY_SUCCESS` and `CREATE_BODY_BAD_REQUEST` payloads.
+- Set `FOLDER_NAME` to match your resource (e.g., "users", "auth", "root")
+- Set up the `LOGIN_PAYLOAD` so the script can get a Bearer token (if needed)
+- Provide the `CREATE_BODY_SUCCESS` and `CREATE_BODY_BAD_REQUEST` payloads
+
+**Folder Naming Convention**:
+
+- Use `"root"` for endpoints at `/` (no folder nesting)
+- Use resource name for endpoints like `/auth`, `/users`, etc.
 
 **Note**: For non-CRUD endpoints (e.g., auth endpoints), you may need to customize the smoke test section to match your specific API structure. The template assumes standard CRUD operations; adapt the test calls and Postman collection builder accordingly.
 
@@ -33,5 +46,17 @@ Execute the script from your terminal:
 python3 scripts/gen_postman_users.py
 
 # Or test against staging:
-BASE_URL=[https://api.staging.mysite.com](https://api.staging.mysite.com) python3 scripts/gen_postman_users.py
+BASE_URL=https://api.staging.mysite.com python3 scripts/gen_postman_users.py
 ```
+
+The script will:
+
+1. Run smoke tests against your API
+2. Load the existing `postman/api_collection.json` (or create a new one)
+3. Find or create the folder specified by `FOLDER_NAME`
+4. Add/update the folder with the new endpoints and responses
+5. Save the updated collection
+
+### 4. Import to Postman
+
+Import `postman/api_collection.json` into Postman to see all your API endpoints organized by folders.
