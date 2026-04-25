@@ -3,7 +3,7 @@ use super::handlers::role_handler;
 use super::handlers::tournament_handler;
 use super::handlers::user_handler;
 use super::middleware::auth::auth_middleware;
-use super::middleware::rbac::{require_admin_or_superadmin, require_superadmin};
+use super::middleware::rbac::require_superadmin;
 use crate::domain::repositories::role_repository::RoleRepository;
 use crate::domain::repositories::user_repository::UserRepository;
 use crate::services::auth_service::AuthService;
@@ -44,6 +44,7 @@ pub fn user_routes(
 ) -> Router {
     // All user routes - superadmin only
     let protected_routes = Router::new()
+        .route("/users", post(user_handler::create_user))
         .route("/users", get(user_handler::list_users))
         .route("/users/{id}", get(user_handler::get_user))
         .route("/users/{id}", put(user_handler::update_user))
