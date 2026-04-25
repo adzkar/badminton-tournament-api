@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Badminton Tournament API",
-    "description": "Auto-generated dynamically from live smoke tests.\nGenerated: 2026-04-25T14:10:09.947886Z",
+    "description": "Auto-generated dynamically from live smoke tests.\nGenerated: 2026-04-25T14:18:54.569996Z",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -465,6 +465,99 @@
       "name": "users",
       "item": [
         {
+          "name": "Create User",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"New Test User\",\n  \"email\": \"newuser@test.com\",\n  \"password\": \"password123\",\n  \"role_id\": 3\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "201 Created",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/users",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "users"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"New Test User\",\n  \"email\": \"newuser@test.com\",\n  \"password\": \"password123\",\n  \"role_id\": 3\n}"
+                }
+              },
+              "status": "Created",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"User created successfully\",\n  \"data\": {\n    \"id\": \"a269b484-526b-414e-b980-35949c96e7f2\",\n    \"name\": \"New Test User\",\n    \"email\": \"newuser@test.com\",\n    \"roles\": [\n      \"viewer\"\n    ],\n    \"created_at\": \"2026-04-25T14:18:54.379224Z\",\n    \"updated_at\": \"2026-04-25T14:18:54.379227Z\"\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Automatically extract and set user_id from successful response",
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "    try {",
+                  "        var jsonData = pm.response.json();",
+                  "var id = jsonData.data.id;",
+                  "        if (id) {",
+                  "            pm.collectionVariables.set('user_id', id);",
+                  "            console.log('user_id set successfully: ' + id);",
+                  "        }",
+                  "    } catch(e) {",
+                  "        console.log('Error extracting id: ' + e);",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "List Users (Default)",
           "request": {
             "method": "GET",
@@ -542,7 +635,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Users retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"550e8400-e29b-41d4-a716-446655440001\",\n        \"name\": \"Super Admin\",\n        \"email\": \"superadmin@test.com\",\n        \"roles\": [\n          \"superadmin\"\n        ],\n        \"created_at\": \"2026-04-25T11:56:18.557501Z\",\n        \"updated_at\": \"2026-04-25T11:56:18.557501Z\"\n      },\n      {\n        \"id\": \"550e8400-e29b-41d4-a716-446655440002\",\n        \"name\": \"Admin User\",\n        \"email\": \"admin@test.com\",\n        \"roles\": [\n          \"admin\"\n        ],\n        \"created_at\": \"2026-04-25T11:56:18.557501Z\",\n        \"updated_at\": \"2026-04-25T11:56:18.557501Z\"\n      },\n      {\n        \"id\": \"550e8400-e29b-41d4-a716-446655440003\",\n        \"name\": \"Viewer User\",\n        \"email\": \"viewer@test.com\",\n        \"roles\": [\n          \"viewer\"\n        ],\n        \"created_at\": \"2026-04-25T11:56:18.557501Z\",\n        \"updated_at\": \"2026-04-25T11:56:18.557501Z\"\n      },\n      {\n        \"id\": \"e2815066-d050-47d1-9198-6c28bb2caec4\",\n        \"name\": \"Jane Doe\",\n        \"email\": \"jane.updated@example.com\",\n        \"roles\": [],\n        \"created_at\": \"2026-04-25T08:10:10.452220Z\",\n        \"updated_at\": \"2026-04-25T11:24:36.129752Z\"\n      },\n      {\n        \"id\": \"ad0758d4-af57-4049-8ecc-e0c9f987e668\",\n        \"name\": \"Test User\",\n        \"email\": \"testuser@example.com\",\n        \"roles\": [],\n        \"created_at\": \"2026-04-25T07:58:14.051737Z\",\n        \"updated_at\": \"2026-04-25T07:58:14.051750Z\"\n      }\n    ],\n    \"total\": 5,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
+              "body": "{\n  \"message\": \"Users retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"a269b484-526b-414e-b980-35949c96e7f2\",\n        \"name\": \"New Test User\",\n        \"email\": \"newuser@test.com\",\n        \"roles\": [\n          \"viewer\"\n        ],\n        \"created_at\": \"2026-04-25T14:18:54.379224Z\",\n        \"updated_at\": \"2026-04-25T14:18:54.379227Z\"\n      },\n      {\n        \"id\": \"550e8400-e29b-41d4-a716-446655440002\",\n        \"name\": \"Admin User\",\n        \"email\": \"admin@test.com\",\n        \"roles\": [\n          \"admin\"\n        ],\n        \"created_at\": \"2026-04-25T11:56:18.557501Z\",\n        \"updated_at\": \"2026-04-25T11:56:18.557501Z\"\n      },\n      {\n        \"id\": \"550e8400-e29b-41d4-a716-446655440003\",\n        \"name\": \"Viewer User\",\n        \"email\": \"viewer@test.com\",\n        \"roles\": [\n          \"viewer\"\n        ],\n        \"created_at\": \"2026-04-25T11:56:18.557501Z\",\n        \"updated_at\": \"2026-04-25T11:56:18.557501Z\"\n      },\n      {\n        \"id\": \"550e8400-e29b-41d4-a716-446655440001\",\n        \"name\": \"Super Admin (Updated)\",\n        \"email\": \"superadmin@test.com\",\n        \"roles\": [\n          \"superadmin\"\n        ],\n        \"created_at\": \"2026-04-25T11:56:18.557501Z\",\n        \"updated_at\": \"2026-04-25T14:10:09.935651Z\"\n      },\n      {\n        \"id\": \"e2815066-d050-47d1-9198-6c28bb2caec4\",\n        \"name\": \"Jane Doe\",\n        \"email\": \"jane.updated@example.com\",\n        \"roles\": [],\n        \"created_at\": \"2026-04-25T08:10:10.452220Z\",\n        \"updated_at\": \"2026-04-25T11:24:36.129752Z\"\n      },\n      {\n        \"id\": \"ad0758d4-af57-4049-8ecc-e0c9f987e668\",\n        \"name\": \"Test User\",\n        \"email\": \"testuser@example.com\",\n        \"roles\": [],\n        \"created_at\": \"2026-04-25T07:58:14.051737Z\",\n        \"updated_at\": \"2026-04-25T07:58:14.051750Z\"\n      }\n    ],\n    \"total\": 6,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
             }
           ],
           "event": [
@@ -655,7 +748,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Users retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"550e8400-e29b-41d4-a716-446655440001\",\n        \"name\": \"Super Admin\",\n        \"email\": \"superadmin@test.com\",\n        \"roles\": [\n          \"superadmin\"\n        ],\n        \"created_at\": \"2026-04-25T11:56:18.557501Z\",\n        \"updated_at\": \"2026-04-25T11:56:18.557501Z\"\n      },\n      {\n        \"id\": \"550e8400-e29b-41d4-a716-446655440002\",\n        \"name\": \"Admin User\",\n        \"email\": \"admin@test.com\",\n        \"roles\": [\n          \"admin\"\n        ],\n        \"created_at\": \"2026-04-25T11:56:18.557501Z\",\n        \"updated_at\": \"2026-04-25T11:56:18.557501Z\"\n      },\n      {\n        \"id\": \"550e8400-e29b-41d4-a716-446655440003\",\n        \"name\": \"Viewer User\",\n        \"email\": \"viewer@test.com\",\n        \"roles\": [\n          \"viewer\"\n        ],\n        \"created_at\": \"2026-04-25T11:56:18.557501Z\",\n        \"updated_at\": \"2026-04-25T11:56:18.557501Z\"\n      },\n      {\n        \"id\": \"ad0758d4-af57-4049-8ecc-e0c9f987e668\",\n        \"name\": \"Test User\",\n        \"email\": \"testuser@example.com\",\n        \"roles\": [],\n        \"created_at\": \"2026-04-25T07:58:14.051737Z\",\n        \"updated_at\": \"2026-04-25T07:58:14.051750Z\"\n      }\n    ],\n    \"total\": 4,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
+              "body": "{\n  \"message\": \"Users retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"a269b484-526b-414e-b980-35949c96e7f2\",\n        \"name\": \"New Test User\",\n        \"email\": \"newuser@test.com\",\n        \"roles\": [\n          \"viewer\"\n        ],\n        \"created_at\": \"2026-04-25T14:18:54.379224Z\",\n        \"updated_at\": \"2026-04-25T14:18:54.379227Z\"\n      },\n      {\n        \"id\": \"550e8400-e29b-41d4-a716-446655440002\",\n        \"name\": \"Admin User\",\n        \"email\": \"admin@test.com\",\n        \"roles\": [\n          \"admin\"\n        ],\n        \"created_at\": \"2026-04-25T11:56:18.557501Z\",\n        \"updated_at\": \"2026-04-25T11:56:18.557501Z\"\n      },\n      {\n        \"id\": \"550e8400-e29b-41d4-a716-446655440003\",\n        \"name\": \"Viewer User\",\n        \"email\": \"viewer@test.com\",\n        \"roles\": [\n          \"viewer\"\n        ],\n        \"created_at\": \"2026-04-25T11:56:18.557501Z\",\n        \"updated_at\": \"2026-04-25T11:56:18.557501Z\"\n      },\n      {\n        \"id\": \"550e8400-e29b-41d4-a716-446655440001\",\n        \"name\": \"Super Admin (Updated)\",\n        \"email\": \"superadmin@test.com\",\n        \"roles\": [\n          \"superadmin\"\n        ],\n        \"created_at\": \"2026-04-25T11:56:18.557501Z\",\n        \"updated_at\": \"2026-04-25T14:10:09.935651Z\"\n      },\n      {\n        \"id\": \"ad0758d4-af57-4049-8ecc-e0c9f987e668\",\n        \"name\": \"Test User\",\n        \"email\": \"testuser@example.com\",\n        \"roles\": [],\n        \"created_at\": \"2026-04-25T07:58:14.051737Z\",\n        \"updated_at\": \"2026-04-25T07:58:14.051750Z\"\n      }\n    ],\n    \"total\": 5,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
             }
           ]
         },
@@ -745,7 +838,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Users retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"550e8400-e29b-41d4-a716-446655440001\",\n        \"name\": \"Super Admin\",\n        \"email\": \"superadmin@test.com\",\n        \"roles\": [\n          \"superadmin\"\n        ],\n        \"created_at\": \"2026-04-25T11:56:18.557501Z\",\n        \"updated_at\": \"2026-04-25T11:56:18.557501Z\"\n      },\n      {\n        \"id\": \"550e8400-e29b-41d4-a716-446655440002\",\n        \"name\": \"Admin User\",\n        \"email\": \"admin@test.com\",\n        \"roles\": [\n          \"admin\"\n        ],\n        \"created_at\": \"2026-04-25T11:56:18.557501Z\",\n        \"updated_at\": \"2026-04-25T11:56:18.557501Z\"\n      },\n      {\n        \"id\": \"550e8400-e29b-41d4-a716-446655440003\",\n        \"name\": \"Viewer User\",\n        \"email\": \"viewer@test.com\",\n        \"roles\": [\n          \"viewer\"\n        ],\n        \"created_at\": \"2026-04-25T11:56:18.557501Z\",\n        \"updated_at\": \"2026-04-25T11:56:18.557501Z\"\n      },\n      {\n        \"id\": \"e2815066-d050-47d1-9198-6c28bb2caec4\",\n        \"name\": \"Jane Doe\",\n        \"email\": \"jane.updated@example.com\",\n        \"roles\": [],\n        \"created_at\": \"2026-04-25T08:10:10.452220Z\",\n        \"updated_at\": \"2026-04-25T11:24:36.129752Z\"\n      },\n      {\n        \"id\": \"ad0758d4-af57-4049-8ecc-e0c9f987e668\",\n        \"name\": \"Test User\",\n        \"email\": \"testuser@example.com\",\n        \"roles\": [],\n        \"created_at\": \"2026-04-25T07:58:14.051737Z\",\n        \"updated_at\": \"2026-04-25T07:58:14.051750Z\"\n      }\n    ],\n    \"total\": 5,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
+              "body": "{\n  \"message\": \"Users retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"a269b484-526b-414e-b980-35949c96e7f2\",\n        \"name\": \"New Test User\",\n        \"email\": \"newuser@test.com\",\n        \"roles\": [\n          \"viewer\"\n        ],\n        \"created_at\": \"2026-04-25T14:18:54.379224Z\",\n        \"updated_at\": \"2026-04-25T14:18:54.379227Z\"\n      },\n      {\n        \"id\": \"550e8400-e29b-41d4-a716-446655440002\",\n        \"name\": \"Admin User\",\n        \"email\": \"admin@test.com\",\n        \"roles\": [\n          \"admin\"\n        ],\n        \"created_at\": \"2026-04-25T11:56:18.557501Z\",\n        \"updated_at\": \"2026-04-25T11:56:18.557501Z\"\n      },\n      {\n        \"id\": \"550e8400-e29b-41d4-a716-446655440003\",\n        \"name\": \"Viewer User\",\n        \"email\": \"viewer@test.com\",\n        \"roles\": [\n          \"viewer\"\n        ],\n        \"created_at\": \"2026-04-25T11:56:18.557501Z\",\n        \"updated_at\": \"2026-04-25T11:56:18.557501Z\"\n      },\n      {\n        \"id\": \"550e8400-e29b-41d4-a716-446655440001\",\n        \"name\": \"Super Admin (Updated)\",\n        \"email\": \"superadmin@test.com\",\n        \"roles\": [\n          \"superadmin\"\n        ],\n        \"created_at\": \"2026-04-25T11:56:18.557501Z\",\n        \"updated_at\": \"2026-04-25T14:10:09.935651Z\"\n      },\n      {\n        \"id\": \"e2815066-d050-47d1-9198-6c28bb2caec4\",\n        \"name\": \"Jane Doe\",\n        \"email\": \"jane.updated@example.com\",\n        \"roles\": [],\n        \"created_at\": \"2026-04-25T08:10:10.452220Z\",\n        \"updated_at\": \"2026-04-25T11:24:36.129752Z\"\n      },\n      {\n        \"id\": \"ad0758d4-af57-4049-8ecc-e0c9f987e668\",\n        \"name\": \"Test User\",\n        \"email\": \"testuser@example.com\",\n        \"roles\": [],\n        \"created_at\": \"2026-04-25T07:58:14.051737Z\",\n        \"updated_at\": \"2026-04-25T07:58:14.051750Z\"\n      }\n    ],\n    \"total\": 6,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
             }
           ]
         },
@@ -843,7 +936,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Users retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"550e8400-e29b-41d4-a716-446655440001\",\n        \"name\": \"Super Admin\",\n        \"email\": \"superadmin@test.com\",\n        \"roles\": [\n          \"superadmin\"\n        ],\n        \"created_at\": \"2026-04-25T11:56:18.557501Z\",\n        \"updated_at\": \"2026-04-25T11:56:18.557501Z\"\n      },\n      {\n        \"id\": \"550e8400-e29b-41d4-a716-446655440002\",\n        \"name\": \"Admin User\",\n        \"email\": \"admin@test.com\",\n        \"roles\": [\n          \"admin\"\n        ],\n        \"created_at\": \"2026-04-25T11:56:18.557501Z\",\n        \"updated_at\": \"2026-04-25T11:56:18.557501Z\"\n      },\n      {\n        \"id\": \"550e8400-e29b-41d4-a716-446655440003\",\n        \"name\": \"Viewer User\",\n        \"email\": \"viewer@test.com\",\n        \"roles\": [\n          \"viewer\"\n        ],\n        \"created_at\": \"2026-04-25T11:56:18.557501Z\",\n        \"updated_at\": \"2026-04-25T11:56:18.557501Z\"\n      },\n      {\n        \"id\": \"e2815066-d050-47d1-9198-6c28bb2caec4\",\n        \"name\": \"Jane Doe\",\n        \"email\": \"jane.updated@example.com\",\n        \"roles\": [],\n        \"created_at\": \"2026-04-25T08:10:10.452220Z\",\n        \"updated_at\": \"2026-04-25T11:24:36.129752Z\"\n      },\n      {\n        \"id\": \"ad0758d4-af57-4049-8ecc-e0c9f987e668\",\n        \"name\": \"Test User\",\n        \"email\": \"testuser@example.com\",\n        \"roles\": [],\n        \"created_at\": \"2026-04-25T07:58:14.051737Z\",\n        \"updated_at\": \"2026-04-25T07:58:14.051750Z\"\n      }\n    ],\n    \"total\": 5,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
+              "body": "{\n  \"message\": \"Users retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"a269b484-526b-414e-b980-35949c96e7f2\",\n        \"name\": \"New Test User\",\n        \"email\": \"newuser@test.com\",\n        \"roles\": [\n          \"viewer\"\n        ],\n        \"created_at\": \"2026-04-25T14:18:54.379224Z\",\n        \"updated_at\": \"2026-04-25T14:18:54.379227Z\"\n      },\n      {\n        \"id\": \"550e8400-e29b-41d4-a716-446655440002\",\n        \"name\": \"Admin User\",\n        \"email\": \"admin@test.com\",\n        \"roles\": [\n          \"admin\"\n        ],\n        \"created_at\": \"2026-04-25T11:56:18.557501Z\",\n        \"updated_at\": \"2026-04-25T11:56:18.557501Z\"\n      },\n      {\n        \"id\": \"550e8400-e29b-41d4-a716-446655440003\",\n        \"name\": \"Viewer User\",\n        \"email\": \"viewer@test.com\",\n        \"roles\": [\n          \"viewer\"\n        ],\n        \"created_at\": \"2026-04-25T11:56:18.557501Z\",\n        \"updated_at\": \"2026-04-25T11:56:18.557501Z\"\n      },\n      {\n        \"id\": \"550e8400-e29b-41d4-a716-446655440001\",\n        \"name\": \"Super Admin (Updated)\",\n        \"email\": \"superadmin@test.com\",\n        \"roles\": [\n          \"superadmin\"\n        ],\n        \"created_at\": \"2026-04-25T11:56:18.557501Z\",\n        \"updated_at\": \"2026-04-25T14:10:09.935651Z\"\n      },\n      {\n        \"id\": \"e2815066-d050-47d1-9198-6c28bb2caec4\",\n        \"name\": \"Jane Doe\",\n        \"email\": \"jane.updated@example.com\",\n        \"roles\": [],\n        \"created_at\": \"2026-04-25T08:10:10.452220Z\",\n        \"updated_at\": \"2026-04-25T11:24:36.129752Z\"\n      },\n      {\n        \"id\": \"ad0758d4-af57-4049-8ecc-e0c9f987e668\",\n        \"name\": \"Test User\",\n        \"email\": \"testuser@example.com\",\n        \"roles\": [],\n        \"created_at\": \"2026-04-25T07:58:14.051737Z\",\n        \"updated_at\": \"2026-04-25T07:58:14.051750Z\"\n      }\n    ],\n    \"total\": 6,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
             }
           ]
         },
@@ -907,7 +1000,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"User retrieved successfully\",\n  \"data\": {\n    \"id\": \"550e8400-e29b-41d4-a716-446655440001\",\n    \"name\": \"Super Admin\",\n    \"email\": \"superadmin@test.com\",\n    \"roles\": [\n      \"superadmin\"\n    ],\n    \"created_at\": \"2026-04-25T11:56:18.557501Z\",\n    \"updated_at\": \"2026-04-25T11:56:18.557501Z\"\n  }\n}"
+              "body": "{\n  \"message\": \"User retrieved successfully\",\n  \"data\": {\n    \"id\": \"a269b484-526b-414e-b980-35949c96e7f2\",\n    \"name\": \"New Test User\",\n    \"email\": \"newuser@test.com\",\n    \"roles\": [\n      \"viewer\"\n    ],\n    \"created_at\": \"2026-04-25T14:18:54.379224Z\",\n    \"updated_at\": \"2026-04-25T14:18:54.379227Z\"\n  }\n}"
             },
             {
               "name": "404 Not Found",
@@ -1015,7 +1108,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"User updated successfully\",\n  \"data\": {\n    \"id\": \"550e8400-e29b-41d4-a716-446655440001\",\n    \"name\": \"Super Admin (Updated)\",\n    \"email\": \"superadmin.updated@test.com\",\n    \"roles\": [\n      \"superadmin\"\n    ],\n    \"created_at\": \"2026-04-25T11:56:18.557501Z\",\n    \"updated_at\": \"2026-04-25T14:10:09.911349Z\"\n  }\n}"
+              "body": "{\n  \"message\": \"User updated successfully\",\n  \"data\": {\n    \"id\": \"a269b484-526b-414e-b980-35949c96e7f2\",\n    \"name\": \"Super Admin (Updated)\",\n    \"email\": \"superadmin.updated@test.com\",\n    \"roles\": [\n      \"viewer\"\n    ],\n    \"created_at\": \"2026-04-25T14:18:54.379224Z\",\n    \"updated_at\": \"2026-04-25T14:18:54.538446Z\"\n  }\n}"
             }
           ]
         },
@@ -1145,7 +1238,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"User restored successfully\",\n  \"data\": {\n    \"id\": \"550e8400-e29b-41d4-a716-446655440001\",\n    \"name\": \"Super Admin (Updated)\",\n    \"email\": \"superadmin.updated@test.com\",\n    \"roles\": [\n      \"superadmin\"\n    ],\n    \"created_at\": \"2026-04-25T11:56:18.557501Z\",\n    \"updated_at\": \"2026-04-25T14:10:09.935651Z\"\n  }\n}"
+              "body": "{\n  \"message\": \"User restored successfully\",\n  \"data\": {\n    \"id\": \"a269b484-526b-414e-b980-35949c96e7f2\",\n    \"name\": \"Super Admin (Updated)\",\n    \"email\": \"superadmin.updated@test.com\",\n    \"roles\": [\n      \"viewer\"\n    ],\n    \"created_at\": \"2026-04-25T14:18:54.379224Z\",\n    \"updated_at\": \"2026-04-25T14:18:54.559983Z\"\n  }\n}"
             }
           ]
         }
