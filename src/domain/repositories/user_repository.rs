@@ -34,4 +34,15 @@ pub trait UserRepository: Send + Sync {
     async fn delete(&self, id: Uuid) -> Result<(), AppError>;
     async fn restore(&self, id: Uuid) -> Result<User, AppError>;
     async fn assign_role(&self, user_id: Uuid, role_id: i16) -> Result<(), AppError>;
+    async fn assign_tournament_admins(
+        &self,
+        user_id: Uuid,
+        tournament_ids: Vec<Uuid>,
+    ) -> Result<(), AppError>;
+    async fn remove_tournament_admins(
+        &self,
+        user_id: Uuid,
+        tournament_ids: Vec<Uuid>,
+    ) -> Result<(), AppError>;
+    async fn remove_all_tournament_admins(&self, user_id: Uuid) -> Result<(), AppError>;
 }
