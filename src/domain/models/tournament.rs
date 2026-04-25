@@ -14,7 +14,5 @@ pub struct Tournament {
     pub created_by: Option<Uuid>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
-    // TODO: Field is used in infrastructure layer mapping (sea_tournament_repository.rs) but not directly in domain model
-    #[allow(dead_code)]
     pub deleted_at: Option<DateTime<Utc>>,
 }

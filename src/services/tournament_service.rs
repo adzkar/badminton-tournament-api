@@ -51,6 +51,7 @@ impl TournamentService {
                 created_by: t.created_by,
                 created_at: t.created_at,
                 updated_at: t.updated_at,
+                deleted_at: t.deleted_at,
             })
             .collect())
     }
@@ -74,6 +75,7 @@ impl TournamentService {
             created_by: tournament.created_by,
             created_at: tournament.created_at,
             updated_at: tournament.updated_at,
+            deleted_at: tournament.deleted_at,
         })
     }
 
@@ -108,6 +110,7 @@ impl TournamentService {
             created_by: tournament.created_by,
             created_at: tournament.created_at,
             updated_at: tournament.updated_at,
+            deleted_at: tournament.deleted_at,
         })
     }
 
@@ -142,6 +145,7 @@ impl TournamentService {
             created_by: tournament.created_by,
             created_at: tournament.created_at,
             updated_at: tournament.updated_at,
+            deleted_at: tournament.deleted_at,
         })
     }
 
@@ -164,6 +168,7 @@ impl TournamentService {
             created_by: tournament.created_by,
             created_at: tournament.created_at,
             updated_at: tournament.updated_at,
+            deleted_at: tournament.deleted_at,
         })
     }
 }
