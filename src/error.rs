@@ -31,6 +31,16 @@ pub enum AppError {
     #[error("User already deleted: {0}")]
     UserAlreadyDeleted(uuid::Uuid),
 
+    // Tournament domain errors
+    #[error("Tournament not found: {0}")]
+    TournamentNotFound(uuid::Uuid),
+
+    #[error("Tournament empty required field: {0}")]
+    TournamentEmptyRequiredField(&'static str),
+
+    #[error("Tournament already deleted: {0}")]
+    TournamentAlreadyDeleted(uuid::Uuid),
+
     // Infrastructure errors
     #[error("Database error: {0}")]
     Database(#[from] sea_orm::DbErr),
@@ -51,15 +61,15 @@ impl IntoResponse for AppError {
             AppError::UserNotFound(_) => StatusCode::NOT_FOUND,
             AppError::EmailAlreadyTaken(_) => StatusCode::CONFLICT,
             AppError::UserAlreadyDeleted(_) => StatusCode::CONFLICT,
+            AppError::TournamentNotFound(_) => StatusCode::NOT_FOUND,
+            AppError::TournamentEmptyRequiredField(_) => StatusCode::BAD_REQUEST,
+            AppError::TournamentAlreadyDeleted(_) => StatusCode::CONFLICT,
             AppError::Database(_) => StatusCode::INTERNAL_SERVER_ERROR,
             AppError::PasswordHash => StatusCode::INTERNAL_SERVER_ERROR,
             AppError::BadRequest(_) => StatusCode::BAD_REQUEST,
         };
 
-        let error_response = ErrorResponse::new(
-            self.to_string(),
-            serde_json::json!({})
-        );
+        let error_response = ErrorResponse::new(self.to_string(), serde_json::json!({}));
 
         (status, Json(error_response)).into_response()
     }
