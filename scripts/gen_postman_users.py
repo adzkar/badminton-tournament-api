@@ -41,6 +41,13 @@ LOGIN_PAYLOAD = {
 }
 
 # --- Request Payloads for Smoke Test ---
+CREATE_BODY = {
+    "name": "New Test User",
+    "email": "newuser@test.com",
+    "password": "password123",
+    "role_id": 3  # viewer role
+}
+
 UPDATE_BODY = {
     "name": "Super Admin (Updated)",
     "email": "superadmin.updated@test.com"
@@ -116,7 +123,13 @@ if USE_AUTH:
     print("✔ Token acquired.")
 
 # === CUSTOMIZE YOUR TESTS BELOW ===
-# Users API does not have POST /users (users created via auth/register)
+# Testing POST /users (create user)
+print(f"🧪 Testing POST /{ENTITY_PLURAL} (create user)...")
+status_201, example_created = make_http_call("POST", f"/{ENTITY_PLURAL}", token, CREATE_BODY)
+if status_201 not in (200, 201):
+    print(f"❌ Expected 200/201, got {status_201}. Response: {example_created}")
+    exit(1)
+
 # Testing GET /users (list) with default pagination
 print(f"🧪 Testing GET /{ENTITY_PLURAL} (default pagination)...")
 status_200, example_list = make_http_call("GET", f"/{ENTITY_PLURAL}", token)
@@ -310,9 +323,10 @@ def build_id_extraction_script(entity, source="list"):
     }
 
 # === CUSTOMIZE YOUR COLLECTION ITEMS BELOW ===
-# Users API: List, Get by ID, Update, Delete, Restore
+# Users API: Create, List, Get by ID, Update, Delete, Restore
 # Add query_params for list endpoints (e.g., pagination, filtering, search)
 # Note: Use 'page_size' not 'limit' to match API parameter names
+create_req = build_pm_request("POST", f"/{ENTITY_PLURAL}", CREATE_BODY)
 list_req_default = build_pm_request("GET", f"/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10"})
 list_req_search = build_pm_request("GET", f"/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10", "search": "test"})
 list_req_deleted = build_pm_request("GET", f"/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10", "include_deleted": "true"})
@@ -328,6 +342,9 @@ folder = find_or_create_folder(collection, FOLDER_NAME)
 
 # Add items to folder
 folder["item"] = [
+    pm_item(f"Create {ENTITY.capitalize()}", create_req, [
+        pm_response("201 Created", "Created", status_201, example_created, create_req),
+    ], event=[build_id_extraction_script(ENTITY, source="create")]),
     pm_item(f"List {ENTITY_PLURAL.capitalize()} (Default)", list_req_default, [
         pm_response("200 OK", "OK", 200, example_list, list_req_default),
     ], event=[build_id_extraction_script(ENTITY, source="list")]),
