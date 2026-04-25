@@ -29,7 +29,7 @@ impl PlayerService {
         page_size: u64,
         search: Option<String>,
         include_deleted: bool,
-        tournament_id: uuid::Uuid,
+        tournament_id: Option<uuid::Uuid>,
         _user_id: Option<uuid::Uuid>,
         is_superadmin: bool,
     ) -> Result<Vec<PlayerListDto>, AppError> {
@@ -70,7 +70,7 @@ impl PlayerService {
     pub async fn count(
         &self,
         search: Option<String>,
-        tournament_id: uuid::Uuid,
+        tournament_id: Option<uuid::Uuid>,
     ) -> Result<u64, AppError> {
         self.player_repo
             .count(search.as_deref(), tournament_id)
@@ -94,10 +94,7 @@ impl PlayerService {
 
     pub async fn create(&self, dto: CreatePlayerDto) -> Result<PlayerDetailDto, AppError> {
         // Validate that the community belongs to the same tournament
-        let community = self
-            .community_repo
-            .find_by_id(dto.community_id)
-            .await?;
+        let community = self.community_repo.find_by_id(dto.community_id).await?;
 
         if community.tournament_id != dto.tournament_id {
             return Err(AppError::BadRequest(

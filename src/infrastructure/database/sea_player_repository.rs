@@ -46,7 +46,9 @@ impl PlayerRepository for SeaPlayerRepository {
         let mut query = players::Entity::find();
 
         // Apply tournament filter (required)
-        query = query.filter(players::Column::TournamentId.eq(params.tournament_id));
+        if let Some(tournament_id) = params.tournament_id {
+            query = query.filter(players::Column::TournamentId.eq(tournament_id));
+        }
 
         // Apply soft delete filter
         if !params.include_deleted {
@@ -71,11 +73,17 @@ impl PlayerRepository for SeaPlayerRepository {
         Ok(results.into_iter().map(Self::to_domain).collect())
     }
 
-    async fn count(&self, search: Option<&str>, tournament_id: Uuid) -> Result<u64, AppError> {
+    async fn count(
+        &self,
+        search: Option<&str>,
+        tournament_id: Option<Uuid>,
+    ) -> Result<u64, AppError> {
         let mut query = players::Entity::find();
 
         // Apply tournament filter (required)
-        query = query.filter(players::Column::TournamentId.eq(tournament_id));
+        if let Some(tournament_id) = tournament_id {
+            query = query.filter(players::Column::TournamentId.eq(tournament_id));
+        }
 
         // Apply soft delete filter (consistent with list default behavior)
         query = query.filter(players::Column::DeletedAt.is_null());

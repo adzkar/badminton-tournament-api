@@ -9,13 +9,17 @@ pub struct PlayerListParams {
     pub page_size: u64,
     pub search: Option<String>,
     pub include_deleted: bool,
-    pub tournament_id: Uuid,
+    pub tournament_id: Option<Uuid>,
 }
 
 #[async_trait]
 pub trait PlayerRepository: Send + Sync {
     async fn list(&self, params: PlayerListParams) -> Result<Vec<Player>, AppError>;
-    async fn count(&self, search: Option<&str>, tournament_id: Uuid) -> Result<u64, AppError>;
+    async fn count(
+        &self,
+        search: Option<&str>,
+        tournament_id: Option<Uuid>,
+    ) -> Result<u64, AppError>;
     async fn find_by_id(&self, id: Uuid) -> Result<Player, AppError>;
     async fn create(
         &self,

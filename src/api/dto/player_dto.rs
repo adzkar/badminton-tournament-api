@@ -13,7 +13,8 @@ pub struct PlayerListQueryParams {
     pub search: Option<String>,
     #[serde(default)]
     pub include_deleted: bool,
-    pub tournament_id: Uuid,
+    #[serde(default)]
+    pub tournament_id: Option<Uuid>,
 }
 
 #[derive(Serialize)]
