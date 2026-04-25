@@ -143,6 +143,19 @@ Create `src/infrastructure/database/<entity>_repo_impl.rs`.
   - `delete()`: do **not** issue a SQL `DELETE`. Instead issue an `UPDATE` that sets `deleted_at = NOW()`. Before updating, check that `deleted_at` is currently `NULL`; if not, return `AppError::<Entity>AlreadyDeleted(id)`.
   - `restore()`: issue an `UPDATE` that sets `deleted_at = NULL`. Before updating, check that `deleted_at` is currently `Some`; if it is `NULL` already, return `AppError::<Entity>NotFound(id)`.
   - `update()`: refuse to update a soft-deleted record — return `AppError::<Entity>NotFound(id)` if `deleted_at` is `Some`.
+
+**Repository Pattern for Soft-Delete Safety:**
+
+To eliminate the risk of developers forgetting the `WHERE deleted_at IS NULL` clause, all database interactions must route through a dedicated Repository struct. This is a critical security measure:
+
+- **No raw SQL in handlers:** Search the codebase for `sqlx::query!` macros inside `src/handlers` or `src/controllers` and move them to repository implementations. Handlers should never contain database queries.
+- **Centralized soft-delete logic:** All soft-delete filtering is encapsulated within the repository layer. This ensures consistency and prevents accidental exposure of deleted records.
+- **Standardized soft delete:** Ensure no repository uses `DELETE FROM` for tables that require soft deletes according to the database schema document. All deletions must be soft deletes via `UPDATE ... SET deleted_at = NOW()`.
+- **Security checklist:**
+  1. Verify no `sqlx::query!` macros exist in handlers or services
+  2. Confirm all repository methods consistently apply `WHERE deleted_at IS NULL` for soft-delete tables
+  3. Ensure `delete()` methods use `UPDATE` not `DELETE` for soft-delete tables
+  4. Write integration tests verifying that deleted records are not accessible through standard queries
 - For `list()`: apply ILIKE filtering on the `title` / `name` field when `search` is `Some`. Apply `.offset()` and `.limit()` for pagination. Offset is calculated as `(page - 1) * page_size`.
 - For any mutating method: validate that required string fields are not blank before hitting the database; return the appropriate typed `AppError` variant if they are.
 
