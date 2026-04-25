@@ -37,12 +37,13 @@ impl UserRepository for SeaUserRepository {
             query = query.filter(users::Column::DeletedAt.is_null());
         }
 
-        // Apply search filter
+        // Apply search filter (case-insensitive)
         if let Some(search) = &params.search {
+            let search_lower = search.to_lowercase();
             query = query.filter(
                 users::Column::Name
-                    .like(format!("%{}%", search))
-                    .or(users::Column::Email.like(format!("%{}%", search))),
+                    .like(format!("%{}%", search_lower))
+                    .or(users::Column::Email.like(format!("%{}%", search_lower))),
             );
         }
 
@@ -75,12 +76,13 @@ impl UserRepository for SeaUserRepository {
             query = query.filter(users::Column::DeletedAt.is_null());
         }
 
-        // Apply search filter
+        // Apply search filter (case-insensitive)
         if let Some(search) = search {
+            let search_lower = search.to_lowercase();
             query = query.filter(
                 users::Column::Name
-                    .like(format!("%{}%", search))
-                    .or(users::Column::Email.like(format!("%{}%", search))),
+                    .like(format!("%{}%", search_lower))
+                    .or(users::Column::Email.like(format!("%{}%", search_lower))),
             );
         }
 
