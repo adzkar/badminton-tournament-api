@@ -156,7 +156,7 @@ To eliminate the risk of developers forgetting the `WHERE deleted_at IS NULL` cl
   2. Confirm all repository methods consistently apply `WHERE deleted_at IS NULL` for soft-delete tables
   3. Ensure `delete()` methods use `UPDATE` not `DELETE` for soft-delete tables
   4. Write integration tests verifying that deleted records are not accessible through standard queries
-- For `list()`: apply ILIKE filtering on the `title` / `name` field when `search` is `Some`. Apply `.offset()` and `.limit()` for pagination. Offset is calculated as `(page - 1) * page_size`.
+- For `list()`: apply case-insensitive filtering using PostgreSQL's ILIKE operator on the `title` / `name` field when `search` is `Some`. Apply `.offset()` and `.limit()` for pagination. Offset is calculated as `(page - 1) * page_size`.
 - For any mutating method: validate that required string fields are not blank before hitting the database; return the appropriate typed `AppError` variant if they are.
 
 Register the new module in `src/infrastructure/database/mod.rs`.
