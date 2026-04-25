@@ -28,6 +28,9 @@ pub enum AppError {
     #[error("Email already taken: {0}")]
     EmailAlreadyTaken(String),
 
+    #[error("User already deleted: {0}")]
+    UserAlreadyDeleted(uuid::Uuid),
+
     // Infrastructure errors
     #[error("Database error: {0}")]
     Database(#[from] sea_orm::DbErr),
@@ -47,6 +50,7 @@ impl IntoResponse for AppError {
             AppError::TokenCreation => StatusCode::INTERNAL_SERVER_ERROR,
             AppError::UserNotFound(_) => StatusCode::NOT_FOUND,
             AppError::EmailAlreadyTaken(_) => StatusCode::CONFLICT,
+            AppError::UserAlreadyDeleted(_) => StatusCode::CONFLICT,
             AppError::Database(_) => StatusCode::INTERNAL_SERVER_ERROR,
             AppError::PasswordHash => StatusCode::INTERNAL_SERVER_ERROR,
             AppError::BadRequest(_) => StatusCode::BAD_REQUEST,

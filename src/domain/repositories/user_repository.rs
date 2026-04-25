@@ -17,7 +17,7 @@ pub trait UserRepository: Send + Sync {
     async fn list(&self, params: UserListParams) -> Result<Vec<User>, AppError>;
     async fn count(&self, search: Option<&str>) -> Result<u64, AppError>;
     async fn find_by_email(&self, email: &str) -> Result<Option<User>, AppError>;
-    async fn find_by_id(&self, id: Uuid) -> Result<Option<User>, AppError>;
+    async fn find_by_id(&self, id: Uuid) -> Result<User, AppError>;
     async fn find_roles_by_user_id(&self, user_id: Uuid) -> Result<Vec<Role>, AppError>;
     async fn create(
         &self,
@@ -25,5 +25,13 @@ pub trait UserRepository: Send + Sync {
         password_hash: String,
         name: String,
     ) -> Result<User, AppError>;
+    async fn update(
+        &self,
+        id: Uuid,
+        name: Option<String>,
+        email: Option<String>,
+    ) -> Result<User, AppError>;
+    async fn delete(&self, id: Uuid) -> Result<(), AppError>;
+    async fn restore(&self, id: Uuid) -> Result<User, AppError>;
     async fn assign_role(&self, user_id: Uuid, role_id: i16) -> Result<(), AppError>;
 }

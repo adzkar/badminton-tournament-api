@@ -1,6 +1,6 @@
 use async_trait::async_trait;
 use chrono::Utc;
-use sea_orm::{ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, Order, PaginatorTrait, QueryFilter, QueryOrder, Set};
+use sea_orm::{ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, IntoActiveModel, Order, PaginatorTrait, QueryFilter, QueryOrder, Set};
 use std::sync::Arc;
 use uuid::Uuid;
 
@@ -97,20 +97,21 @@ impl UserRepository for SeaUserRepository {
         }))
     }
 
-    async fn find_by_id(&self, id: Uuid) -> Result<Option<User>, AppError> {
+    async fn find_by_id(&self, id: Uuid) -> Result<User, AppError> {
         let result = users::Entity::find_by_id(id)
             .filter(users::Column::DeletedAt.is_null()) // soft delete filter — always required
             .one(self.db.as_ref())
-            .await?;
+            .await?
+            .ok_or(crate::error::AppError::UserNotFound(id))?;
 
-        Ok(result.map(|m| User {
-            id: m.id,
-            name: m.name,
-            email: m.email,
-            password_hash: m.password_hash,
-            created_at: m.created_at.to_utc(),
-            updated_at: m.updated_at.to_utc(),
-        }))
+        Ok(User {
+            id: result.id,
+            name: result.name,
+            email: result.email,
+            password_hash: result.password_hash,
+            created_at: result.created_at.to_utc(),
+            updated_at: result.updated_at.to_utc(),
+        })
     }
 
     async fn find_roles_by_user_id(&self, user_id: Uuid) -> Result<Vec<Role>, AppError> {
@@ -171,5 +172,85 @@ impl UserRepository for SeaUserRepository {
 
         user_role.insert(self.db.as_ref()).await?;
         Ok(())
+    }
+
+    async fn update(
+        &self,
+        id: Uuid,
+        name: Option<String>,
+        email: Option<String>,
+    ) -> Result<User, AppError> {
+        // Find the user first to check if it exists and is not deleted
+        let user = users::Entity::find_by_id(id)
+            .filter(users::Column::DeletedAt.is_null())
+            .one(self.db.as_ref())
+            .await?
+            .ok_or(AppError::UserNotFound(id))?;
+
+        let mut user_active: users::ActiveModel = user.into_active_model();
+
+        if let Some(name) = name {
+            user_active.name = Set(name);
+        }
+        if let Some(email) = email {
+            user_active.email = Set(email);
+        }
+        user_active.updated_at = Set(Utc::now().into());
+
+        let result = user_active.update(self.db.as_ref()).await?;
+
+        Ok(User {
+            id: result.id,
+            name: result.name,
+            email: result.email,
+            password_hash: result.password_hash,
+            created_at: result.created_at.to_utc(),
+            updated_at: result.updated_at.to_utc(),
+        })
+    }
+
+    async fn delete(&self, id: Uuid) -> Result<(), AppError> {
+        // Check if user exists and is not already deleted
+        let user = users::Entity::find_by_id(id)
+            .one(self.db.as_ref())
+            .await?
+            .ok_or(AppError::UserNotFound(id))?;
+
+        if user.deleted_at.is_some() {
+            return Err(AppError::UserAlreadyDeleted(id));
+        }
+
+        let mut user_active: users::ActiveModel = user.into_active_model();
+        user_active.deleted_at = Set(Some(Utc::now().into()));
+        user_active.update(self.db.as_ref()).await?;
+
+        Ok(())
+    }
+
+    async fn restore(&self, id: Uuid) -> Result<User, AppError> {
+        // Check if user exists and is deleted
+        let user = users::Entity::find_by_id(id)
+            .one(self.db.as_ref())
+            .await?
+            .ok_or(AppError::UserNotFound(id))?;
+
+        if user.deleted_at.is_none() {
+            return Err(AppError::UserNotFound(id));
+        }
+
+        let mut user_active: users::ActiveModel = user.into_active_model();
+        user_active.deleted_at = Set(None);
+        user_active.updated_at = Set(Utc::now().into());
+
+        let result = user_active.update(self.db.as_ref()).await?;
+
+        Ok(User {
+            id: result.id,
+            name: result.name,
+            email: result.email,
+            password_hash: result.password_hash,
+            created_at: result.created_at.to_utc(),
+            updated_at: result.updated_at.to_utc(),
+        })
     }
 }
