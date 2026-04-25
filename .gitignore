@@ -14,7 +14,7 @@ migration/target/
 # ── SeaORM generated entities ─────────────────────────────────────
 # Re-generated from DB on demand via sea-orm-cli generate entity.
 # Tracking these causes noise on every schema change.
-src/entities/
+src/infrastructure/database/entities/
 
 # ── IDE & editor ──────────────────────────────────────────────────
 .idea/
