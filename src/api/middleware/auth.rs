@@ -1,7 +1,7 @@
+use crate::error::AppError;
 use crate::services::auth_service::{AuthService, Claims};
 use axum::{
     extract::{Request, State},
-    http::StatusCode,
     middleware::Next,
     response::Response,
 };
@@ -13,13 +13,13 @@ pub async fn auth_middleware(
     State(auth_service): State<Arc<AuthService>>,
     mut request: Request,
     next: Next,
-) -> Result<Response, StatusCode> {
+) -> Result<Response, AppError> {
     let auth_header = request
         .headers()
         .get("authorization")
         .and_then(|h| h.to_str().ok())
         .and_then(|h| h.strip_prefix("Bearer "))
-        .ok_or(StatusCode::UNAUTHORIZED)?;
+        .ok_or(AppError::Unauthorized)?;
 
     let secret = &auth_service.jwt_secret;
     eprintln!("DEBUG: JWT secret length: {}", secret.len());
@@ -31,7 +31,7 @@ pub async fn auth_middleware(
     )
     .map_err(|e| {
         eprintln!("DEBUG: Token decode error: {:?}", e);
-        StatusCode::UNAUTHORIZED
+        AppError::Unauthorized
     })?;
 
     eprintln!(
