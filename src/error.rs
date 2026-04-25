@@ -21,6 +21,9 @@ pub enum AppError {
     #[error("Unauthorized")]
     Unauthorized,
 
+    #[error("Forbidden")]
+    Forbidden,
+
     // User domain errors
     #[error("User not found: {0}")]
     UserNotFound(uuid::Uuid),
@@ -57,6 +60,7 @@ impl IntoResponse for AppError {
         let status = match &self {
             AppError::InvalidCredentials => StatusCode::UNAUTHORIZED,
             AppError::Unauthorized => StatusCode::UNAUTHORIZED,
+            AppError::Forbidden => StatusCode::FORBIDDEN,
             AppError::TokenCreation => StatusCode::INTERNAL_SERVER_ERROR,
             AppError::UserNotFound(_) => StatusCode::NOT_FOUND,
             AppError::EmailAlreadyTaken(_) => StatusCode::CONFLICT,
