@@ -2,7 +2,7 @@
 """
 Dynamic Postman Collection Generator.
 Performs a live smoke test against the API to capture real responses,
-then generates a Postman v2.1 compatible JSON collection.
+then appends to a single Postman v2.1 compatible JSON collection with folder structure.
 """
 
 import os
@@ -18,8 +18,13 @@ from datetime import datetime
 BASE_URL = os.environ.get("BASE_URL", "http://localhost:3000")
 
 # Target Entity
-ENTITY = "user"          
-ENTITY_PLURAL = "users"  
+ENTITY = "user"
+ENTITY_PLURAL = "users"
+
+# Folder Structure: The folder name in Postman collection
+# Use "root" for endpoints at / (no folder nesting)
+# Use resource name for endpoints like /auth, /users, etc.
+FOLDER_NAME = ENTITY_PLURAL  # e.g., "users", "auth", "root"
 
 # Auth Configuration
 USE_AUTH = True
@@ -166,6 +171,49 @@ def pm_response(name, status, code, body, original_request=None):
         "body": json.dumps(body, indent=2) if body else ""
    }
 
+def load_or_create_collection():
+    """Load existing collection or create new one."""
+    out_dir = os.path.join(os.path.dirname(__file__), "..", "postman")
+    os.makedirs(out_dir, exist_ok=True)
+    out_file = os.path.join(out_dir, "api_collection.json")
+    
+    if os.path.exists(out_file):
+        with open(out_file, "r") as f:
+            return json.load(f), out_file
+    else:
+        # Create new collection
+        collection = {
+            "info": {
+                "name": "Badminton Tournament API",
+                "description": f"Auto-generated dynamically from live smoke tests.\nGenerated: {datetime.utcnow().isoformat()}Z",
+                "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+            },
+            "variable": [
+                {"key": "base_url", "value": BASE_URL, "type": "string"},
+                {"key": "token", "value": "", "type": "string"}
+            ],
+            "item": []
+        }
+        return collection, out_file
+
+def find_or_create_folder(collection, folder_name):
+    """Find existing folder or create new one."""
+    for item in collection["item"]:
+        if item.get("name") == folder_name and "item" in item:
+            return item
+    
+    # Create new folder
+    new_folder = {
+        "name": folder_name,
+        "item": []
+    }
+    collection["item"].append(new_folder)
+    return new_folder
+
+def update_collection_timestamp(collection):
+    """Update the collection timestamp."""
+    collection["info"]["description"] = f"Auto-generated dynamically from live smoke tests.\nGenerated: {datetime.utcnow().isoformat()}Z"
+
 # === CUSTOMIZE YOUR COLLECTION ITEMS BELOW ===
 # Example for standard CRUD:
 list_req = build_pm_request("GET", f"/{ENTITY_PLURAL}")
@@ -175,61 +223,38 @@ get_req = build_pm_request("GET", f"/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}")
 update_req = build_pm_request("PUT", f"/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}", UPDATE_BODY)
 delete_req = build_pm_request("DELETE", f"/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}")
 
-collection = {
-    "info": {
-        "name": f"{ENTITY_PLURAL.capitalize()} API",
-        "description": f"Auto-generated dynamically from a live smoke test.\nGenerated: {datetime.utcnow().isoformat()}Z",
-        "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
-    },
-    "variable": [
-        {"key": "base_url", "value": BASE_URL, "type": "string"},
-        {"key": "token", "value": "", "type": "string"}
-    ],
-    "item": [
-        pm_item(f"List {ENTITY_PLURAL.capitalize()}", list_req, [
-            pm_response("200 OK — Default", "OK", 200, example_list, list_req),
-        ]),
-        pm_item(f"Create {ENTITY.capitalize()}", create_req, [
-            pm_response("201 Created", "Created", 201, example_single, create_req),
-            pm_response("400 Bad Request", "Bad Request", 400, example_400, create_bad_req),
-        ]),
-        pm_item(f"Get {ENTITY.capitalize()} by ID", get_req, [
-            pm_response("200 OK", "OK", 200, example_single, get_req),
-            pm_response("404 Not Found", "Not Found", 404, example_404, get_req),
-        ]),
-        pm_item(f"Update {ENTITY.capitalize()}", update_req, [
-            pm_response("200 OK", "OK", 200, {**example_single, **UPDATE_BODY}, update_req),
-        ]),
-        pm_item(f"Delete {ENTITY.capitalize()}", delete_req, [
-            pm_response("204 No Content", "No Content", 204, None, delete_req),
-        ]),
-    ],
-    "event": [
-        {
-            "listen": "test",
-            "script": {
-                "type": "text/javascript",
-                "exec": [
-                    "// Auto-capture ID on successful POST to reuse in subsequent requests",
-                    "if (pm.request.method === 'POST' && pm.response.code === 201) {",
-                    "    try {",
-                    "        var jsonData = pm.response.json();",
-                    f"        pm.collectionVariables.set('{ENTITY}_id', jsonData.id);",
-                    "    } catch(e) {}",
-                    "}"
-                ]
-            }
-        }
-    ]
-}
+# Load or create collection and get/add folder
+collection, out_file = load_or_create_collection()
+folder = find_or_create_folder(collection, FOLDER_NAME)
+
+# Add items to folder
+folder["item"] = [
+    pm_item(f"List {ENTITY_PLURAL.capitalize()}", list_req, [
+        pm_response("200 OK — Default", "OK", 200, example_list, list_req),
+    ]),
+    pm_item(f"Create {ENTITY.capitalize()}", create_req, [
+        pm_response("201 Created", "Created", 201, example_single, create_req),
+        pm_response("400 Bad Request", "Bad Request", 400, example_400, create_bad_req),
+    ]),
+    pm_item(f"Get {ENTITY.capitalize()} by ID", get_req, [
+        pm_response("200 OK", "OK", 200, example_single, get_req),
+        pm_response("404 Not Found", "Not Found", 404, example_404, get_req),
+    ]),
+    pm_item(f"Update {ENTITY.capitalize()}", update_req, [
+        pm_response("200 OK", "OK", 200, {**example_single, **UPDATE_BODY}, update_req),
+    ]),
+    pm_item(f"Delete {ENTITY.capitalize()}", delete_req, [
+        pm_response("204 No Content", "No Content", 204, None, delete_req),
+    ]),
+]
+
+# Update collection timestamp
+update_collection_timestamp(collection)
 # === END CUSTOM COLLECTION ITEMS ===
 
 if __name__ == "__main__":
-    out_dir = os.path.join(os.path.dirname(__file__), "..", "postman")
-    os.makedirs(out_dir, exist_ok=True)
-    out_file = os.path.join(out_dir, f"{ENTITY_PLURAL}_collection.json")
-    
     with open(out_file, "w") as f:
         json.dump(collection, f, indent=2)
         
-    print(f"📄 Postman collection written to: {out_file}")
+    print(f"📄 Postman collection updated: {out_file}")
+    print(f"📁 Folder '{FOLDER_NAME}' added/updated in collection")
