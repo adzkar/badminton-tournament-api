@@ -1,3 +1,4 @@
+use super::common_dto::{default_page, default_page_size};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -12,14 +13,6 @@ pub struct UserListQueryParams {
     pub search: Option<String>,
     #[serde(default)]
     pub include_deleted: bool,
-}
-
-fn default_page() -> u64 {
-    1
-}
-
-fn default_page_size() -> u64 {
-    10
 }
 
 #[derive(Serialize)]

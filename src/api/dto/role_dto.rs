@@ -1,3 +1,4 @@
+use super::common_dto::{default_page, default_page_size};
 use serde::{Deserialize, Serialize};
 
 #[derive(Deserialize)]
@@ -8,14 +9,6 @@ pub struct RoleListQueryParams {
     pub page_size: u64,
     #[serde(default)]
     pub search: Option<String>,
-}
-
-fn default_page() -> u64 {
-    1
-}
-
-fn default_page_size() -> u64 {
-    10
 }
 
 #[derive(Serialize)]

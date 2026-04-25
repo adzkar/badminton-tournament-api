@@ -1,4 +1,7 @@
-use axum::{extract::{Path, Query, State}, Extension, Json};
+use axum::{
+    extract::{Path, Query, State},
+    Extension, Json,
+};
 use std::sync::Arc;
 use uuid::Uuid;
 
@@ -24,7 +27,9 @@ pub async fn list_users(
     };
 
     let users = user_repository.list(list_params.clone()).await?;
-    let total = user_repository.count(params.search.as_deref()).await?;
+    let total = user_repository
+        .count(params.search.as_deref(), params.include_deleted)
+        .await?;
 
     let mut user_dtos: Vec<UserListDto> = Vec::new();
 
@@ -42,8 +47,16 @@ pub async fn list_users(
         });
     }
 
-    let response = ListResponse::new(user_dtos, total as i64, params.page as i64, params.page_size as i64);
-    Ok(Json(SuccessResponse::new("Users retrieved successfully", response)))
+    let response = ListResponse::new(
+        user_dtos,
+        total as i64,
+        params.page as i64,
+        params.page_size as i64,
+    );
+    Ok(Json(SuccessResponse::new(
+        "Users retrieved successfully",
+        response,
+    )))
 }
 
 /// GET /users/:id
@@ -54,7 +67,8 @@ pub async fn get_user(
     Extension(_claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> Result<Json<SuccessResponse<UserDetailDto>>, AppError> {
-    let id = Uuid::parse_str(&id).map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
+    let id = Uuid::parse_str(&id)
+        .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
     let user = user_repository.find_by_id(id).await?;
     let roles = user_repository.find_roles_by_user_id(user.id).await?;
     let role_names: Vec<String> = roles.into_iter().map(|r| r.name).collect();
@@ -68,7 +82,10 @@ pub async fn get_user(
         updated_at: user.updated_at,
     };
 
-    Ok(Json(SuccessResponse::new("User retrieved successfully", user_dto)))
+    Ok(Json(SuccessResponse::new(
+        "User retrieved successfully",
+        user_dto,
+    )))
 }
 
 /// PUT /users/:id
@@ -93,7 +110,10 @@ pub async fn update_user(
         updated_at: user.updated_at,
     };
 
-    Ok(Json(SuccessResponse::new("User updated successfully", user_dto)))
+    Ok(Json(SuccessResponse::new(
+        "User updated successfully",
+        user_dto,
+    )))
 }
 
 /// DELETE /users/:id
@@ -104,9 +124,13 @@ pub async fn delete_user(
     Extension(_claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> Result<Json<SuccessResponse<serde_json::Value>>, AppError> {
-    let id = Uuid::parse_str(&id).map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
+    let id = Uuid::parse_str(&id)
+        .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
     user_repository.delete(id).await?;
-    Ok(Json(SuccessResponse::new("User deleted successfully", serde_json::json!({}))))
+    Ok(Json(SuccessResponse::new(
+        "User deleted successfully",
+        serde_json::json!({}),
+    )))
 }
 
 /// POST /users/:id/restore
@@ -117,7 +141,8 @@ pub async fn restore_user(
     Extension(_claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> Result<Json<SuccessResponse<UserDetailDto>>, AppError> {
-    let id = Uuid::parse_str(&id).map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
+    let id = Uuid::parse_str(&id)
+        .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
     let user = user_repository.restore(id).await?;
     let roles = user_repository.find_roles_by_user_id(user.id).await?;
     let role_names: Vec<String> = roles.into_iter().map(|r| r.name).collect();
@@ -131,5 +156,8 @@ pub async fn restore_user(
         updated_at: user.updated_at,
     };
 
-    Ok(Json(SuccessResponse::new("User restored successfully", user_dto)))
+    Ok(Json(SuccessResponse::new(
+        "User restored successfully",
+        user_dto,
+    )))
 }

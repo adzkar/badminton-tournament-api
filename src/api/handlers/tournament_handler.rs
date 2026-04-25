@@ -1,9 +1,15 @@
-use axum::{extract::{Path, Query, State}, Extension, Json};
+use axum::{
+    extract::{Path, Query, State},
+    Extension, Json,
+};
 use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::api::dto::response_dto::{ListResponse, SuccessResponse};
-use crate::api::dto::tournament_dto::{CreateTournamentDto, TournamentDetailDto, TournamentListDto, TournamentListQueryParams, UpdateTournamentDto};
+use crate::api::dto::tournament_dto::{
+    CreateTournamentDto, TournamentDetailDto, TournamentListDto, TournamentListQueryParams,
+    UpdateTournamentDto,
+};
 use crate::error::{AppError, JsonExtractor};
 use crate::services::auth_service::Claims;
 use crate::services::tournament_service::TournamentService;
@@ -17,12 +23,25 @@ pub async fn list_tournaments(
     Query(params): Query<TournamentListQueryParams>,
 ) -> Result<Json<SuccessResponse<ListResponse<TournamentListDto>>>, AppError> {
     let tournaments = tournament_service
-        .list(params.page, params.page_size, params.search.clone(), params.include_deleted)
+        .list(
+            params.page,
+            params.page_size,
+            params.search.clone(),
+            params.include_deleted,
+        )
         .await?;
     let total = tournament_service.count(params.search).await?;
 
-    let response = ListResponse::new(tournaments, total as i64, params.page as i64, params.page_size as i64);
-    Ok(Json(SuccessResponse::new("Tournaments retrieved successfully", response)))
+    let response = ListResponse::new(
+        tournaments,
+        total as i64,
+        params.page as i64,
+        params.page_size as i64,
+    );
+    Ok(Json(SuccessResponse::new(
+        "Tournaments retrieved successfully",
+        response,
+    )))
 }
 
 /// GET /tournaments/:id
@@ -33,10 +52,14 @@ pub async fn get_tournament(
     Extension(_claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> Result<Json<SuccessResponse<TournamentDetailDto>>, AppError> {
-    let id = Uuid::parse_str(&id).map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
+    let id = Uuid::parse_str(&id)
+        .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
     let tournament = tournament_service.find_by_id(id).await?;
 
-    Ok(Json(SuccessResponse::new("Tournament retrieved successfully", tournament)))
+    Ok(Json(SuccessResponse::new(
+        "Tournament retrieved successfully",
+        tournament,
+    )))
 }
 
 /// POST /tournaments
@@ -49,7 +72,10 @@ pub async fn create_tournament(
 ) -> Result<Json<SuccessResponse<TournamentDetailDto>>, AppError> {
     let tournament = tournament_service.create(dto).await?;
 
-    Ok(Json(SuccessResponse::new("Tournament created successfully", tournament)))
+    Ok(Json(SuccessResponse::new(
+        "Tournament created successfully",
+        tournament,
+    )))
 }
 
 /// PUT /tournaments/:id
@@ -63,7 +89,10 @@ pub async fn update_tournament(
 ) -> Result<Json<SuccessResponse<TournamentDetailDto>>, AppError> {
     let tournament = tournament_service.update(id, dto).await?;
 
-    Ok(Json(SuccessResponse::new("Tournament updated successfully", tournament)))
+    Ok(Json(SuccessResponse::new(
+        "Tournament updated successfully",
+        tournament,
+    )))
 }
 
 /// DELETE /tournaments/:id
@@ -74,9 +103,13 @@ pub async fn delete_tournament(
     Extension(_claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> Result<Json<SuccessResponse<serde_json::Value>>, AppError> {
-    let id = Uuid::parse_str(&id).map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
+    let id = Uuid::parse_str(&id)
+        .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
     tournament_service.delete(id).await?;
-    Ok(Json(SuccessResponse::new("Tournament deleted successfully", serde_json::json!({}))))
+    Ok(Json(SuccessResponse::new(
+        "Tournament deleted successfully",
+        serde_json::json!({}),
+    )))
 }
 
 /// POST /tournaments/:id/restore
@@ -87,8 +120,12 @@ pub async fn restore_tournament(
     Extension(_claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> Result<Json<SuccessResponse<TournamentDetailDto>>, AppError> {
-    let id = Uuid::parse_str(&id).map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
+    let id = Uuid::parse_str(&id)
+        .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
     let tournament = tournament_service.restore(id).await?;
 
-    Ok(Json(SuccessResponse::new("Tournament restored successfully", tournament)))
+    Ok(Json(SuccessResponse::new(
+        "Tournament restored successfully",
+        tournament,
+    )))
 }

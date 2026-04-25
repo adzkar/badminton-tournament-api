@@ -66,11 +66,13 @@ impl UserRepository for SeaUserRepository {
             .collect())
     }
 
-    async fn count(&self, search: Option<&str>) -> Result<u64, AppError> {
+    async fn count(&self, search: Option<&str>, include_deleted: bool) -> Result<u64, AppError> {
         let mut query = users::Entity::find();
 
-        // Apply soft delete filter (consistent with list default behavior)
-        query = query.filter(users::Column::DeletedAt.is_null());
+        // Apply soft delete filter
+        if !include_deleted {
+            query = query.filter(users::Column::DeletedAt.is_null());
+        }
 
         // Apply search filter
         if let Some(search) = search {

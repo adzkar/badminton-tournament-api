@@ -15,7 +15,7 @@ pub struct UserListParams {
 #[async_trait]
 pub trait UserRepository: Send + Sync {
     async fn list(&self, params: UserListParams) -> Result<Vec<User>, AppError>;
-    async fn count(&self, search: Option<&str>) -> Result<u64, AppError>;
+    async fn count(&self, search: Option<&str>, include_deleted: bool) -> Result<u64, AppError>;
     async fn find_by_email(&self, email: &str) -> Result<Option<User>, AppError>;
     async fn find_by_id(&self, id: Uuid) -> Result<User, AppError>;
     async fn find_roles_by_user_id(&self, user_id: Uuid) -> Result<Vec<Role>, AppError>;
