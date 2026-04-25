@@ -4,6 +4,8 @@ use axum::Json;
 use serde::de::DeserializeOwned;
 use thiserror::Error;
 
+use crate::api::dto::response_dto::ErrorResponse;
+
 // Note: project uses thiserror 2.x — the derive syntax is identical to 1.x,
 // but #[from] on non-std types now requires the type to implement std::error::Error.
 // sea_orm::DbErr already does, so the impl below is valid.
@@ -50,11 +52,12 @@ impl IntoResponse for AppError {
             AppError::BadRequest(_) => StatusCode::BAD_REQUEST,
         };
 
-        let body = axum::Json(serde_json::json!({
-            "error": self.to_string()
-        }));
+        let error_response = ErrorResponse::new(
+            self.to_string(),
+            serde_json::json!({ "type": std::any::type_name::<AppError>() })
+        );
 
-        (status, body).into_response()
+        (status, Json(error_response)).into_response()
     }
 }
 
