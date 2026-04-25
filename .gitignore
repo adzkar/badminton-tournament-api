@@ -31,3 +31,5 @@ pg_data/
 # ── Generated Postman collections ─────────────────────────────────
 # postman/ - Removed to allow tracking API documentation
 .windsurf
+
+scripts/__pycache__/*
