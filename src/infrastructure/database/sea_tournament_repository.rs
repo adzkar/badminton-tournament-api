@@ -63,7 +63,8 @@ impl TournamentRepository for SeaTournamentRepository {
             .order_by(tournaments::Column::CreatedAt, Order::Desc)
             .paginate(self.db.as_ref(), page_size)
             .fetch_page(offset as u64)
-            .await?;
+            .await
+            .map_err(AppError::from_db_err)?;
 
         Ok(results
             .into_iter()
@@ -95,7 +96,10 @@ impl TournamentRepository for SeaTournamentRepository {
             query = query.filter(tournaments::Column::Name.like(format!("%{}%", search)));
         }
 
-        let count = query.count(self.db.as_ref()).await?;
+        let count = query
+            .count(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
         Ok(count)
     }
 
@@ -103,7 +107,8 @@ impl TournamentRepository for SeaTournamentRepository {
         let result = tournaments::Entity::find_by_id(id)
             .filter(tournaments::Column::DeletedAt.is_null()) // soft delete filter — always required
             .one(self.db.as_ref())
-            .await?
+            .await
+            .map_err(AppError::from_db_err)?
             .ok_or(crate::error::AppError::TournamentNotFound(id))?;
 
         Ok(Tournament {
@@ -148,7 +153,10 @@ impl TournamentRepository for SeaTournamentRepository {
             deleted_at: Set(None),
         };
 
-        let result = new_tournament.insert(self.db.as_ref()).await?;
+        let result = new_tournament
+            .insert(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
 
         Ok(Tournament {
             id: result.id,
@@ -181,7 +189,8 @@ impl TournamentRepository for SeaTournamentRepository {
         let tournament = tournaments::Entity::find_by_id(id)
             .filter(tournaments::Column::DeletedAt.is_null())
             .one(self.db.as_ref())
-            .await?
+            .await
+            .map_err(AppError::from_db_err)?
             .ok_or(AppError::TournamentNotFound(id))?;
 
         let mut tournament_active: tournaments::ActiveModel = tournament.into_active_model();
@@ -209,7 +218,10 @@ impl TournamentRepository for SeaTournamentRepository {
         }
         tournament_active.updated_at = Set(Utc::now().into());
 
-        let result = tournament_active.update(self.db.as_ref()).await?;
+        let result = tournament_active
+            .update(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
 
         Ok(Tournament {
             id: result.id,
@@ -231,7 +243,8 @@ impl TournamentRepository for SeaTournamentRepository {
         // Check if tournament exists and is not already deleted
         let tournament = tournaments::Entity::find_by_id(id)
             .one(self.db.as_ref())
-            .await?
+            .await
+            .map_err(AppError::from_db_err)?
             .ok_or(AppError::TournamentNotFound(id))?;
 
         if tournament.deleted_at.is_some() {
@@ -240,7 +253,10 @@ impl TournamentRepository for SeaTournamentRepository {
 
         let mut tournament_active: tournaments::ActiveModel = tournament.into_active_model();
         tournament_active.deleted_at = Set(Some(Utc::now().into()));
-        tournament_active.update(self.db.as_ref()).await?;
+        tournament_active
+            .update(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
 
         Ok(())
     }
@@ -249,7 +265,8 @@ impl TournamentRepository for SeaTournamentRepository {
         // Check if tournament exists and is deleted
         let tournament = tournaments::Entity::find_by_id(id)
             .one(self.db.as_ref())
-            .await?
+            .await
+            .map_err(AppError::from_db_err)?
             .ok_or(AppError::TournamentNotFound(id))?;
 
         if tournament.deleted_at.is_none() {
@@ -260,7 +277,10 @@ impl TournamentRepository for SeaTournamentRepository {
         tournament_active.deleted_at = Set(None);
         tournament_active.updated_at = Set(Utc::now().into());
 
-        let result = tournament_active.update(self.db.as_ref()).await?;
+        let result = tournament_active
+            .update(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
 
         Ok(Tournament {
             id: result.id,
