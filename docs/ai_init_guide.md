@@ -336,13 +336,13 @@ impl AppConfig {
 Implement `src/error.rs` with the following variants. Every variant must be typed — no `String` catch-all variants.
 
 ```rust
-use axum::response::{IntoResponse, Response};
 use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
+use axum::Json;
 use thiserror::Error;
 
-// Note: project uses thiserror 2.x — the derive syntax is identical to 1.x,
-// but #[from] on non-std types now requires the type to implement std::error::Error.
-// sea_orm::DbErr already does, so the impl below is valid.
+use crate::api::dto::response_dto::ErrorResponse;
+
 #[derive(Debug, Error)]
 pub enum AppError {
     // Auth domain errors
@@ -355,6 +355,9 @@ pub enum AppError {
     #[error("Unauthorized")]
     Unauthorized,
 
+    #[error("Forbidden")]
+    Forbidden,
+
     // User domain errors
     #[error("User not found: {0}")]
     UserNotFound(uuid::Uuid),
@@ -362,36 +365,99 @@ pub enum AppError {
     #[error("Email already taken: {0}")]
     EmailAlreadyTaken(String),
 
+    #[error("User already deleted: {0}")]
+    UserAlreadyDeleted(uuid::Uuid),
+
+    // Tournament domain errors
+    #[error("Tournament not found: {0}")]
+    TournamentNotFound(uuid::Uuid),
+
+    #[error("Tournament empty required field: {0}")]
+    TournamentEmptyRequiredField(&'static str),
+
+    #[error("Tournament already deleted: {0}")]
+    TournamentAlreadyDeleted(uuid::Uuid),
+
     // Infrastructure errors
     #[error("Database error: {0}")]
-    Database(#[from] sea_orm::DbErr),
+    Database(String),
 
     #[error("Password hashing error")]
     PasswordHash,
+
+    #[error("Invalid request: {0}")]
+    BadRequest(String),
+}
+
+impl AppError {
+    /// Converts sea_orm::DbErr to AppError with human-friendly messages
+    pub fn from_db_err(err: sea_orm::DbErr) -> Self {
+        let err_msg = err.to_string();
+
+        // Parse database constraint violations and return friendly messages
+        if err_msg.contains("duplicate key value violates unique constraint") {
+            if err_msg.contains("users_email_key") {
+                return AppError::EmailAlreadyTaken("email".to_string());
+            }
+            if err_msg.contains("users_pkey") {
+                return AppError::BadRequest("Invalid user ID".to_string());
+            }
+            // Generic duplicate key error
+            return AppError::BadRequest("A record with this value already exists".to_string());
+        }
+
+        if err_msg.contains("violates foreign key constraint") {
+            if err_msg.contains("user_role_assignments_role_id_fkey") {
+                return AppError::BadRequest("Invalid role ID".to_string());
+            }
+            if err_msg.contains("user_role_assignments_user_id_fkey") {
+                return AppError::UserNotFound(uuid::Uuid::nil());
+            }
+            if err_msg.contains("tournament_admins_tournament_id_fkey") {
+                return AppError::TournamentNotFound(uuid::Uuid::nil());
+            }
+            if err_msg.contains("tournament_admins_user_id_fkey") {
+                return AppError::UserNotFound(uuid::Uuid::nil());
+            }
+            // Generic foreign key error
+            return AppError::BadRequest("Referenced record does not exist".to_string());
+        }
+
+        if err_msg.contains("violates not null constraint") {
+            return AppError::BadRequest("Required field cannot be empty".to_string());
+        }
+
+        // Default: return the original error message
+        AppError::Database(format!("Database operation failed: {}", err_msg))
+    }
 }
 
 impl IntoResponse for AppError {
     fn into_response(self) -> Response {
         let status = match &self {
             AppError::InvalidCredentials => StatusCode::UNAUTHORIZED,
-            AppError::Unauthorized       => StatusCode::UNAUTHORIZED,
-            AppError::TokenCreation      => StatusCode::INTERNAL_SERVER_ERROR,
-            AppError::UserNotFound(_)    => StatusCode::NOT_FOUND,
+            AppError::Unauthorized => StatusCode::UNAUTHORIZED,
+            AppError::Forbidden => StatusCode::FORBIDDEN,
+            AppError::TokenCreation => StatusCode::INTERNAL_SERVER_ERROR,
+            AppError::UserNotFound(_) => StatusCode::NOT_FOUND,
             AppError::EmailAlreadyTaken(_) => StatusCode::CONFLICT,
-            AppError::Database(_)        => StatusCode::INTERNAL_SERVER_ERROR,
-            AppError::PasswordHash       => StatusCode::INTERNAL_SERVER_ERROR,
+            AppError::UserAlreadyDeleted(_) => StatusCode::CONFLICT,
+            AppError::TournamentNotFound(_) => StatusCode::NOT_FOUND,
+            AppError::TournamentEmptyRequiredField(_) => StatusCode::BAD_REQUEST,
+            AppError::TournamentAlreadyDeleted(_) => StatusCode::CONFLICT,
+            AppError::Database(_) => StatusCode::INTERNAL_SERVER_ERROR,
+            AppError::PasswordHash => StatusCode::INTERNAL_SERVER_ERROR,
+            AppError::BadRequest(_) => StatusCode::BAD_REQUEST,
         };
 
-        let body = axum::Json(serde_json::json!({
-            "error": self.to_string()
-        }));
+        let error_response = ErrorResponse::new(self.to_string(), serde_json::json!({}));
 
-        (status, body).into_response()
+        (status, Json(error_response)).into_response()
     }
 }
 ```
 
-> **Rule:** When adding new errors in future phases, always add a typed variant here. Never use `AppError::Database("something went wrong".to_string())` style.
+> **Rule:** When adding new errors in future phases, always add a typed variant here. Use `AppError::from_db_err()` to convert database errors to friendly messages in repository implementations.
 
 ---
 
