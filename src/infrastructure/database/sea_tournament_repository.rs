@@ -53,9 +53,10 @@ impl TournamentRepository for SeaTournamentRepository {
             query = query.filter(tournaments::Column::DeletedAt.is_null());
         }
 
-        // Apply search filter
+        // Apply search filter (case-insensitive)
         if let Some(search) = &params.search {
-            query = query.filter(tournaments::Column::Name.like(format!("%{}%", search)));
+            let search_lower = search.to_lowercase();
+            query = query.filter(tournaments::Column::Name.like(format!("%{}%", search_lower)));
         }
 
         // Apply pagination and deduplicate results (since join may create duplicates)
@@ -91,9 +92,10 @@ impl TournamentRepository for SeaTournamentRepository {
         // Apply soft delete filter (consistent with list default behavior)
         query = query.filter(tournaments::Column::DeletedAt.is_null());
 
-        // Apply search filter
+        // Apply search filter (case-insensitive)
         if let Some(search) = search {
-            query = query.filter(tournaments::Column::Name.like(format!("%{}%", search)));
+            let search_lower = search.to_lowercase();
+            query = query.filter(tournaments::Column::Name.like(format!("%{}%", search_lower)));
         }
 
         let count = query
