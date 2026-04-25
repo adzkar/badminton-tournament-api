@@ -44,6 +44,16 @@ pub enum AppError {
     #[error("Tournament already deleted: {0}")]
     TournamentAlreadyDeleted(uuid::Uuid),
 
+    // Community domain errors
+    #[error("Community not found: {0}")]
+    CommunityNotFound(uuid::Uuid),
+
+    #[error("Community empty required field: {0}")]
+    CommunityEmptyRequiredField(&'static str),
+
+    #[error("Community already deleted: {0}")]
+    CommunityAlreadyDeleted(uuid::Uuid),
+
     // Infrastructure errors
     #[error("Database error: {0}")]
     Database(String),
@@ -111,6 +121,9 @@ impl IntoResponse for AppError {
             AppError::TournamentNotFound(_) => StatusCode::NOT_FOUND,
             AppError::TournamentEmptyRequiredField(_) => StatusCode::BAD_REQUEST,
             AppError::TournamentAlreadyDeleted(_) => StatusCode::CONFLICT,
+            AppError::CommunityNotFound(_) => StatusCode::NOT_FOUND,
+            AppError::CommunityEmptyRequiredField(_) => StatusCode::BAD_REQUEST,
+            AppError::CommunityAlreadyDeleted(_) => StatusCode::CONFLICT,
             AppError::Database(_) => StatusCode::INTERNAL_SERVER_ERROR,
             AppError::PasswordHash => StatusCode::INTERNAL_SERVER_ERROR,
             AppError::BadRequest(_) => StatusCode::BAD_REQUEST,
