@@ -1,0 +1,281 @@
+#!/usr/bin/env python3
+"""
+Dynamic Postman Collection Generator.
+Performs a live smoke test against the API to capture real responses,
+then appends to a single Postman v2.1 compatible JSON collection with folder structure.
+"""
+
+import os
+import json
+import urllib.request
+import urllib.error
+from datetime import datetime
+
+# ==============================================================================
+# 1. CONFIGURATION & PAYLOADS
+# ==============================================================================
+
+BASE_URL = os.environ.get("BASE_URL", "http://localhost:3000")
+
+# Target Entity
+ENTITY = "user"
+ENTITY_PLURAL = "users"
+
+# Folder Structure: The folder name in Postman collection
+# Use "root" for endpoints at / (no folder nesting)
+# Use resource name for endpoints like /auth, /users, etc.
+FOLDER_NAME = ENTITY_PLURAL  # e.g., "users", "auth", "root"
+
+# Auth Configuration
+USE_AUTH = True
+LOGIN_PATH = "/auth/login"
+LOGIN_PAYLOAD = {
+    "email": "admin@example.com",
+    "password": "password123"
+}
+
+# --- Request Payloads for Smoke Test ---
+UPDATE_BODY = {
+    "name": "Jane Doe (Updated)",
+    "email": "jane.updated@example.com"
+}
+
+
+# ==============================================================================
+# 2. API CLIENT (No external dependencies)
+# ==============================================================================
+
+def make_http_call(method, path, token=None, body=None):
+    url = f"{BASE_URL}{path}"
+    headers = {"Content-Type": "application/json"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+
+    req = urllib.request.Request(url, method=method, headers=headers)
+    if body:
+        req.data = json.dumps(body).encode("utf-8")
+
+    try:
+        with urllib.request.urlopen(req) as response:
+            res_body = response.read().decode()
+            try:
+                return response.status, json.loads(res_body) if res_body else None
+            except json.JSONDecodeError:
+                return response.status, res_body if res_body else None
+    except urllib.error.HTTPError as e:
+        res_body = e.read().decode()
+        try:
+            return e.code, json.loads(res_body) if res_body else None
+        except json.JSONDecodeError:
+            return e.code, res_body if res_body else None
+
+# ==============================================================================
+# 3. SMOKE TEST RUNNER
+# ==============================================================================
+# NOTE: Customize this section based on your API's actual endpoints.
+# The default below assumes standard CRUD operations.
+# For non-CRUD APIs (e.g., auth), you may need to add/remove test calls.
+
+print(f"🚀 Starting Dynamic Smoke Test for '{ENTITY_PLURAL}' against {BASE_URL}...")
+
+token = None
+if USE_AUTH:
+    print(f"🔑 Authenticating via {LOGIN_PATH}...")
+    status, auth_res = make_http_call("POST", LOGIN_PATH, body=LOGIN_PAYLOAD)
+    if status not in (200, 201):
+        print(f"❌ Login failed! Status: {status}, Response: {auth_res}")
+        exit(1)
+
+    # Extract token - try different response structures
+    token = None
+    if isinstance(auth_res, dict):
+        token = auth_res.get("token") or auth_res.get("access_token")
+        # Check if token is in data field
+        if not token and "data" in auth_res:
+            data = auth_res["data"]
+            if isinstance(data, dict):
+                token = data.get("token") or data.get("access_token")
+
+    if not token:
+        print("❌ Could not extract token from login response!")
+        print(f"Available keys: {auth_res.keys() if isinstance(auth_res, dict) else 'Not a dict'}")
+        exit(1)
+    print("✔ Token acquired.")
+
+# === CUSTOMIZE YOUR TESTS BELOW ===
+# Users API does not have POST /users (users created via auth/register)
+# Testing GET /users (list)
+print(f"🧪 Testing GET /{ENTITY_PLURAL}...")
+status_200, example_list = make_http_call("GET", f"/{ENTITY_PLURAL}", token)
+if status_200 != 200:
+    print(f"❌ Expected 200, got {status_200}. Response: {example_list}")
+    exit(1)
+
+# Get first user ID for subsequent tests
+if example_list and "data" in example_list and example_list["data"]["items"]:
+    first_user_id = example_list["data"]["items"][0]["id"]
+else:
+    print(f"❌ No users found in list. Create a user via auth/register first.")
+    exit(1)
+
+# Testing GET /users/:id
+print(f"🧪 Testing GET /{ENTITY_PLURAL}/{{id}}...")
+status_200, example_single = make_http_call("GET", f"/{ENTITY_PLURAL}/{first_user_id}", token)
+if status_200 != 200:
+    print(f"❌ Expected 200, got {status_200}. Response: {example_single}")
+    exit(1)
+
+# Testing PUT /users/:id
+print(f"🧪 Testing PUT /{ENTITY_PLURAL}/{{id}}...")
+status_200, example_updated = make_http_call("PUT", f"/{ENTITY_PLURAL}/{first_user_id}", token, UPDATE_BODY)
+if status_200 != 200:
+    print(f"❌ Expected 200, got {status_200}. Response: {example_updated}")
+    exit(1)
+
+# Testing DELETE /users/:id (soft delete)
+print(f"🧪 Testing DELETE /{ENTITY_PLURAL}/{{id}}...")
+status_200, example_deleted = make_http_call("DELETE", f"/{ENTITY_PLURAL}/{first_user_id}", token)
+if status_200 != 200:
+    print(f"❌ Expected 200, got {status_200}. Response: {example_deleted}")
+    exit(1)
+
+# Testing POST /users/:id/restore
+print(f"🧪 Testing POST /{ENTITY_PLURAL}/{{id}}/restore...")
+status_200, example_restored = make_http_call("POST", f"/{ENTITY_PLURAL}/{first_user_id}/restore", token)
+if status_200 != 200:
+    print(f"❌ Expected 200, got {status_200}. Response: {example_restored}")
+    exit(1)
+# === END CUSTOM TESTS ===
+
+print("✅ Smoke tests passed. Real data captured successfully.")
+
+# Generate fallback for 404 manually
+example_404 = {"message": f"{ENTITY.capitalize()} not found"}
+
+
+# ==============================================================================
+# 4. POSTMAN COLLECTION BUILDER
+# ==============================================================================
+# NOTE: Customize this section based on your API's actual endpoints.
+# The default below assumes standard CRUD operations.
+# For non-CRUD APIs (e.g., auth), you may need to add/remove items and set auth_required=False for public endpoints.
+
+def build_pm_request(method, path, body=None, auth_required=True):
+    headers = [
+        {"key": "Content-Type", "value": "application/json"},
+    ]
+    if auth_required:
+        headers.append({"key": "Authorization", "value": "Bearer {{token}}"})
+
+    req = {
+        "method": method,
+        "header": headers,
+        "url": {
+            "raw": f"{{{{base_url}}}}{path}",
+            "host": ["{{base_url}}"],
+            "path": [p for p in path.split("/") if p]
+        }
+    }
+    if body:
+        req["body"] = {"mode": "raw", "raw": json.dumps(body, indent=2)}
+    return req
+
+def pm_item(name, request, responses=None):
+    return {"name": name, "request": request, "response": responses or []}
+
+def pm_response(name, status, code, body, original_request=None):
+    return {
+        "name": name,
+        "originalRequest": original_request or {},
+        "status": status,
+        "code": code,
+        "_postman_previewlanguage": "json",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": json.dumps(body, indent=2) if body else ""
+   }
+
+def load_or_create_collection():
+    """Load existing collection or create new one."""
+    out_dir = os.path.join(os.path.dirname(__file__), "..", "postman")
+    os.makedirs(out_dir, exist_ok=True)
+    out_file = os.path.join(out_dir, "api_collection.json")
+    
+    if os.path.exists(out_file):
+        with open(out_file, "r") as f:
+            return json.load(f), out_file
+    else:
+        # Create new collection
+        collection = {
+            "info": {
+                "name": "Badminton Tournament API",
+                "description": f"Auto-generated dynamically from live smoke tests.\nGenerated: {datetime.utcnow().isoformat()}Z",
+                "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+            },
+            "variable": [
+                {"key": "base_url", "value": BASE_URL, "type": "string"},
+                {"key": "token", "value": "", "type": "string"}
+            ],
+            "item": []
+        }
+        return collection, out_file
+
+def find_or_create_folder(collection, folder_name):
+    """Find existing folder or create new one."""
+    for item in collection["item"]:
+        if item.get("name") == folder_name and "item" in item:
+            return item
+    
+    # Create new folder
+    new_folder = {
+        "name": folder_name,
+        "item": []
+    }
+    collection["item"].append(new_folder)
+    return new_folder
+
+def update_collection_timestamp(collection):
+    """Update the collection timestamp."""
+    collection["info"]["description"] = f"Auto-generated dynamically from live smoke tests.\nGenerated: {datetime.utcnow().isoformat()}Z"
+
+# === CUSTOMIZE YOUR COLLECTION ITEMS BELOW ===
+# Users API: List, Get by ID, Update, Delete, Restore
+list_req = build_pm_request("GET", f"/{ENTITY_PLURAL}")
+get_req = build_pm_request("GET", f"/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}")
+update_req = build_pm_request("PUT", f"/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}", UPDATE_BODY)
+delete_req = build_pm_request("DELETE", f"/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}")
+restore_req = build_pm_request("POST", f"/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}/restore")
+
+# Load or create collection and get/add folder
+collection, out_file = load_or_create_collection()
+folder = find_or_create_folder(collection, FOLDER_NAME)
+
+# Add items to folder
+folder["item"] = [
+    pm_item(f"List {ENTITY_PLURAL.capitalize()}", list_req, [
+        pm_response("200 OK", "OK", 200, example_list, list_req),
+    ]),
+    pm_item(f"Get {ENTITY.capitalize()} by ID", get_req, [
+        pm_response("200 OK", "OK", 200, example_single, get_req),
+        pm_response("404 Not Found", "Not Found", 404, example_404, get_req),
+    ]),
+    pm_item(f"Update {ENTITY.capitalize()}", update_req, [
+        pm_response("200 OK", "OK", 200, example_updated, update_req),
+    ]),
+    pm_item(f"Delete {ENTITY.capitalize()}", delete_req, [
+        pm_response("200 OK", "OK", 200, example_deleted, delete_req),
+    ]),
+    pm_item(f"Restore {ENTITY.capitalize()}", restore_req, [
+        pm_response("200 OK", "OK", 200, example_restored, restore_req),
+    ]),
+]
+
+# Update collection timestamp
+update_collection_timestamp(collection)
+# === END CUSTOM COLLECTION ITEMS ===
+
+if __name__ == "__main__":
+    with open(out_file, "w") as f:
+        json.dump(collection, f, indent=2)
+        
+    print(f"📄 Postman collection updated: {out_file}")
+    print(f"📁 Folder '{FOLDER_NAME}' added/updated in collection")
