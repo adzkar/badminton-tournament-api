@@ -23,12 +23,16 @@ impl TournamentService {
         page_size: u64,
         search: Option<String>,
         include_deleted: bool,
+        user_id: Option<uuid::Uuid>,
+        is_superadmin: bool,
     ) -> Result<Vec<TournamentListDto>, AppError> {
         let params = TournamentListParams {
             page,
             page_size,
             search,
             include_deleted,
+            user_id,
+            is_superadmin,
         };
 
         let tournaments = self.tournament_repo.list(params).await?;

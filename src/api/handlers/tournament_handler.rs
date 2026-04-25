@@ -17,17 +17,27 @@ use crate::services::tournament_service::TournamentService;
 /// GET /tournaments
 /// Protected — requires valid Bearer token.
 /// Returns a paginated list of tournaments.
+/// Contextual filtering: superadmins see all tournaments, admins only see their assigned tournaments.
 pub async fn list_tournaments(
     State(tournament_service): State<Arc<TournamentService>>,
-    Extension(_claims): Extension<Claims>,
+    Extension(claims): Extension<Claims>,
     Query(params): Query<TournamentListQueryParams>,
 ) -> Result<Json<SuccessResponse<ListResponse<TournamentListDto>>>, AppError> {
+    // Extract user_id from claims
+    let user_id = uuid::Uuid::parse_str(&claims.sub)
+        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
+
+    // Check if user is superadmin
+    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
+
     let tournaments = tournament_service
         .list(
             params.page,
             params.page_size,
             params.search.clone(),
             params.include_deleted,
+            Some(user_id),
+            is_superadmin,
         )
         .await?;
     let total = tournament_service.count(params.search).await?;
