@@ -38,15 +38,15 @@ LOGIN_PAYLOAD = {
 # Note: tournament_id should be a valid UUID from your database
 CREATE_BODY_SUCCESS = {
     "tournament_id": "00000000-0000-0000-0000-000000000001",
-    "name": "Test Community"
+    "name": "Komunitas Nepak"
 }
 
 CREATE_BODY_BAD_REQUEST = {
-    "name": "Test Community"  # Missing required 'tournament_id' to trigger 400
+    "name": "Komunitas Nepak"  # Missing required 'tournament_id' to trigger 400
 }
 
 UPDATE_BODY = {
-    "name": "Test Community (Updated)"
+    "name": "Komunitas Nepak (Updated)"
 }
 
 
@@ -230,7 +230,8 @@ def load_or_create_collection():
             "variable": [
                 {"key": "base_url", "value": BASE_URL, "type": "string"},
                 {"key": "token", "value": "", "type": "string"},
-                {"key": f"{ENTITY}_id", "value": "", "type": "string"}
+                {"key": f"{ENTITY}_id", "value": "", "type": "string"},
+                {"key": "tournament_id", "value": "", "type": "string"}
             ],
             "item": []
         }
@@ -299,8 +300,13 @@ list_req_default = build_pm_request("GET", f"/{ENTITY_PLURAL}", query_params={"p
 # Customize these based on your actual API's query parameters
 list_req_search = build_pm_request("GET", f"/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10", "search": "test"})
 list_req_deleted = build_pm_request("GET", f"/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10", "include_deleted": "true"})
-list_req_tournament = build_pm_request("GET", f"/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10", "tournament_id": "00000000-0000-0000-0000-000000000001"})
-create_req = build_pm_request("POST", f"/{ENTITY_PLURAL}", CREATE_BODY_SUCCESS)
+list_req_tournament = build_pm_request("GET", f"/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10", "tournament_id": "{{tournament_id}}"})
+# Postman-specific body with {{tournament_id}} variable reference
+CREATE_BODY_POSTMAN = {
+    "tournament_id": "{{tournament_id}}",
+    "name": "Komunitas Nepak"
+}
+create_req = build_pm_request("POST", f"/{ENTITY_PLURAL}", CREATE_BODY_POSTMAN)
 create_bad_req = build_pm_request("POST", f"/{ENTITY_PLURAL}", CREATE_BODY_BAD_REQUEST)
 get_req = build_pm_request("GET", f"/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}")
 update_req = build_pm_request("PUT", f"/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}", UPDATE_BODY)

@@ -37,8 +37,8 @@ REGISTER_PAYLOAD = {
 }
 
 LOGIN_PAYLOAD = {
-    "email": "testuser@example.com",
-    "password": "password123"
+    "email": "superadmin@test.com",
+    "password": "superadmin123"
 }
 
 LOGIN_BAD_PAYLOAD = {
@@ -154,6 +154,12 @@ status_200, root_response = make_http_call("GET", "/")
 if status_200 != 200:
     print(f"❌ Root endpoint failed! Status: {status_200}, Response: {root_response}")
 
+# Test Health endpoint
+print(f"🧪 Testing GET /health...")
+status_200, health_response = make_http_call("GET", "/health")
+if status_200 != 200:
+    print(f"❌ Health endpoint failed! Status: {status_200}, Response: {health_response}")
+
 print("✅ Smoke tests passed. Real data captured successfully.")
 
 
@@ -252,6 +258,7 @@ logout_req = build_pm_request("POST", LOGOUT_PATH, auth_required=True)
 
 # Build requests for root endpoints (separate folder)
 root_req = build_pm_request("GET", "/")
+health_req = build_pm_request("GET", "/health")
 
 # Load or create collection and get/add auth folder
 collection, out_file = load_or_create_collection()
@@ -304,6 +311,9 @@ root_folder = find_or_create_folder(collection, "root")
 root_folder["item"] = [
     pm_item("API Info", root_req, [
         pm_response("200 OK", "OK", status_200, root_response, root_req),
+    ]),
+    pm_item("Health Check", health_req, [
+        pm_response("200 OK", "OK", status_200, health_response, health_req),
     ]),
 ]
 
