@@ -1,8 +1,8 @@
 use async_trait::async_trait;
 use chrono::Utc;
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, IntoActiveModel, Order,
-    PaginatorTrait, QueryFilter, QueryOrder, Set,
+    ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, IntoActiveModel, JoinType,
+    Order, PaginatorTrait, QueryFilter, QueryOrder, QuerySelect as _, RelationTrait, Set,
 };
 use std::sync::Arc;
 use uuid::Uuid;
@@ -12,7 +12,7 @@ use crate::domain::repositories::tournament_repository::{
     TournamentListParams, TournamentRepository,
 };
 use crate::error::AppError;
-use crate::infrastructure::database::entities::tournaments;
+use crate::infrastructure::database::entities::{tournament_admins, tournaments};
 
 pub struct SeaTournamentRepository {
     db: Arc<DatabaseConnection>,
@@ -33,6 +33,21 @@ impl TournamentRepository for SeaTournamentRepository {
 
         let mut query = tournaments::Entity::find();
 
+        // Apply contextual filtering: non-superadmins only see their assigned tournaments
+        if !params.is_superadmin {
+            if let Some(user_id) = params.user_id {
+                query = query
+                    .join(
+                        JoinType::InnerJoin,
+                        tournaments::Relation::TournamentAdmins.def(),
+                    )
+                    .filter(tournament_admins::Column::UserId.eq(user_id));
+            } else {
+                // Non-superadmin without user_id sees no tournaments
+                query = query.filter(tournaments::Column::Id.eq(Uuid::nil()));
+            }
+        }
+
         // Apply soft delete filter
         if !params.include_deleted {
             query = query.filter(tournaments::Column::DeletedAt.is_null());
@@ -43,7 +58,7 @@ impl TournamentRepository for SeaTournamentRepository {
             query = query.filter(tournaments::Column::Name.like(format!("%{}%", search)));
         }
 
-        // Apply pagination
+        // Apply pagination and deduplicate results (since join may create duplicates)
         let results = query
             .order_by(tournaments::Column::CreatedAt, Order::Desc)
             .paginate(self.db.as_ref(), page_size)

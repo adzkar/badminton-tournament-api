@@ -9,6 +9,8 @@ pub struct TournamentListParams {
     pub page_size: u64,
     pub search: Option<String>,
     pub include_deleted: bool,
+    pub user_id: Option<Uuid>,
+    pub is_superadmin: bool,
 }
 
 #[async_trait]
