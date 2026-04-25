@@ -40,20 +40,24 @@ The system defines three roles with different access levels:
 | `/users/:id`               | DELETE | ✓          | ✗     | ✗      |
 | `/users/:id/restore`       | POST   | ✓          | ✗     | ✗      |
 | `/roles`                   | GET    | ✓          | ✗     | ✗      |
-| `/tournaments`             | GET    | ✓          | ✓\*   | ✗      |
-| `/tournaments/:id`         | GET    | ✓          | ✓\*   | ✗      |
+| `/tournaments`             | GET    | ✓          | ✓     | ✗      |
+| `/tournaments/:id`         | GET    | ✓          | ✓     | ✗      |
 | `/tournaments`             | POST   | ✓          | ✗     | ✗      |
-| `/tournaments/:id`         | PUT    | ✓          | ✓\*   | ✗      |
-| `/tournaments/:id`         | DELETE | ✓          | ✓\*   | ✗      |
-| `/tournaments/:id/restore` | POST   | ✓          | ✓\*   | ✗      |
+| `/tournaments/:id`         | PUT    | ✓          | ✗     | ✗      |
+| `/tournaments/:id`         | DELETE | ✓          | ✗     | ✗      |
+| `/tournaments/:id/restore` | POST   | ✓          | ✗     | ✗      |
 | `/communities`             | GET    | ✓          | ✓     | ✗      |
 | `/communities/:id`         | GET    | ✓          | ✓     | ✗      |
 | `/communities`             | POST   | ✓          | ✓     | ✗      |
 | `/communities/:id`         | PUT    | ✓          | ✓     | ✗      |
 | `/communities/:id`         | DELETE | ✓          | ✓     | ✗      |
 | `/communities/:id/restore` | POST   | ✓          | ✓     | ✗      |
-
-\*Admin access to tournament endpoints is **contextual** — admins can only access tournaments they are explicitly assigned to via the `tournament_admins` junction table. Superadmins have access to all tournaments.
+| `/players`                 | GET    | ✓          | ✓     | ✗      |
+| `/players/:id`             | GET    | ✓          | ✓     | ✗      |
+| `/players`                 | POST   | ✓          | ✓     | ✗      |
+| `/players/:id`             | PUT    | ✓          | ✓     | ✗      |
+| `/players/:id`             | DELETE | ✓          | ✓     | ✗      |
+| `/players/:id/restore`     | POST   | ✓          | ✓     | ✗      |
 
 ## Implementation Details
 

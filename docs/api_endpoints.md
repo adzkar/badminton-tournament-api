@@ -22,8 +22,8 @@
 
 ## Tournaments
 
-- `GET /tournaments` - List tournaments (authenticated, superadmin only)
-- `GET /tournaments/:id` - Get tournament by ID (authenticated, superadmin only)
+- `GET /tournaments` - List tournaments (authenticated, admin and superadmin)
+- `GET /tournaments/:id` - Get tournament by ID (authenticated, admin and superadmin)
 - `POST /tournaments` - Create tournament (authenticated, superadmin only)
 - `PUT /tournaments/:id` - Update tournament (authenticated, superadmin only)
 - `DELETE /tournaments/:id` - Soft delete tournament (authenticated, superadmin only)
@@ -37,6 +37,15 @@
 - `PUT /communities/:id` - Update community (authenticated, admin and superadmin)
 - `DELETE /communities/:id` - Soft delete community (authenticated, admin and superadmin)
 - `POST /communities/:id/restore` - Restore deleted community (authenticated, admin and superadmin)
+
+## Players
+
+- `GET /players` - List players (authenticated, admin and superadmin)
+- `POST /players` - Create player (authenticated, admin and superadmin)
+- `GET /players/:id` - Get player by ID (authenticated, admin and superadmin)
+- `PUT /players/:id` - Update player (authenticated, admin and superadmin)
+- `DELETE /players/:id` - Soft delete player (authenticated, admin and superadmin)
+- `POST /players/:id/restore` - Restore deleted player (authenticated, admin and superadmin)
 
 ## Health Check
 
