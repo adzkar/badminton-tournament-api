@@ -22,7 +22,6 @@ pub async fn auth_middleware(
         .ok_or(AppError::Unauthorized)?;
 
     let secret = &auth_service.jwt_secret;
-    eprintln!("DEBUG: JWT secret length: {}", secret.len());
 
     let token_data = decode::<Claims>(
         auth_header,
@@ -33,11 +32,6 @@ pub async fn auth_middleware(
         eprintln!("DEBUG: Token decode error: {:?}", e);
         AppError::Unauthorized
     })?;
-
-    eprintln!(
-        "DEBUG: Token validated for user: {}",
-        token_data.claims.email
-    );
 
     // Store claims in request extensions for handlers to use
     request.extensions_mut().insert(token_data.claims);
