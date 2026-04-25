@@ -2,14 +2,59 @@ use axum::{
     extract::{Path, Query, State},
     Extension, Json,
 };
+use bcrypt::{hash, DEFAULT_COST};
 use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::api::dto::response_dto::{ListResponse, SuccessResponse};
-use crate::api::dto::user_dto::{UpdateUserDto, UserDetailDto, UserListDto, UserListQueryParams};
+use crate::api::dto::user_dto::{
+    CreateUserDto, UpdateUserDto, UserDetailDto, UserListDto, UserListQueryParams,
+};
 use crate::domain::repositories::user_repository::{UserListParams, UserRepository};
 use crate::error::{AppError, JsonExtractor};
 use crate::services::auth_service::Claims;
+
+/// POST /users
+/// Protected — requires superadmin role.
+/// Creates a new user with a role and optionally assigns tournament admin privileges.
+pub async fn create_user(
+    State(user_repository): State<Arc<dyn UserRepository>>,
+    Extension(_claims): Extension<Claims>,
+    JsonExtractor(dto): JsonExtractor<CreateUserDto>,
+) -> Result<Json<SuccessResponse<UserDetailDto>>, AppError> {
+    let password_hash = hash(&dto.password, DEFAULT_COST).map_err(|_| AppError::PasswordHash)?;
+
+    let user = user_repository
+        .create(dto.email, password_hash, dto.name)
+        .await?;
+
+    user_repository.assign_role(user.id, dto.role_id).await?;
+
+    if let Some(tournament_ids) = dto.tournament_admins {
+        if !tournament_ids.is_empty() {
+            user_repository
+                .assign_tournament_admins(user.id, tournament_ids)
+                .await?;
+        }
+    }
+
+    let roles = user_repository.find_roles_by_user_id(user.id).await?;
+    let role_names: Vec<String> = roles.into_iter().map(|r| r.name).collect();
+
+    let user_dto = UserDetailDto {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        roles: role_names,
+        created_at: user.created_at,
+        updated_at: user.updated_at,
+    };
+
+    Ok(Json(SuccessResponse::new(
+        "User created successfully",
+        user_dto,
+    )))
+}
 
 /// GET /users
 /// Protected — requires valid Bearer token.
@@ -90,7 +135,7 @@ pub async fn get_user(
 
 /// PUT /users/:id
 /// Protected — requires valid Bearer token.
-/// Updates a user's name and/or email.
+/// Updates a user's name, email, and/or tournament admin assignments.
 pub async fn update_user(
     State(user_repository): State<Arc<dyn UserRepository>>,
     Extension(_claims): Extension<Claims>,
@@ -98,6 +143,23 @@ pub async fn update_user(
     JsonExtractor(dto): JsonExtractor<UpdateUserDto>,
 ) -> Result<Json<SuccessResponse<UserDetailDto>>, AppError> {
     let user = user_repository.update(id, dto.name, dto.email).await?;
+
+    if let Some(tournament_ids) = dto.tournament_admins {
+        // First, remove all existing tournament admin assignments for this user
+        // This is a simple approach - replace all assignments with the new list
+        // For a more sophisticated approach, we would diff the lists
+        user_repository
+            .remove_all_tournament_admins(user.id)
+            .await?;
+
+        // Then assign the new tournament admin assignments
+        if !tournament_ids.is_empty() {
+            user_repository
+                .assign_tournament_admins(user.id, tournament_ids)
+                .await?;
+        }
+    }
+
     let roles = user_repository.find_roles_by_user_id(user.id).await?;
     let role_names: Vec<String> = roles.into_iter().map(|r| r.name).collect();
 
