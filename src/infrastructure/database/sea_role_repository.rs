@@ -1,11 +1,13 @@
 use async_trait::async_trait;
-use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, Order, PaginatorTrait, QueryFilter, QueryOrder};
+use sea_orm::{
+    ColumnTrait, DatabaseConnection, EntityTrait, Order, PaginatorTrait, QueryFilter, QueryOrder,
+};
 use std::sync::Arc;
 
 use crate::domain::models::role::Role;
 use crate::domain::repositories::role_repository::{RoleListParams, RoleRepository};
-use crate::infrastructure::database::entities::roles;
 use crate::error::AppError;
+use crate::infrastructure::database::entities::roles;
 
 pub struct SeaRoleRepository {
     db: Arc<DatabaseConnection>,
@@ -36,11 +38,15 @@ impl RoleRepository for SeaRoleRepository {
             .order_by(roles::Column::Id, Order::Asc)
             .paginate(self.db.as_ref(), page_size)
             .fetch_page(offset as u64)
-            .await?;
+            .await
+            .map_err(AppError::from_db_err)?;
 
         Ok(results
             .into_iter()
-            .map(|m| Role { id: m.id, name: m.name })
+            .map(|m| Role {
+                id: m.id,
+                name: m.name,
+            })
             .collect())
     }
 
@@ -52,7 +58,10 @@ impl RoleRepository for SeaRoleRepository {
             query = query.filter(roles::Column::Name.like(format!("%{}%", search)));
         }
 
-        let count = query.count(self.db.as_ref()).await?;
+        let count = query
+            .count(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
         Ok(count)
     }
 }
