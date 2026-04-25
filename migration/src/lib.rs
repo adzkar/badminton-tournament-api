@@ -5,6 +5,7 @@ mod m20260424_031314_create_users_table;
 mod m20260424_031334_create_user_roles_table;
 mod m20260425_095819_create_tournaments_table;
 mod m20260425_115216_add_test_users;
+mod m20260425_200000_create_tournament_admins_table;
 
 pub struct Migrator;
 
@@ -17,6 +18,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20260424_031334_create_user_roles_table::Migration),
             Box::new(m20260425_095819_create_tournaments_table::Migration),
             Box::new(m20260425_115216_add_test_users::Migration),
+            Box::new(m20260425_200000_create_tournament_admins_table::Migration),
         ]
     }
 }
