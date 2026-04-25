@@ -137,21 +137,28 @@ example_404 = {"error": f"{ENTITY} with id 999999 not found"}
 # The default below assumes standard CRUD operations.
 # For non-CRUD APIs (e.g., auth), you may need to add/remove items and set auth_required=False for public endpoints.
 
-def build_pm_request(method, path, body=None, auth_required=True):
+def build_pm_request(method, path, body=None, auth_required=True, query_params=None):
     headers = [
         {"key": "Content-Type", "value": "application/json"},
     ]
     if auth_required:
         headers.append({"key": "Authorization", "value": "Bearer {{token}}"})
 
+    url_obj = {
+        "raw": f"{{{{base_url}}}}{path}",
+        "host": ["{{base_url}}"],
+        "path": [p for p in path.split("/") if p]
+    }
+    
+    if query_params:
+        query_str = "&".join([f"{k}={v}" for k, v in query_params.items()])
+        url_obj["raw"] = f"{{{{base_url}}}}{path}?{query_str}"
+        url_obj["query"] = [{"key": k, "value": v} for k, v in query_params.items()]
+
     req = {
         "method": method,
         "header": headers,
-        "url": {
-            "raw": f"{{{{base_url}}}}{path}",
-            "host": ["{{base_url}}"],
-            "path": [p for p in path.split("/") if p]
-        }
+        "url": url_obj
     }
     if body:
         req["body"] = {"mode": "raw", "raw": json.dumps(body, indent=2)}
@@ -216,7 +223,8 @@ def update_collection_timestamp(collection):
 
 # === CUSTOMIZE YOUR COLLECTION ITEMS BELOW ===
 # Example for standard CRUD:
-list_req = build_pm_request("GET", f"/{ENTITY_PLURAL}")
+# Add query_params for list endpoints (e.g., pagination, filtering)
+list_req = build_pm_request("GET", f"/{ENTITY_PLURAL}", query_params={"page": "1", "limit": "10"})
 create_req = build_pm_request("POST", f"/{ENTITY_PLURAL}", CREATE_BODY_SUCCESS)
 create_bad_req = build_pm_request("POST", f"/{ENTITY_PLURAL}", CREATE_BODY_BAD_REQUEST)
 get_req = build_pm_request("GET", f"/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}")

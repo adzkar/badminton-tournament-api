@@ -29,6 +29,7 @@ Open the script and configure the **"Configuration & Payloads"** section.
 - Set `FOLDER_NAME` to match your resource (e.g., "users", "auth", "root")
 - Set up the `LOGIN_PAYLOAD` so the script can get a Bearer token (if needed)
 - Provide the `CREATE_BODY_SUCCESS` and `CREATE_BODY_BAD_REQUEST` payloads
+- For list endpoints, add query parameters using `query_params` in `build_pm_request` (e.g., pagination, filtering)
 
 **Folder Naming Convention**:
 
