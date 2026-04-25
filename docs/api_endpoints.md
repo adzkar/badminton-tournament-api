@@ -2,22 +2,22 @@
 
 ## Authentication
 
-- `POST /auth/login` - User login
-- `POST /auth/register` - User registration
-- `POST /auth/logout` - User logout
+- `POST /auth/login` - User login (public)
+- `POST /auth/register` - User registration (public)
+- `POST /auth/logout` - User logout (authenticated)
 - `GET /auth/profile` - Get user profile (authenticated)
 
 ## Users
 
-- `GET /users` - List users (authenticated)
-- `GET /users/:id` - Get user by ID (authenticated)
-- `PUT /users/:id` - Update user (authenticated, admin+)
-- `DELETE /users/:id` - Soft delete user (authenticated, admin+)
-- `POST /users/:id/restore` - Restore deleted user (authenticated, admin+)
+- `GET /users` - List users (authenticated, superadmin only)
+- `GET /users/:id` - Get user by ID (authenticated, superadmin only)
+- `PUT /users/:id` - Update user (authenticated, superadmin only)
+- `DELETE /users/:id` - Soft delete user (authenticated, superadmin only)
+- `POST /users/:id/restore` - Restore deleted user (authenticated, superadmin only)
 
 ## Roles
 
-- `GET /roles` - List roles (authenticated)
+- `GET /roles` - List roles (authenticated, superadmin only)
 
 ## Tournaments
 
@@ -30,4 +30,4 @@
 
 ## Health Check
 
-- `GET /` - API root message
+- `GET /` - API root message (public)

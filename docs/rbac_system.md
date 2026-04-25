@@ -17,14 +17,14 @@ The system defines three roles with different access levels:
 ### 2. admin
 
 - **ID**: 2
-- **Access**: Auth endpoints, roles, and other non-tournament/non-user endpoints
-- **Use Case**: Administrative users who manage system configuration and roles
+- **Access**: Auth endpoints only
+- **Use Case**: Administrative users who can authenticate but have no management access
 
 ### 3. viewer
 
 - **ID**: 3
-- **Access**: Read-only access (GET requests) to non-tournament/non-user endpoints
-- **Use Case**: Users who need to view data but not modify it
+- **Access**: Auth endpoints only
+- **Use Case**: Users who can authenticate but have no management access
 
 ## Permission Matrix
 
@@ -39,7 +39,7 @@ The system defines three roles with different access levels:
 | `/users/:id`               | PUT    | ✓          | ✗     | ✗      |
 | `/users/:id`               | DELETE | ✓          | ✗     | ✗      |
 | `/users/:id/restore`       | POST   | ✓          | ✗     | ✗      |
-| `/roles`                   | GET    | ✓          | ✓     | ✗      |
+| `/roles`                   | GET    | ✓          | ✗     | ✗      |
 | `/tournaments`             | GET    | ✓          | ✗     | ✗      |
 | `/tournaments/:id`         | GET    | ✓          | ✗     | ✗      |
 | `/tournaments`             | POST   | ✓          | ✗     | ✗      |
@@ -120,17 +120,18 @@ Routes are protected at different levels in `src/api/router.rs`:
 
 The system implements a role hierarchy where higher roles inherit lower role permissions:
 
-- `superadmin` has all permissions
-- `admin` has viewer permissions plus user management
-- `viewer` has read-only access
+- `superadmin` has all permissions (tournaments, users, roles)
+- `admin` has auth endpoints only
+- `viewer` has auth endpoints only
 
 ### Permission Check Function
 
 The authorization logic checks:
 
 1. **For tournament endpoints**: User must have `superadmin` role
-2. **For user mutation endpoints (PUT/DELETE)**: User must have `admin` or `superadmin` role
-3. **For read-only endpoints**: Any authenticated user can access
+2. **For user endpoints**: User must have `superadmin` role
+3. **For roles endpoint**: User must have `superadmin` role
+4. **For auth endpoints**: Any authenticated user can access
 
 ### Error Responses
 
@@ -149,11 +150,11 @@ The system includes three test users for testing different permission levels:
 
 2. **admin@test.com** (password: admin123)
    - Role: admin
-   - Can access all except tournaments
+   - Can access auth endpoints only
 
 3. **viewer@test.com** (password: viewer123)
    - Role: viewer
-   - Can only access GET endpoints (non-tournament)
+   - Can access auth endpoints only
 
 ### Testing Permissions
 
@@ -218,14 +219,15 @@ To properly test the RBAC system with Postman:
 
    **admin@test.com**:
    - All auth endpoints: ✓
-   - All user endpoints: ✓
+   - User endpoints: ✗ (403 Forbidden)
    - Tournament endpoints: ✗ (403 Forbidden)
+   - Roles endpoint: ✗ (403 Forbidden)
 
    **viewer@test.com**:
    - All auth endpoints: ✓
-   - User GET endpoints: ✓
-   - User PUT/DELETE/restore: ✗ (403 Forbidden)
+   - User endpoints: ✗ (403 Forbidden)
    - Tournament endpoints: ✗ (403 Forbidden)
+   - Roles endpoint: ✗ (403 Forbidden)
 
 ### Example: Testing Tournament Access
 
