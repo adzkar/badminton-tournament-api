@@ -30,3 +30,4 @@ pg_data/
 
 # ── Generated Postman collections ─────────────────────────────────
 postman/
+.windsurf
