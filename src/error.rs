@@ -54,7 +54,7 @@ impl IntoResponse for AppError {
 
         let error_response = ErrorResponse::new(
             self.to_string(),
-            serde_json::json!({ "type": std::any::type_name::<AppError>() })
+            serde_json::json!({})
         );
 
         (status, Json(error_response)).into_response()
