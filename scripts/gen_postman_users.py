@@ -117,11 +117,25 @@ if USE_AUTH:
 
 # === CUSTOMIZE YOUR TESTS BELOW ===
 # Users API does not have POST /users (users created via auth/register)
-# Testing GET /users (list)
-print(f"🧪 Testing GET /{ENTITY_PLURAL}...")
+# Testing GET /users (list) with default pagination
+print(f"🧪 Testing GET /{ENTITY_PLURAL} (default pagination)...")
 status_200, example_list = make_http_call("GET", f"/{ENTITY_PLURAL}", token)
 if status_200 != 200:
     print(f"❌ Expected 200, got {status_200}. Response: {example_list}")
+    exit(1)
+
+# Testing GET /users with search parameter
+print(f"🧪 Testing GET /{ENTITY_PLURAL} (with search)...")
+status_200, example_list_search = make_http_call("GET", f"/{ENTITY_PLURAL}?search=test", token)
+if status_200 != 200:
+    print(f"❌ Expected 200, got {status_200}. Response: {example_list_search}")
+    exit(1)
+
+# Testing GET /users with include_deleted parameter
+print(f"🧪 Testing GET /{ENTITY_PLURAL} (with include_deleted)...")
+status_200, example_list_deleted = make_http_call("GET", f"/{ENTITY_PLURAL}?include_deleted=true", token)
+if status_200 != 200:
+    print(f"❌ Expected 200, got {status_200}. Response: {example_list_deleted}")
     exit(1)
 
 # Get first user ID for subsequent tests
@@ -259,8 +273,12 @@ def update_collection_timestamp(collection):
 
 # === CUSTOMIZE YOUR COLLECTION ITEMS BELOW ===
 # Users API: List, Get by ID, Update, Delete, Restore
-# Add query_params for list endpoints (e.g., pagination, filtering)
-list_req = build_pm_request("GET", f"/{ENTITY_PLURAL}", query_params={"page": "1", "limit": "10"})
+# Add query_params for list endpoints (e.g., pagination, filtering, search)
+# Note: Use 'page_size' not 'limit' to match API parameter names
+list_req_default = build_pm_request("GET", f"/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10"})
+list_req_search = build_pm_request("GET", f"/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10", "search": "test"})
+list_req_deleted = build_pm_request("GET", f"/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10", "include_deleted": "true"})
+list_req_combined = build_pm_request("GET", f"/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10", "search": "test", "include_deleted": "true"})
 get_req = build_pm_request("GET", f"/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}")
 update_req = build_pm_request("PUT", f"/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}", UPDATE_BODY)
 delete_req = build_pm_request("DELETE", f"/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}")
@@ -272,8 +290,17 @@ folder = find_or_create_folder(collection, FOLDER_NAME)
 
 # Add items to folder
 folder["item"] = [
-    pm_item(f"List {ENTITY_PLURAL.capitalize()}", list_req, [
-        pm_response("200 OK", "OK", 200, example_list, list_req),
+    pm_item(f"List {ENTITY_PLURAL.capitalize()} (Default)", list_req_default, [
+        pm_response("200 OK", "OK", 200, example_list, list_req_default),
+    ]),
+    pm_item(f"List {ENTITY_PLURAL.capitalize()} (With Search)", list_req_search, [
+        pm_response("200 OK", "OK", 200, example_list_search, list_req_search),
+    ]),
+    pm_item(f"List {ENTITY_PLURAL.capitalize()} (Include Deleted)", list_req_deleted, [
+        pm_response("200 OK", "OK", 200, example_list_deleted, list_req_deleted),
+    ]),
+    pm_item(f"List {ENTITY_PLURAL.capitalize()} (Combined)", list_req_combined, [
+        pm_response("200 OK", "OK", 200, example_list, list_req_combined),
     ]),
     pm_item(f"Get {ENTITY.capitalize()} by ID", get_req, [
         pm_response("200 OK", "OK", 200, example_single, get_req),

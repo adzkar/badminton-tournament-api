@@ -117,11 +117,20 @@ if status_400 != 400:
     print(f"❌ Expected 400, got {status_400}. Response: {example_400}")
     exit(1)
 
-print(f"🧪 Testing GET /{ENTITY_PLURAL}...")
+print(f"🧪 Testing GET /{ENTITY_PLURAL} (default pagination)...")
 status_200, example_list = make_http_call("GET", f"/{ENTITY_PLURAL}", token)
 if status_200 != 200:
     print(f"❌ Expected 200, got {status_200}. Response: {example_list}")
     exit(1)
+
+# Add additional smoke tests for different query parameter combinations
+# Customize these based on your actual API's query parameters
+# Example: search, filter, sort, etc.
+# print(f"🧪 Testing GET /{ENTITY_PLURAL} (with search)...")
+# status_200, example_list_search = make_http_call("GET", f"/{ENTITY_PLURAL}?search=test", token)
+# if status_200 != 200:
+#     print(f"❌ Expected 200, got {status_200}. Response: {example_list_search}")
+#     exit(1)
 # === END CUSTOM TESTS ===
 
 print("✅ Smoke tests passed. Real data captured successfully.")
@@ -223,8 +232,15 @@ def update_collection_timestamp(collection):
 
 # === CUSTOMIZE YOUR COLLECTION ITEMS BELOW ===
 # Example for standard CRUD:
-# Add query_params for list endpoints (e.g., pagination, filtering)
-list_req = build_pm_request("GET", f"/{ENTITY_PLURAL}", query_params={"page": "1", "limit": "10"})
+# Add query_params for list endpoints (e.g., pagination, filtering, search)
+# IMPORTANT: Verify parameter names match your API's actual query params
+# Common patterns: page/page_size, search, filter, sort, include_deleted, etc.
+# Note: Use 'page_size' not 'limit' to match common API conventions
+list_req_default = build_pm_request("GET", f"/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10"})
+# Add additional list requests with different query parameter combinations
+# Customize these based on your actual API's query parameters
+# list_req_search = build_pm_request("GET", f"/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10", "search": "test"})
+# list_req_filter = build_pm_request("GET", f"/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10", "filter": "active"})
 create_req = build_pm_request("POST", f"/{ENTITY_PLURAL}", CREATE_BODY_SUCCESS)
 create_bad_req = build_pm_request("POST", f"/{ENTITY_PLURAL}", CREATE_BODY_BAD_REQUEST)
 get_req = build_pm_request("GET", f"/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}")
@@ -237,9 +253,17 @@ folder = find_or_create_folder(collection, FOLDER_NAME)
 
 # Add items to folder
 folder["item"] = [
-    pm_item(f"List {ENTITY_PLURAL.capitalize()}", list_req, [
-        pm_response("200 OK — Default", "OK", 200, example_list, list_req),
+    pm_item(f"List {ENTITY_PLURAL.capitalize()} (Default)", list_req_default, [
+        pm_response("200 OK — Default", "OK", 200, example_list, list_req_default),
     ]),
+    # Add additional list examples with different query parameter combinations
+    # Uncomment and customize these based on your actual API's query parameters
+    # pm_item(f"List {ENTITY_PLURAL.capitalize()} (With Search)", list_req_search, [
+    #     pm_response("200 OK — With Search", "OK", 200, example_list_search, list_req_search),
+    # ]),
+    # pm_item(f"List {ENTITY_PLURAL.capitalize()} (With Filter)", list_req_filter, [
+    #     pm_response("200 OK — With Filter", "OK", 200, example_list, list_req_filter),
+    # ]),
     pm_item(f"Create {ENTITY.capitalize()}", create_req, [
         pm_response("201 Created", "Created", 201, example_single, create_req),
         pm_response("400 Bad Request", "Bad Request", 400, example_400, create_bad_req),
