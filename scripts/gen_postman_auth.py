@@ -124,15 +124,6 @@ if not token:
     exit(1)
 print("✔ Token acquired.")
 
-# Store token to file for reuse
-token_file = os.path.join(os.path.dirname(__file__), "..", "postman", ".token")
-try:
-    with open(token_file, "w") as f:
-        f.write(token)
-    print(f"💾 Token stored to: {token_file}")
-except Exception as e:
-    print(f"⚠️ Could not store token to file: {e}")
-
 print(f"🧪 Testing POST {LOGIN_PATH} (Bad Request)...")
 status_401, login_bad = make_http_call("POST", LOGIN_PATH, body=LOGIN_BAD_PAYLOAD)
 if status_401 not in (400, 401):
