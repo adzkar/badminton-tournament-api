@@ -3,9 +3,7 @@ use std::sync::Arc;
 use crate::api::dto::community_dto::{
     CommunityDetailDto, CommunityListDto, CreateCommunityDto, UpdateCommunityDto,
 };
-use crate::domain::repositories::community_repository::{
-    CommunityListParams, CommunityRepository,
-};
+use crate::domain::repositories::community_repository::{CommunityListParams, CommunityRepository};
 use crate::error::AppError;
 
 pub struct CommunityService {
@@ -24,7 +22,7 @@ impl CommunityService {
         search: Option<String>,
         include_deleted: bool,
         tournament_id: Option<uuid::Uuid>,
-        user_id: Option<uuid::Uuid>,
+        _user_id: Option<uuid::Uuid>,
         is_superadmin: bool,
     ) -> Result<Vec<CommunityListDto>, AppError> {
         // Apply contextual filtering: non-superadmins only see communities from their assigned tournaments
@@ -64,7 +62,9 @@ impl CommunityService {
         search: Option<String>,
         tournament_id: Option<uuid::Uuid>,
     ) -> Result<u64, AppError> {
-        self.community_repo.count(search.as_deref(), tournament_id).await
+        self.community_repo
+            .count(search.as_deref(), tournament_id)
+            .await
     }
 
     pub async fn find_by_id(&self, id: uuid::Uuid) -> Result<CommunityDetailDto, AppError> {
