@@ -1,0 +1,18 @@
+use chrono::{DateTime, Utc};
+use uuid::Uuid;
+
+#[derive(Debug, Clone)]
+pub struct Tournament {
+    pub id: Uuid,
+    pub name: String,
+    pub started_at: Option<chrono::NaiveDate>,
+    pub ended_at: Option<chrono::NaiveDate>,
+    pub registration_fee: i32,
+    pub shuttle_deposit: i32,
+    pub shuttle_price: i32,
+    pub status: String,
+    pub created_by: Option<Uuid>,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+    pub deleted_at: Option<DateTime<Utc>>,
+}
