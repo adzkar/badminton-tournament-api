@@ -29,7 +29,11 @@ Open the script and configure the **"Configuration & Payloads"** section.
 - Set `FOLDER_NAME` to match your resource (e.g., "users", "auth", "root")
 - Set up the `LOGIN_PAYLOAD` so the script can get a Bearer token (if needed)
 - Provide the `CREATE_BODY_SUCCESS` and `CREATE_BODY_BAD_REQUEST` payloads
-- For list endpoints, add query parameters using `query_params` in `build_pm_request` (e.g., pagination, filtering)
+- For list endpoints, add **ALL** query parameters using `query_params` in `build_pm_request`
+  - Verify parameter names match your API's actual query params (e.g., `page_size` not `limit`)
+  - Include pagination params: `page`, `page_size`
+  - Include filtering params: `search`, `filter`, `include_deleted`, etc.
+  - Add multiple example requests with different parameter combinations to demonstrate usage
 
 **Folder Naming Convention**:
 
