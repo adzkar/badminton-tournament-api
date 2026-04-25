@@ -20,7 +20,6 @@ impl<T> SuccessResponse<T> {
 // --- List Response Wrapper ---
 
 #[derive(Serialize)]
-#[allow(dead_code)]
 pub struct ListResponse<T> {
     pub items: Vec<T>,
     pub total: i64,
@@ -29,7 +28,6 @@ pub struct ListResponse<T> {
 }
 
 impl<T> ListResponse<T> {
-    #[allow(dead_code)]
     pub fn new(items: Vec<T>, total: i64, page: i64, limit: i64) -> Self {
         Self {
             items,
