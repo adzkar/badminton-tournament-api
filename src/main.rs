@@ -5,14 +5,12 @@ use tower_http::cors::{Any, CorsLayer};
 mod api;
 mod config;
 mod domain;
-mod entities;
 mod error;
 mod infrastructure;
 mod services;
 
 use api::router;
 use config::AppConfig;
-use infrastructure::database::sea_role_repository::SeaRoleRepository;
 use infrastructure::database::sea_tournament_repository::SeaTournamentRepository;
 use infrastructure::database::sea_user_repository::SeaUserRepository;
 use services::auth_service::AuthService;
@@ -44,7 +42,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // 4. Services
     let db_arc = Arc::new(db);
     let user_repo = Arc::new(SeaUserRepository::new(db_arc.clone()));
-    let role_repo = Arc::new(SeaRoleRepository::new(db_arc.clone()));
     let tournament_repo = Arc::new(SeaTournamentRepository::new(db_arc.clone()));
     let auth_service = Arc::new(AuthService::new(user_repo.clone(), config.jwt_secret));
     let tournament_service = Arc::new(TournamentService::new(tournament_repo));
@@ -53,7 +50,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let app = Router::new()
         .merge(router::auth_routes(auth_service.clone()))
         .merge(router::user_routes(user_repo, auth_service.clone()))
-        .merge(router::role_routes(role_repo, auth_service.clone()))
         .merge(router::tournament_routes(tournament_service, auth_service))
         .layer(CorsLayer::permissive().allow_origin(Any))
         .route(

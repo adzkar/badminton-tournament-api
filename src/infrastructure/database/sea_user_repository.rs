@@ -1,14 +1,17 @@
 use async_trait::async_trait;
 use chrono::Utc;
-use sea_orm::{ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, IntoActiveModel, Order, PaginatorTrait, QueryFilter, QueryOrder, Set};
+use sea_orm::{
+    ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, IntoActiveModel, Order,
+    PaginatorTrait, QueryFilter, QueryOrder, Set,
+};
 use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::domain::models::role::Role;
 use crate::domain::models::user::User;
 use crate::domain::repositories::user_repository::{UserListParams, UserRepository};
-use crate::entities::{roles, user_roles, users};
 use crate::error::AppError;
+use crate::infrastructure::database::entities::{roles, user_roles, users};
 
 pub struct SeaUserRepository {
     db: Arc<DatabaseConnection>,
@@ -37,8 +40,9 @@ impl UserRepository for SeaUserRepository {
         // Apply search filter
         if let Some(search) = &params.search {
             query = query.filter(
-                users::Column::Name.like(format!("%{}%", search))
-                    .or(users::Column::Email.like(format!("%{}%", search)))
+                users::Column::Name
+                    .like(format!("%{}%", search))
+                    .or(users::Column::Email.like(format!("%{}%", search))),
             );
         }
 
@@ -71,8 +75,9 @@ impl UserRepository for SeaUserRepository {
         // Apply search filter
         if let Some(search) = search {
             query = query.filter(
-                users::Column::Name.like(format!("%{}%", search))
-                    .or(users::Column::Email.like(format!("%{}%", search)))
+                users::Column::Name
+                    .like(format!("%{}%", search))
+                    .or(users::Column::Email.like(format!("%{}%", search))),
             );
         }
 

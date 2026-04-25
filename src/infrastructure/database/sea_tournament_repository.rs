@@ -11,8 +11,8 @@ use crate::domain::models::tournament::Tournament;
 use crate::domain::repositories::tournament_repository::{
     TournamentListParams, TournamentRepository,
 };
-use crate::entities::prelude::*;
 use crate::error::AppError;
+use crate::infrastructure::database::entities::tournaments;
 
 pub struct SeaTournamentRepository {
     db: Arc<DatabaseConnection>,
