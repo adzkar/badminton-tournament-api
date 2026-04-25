@@ -1,5 +1,6 @@
 use async_trait::async_trait;
 use chrono::Utc;
+use sea_orm::sea_query::Expr;
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, IntoActiveModel, JoinType,
     Order, PaginatorTrait, QueryFilter, QueryOrder, QuerySelect as _, RelationTrait, Set,
@@ -55,8 +56,10 @@ impl TournamentRepository for SeaTournamentRepository {
 
         // Apply search filter (case-insensitive)
         if let Some(search) = &params.search {
-            let search_lower = search.to_lowercase();
-            query = query.filter(tournaments::Column::Name.like(format!("%{}%", search_lower)));
+            query = query.filter(Expr::cust(format!(
+                "name ILIKE '%{}%'",
+                search.replace("'", "''")
+            )));
         }
 
         // Apply pagination and deduplicate results (since join may create duplicates)
@@ -94,8 +97,10 @@ impl TournamentRepository for SeaTournamentRepository {
 
         // Apply search filter (case-insensitive)
         if let Some(search) = search {
-            let search_lower = search.to_lowercase();
-            query = query.filter(tournaments::Column::Name.like(format!("%{}%", search_lower)));
+            query = query.filter(Expr::cust(format!(
+                "name ILIKE '%{}%'",
+                search.replace("'", "''")
+            )));
         }
 
         let count = query

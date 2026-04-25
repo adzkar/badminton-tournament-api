@@ -1,5 +1,6 @@
 use async_trait::async_trait;
 use chrono::Utc;
+use sea_orm::sea_query::Expr;
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, IntoActiveModel, Order,
     PaginatorTrait, QueryFilter, QueryOrder, Set,
@@ -54,8 +55,10 @@ impl CommunityRepository for SeaCommunityRepository {
 
         // Apply search filter (case-insensitive)
         if let Some(search) = &params.search {
-            let search_lower = search.to_lowercase();
-            query = query.filter(communities::Column::Name.like(format!("%{}%", search_lower)));
+            query = query.filter(Expr::cust(format!(
+                "name ILIKE '%{}%'",
+                search.replace("'", "''")
+            )));
         }
 
         let results = query
@@ -85,8 +88,10 @@ impl CommunityRepository for SeaCommunityRepository {
 
         // Apply search filter (case-insensitive)
         if let Some(search) = search {
-            let search_lower = search.to_lowercase();
-            query = query.filter(communities::Column::Name.like(format!("%{}%", search_lower)));
+            query = query.filter(Expr::cust(format!(
+                "name ILIKE '%{}%'",
+                search.replace("'", "''")
+            )));
         }
 
         let count = query
