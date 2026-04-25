@@ -1,12 +1,12 @@
 use async_trait::async_trait;
 use chrono::Utc;
-use sea_orm::{ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, Set};
+use sea_orm::{ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, Order, PaginatorTrait, QueryFilter, QueryOrder, Set};
 use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::domain::models::role::Role;
 use crate::domain::models::user::User;
-use crate::domain::repositories::user_repository::UserRepository;
+use crate::domain::repositories::user_repository::{UserListParams, UserRepository};
 use crate::entities::{roles, user_roles, users};
 use crate::error::AppError;
 
@@ -22,6 +22,64 @@ impl SeaUserRepository {
 
 #[async_trait]
 impl UserRepository for SeaUserRepository {
+    async fn list(&self, params: UserListParams) -> Result<Vec<User>, AppError> {
+        let page = params.page.max(1);
+        let page_size = params.page_size.clamp(1, 100);
+        let offset = (page - 1) * page_size;
+
+        let mut query = users::Entity::find();
+
+        // Apply soft delete filter
+        if !params.include_deleted {
+            query = query.filter(users::Column::DeletedAt.is_null());
+        }
+
+        // Apply search filter
+        if let Some(search) = &params.search {
+            query = query.filter(
+                users::Column::Name.like(format!("%{}%", search))
+                    .or(users::Column::Email.like(format!("%{}%", search)))
+            );
+        }
+
+        // Apply pagination
+        let results = query
+            .order_by(users::Column::CreatedAt, Order::Desc)
+            .paginate(self.db.as_ref(), page_size)
+            .fetch_page(offset as u64)
+            .await?;
+
+        Ok(results
+            .into_iter()
+            .map(|m| User {
+                id: m.id,
+                name: m.name,
+                email: m.email,
+                password_hash: m.password_hash,
+                created_at: m.created_at.to_utc(),
+                updated_at: m.updated_at.to_utc(),
+            })
+            .collect())
+    }
+
+    async fn count(&self, search: Option<&str>) -> Result<u64, AppError> {
+        let mut query = users::Entity::find();
+
+        // Apply soft delete filter (consistent with list default behavior)
+        query = query.filter(users::Column::DeletedAt.is_null());
+
+        // Apply search filter
+        if let Some(search) = search {
+            query = query.filter(
+                users::Column::Name.like(format!("%{}%", search))
+                    .or(users::Column::Email.like(format!("%{}%", search)))
+            );
+        }
+
+        let count = query.count(self.db.as_ref()).await?;
+        Ok(count)
+    }
+
     async fn find_by_email(&self, email: &str) -> Result<Option<User>, AppError> {
         let result = users::Entity::find()
             .filter(users::Column::Email.eq(email))

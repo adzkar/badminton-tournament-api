@@ -4,8 +4,18 @@ use crate::error::AppError;
 use async_trait::async_trait;
 use uuid::Uuid;
 
+#[derive(Clone)]
+pub struct UserListParams {
+    pub page: u64,
+    pub page_size: u64,
+    pub search: Option<String>,
+    pub include_deleted: bool,
+}
+
 #[async_trait]
 pub trait UserRepository: Send + Sync {
+    async fn list(&self, params: UserListParams) -> Result<Vec<User>, AppError>;
+    async fn count(&self, search: Option<&str>) -> Result<u64, AppError>;
     async fn find_by_email(&self, email: &str) -> Result<Option<User>, AppError>;
     async fn find_by_id(&self, id: Uuid) -> Result<Option<User>, AppError>;
     async fn find_roles_by_user_id(&self, user_id: Uuid) -> Result<Vec<Role>, AppError>;
