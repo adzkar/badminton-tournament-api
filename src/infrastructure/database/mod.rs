@@ -1,1 +1,3 @@
+pub mod sea_role_repository;
+pub mod sea_tournament_repository;
 pub mod sea_user_repository;

@@ -1,3 +1,5 @@
 pub mod auth_dto;
 pub mod response_dto;
+pub mod role_dto;
+pub mod tournament_dto;
 pub mod user_dto;

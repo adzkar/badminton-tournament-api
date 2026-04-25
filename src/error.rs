@@ -31,6 +31,10 @@ pub enum AppError {
     #[error("User already deleted: {0}")]
     UserAlreadyDeleted(uuid::Uuid),
 
+    // Role domain errors
+    #[error("Role not found: {0}")]
+    RoleNotFound(i16),
+
     // Tournament domain errors
     #[error("Tournament not found: {0}")]
     TournamentNotFound(uuid::Uuid),
@@ -61,6 +65,7 @@ impl IntoResponse for AppError {
             AppError::UserNotFound(_) => StatusCode::NOT_FOUND,
             AppError::EmailAlreadyTaken(_) => StatusCode::CONFLICT,
             AppError::UserAlreadyDeleted(_) => StatusCode::CONFLICT,
+            AppError::RoleNotFound(_) => StatusCode::NOT_FOUND,
             AppError::TournamentNotFound(_) => StatusCode::NOT_FOUND,
             AppError::TournamentEmptyRequiredField(_) => StatusCode::BAD_REQUEST,
             AppError::TournamentAlreadyDeleted(_) => StatusCode::CONFLICT,

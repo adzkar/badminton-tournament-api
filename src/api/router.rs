@@ -1,8 +1,10 @@
 use super::handlers::auth_handler;
+use super::handlers::tournament_handler;
 use super::handlers::user_handler;
 use super::middleware::auth::auth_middleware;
 use crate::domain::repositories::user_repository::UserRepository;
 use crate::services::auth_service::AuthService;
+use crate::services::tournament_service::TournamentService;
 use axum::{
     routing::{delete, get, post, put},
     Router,
@@ -48,6 +50,35 @@ pub fn user_routes(
             auth_middleware,
         ))
         .with_state(user_repository);
+
+    protected_routes
+}
+
+pub fn tournament_routes(
+    tournament_service: Arc<TournamentService>,
+    auth_service: Arc<AuthService>,
+) -> Router {
+    let protected_routes = Router::new()
+        .route("/tournaments", get(tournament_handler::list_tournaments))
+        .route("/tournaments", post(tournament_handler::create_tournament))
+        .route("/tournaments/{id}", get(tournament_handler::get_tournament))
+        .route(
+            "/tournaments/{id}",
+            put(tournament_handler::update_tournament),
+        )
+        .route(
+            "/tournaments/{id}",
+            delete(tournament_handler::delete_tournament),
+        )
+        .route(
+            "/tournaments/{id}/restore",
+            post(tournament_handler::restore_tournament),
+        )
+        .route_layer(axum::middleware::from_fn_with_state(
+            auth_service,
+            auth_middleware,
+        ))
+        .with_state(tournament_service);
 
     protected_routes
 }
