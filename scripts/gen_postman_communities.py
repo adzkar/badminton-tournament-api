@@ -18,13 +18,13 @@ from datetime import datetime
 BASE_URL = os.environ.get("BASE_URL", "http://localhost:3000")
 
 # Target Entity
-ENTITY = "user"
-ENTITY_PLURAL = "users"
+ENTITY = "community"
+ENTITY_PLURAL = "communities"
 
 # Folder Structure: The folder name in Postman collection
 # Use "root" for endpoints at / (no folder nesting)
 # Use resource name for endpoints like /auth, /users, etc.
-FOLDER_NAME = ENTITY_PLURAL  # e.g., "users", "auth", "root"
+FOLDER_NAME = "communities"  # e.g., "users", "auth", "root"
 
 # Auth Configuration
 USE_AUTH = True
@@ -35,19 +35,18 @@ LOGIN_PAYLOAD = {
 }
 
 # --- Request Payloads for Smoke Test ---
+# Note: tournament_id should be a valid UUID from your database
 CREATE_BODY_SUCCESS = {
-    "name": "Jane Doe",
-    "email": "jane.doe@example.com",
-    "role": "admin"
+    "tournament_id": "00000000-0000-0000-0000-000000000001",
+    "name": "Test Community"
 }
 
 CREATE_BODY_BAD_REQUEST = {
-    "name": "Jane Doe" # Missing required 'email' to trigger 400
+    "name": "Test Community"  # Missing required 'tournament_id' to trigger 400
 }
 
 UPDATE_BODY = {
-    "name": "Jane Doe (Updated)",
-    "role": "user"
+    "name": "Test Community (Updated)"
 }
 
 
@@ -125,12 +124,17 @@ if status_200 != 200:
 
 # Add additional smoke tests for different query parameter combinations
 # Customize these based on your actual API's query parameters
-# Example: search, filter, sort, etc.
-# print(f"🧪 Testing GET /{ENTITY_PLURAL} (with search)...")
-# status_200, example_list_search = make_http_call("GET", f"/{ENTITY_PLURAL}?search=test", token)
-# if status_200 != 200:
-#     print(f"❌ Expected 200, got {status_200}. Response: {example_list_search}")
-#     exit(1)
+print(f"🧪 Testing GET /{ENTITY_PLURAL} (with search)...")
+status_200, example_list_search = make_http_call("GET", f"/{ENTITY_PLURAL}?search=test", token)
+if status_200 != 200:
+    print(f"❌ Expected 200, got {status_200}. Response: {example_list_search}")
+    exit(1)
+
+print(f"🧪 Testing GET /{ENTITY_PLURAL} (with include_deleted)...")
+status_200, example_list_deleted = make_http_call("GET", f"/{ENTITY_PLURAL}?include_deleted=true", token)
+if status_200 != 200:
+    print(f"❌ Expected 200, got {status_200}. Response: {example_list_deleted}")
+    exit(1)
 # === END CUSTOM TESTS ===
 
 print("✅ Smoke tests passed. Real data captured successfully.")
@@ -277,13 +281,15 @@ def build_id_extraction_script(entity, source="list"):
 list_req_default = build_pm_request("GET", f"/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10"})
 # Add additional list requests with different query parameter combinations
 # Customize these based on your actual API's query parameters
-# list_req_search = build_pm_request("GET", f"/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10", "search": "test"})
-# list_req_filter = build_pm_request("GET", f"/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10", "filter": "active"})
+list_req_search = build_pm_request("GET", f"/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10", "search": "test"})
+list_req_deleted = build_pm_request("GET", f"/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10", "include_deleted": "true"})
+list_req_tournament = build_pm_request("GET", f"/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10", "tournament_id": "00000000-0000-0000-0000-000000000001"})
 create_req = build_pm_request("POST", f"/{ENTITY_PLURAL}", CREATE_BODY_SUCCESS)
 create_bad_req = build_pm_request("POST", f"/{ENTITY_PLURAL}", CREATE_BODY_BAD_REQUEST)
 get_req = build_pm_request("GET", f"/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}")
 update_req = build_pm_request("PUT", f"/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}", UPDATE_BODY)
 delete_req = build_pm_request("DELETE", f"/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}")
+restore_req = build_pm_request("POST", f"/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}/restore")
 
 # Load or create collection and get/add folder
 collection, out_file = load_or_create_collection()
@@ -295,13 +301,15 @@ folder["item"] = [
         pm_response("200 OK — Default", "OK", 200, example_list, list_req_default),
     ], event=[build_id_extraction_script(ENTITY, source="list")]),
     # Add additional list examples with different query parameter combinations
-    # Uncomment and customize these based on your actual API's query parameters
-    # pm_item(f"List {ENTITY_PLURAL.capitalize()} (With Search)", list_req_search, [
-    #     pm_response("200 OK — With Search", "OK", 200, example_list_search, list_req_search),
-    # ]),
-    # pm_item(f"List {ENTITY_PLURAL.capitalize()} (With Filter)", list_req_filter, [
-    #     pm_response("200 OK — With Filter", "OK", 200, example_list, list_req_filter),
-    # ]),
+    pm_item(f"List {ENTITY_PLURAL.capitalize()} (With Search)", list_req_search, [
+        pm_response("200 OK — With Search", "OK", 200, example_list_search, list_req_search),
+    ]),
+    pm_item(f"List {ENTITY_PLURAL.capitalize()} (Include Deleted)", list_req_deleted, [
+        pm_response("200 OK — Include Deleted", "OK", 200, example_list_deleted, list_req_deleted),
+    ]),
+    pm_item(f"List {ENTITY_PLURAL.capitalize()} (By Tournament)", list_req_tournament, [
+        pm_response("200 OK — By Tournament", "OK", 200, example_list, list_req_tournament),
+    ]),
     pm_item(f"Create {ENTITY.capitalize()}", create_req, [
         pm_response("201 Created", "Created", 201, example_single, create_req),
         pm_response("400 Bad Request", "Bad Request", 400, example_400, create_bad_req),
@@ -314,7 +322,11 @@ folder["item"] = [
         pm_response("200 OK", "OK", 200, {**example_single, **UPDATE_BODY}, update_req),
     ]),
     pm_item(f"Delete {ENTITY.capitalize()}", delete_req, [
-        pm_response("204 No Content", "No Content", 204, None, delete_req),
+        pm_response("200 OK", "OK", 200, {"message": "Community deleted successfully"}, delete_req),
+    ]),
+    pm_item(f"Restore {ENTITY.capitalize()}", restore_req, [
+        pm_response("200 OK", "OK", 200, example_single, restore_req),
+        pm_response("404 Not Found", "Not Found", 404, example_404, restore_req),
     ]),
 ]
 
