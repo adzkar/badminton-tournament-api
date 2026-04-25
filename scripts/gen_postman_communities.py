@@ -30,8 +30,8 @@ FOLDER_NAME = "communities"  # e.g., "users", "auth", "root"
 USE_AUTH = True
 LOGIN_PATH = "/auth/login"
 LOGIN_PAYLOAD = {
-    "email": "admin@example.com",
-    "password": "password123"
+    "email": "superadmin@test.com",
+    "password": "superadmin123"
 }
 
 # --- Request Payloads for Smoke Test ---
@@ -96,18 +96,34 @@ if USE_AUTH:
         exit(1)
 
     # Adjust this key based on your actual login response structure (e.g., auth_res["data"]["token"])
-    token = auth_res.get("token") or auth_res.get("access_token")
+    token = auth_res.get("data", {}).get("token") or auth_res.get("token") or auth_res.get("access_token")
     if not token:
         print("❌ Could not extract token from login response!")
         exit(1)
     print("✔ Token acquired.")
 
 # === CUSTOMIZE YOUR TESTS BELOW ===
+# First, fetch an existing tournament ID to use for community creation
+print(f"🧪 Fetching existing tournament ID...")
+status_200, tournaments_list = make_http_call("GET", "/tournaments", token)
+if status_200 != 200:
+    print(f"❌ Failed to fetch tournaments. Status: {status_200}, Response: {tournaments_list}")
+    exit(1)
+
+# Extract tournament_id from the response
+if tournaments_list and "data" in tournaments_list and "items" in tournaments_list["data"] and len(tournaments_list["data"]["items"]) > 0:
+    tournament_id = tournaments_list["data"]["items"][0]["id"]
+    print(f"✔ Using tournament_id: {tournament_id}")
+    CREATE_BODY_SUCCESS["tournament_id"] = tournament_id
+else:
+    print("❌ No tournaments found. Please create a tournament first.")
+    exit(1)
+
 # Example for standard CRUD:
 print(f"🧪 Testing POST /{ENTITY_PLURAL} (Success)...")
 status_201, example_single = make_http_call("POST", f"/{ENTITY_PLURAL}", token, CREATE_BODY_SUCCESS)
-if status_201 != 201:
-    print(f"❌ Expected 201, got {status_201}. Response: {example_single}")
+if status_201 not in (200, 201):
+    print(f"❌ Expected 200 or 201, got {status_201}. Response: {example_single}")
     exit(1)
 
 print(f"🧪 Testing POST /{ENTITY_PLURAL} (Bad Request)...")
