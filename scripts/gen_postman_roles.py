@@ -167,8 +167,11 @@ def build_pm_request(method, path, body=None, auth_required=True, query_params=N
         req["body"] = {"mode": "raw", "raw": json.dumps(body, indent=2)}
     return req
 
-def pm_item(name, request, responses=None):
-    return {"name": name, "request": request, "response": responses or []}
+def pm_item(name, request, responses=None, event=None):
+    item = {"name": name, "request": request, "response": responses or []}
+    if event:
+        item["event"] = event
+    return item
 
 def pm_response(name, status, code, body, original_request=None):
     return {
@@ -200,7 +203,8 @@ def load_or_create_collection():
             },
             "variable": [
                 {"key": "base_url", "value": BASE_URL, "type": "string"},
-                {"key": "token", "value": "", "type": "string"}
+                {"key": "token", "value": "", "type": "string"},
+                {"key": f"{ENTITY}_id", "value": "", "type": "string"}
             ],
             "item": []
         }
@@ -224,6 +228,40 @@ def update_collection_timestamp(collection):
     """Update the collection timestamp."""
     collection["info"]["description"] = f"Auto-generated dynamically from live smoke tests.\nGenerated: {datetime.utcnow().isoformat()}Z"
 
+def build_id_extraction_script(entity, source="list"):
+    """Generate Postman test script to extract entity ID from response.
+    
+    Args:
+        entity: Entity name (e.g., 'user', 'tournament')
+        source: 'list' to extract from data.items[0].id, 'create' to extract from data.id
+    """
+    if source == "list":
+        extraction_code = "var id = jsonData.data.items[0].id;"
+    else:  # create
+        extraction_code = "var id = jsonData.data.id;"
+    
+    return {
+        "listen": "test",
+        "script": {
+            "type": "text/javascript",
+            "exec": [
+                f"// Automatically extract and set {entity}_id from successful response",
+                "if (pm.response.code === 200 || pm.response.code === 201) {",
+                "    try {",
+                "        var jsonData = pm.response.json();",
+                extraction_code,
+                f"        if (id) {{",
+                f"            pm.collectionVariables.set('{entity}_id', id);",
+                f"            console.log('{entity}_id set successfully: ' + id);",
+                "        }",
+                "    } catch(e) {",
+                "        console.log('Error extracting id: ' + e);",
+                "    }",
+                "}"
+            ]
+        }
+    }
+
 # === CUSTOMIZE YOUR COLLECTION ITEMS BELOW ===
 # Roles API is read-only - only list endpoint with pagination and search
 list_req_default = build_pm_request("GET", f"/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10"})
@@ -237,7 +275,7 @@ folder = find_or_create_folder(collection, FOLDER_NAME)
 folder["item"] = [
     pm_item(f"List {ENTITY_PLURAL.capitalize()} (Default)", list_req_default, [
         pm_response("200 OK", "OK", 200, example_list, list_req_default),
-    ]),
+    ], event=[build_id_extraction_script(ENTITY, source="list")]),
     pm_item(f"List {ENTITY_PLURAL.capitalize()} (With Search)", list_req_search, [
         pm_response("200 OK", "OK", 200, example_list_search, list_req_search),
     ]),

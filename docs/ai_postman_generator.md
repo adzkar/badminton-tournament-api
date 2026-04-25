@@ -10,6 +10,9 @@ Instead of hardcoding examples or manually constructing collections in the Postm
 - **Folder Organization**: Each resource gets its own folder following URL patterns
 - **Append Mode**: Scripts add/update folders without overwriting existing ones
 - **Live Testing**: Captures real API responses during smoke tests
+- **Automatic Variable Extraction**: Automatically extracts and sets environment variables from API responses
+  - `token`: Extracted from login response (auth endpoints)
+  - `{entity}_id`: Extracted from list endpoints (first item) or create responses
 
 ## Prerequisites
 
@@ -65,3 +68,34 @@ The script will:
 ### 4. Import to Postman
 
 Import `postman/api_collection.json` into Postman to see all your API endpoints organized by folders.
+
+## Automatic Environment Variable Extraction
+
+The Postman collection includes test scripts that automatically extract and set environment variables from API responses. This eliminates the need to manually copy-paste IDs between requests.
+
+### How It Works
+
+1. **Token Extraction** (Auth endpoints)
+   - When you run the Login request, the test script automatically extracts the `token` from the response
+   - The token is stored in the collection variable `{{token}}`
+   - All subsequent authenticated requests use this variable automatically
+
+2. **Entity ID Extraction** (CRUD endpoints)
+   - **List endpoints**: When you run a list request (e.g., `GET /users`), the script extracts the ID from the first item in the response (`data.items[0].id`) and sets `{{user_id}}`
+   - **Create endpoints**: When you run a create request (e.g., `POST /tournaments`), the script extracts the ID from the created resource (`data.id`) and sets `{{tournament_id}}`
+   - These IDs are then used in subsequent requests like `GET /users/{{user_id}}`, `PUT /tournaments/{{tournament_id}}`, etc.
+
+### Variable Naming Convention
+
+- `token`: Authentication token (set by auth endpoints)
+- `{entity}_id`: Entity-specific ID (e.g., `user_id`, `tournament_id`, `role_id`)
+
+### Response Structure Requirements
+
+The automatic extraction assumes your API follows this response structure:
+
+- **List responses**: `{"data": {"items": [{"id": "...", ...}], ...}}`
+- **Single item responses**: `{"data": {"id": "...", ...}}`
+- **Auth responses**: `{"data": {"token": "...}}` or `{"token": "..."}`
+
+If your API uses a different structure, you'll need to modify the `build_id_extraction_script()` function in the generator script.
