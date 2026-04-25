@@ -6,9 +6,9 @@ services:
     container_name: tournament_db
     restart: unless-stopped
     environment:
-      POSTGRES_USER: tournament_user
-      POSTGRES_PASSWORD: tournament_pass
-      POSTGRES_DB: tournament_db
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
     ports:
       - "5432:5432"
     volumes:
