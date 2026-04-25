@@ -299,10 +299,8 @@ auth_folder["item"] = [
             }
         }
     ]),
-    pm_item("Get Profile (Protected)", profile_req, [
+    pm_item("Get Profile", profile_req, [
         pm_response("200 OK", "OK", status_200, profile_success, profile_req),
-    ]),
-    pm_item("Get Profile (No Auth - Should Fail)", profile_no_auth_req, [
         pm_response("401 Unauthorized", "Unauthorized", status_401, profile_unauthorized, profile_no_auth_req),
     ]),
     pm_item("Logout", logout_req, [
