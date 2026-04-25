@@ -65,7 +65,7 @@ pub fn role_routes(
 ) -> Router {
     let protected_routes = Router::new()
         .route("/roles", get(role_handler::list_roles))
-        .route_layer(axum::middleware::from_fn(require_admin_or_superadmin))
+        .route_layer(axum::middleware::from_fn(require_superadmin))
         .route_layer(axum::middleware::from_fn_with_state(
             auth_service,
             auth_middleware,
