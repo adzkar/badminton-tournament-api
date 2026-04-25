@@ -29,5 +29,5 @@ Thumbs.db
 pg_data/
 
 # ── Generated Postman collections ─────────────────────────────────
-postman/
+# postman/ - Removed to allow tracking API documentation
 .windsurf
