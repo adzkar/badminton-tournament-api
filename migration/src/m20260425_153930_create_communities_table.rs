@@ -1,7 +1,7 @@
 use sea_orm_migration::prelude::*;
 
 #[derive(DeriveIden)]
-enum Community {
+enum Communities {
     Table,
     Id,
     TournamentId,
@@ -24,37 +24,37 @@ pub struct Migration;
 impl MigrationTrait for Migration {
     async fn up(&self, manager: &SchemaManager) -> Result<(), DbErr> {
         let table = Table::create()
-            .table(Community::Table)
+            .table(Communities::Table)
             .if_not_exists()
             .col(
-                ColumnDef::new(Community::Id)
+                ColumnDef::new(Communities::Id)
                     .uuid()
                     .not_null()
                     .primary_key(),
             )
-            .col(ColumnDef::new(Community::TournamentId).uuid().not_null())
-            .col(ColumnDef::new(Community::Name).string().not_null())
+            .col(ColumnDef::new(Communities::TournamentId).uuid().not_null())
+            .col(ColumnDef::new(Communities::Name).string().not_null())
             .col(
-                ColumnDef::new(Community::CreatedAt)
+                ColumnDef::new(Communities::CreatedAt)
                     .timestamp_with_time_zone()
                     .not_null()
                     .default(Expr::current_timestamp()),
             )
             .col(
-                ColumnDef::new(Community::UpdatedAt)
+                ColumnDef::new(Communities::UpdatedAt)
                     .timestamp_with_time_zone()
                     .not_null()
                     .default(Expr::current_timestamp()),
             )
             .col(
-                ColumnDef::new(Community::DeletedAt)
+                ColumnDef::new(Communities::DeletedAt)
                     .timestamp_with_time_zone()
                     .null(),
             )
             .foreign_key(
                 ForeignKey::create()
                     .name("fk_community_tournament")
-                    .from(Community::Table, Community::TournamentId)
+                    .from(Communities::Table, Communities::TournamentId)
                     .to(Tournaments::Table, Tournaments::Id)
                     .on_delete(ForeignKeyAction::Cascade),
             )
@@ -65,7 +65,7 @@ impl MigrationTrait for Migration {
 
     async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
         manager
-            .drop_table(Table::drop().table(Community::Table).cascade().to_owned())
+            .drop_table(Table::drop().table(Communities::Table).cascade().to_owned())
             .await
     }
 }
