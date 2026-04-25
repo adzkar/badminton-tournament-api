@@ -9,54 +9,59 @@ The Badminton Tournament API implements a three-tier role-based permission syste
 The system defines three roles with increasing levels of access:
 
 ### 1. superadmin
+
 - **ID**: 1
 - **Access**: Full access to all endpoints including tournament management
 - **Use Case**: System administrators who need complete control over the system
 
 ### 2. admin
+
 - **ID**: 2
 - **Access**: All endpoints except tournament management
 - **Use Case**: Administrative users who manage users and roles but not tournaments
 
 ### 3. viewer
+
 - **ID**: 3
 - **Access**: Read-only access (GET requests) to non-tournament endpoints
 - **Use Case**: Users who need to view data but not modify it
 
 ## Permission Matrix
 
-| Resource/Endpoint     | Method | superadmin | admin | viewer |
-|-----------------------|--------|------------|-------|--------|
-| `/auth/login`         | POST   | ✓          | ✓     | ✓      |
-| `/auth/register`      | POST   | ✓          | ✓     | ✓      |
-| `/auth/logout`        | POST   | ✓          | ✓     | ✓      |
-| `/auth/profile`       | GET    | ✓          | ✓     | ✓      |
-| `/users`              | GET    | ✓          | ✓     | ✓      |
-| `/users/:id`          | GET    | ✓          | ✓     | ✓      |
-| `/users/:id`          | PUT    | ✓          | ✓     | ✗      |
-| `/users/:id`          | DELETE | ✓          | ✓     | ✗      |
-| `/users/:id/restore`  | POST   | ✓          | ✓     | ✗      |
-| `/roles`              | GET    | ✓          | ✓     | ✓      |
-| `/tournaments`        | GET    | ✓          | ✗     | ✗      |
-| `/tournaments/:id`    | GET    | ✓          | ✗     | ✗      |
-| `/tournaments`        | POST   | ✓          | ✗     | ✗      |
-| `/tournaments/:id`    | PUT    | ✓          | ✗     | ✗      |
-| `/tournaments/:id`    | DELETE | ✓          | ✗     | ✗      |
-| `/tournaments/:id/restore` | POST | ✓       | ✗     | ✗      |
+| Resource/Endpoint          | Method | superadmin | admin | viewer |
+| -------------------------- | ------ | ---------- | ----- | ------ |
+| `/auth/login`              | POST   | ✓          | ✓     | ✓      |
+| `/auth/register`           | POST   | ✓          | ✓     | ✓      |
+| `/auth/logout`             | POST   | ✓          | ✓     | ✓      |
+| `/auth/profile`            | GET    | ✓          | ✓     | ✓      |
+| `/users`                   | GET    | ✓          | ✓     | ✓      |
+| `/users/:id`               | GET    | ✓          | ✓     | ✓      |
+| `/users/:id`               | PUT    | ✓          | ✓     | ✗      |
+| `/users/:id`               | DELETE | ✓          | ✓     | ✗      |
+| `/users/:id/restore`       | POST   | ✓          | ✓     | ✗      |
+| `/roles`                   | GET    | ✓          | ✓     | ✓      |
+| `/tournaments`             | GET    | ✓          | ✗     | ✗      |
+| `/tournaments/:id`         | GET    | ✓          | ✗     | ✗      |
+| `/tournaments`             | POST   | ✓          | ✗     | ✗      |
+| `/tournaments/:id`         | PUT    | ✓          | ✗     | ✗      |
+| `/tournaments/:id`         | DELETE | ✓          | ✗     | ✗      |
+| `/tournaments/:id/restore` | POST   | ✓          | ✗     | ✗      |
 
 ## Implementation Details
 
 ### Database Schema
 
 **roles table** (seed data):
+
 ```sql
-INSERT INTO roles (id, name) VALUES 
+INSERT INTO roles (id, name) VALUES
   (1, 'superadmin'),
   (2, 'admin'),
   (3, 'viewer');
 ```
 
 **user_roles junction table**:
+
 - Links users to roles (many-to-many relationship)
 - Hard delete only (no soft delete)
 
@@ -158,7 +163,7 @@ Use the test users to verify permission boundaries:
 # Test superadmin access to tournaments
 TOKEN=$(curl -s -X POST http://localhost:3000/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"email":"superadmin@test.com","password":"superadmin123"}' | jq -r '.data.token')
+  -d '{"email":"superadmin@test.com","password":"Superadmin123"}' | jq -r '.data.token')
 
 curl -s http://localhost:3000/tournaments \
   -H "Authorization: Bearer $TOKEN" | jq
@@ -166,7 +171,7 @@ curl -s http://localhost:3000/tournaments \
 # Test admin access to tournaments (should fail with 403)
 TOKEN=$(curl -s -X POST http://localhost:3000/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"email":"admin@test.com","password":"admin123"}' | jq -r '.data.token')
+  -d '{"email":"admin@test.com","password":"Admin123"}' | jq -r '.data.token')
 
 curl -s http://localhost:3000/tournaments \
   -H "Authorization: Bearer $TOKEN" | jq
@@ -180,6 +185,84 @@ curl -s http://localhost:3000/tournaments \
 4. **Password Hashing**: All passwords are hashed using bcrypt
 5. **HTTPS**: Production deployments should use HTTPS to protect tokens in transit
 
+## Postman Collection Testing with RBAC
+
+The Postman collection generator scripts in `scripts/` need to be updated to test the RBAC system:
+
+### Current Scripts
+
+- `gen_postman_auth.py` - Tests auth endpoints (login, register, profile, logout)
+- `gen_postman_users.py` - Tests user CRUD operations
+- `gen_postman_tournaments.py` - Tests tournament CRUD operations
+- `gen_postman_roles.py` - Tests role listing
+
+### RBAC Testing Strategy
+
+To properly test the RBAC system with Postman:
+
+1. **Create separate Postman environments** for each role:
+   - `superadmin-env` - Uses superadmin@test.com credentials
+   - `admin-env` - Uses admin@test.com credentials
+   - `viewer-env` - Uses viewer@test.com credentials
+
+2. **Update test scripts** to use role-specific credentials:
+   - Modify `LOGIN_PAYLOAD` in each script to use the appropriate test user
+   - Run each script multiple times with different credentials to verify permissions
+
+3. **Expected test results by role**:
+
+   **superadmin@test.com**:
+   - All auth endpoints: ✓
+   - All user endpoints: ✓
+   - All tournament endpoints: ✓
+
+   **admin@test.com**:
+   - All auth endpoints: ✓
+   - All user endpoints: ✓
+   - Tournament endpoints: ✗ (403 Forbidden)
+
+   **viewer@test.com**:
+   - All auth endpoints: ✓
+   - User GET endpoints: ✓
+   - User PUT/DELETE/restore: ✗ (403 Forbidden)
+   - Tournament endpoints: ✗ (403 Forbidden)
+
+### Example: Testing Tournament Access
+
+```bash
+# Test with superadmin (should succeed)
+BASE_URL=http://localhost:3000 LOGIN_PAYLOAD='{"email":"superadmin@test.com","password":"superadmin123"}' python3 scripts/gen_postman_tournaments.py
+
+# Test with admin (should fail with 403 on tournament endpoints)
+BASE_URL=http://localhost:3000 LOGIN_PAYLOAD='{"email":"admin@test.com","password":"admin123"}' python3 scripts/gen_postman_tournaments.py
+```
+
+### Updating Postman Scripts
+
+To update the scripts for RBAC testing:
+
+1. Add role selection as an environment variable:
+
+   ```python
+   ROLE = os.environ.get("TEST_ROLE", "viewer")  # default to viewer for safety
+   ```
+
+2. Map roles to credentials:
+
+   ```python
+   ROLE_CREDENTIALS = {
+       "superadmin": {"email": "superadmin@test.com", "password": "superadmin123"},
+       "admin": {"email": "admin@test.com", "password": "admin123"},
+       "viewer": {"email": "viewer@test.com", "password": "viewer123"},
+   }
+   LOGIN_PAYLOAD = ROLE_CREDENTIALS[ROLE]
+   ```
+
+3. Update collection metadata to include role information:
+   ```python
+   collection["info"]["description"] = f"Auto-generated for role: {ROLE}\nGenerated: {datetime.utcnow().isoformat()}Z"
+   ```
+
 ## Future Enhancements
 
 Potential improvements to the RBAC system:
@@ -189,3 +272,4 @@ Potential improvements to the RBAC system:
 3. **Role expiration**: Add time-based role assignments
 4. **Audit logging**: Track all permission checks and denials
 5. **Token refresh**: Implement refresh token mechanism
+6. **Postman RBAC testing**: Update Postman scripts to automatically test all role permutations
