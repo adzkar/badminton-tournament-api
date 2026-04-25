@@ -52,8 +52,9 @@ pub async fn list_users(
 pub async fn get_user(
     State(user_repository): State<Arc<dyn UserRepository>>,
     Extension(_claims): Extension<Claims>,
-    Path(id): Path<Uuid>,
+    Path(id): Path<String>,
 ) -> Result<Json<SuccessResponse<UserDetailDto>>, AppError> {
+    let id = Uuid::parse_str(&id).map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
     let user = user_repository.find_by_id(id).await?;
     let roles = user_repository.find_roles_by_user_id(user.id).await?;
     let role_names: Vec<String> = roles.into_iter().map(|r| r.name).collect();
@@ -101,8 +102,9 @@ pub async fn update_user(
 pub async fn delete_user(
     State(user_repository): State<Arc<dyn UserRepository>>,
     Extension(_claims): Extension<Claims>,
-    Path(id): Path<Uuid>,
+    Path(id): Path<String>,
 ) -> Result<Json<SuccessResponse<serde_json::Value>>, AppError> {
+    let id = Uuid::parse_str(&id).map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
     user_repository.delete(id).await?;
     Ok(Json(SuccessResponse::new("User deleted successfully", serde_json::json!({}))))
 }
@@ -113,8 +115,9 @@ pub async fn delete_user(
 pub async fn restore_user(
     State(user_repository): State<Arc<dyn UserRepository>>,
     Extension(_claims): Extension<Claims>,
-    Path(id): Path<Uuid>,
+    Path(id): Path<String>,
 ) -> Result<Json<SuccessResponse<UserDetailDto>>, AppError> {
+    let id = Uuid::parse_str(&id).map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
     let user = user_repository.restore(id).await?;
     let roles = user_repository.find_roles_by_user_id(user.id).await?;
     let role_names: Vec<String> = roles.into_iter().map(|r| r.name).collect();
