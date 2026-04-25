@@ -116,7 +116,6 @@ One row per tournament event. Financial parameters live here since they can diff
 | ------------------ | ------------ | ------------------------- | ------------------------------ |
 | `id`               | UUID         | PK                        |                                |
 | `name`             | VARCHAR(150) | NOT NULL                  | e.g. "Ramadan Cup 2026"        |
-| `location`         | VARCHAR(150) | NULL                      | e.g. "Gor Masgun"              |
 | `started_at`       | DATE         | NULL                      |                                |
 | `ended_at`         | DATE         | NULL                      |                                |
 | `registration_fee` | INTEGER      | NOT NULL, DEFAULT 0       | Per person, in IDR             |
