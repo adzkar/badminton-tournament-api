@@ -11,7 +11,7 @@ use crate::domain::models::role::Role;
 use crate::domain::models::user::User;
 use crate::domain::repositories::user_repository::{UserListParams, UserRepository};
 use crate::error::AppError;
-use crate::infrastructure::database::entities::{roles, user_roles, users};
+use crate::infrastructure::database::entities::{roles, tournament_admins, user_roles, users};
 
 pub struct SeaUserRepository {
     db: Arc<DatabaseConnection>,
@@ -178,6 +178,45 @@ impl UserRepository for SeaUserRepository {
         };
 
         user_role.insert(self.db.as_ref()).await?;
+        Ok(())
+    }
+
+    async fn assign_tournament_admins(
+        &self,
+        user_id: Uuid,
+        tournament_ids: Vec<Uuid>,
+    ) -> Result<(), AppError> {
+        for tournament_id in tournament_ids {
+            let tournament_admin = tournament_admins::ActiveModel {
+                tournament_id: Set(tournament_id),
+                user_id: Set(user_id),
+                granted_at: Set(Utc::now().into()),
+            };
+            tournament_admin.insert(self.db.as_ref()).await?;
+        }
+        Ok(())
+    }
+
+    async fn remove_tournament_admins(
+        &self,
+        user_id: Uuid,
+        tournament_ids: Vec<Uuid>,
+    ) -> Result<(), AppError> {
+        for tournament_id in tournament_ids {
+            tournament_admins::Entity::delete_many()
+                .filter(tournament_admins::Column::UserId.eq(user_id))
+                .filter(tournament_admins::Column::TournamentId.eq(tournament_id))
+                .exec(self.db.as_ref())
+                .await?;
+        }
+        Ok(())
+    }
+
+    async fn remove_all_tournament_admins(&self, user_id: Uuid) -> Result<(), AppError> {
+        tournament_admins::Entity::delete_many()
+            .filter(tournament_admins::Column::UserId.eq(user_id))
+            .exec(self.db.as_ref())
+            .await?;
         Ok(())
     }
 
