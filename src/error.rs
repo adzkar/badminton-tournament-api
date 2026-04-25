@@ -46,13 +46,56 @@ pub enum AppError {
 
     // Infrastructure errors
     #[error("Database error: {0}")]
-    Database(#[from] sea_orm::DbErr),
+    Database(String),
 
     #[error("Password hashing error")]
     PasswordHash,
 
     #[error("Invalid request: {0}")]
     BadRequest(String),
+}
+
+impl AppError {
+    /// Converts sea_orm::DbErr to AppError with human-friendly messages
+    pub fn from_db_err(err: sea_orm::DbErr) -> Self {
+        let err_msg = err.to_string();
+
+        // Parse database constraint violations and return friendly messages
+        if err_msg.contains("duplicate key value violates unique constraint") {
+            if err_msg.contains("users_email_key") {
+                return AppError::EmailAlreadyTaken("email".to_string());
+            }
+            if err_msg.contains("users_pkey") {
+                return AppError::BadRequest("Invalid user ID".to_string());
+            }
+            // Generic duplicate key error
+            return AppError::BadRequest("A record with this value already exists".to_string());
+        }
+
+        if err_msg.contains("violates foreign key constraint") {
+            if err_msg.contains("user_role_assignments_role_id_fkey") {
+                return AppError::BadRequest("Invalid role ID".to_string());
+            }
+            if err_msg.contains("user_role_assignments_user_id_fkey") {
+                return AppError::UserNotFound(uuid::Uuid::nil());
+            }
+            if err_msg.contains("tournament_admins_tournament_id_fkey") {
+                return AppError::TournamentNotFound(uuid::Uuid::nil());
+            }
+            if err_msg.contains("tournament_admins_user_id_fkey") {
+                return AppError::UserNotFound(uuid::Uuid::nil());
+            }
+            // Generic foreign key error
+            return AppError::BadRequest("Referenced record does not exist".to_string());
+        }
+
+        if err_msg.contains("violates not null constraint") {
+            return AppError::BadRequest("Required field cannot be empty".to_string());
+        }
+
+        // Default: return the original error message
+        AppError::Database(format!("Database operation failed: {}", err_msg))
+    }
 }
 
 impl IntoResponse for AppError {
