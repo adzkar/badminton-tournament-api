@@ -1,5 +1,7 @@
 use super::handlers::auth_handler;
+use super::handlers::user_handler;
 use super::middleware::auth::auth_middleware;
+use crate::domain::repositories::user_repository::UserRepository;
 use crate::services::auth_service::AuthService;
 use axum::{
     routing::{get, post},
@@ -29,4 +31,19 @@ pub fn auth_routes(auth_service: Arc<AuthService>) -> Router {
         .with_state(auth_service);
 
     public_routes.merge(protected_routes)
+}
+
+pub fn user_routes(
+    user_repository: Arc<dyn UserRepository>,
+    auth_service: Arc<AuthService>,
+) -> Router {
+    let protected_routes = Router::new()
+        .route("/users", get(user_handler::list_users))
+        .route_layer(axum::middleware::from_fn_with_state(
+            auth_service,
+            auth_middleware,
+        ))
+        .with_state(user_repository);
+
+    protected_routes
 }

@@ -39,12 +39,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tracing::info!("✅ Database connection established successfully");
 
     // 4. Services
-    let user_repo = Arc::new(SeaUserRepository::new(Arc::new(db)));
-    let auth_service = Arc::new(AuthService::new(user_repo, config.jwt_secret));
+    let db_arc = Arc::new(db);
+    let user_repo = Arc::new(SeaUserRepository::new(db_arc.clone()));
+    let auth_service = Arc::new(AuthService::new(user_repo.clone(), config.jwt_secret));
 
     // 5. Router
     let app = Router::new()
-        .merge(router::auth_routes(auth_service))
+        .merge(router::auth_routes(auth_service.clone()))
+        .merge(router::user_routes(user_repo, auth_service))
         .layer(CorsLayer::permissive().allow_origin(Any))
         .route(
             "/health",
