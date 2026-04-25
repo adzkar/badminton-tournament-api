@@ -29,6 +29,15 @@
 - `DELETE /tournaments/:id` - Soft delete tournament (authenticated, superadmin only)
 - `POST /tournaments/:id/restore` - Restore tournament (authenticated, superadmin only)
 
+## Communities
+
+- `GET /communities` - List communities (authenticated, admin and superadmin)
+- `POST /communities` - Create community (authenticated, admin and superadmin)
+- `GET /communities/:id` - Get community by ID (authenticated, admin and superadmin)
+- `PUT /communities/:id` - Update community (authenticated, admin and superadmin)
+- `DELETE /communities/:id` - Soft delete community (authenticated, admin and superadmin)
+- `POST /communities/:id/restore` - Restore deleted community (authenticated, admin and superadmin)
+
 ## Health Check
 
 - `GET /` - API root message (public)

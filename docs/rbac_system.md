@@ -46,6 +46,12 @@ The system defines three roles with different access levels:
 | `/tournaments/:id`         | PUT    | ✓          | ✓\*   | ✗      |
 | `/tournaments/:id`         | DELETE | ✓          | ✓\*   | ✗      |
 | `/tournaments/:id/restore` | POST   | ✓          | ✓\*   | ✗      |
+| `/communities`             | GET    | ✓          | ✓     | ✗      |
+| `/communities/:id`         | GET    | ✓          | ✓     | ✗      |
+| `/communities`             | POST   | ✓          | ✓     | ✗      |
+| `/communities/:id`         | PUT    | ✓          | ✓     | ✗      |
+| `/communities/:id`         | DELETE | ✓          | ✓     | ✗      |
+| `/communities/:id/restore` | POST   | ✓          | ✓     | ✗      |
 
 \*Admin access to tournament endpoints is **contextual** — admins can only access tournaments they are explicitly assigned to via the `tournament_admins` junction table. Superadmins have access to all tournaments.
 
