@@ -28,9 +28,15 @@ FOLDER_NAME = ENTITY_PLURAL  # e.g., "users", "auth", "root"
 
 # Auth Configuration
 USE_AUTH = True
+REGISTER_PATH = "/auth/register"
 LOGIN_PATH = "/auth/login"
+REGISTER_PAYLOAD = {
+    "email": "testuser@example.com",
+    "password": "password123",
+    "name": "Test User"
+}
 LOGIN_PAYLOAD = {
-    "email": "admin@example.com",
+    "email": "testuser@example.com",
     "password": "password123"
 }
 
@@ -77,16 +83,32 @@ print(f"🚀 Starting Dynamic Smoke Test for '{ENTITY_PLURAL}' against {BASE_URL
 
 token = None
 if USE_AUTH:
+    # First, try to register a user (may fail if already exists, that's ok)
+    print(f"🔑 Registering user via {REGISTER_PATH}...")
+    status_reg, reg_res = make_http_call("POST", REGISTER_PATH, body=REGISTER_PAYLOAD)
+    if status_reg not in (200, 201):
+        print(f"⚠️ Register returned {status_reg} (user may already exist). Response: {reg_res}")
+    
+    # Now login
     print(f"🔑 Authenticating via {LOGIN_PATH}...")
     status, auth_res = make_http_call("POST", LOGIN_PATH, body=LOGIN_PAYLOAD)
     if status not in (200, 201):
         print(f"❌ Login failed! Status: {status}, Response: {auth_res}")
         exit(1)
 
-    # Adjust this key based on your actual login response structure (e.g., auth_res["data"]["token"])
-    token = auth_res.get("token") or auth_res.get("access_token")
+    # Extract token - try different response structures
+    token = None
+    if isinstance(auth_res, dict):
+        token = auth_res.get("token") or auth_res.get("access_token")
+        # Check if token is in data field
+        if not token and "data" in auth_res:
+            data = auth_res["data"]
+            if isinstance(data, dict):
+                token = data.get("token") or data.get("access_token")
+
     if not token:
         print("❌ Could not extract token from login response!")
+        print(f"Available keys: {auth_res.keys() if isinstance(auth_res, dict) else 'Not a dict'}")
         exit(1)
     print("✔ Token acquired.")
 
