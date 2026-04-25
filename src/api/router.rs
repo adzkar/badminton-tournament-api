@@ -122,20 +122,11 @@ pub fn community_routes(
     community_service: Arc<CommunityService>,
     auth_service: Arc<AuthService>,
 ) -> Router {
-    // Read-only routes - admin and superadmin can access
-    let read_routes = Router::new()
+    // All community routes - admin and superadmin can access
+    let routes = Router::new()
         .route("/communities", get(community_handler::list_communities))
-        .route("/communities/{id}", get(community_handler::get_community))
-        .route_layer(axum::middleware::from_fn(require_admin_or_superadmin))
-        .route_layer(axum::middleware::from_fn_with_state(
-            auth_service.clone(),
-            auth_middleware,
-        ))
-        .with_state(community_service.clone());
-
-    // Mutation routes - only superadmin can access
-    let mutation_routes = Router::new()
         .route("/communities", post(community_handler::create_community))
+        .route("/communities/{id}", get(community_handler::get_community))
         .route(
             "/communities/{id}",
             put(community_handler::update_community),
@@ -148,12 +139,12 @@ pub fn community_routes(
             "/communities/{id}/restore",
             post(community_handler::restore_community),
         )
-        .route_layer(axum::middleware::from_fn(require_superadmin))
+        .route_layer(axum::middleware::from_fn(require_admin_or_superadmin))
         .route_layer(axum::middleware::from_fn_with_state(
             auth_service,
             auth_middleware,
         ))
         .with_state(community_service);
 
-    read_routes.merge(mutation_routes)
+    routes
 }
