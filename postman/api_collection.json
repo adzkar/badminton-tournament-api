@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Badminton Tournament API",
-    "description": "Auto-generated dynamically from live smoke tests.\nGenerated: 2026-04-25T14:53:17.105573Z",
+    "description": "Auto-generated dynamically from live smoke tests.\nGenerated: 2026-04-25T16:20:30.425218Z",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -2163,6 +2163,857 @@
                 }
               ],
               "body": "{\n  \"message\": \"Tournament created successfully\",\n  \"data\": {\n    \"id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n    \"name\": \"Summer Championship 2026\",\n    \"started_at\": \"2026-06-15\",\n    \"ended_at\": \"2026-06-20\",\n    \"registration_fee\": 50000,\n    \"shuttle_deposit\": 20000,\n    \"shuttle_price\": 5000,\n    \"status\": \"draft\",\n    \"created_by\": null,\n    \"created_at\": \"2026-04-25T14:53:17.064271Z\",\n    \"updated_at\": \"2026-04-25T14:53:17.064273Z\",\n    \"deleted_at\": null\n  }\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "communities",
+      "item": [
+        {
+          "name": "List Communities (Default)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/communities?page=1&page_size=10",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "communities"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "page_size",
+                  "value": "10"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK \u2014 Default",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/communities?page=1&page_size=10",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "communities"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "page_size",
+                      "value": "10"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Communities retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"d27d9cde-9332-4255-ad3c-f8267ab7949a\",\n        \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n        \"name\": \"Test Community\",\n        \"created_at\": \"2026-04-25T16:20:30.385605Z\",\n        \"updated_at\": \"2026-04-25T16:20:30.385607Z\",\n        \"deleted_at\": null\n      },\n      {\n        \"id\": \"facdd9fd-a344-417f-819d-b97bd96504c8\",\n        \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n        \"name\": \"Test Community\",\n        \"created_at\": \"2026-04-25T16:20:09.163366Z\",\n        \"updated_at\": \"2026-04-25T16:20:09.163368Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 2,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Automatically extract and set community_id from successful response",
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "    try {",
+                  "        var jsonData = pm.response.json();",
+                  "var id = jsonData.data.items[0].id;",
+                  "        if (id) {",
+                  "            pm.collectionVariables.set('community_id', id);",
+                  "            console.log('community_id set successfully: ' + id);",
+                  "        }",
+                  "    } catch(e) {",
+                  "        console.log('Error extracting id: ' + e);",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List Communities (With Search)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/communities?page=1&page_size=10&search=test",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "communities"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "page_size",
+                  "value": "10"
+                },
+                {
+                  "key": "search",
+                  "value": "test"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK \u2014 With Search",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/communities?page=1&page_size=10&search=test",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "communities"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "page_size",
+                      "value": "10"
+                    },
+                    {
+                      "key": "search",
+                      "value": "test"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Communities retrieved successfully\",\n  \"data\": {\n    \"items\": [],\n    \"total\": 0,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "List Communities (Include Deleted)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/communities?page=1&page_size=10&include_deleted=true",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "communities"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "page_size",
+                  "value": "10"
+                },
+                {
+                  "key": "include_deleted",
+                  "value": "true"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK \u2014 Include Deleted",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/communities?page=1&page_size=10&include_deleted=true",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "communities"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "page_size",
+                      "value": "10"
+                    },
+                    {
+                      "key": "include_deleted",
+                      "value": "true"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Communities retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"d27d9cde-9332-4255-ad3c-f8267ab7949a\",\n        \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n        \"name\": \"Test Community\",\n        \"created_at\": \"2026-04-25T16:20:30.385605Z\",\n        \"updated_at\": \"2026-04-25T16:20:30.385607Z\",\n        \"deleted_at\": null\n      },\n      {\n        \"id\": \"facdd9fd-a344-417f-819d-b97bd96504c8\",\n        \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n        \"name\": \"Test Community\",\n        \"created_at\": \"2026-04-25T16:20:09.163366Z\",\n        \"updated_at\": \"2026-04-25T16:20:09.163368Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 2,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "List Communities (By Tournament)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/communities?page=1&page_size=10&tournament_id=00000000-0000-0000-0000-000000000001",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "communities"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "page_size",
+                  "value": "10"
+                },
+                {
+                  "key": "tournament_id",
+                  "value": "00000000-0000-0000-0000-000000000001"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK \u2014 By Tournament",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/communities?page=1&page_size=10&tournament_id=00000000-0000-0000-0000-000000000001",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "communities"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "page_size",
+                      "value": "10"
+                    },
+                    {
+                      "key": "tournament_id",
+                      "value": "00000000-0000-0000-0000-000000000001"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Communities retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"d27d9cde-9332-4255-ad3c-f8267ab7949a\",\n        \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n        \"name\": \"Test Community\",\n        \"created_at\": \"2026-04-25T16:20:30.385605Z\",\n        \"updated_at\": \"2026-04-25T16:20:30.385607Z\",\n        \"deleted_at\": null\n      },\n      {\n        \"id\": \"facdd9fd-a344-417f-819d-b97bd96504c8\",\n        \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n        \"name\": \"Test Community\",\n        \"created_at\": \"2026-04-25T16:20:09.163366Z\",\n        \"updated_at\": \"2026-04-25T16:20:09.163368Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 2,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Create Community",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/communities",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "communities"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n  \"name\": \"Test Community\"\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "201 Created",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/communities",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "communities"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n  \"name\": \"Test Community\"\n}"
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Community created successfully\",\n  \"data\": {\n    \"id\": \"d27d9cde-9332-4255-ad3c-f8267ab7949a\",\n    \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n    \"name\": \"Test Community\",\n    \"created_at\": \"2026-04-25T16:20:30.385605Z\",\n    \"updated_at\": \"2026-04-25T16:20:30.385607Z\",\n    \"deleted_at\": null\n  }\n}"
+            },
+            {
+              "name": "400 Bad Request",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/communities",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "communities"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Test Community\"\n}"
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Invalid request: Failed to deserialize the JSON body into the target type: missing field `tournament_id` at line 1 column 26\",\n  \"error\": {}\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Automatically extract and set community_id from successful response",
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "    try {",
+                  "        var jsonData = pm.response.json();",
+                  "var id = jsonData.data.id;",
+                  "        if (id) {",
+                  "            pm.collectionVariables.set('community_id', id);",
+                  "            console.log('community_id set successfully: ' + id);",
+                  "        }",
+                  "    } catch(e) {",
+                  "        console.log('Error extracting id: ' + e);",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Community by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/communities/{{community_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "communities",
+                "{{community_id}}"
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/communities/{{community_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "communities",
+                    "{{community_id}}"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Community created successfully\",\n  \"data\": {\n    \"id\": \"d27d9cde-9332-4255-ad3c-f8267ab7949a\",\n    \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n    \"name\": \"Test Community\",\n    \"created_at\": \"2026-04-25T16:20:30.385605Z\",\n    \"updated_at\": \"2026-04-25T16:20:30.385607Z\",\n    \"deleted_at\": null\n  }\n}"
+            },
+            {
+              "name": "404 Not Found",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/communities/{{community_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "communities",
+                    "{{community_id}}"
+                  ]
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": \"community with id 999999 not found\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Update Community",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/communities/{{community_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "communities",
+                "{{community_id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Test Community (Updated)\"\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/communities/{{community_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "communities",
+                    "{{community_id}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Test Community (Updated)\"\n}"
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Community created successfully\",\n  \"data\": {\n    \"id\": \"d27d9cde-9332-4255-ad3c-f8267ab7949a\",\n    \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n    \"name\": \"Test Community\",\n    \"created_at\": \"2026-04-25T16:20:30.385605Z\",\n    \"updated_at\": \"2026-04-25T16:20:30.385607Z\",\n    \"deleted_at\": null\n  },\n  \"name\": \"Test Community (Updated)\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Delete Community",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/communities/{{community_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "communities",
+                "{{community_id}}"
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/communities/{{community_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "communities",
+                    "{{community_id}}"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Community deleted successfully\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Restore Community",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/communities/{{community_id}}/restore",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "communities",
+                "{{community_id}}",
+                "restore"
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/communities/{{community_id}}/restore",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "communities",
+                    "{{community_id}}",
+                    "restore"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Community created successfully\",\n  \"data\": {\n    \"id\": \"d27d9cde-9332-4255-ad3c-f8267ab7949a\",\n    \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n    \"name\": \"Test Community\",\n    \"created_at\": \"2026-04-25T16:20:30.385605Z\",\n    \"updated_at\": \"2026-04-25T16:20:30.385607Z\",\n    \"deleted_at\": null\n  }\n}"
+            },
+            {
+              "name": "404 Not Found",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/communities/{{community_id}}/restore",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "communities",
+                    "{{community_id}}",
+                    "restore"
+                  ]
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": \"community with id 999999 not found\"\n}"
             }
           ]
         }
