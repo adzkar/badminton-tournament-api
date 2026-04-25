@@ -1,2 +1,3 @@
+pub mod role_repository;
 pub mod tournament_repository;
 pub mod user_repository;
