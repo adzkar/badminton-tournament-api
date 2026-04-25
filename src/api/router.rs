@@ -1,5 +1,6 @@
 use super::handlers::auth_handler;
 use super::handlers::community_handler;
+use super::handlers::player_handler;
 use super::handlers::role_handler;
 use super::handlers::tournament_handler;
 use super::handlers::user_handler;
@@ -9,6 +10,7 @@ use crate::domain::repositories::role_repository::RoleRepository;
 use crate::domain::repositories::user_repository::UserRepository;
 use crate::services::auth_service::AuthService;
 use crate::services::community_service::CommunityService;
+use crate::services::player_service::PlayerService;
 use crate::services::tournament_service::TournamentService;
 use axum::{
     routing::{delete, get, post, put},
@@ -145,6 +147,28 @@ pub fn community_routes(
             auth_middleware,
         ))
         .with_state(community_service);
+
+    routes
+}
+
+pub fn player_routes(player_service: Arc<PlayerService>, auth_service: Arc<AuthService>) -> Router {
+    // All player routes - admin and superadmin can access
+    let routes = Router::new()
+        .route("/players", get(player_handler::list_players))
+        .route("/players", post(player_handler::create_player))
+        .route("/players/{id}", get(player_handler::get_player))
+        .route("/players/{id}", put(player_handler::update_player))
+        .route("/players/{id}", delete(player_handler::delete_player))
+        .route(
+            "/players/{id}/restore",
+            post(player_handler::restore_player),
+        )
+        .route_layer(axum::middleware::from_fn(require_admin_or_superadmin))
+        .route_layer(axum::middleware::from_fn_with_state(
+            auth_service,
+            auth_middleware,
+        ))
+        .with_state(player_service);
 
     routes
 }

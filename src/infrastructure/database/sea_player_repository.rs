@@ -1,0 +1,223 @@
+use async_trait::async_trait;
+use chrono::Utc;
+use sea_orm::sea_query::Expr;
+use sea_orm::{
+    ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, IntoActiveModel, Order,
+    PaginatorTrait, QueryFilter, QueryOrder, Set,
+};
+use std::sync::Arc;
+use uuid::Uuid;
+
+use crate::domain::models::player::Player;
+use crate::domain::repositories::player_repository::{PlayerListParams, PlayerRepository};
+use crate::error::AppError;
+use crate::infrastructure::database::entities::players;
+
+pub struct SeaPlayerRepository {
+    db: Arc<DatabaseConnection>,
+}
+
+impl SeaPlayerRepository {
+    pub fn new(db: Arc<DatabaseConnection>) -> Self {
+        Self { db }
+    }
+
+    fn to_domain(model: players::Model) -> Player {
+        Player {
+            id: model.id,
+            tournament_id: model.tournament_id,
+            community_id: model.community_id,
+            name: model.name,
+            phone: model.phone,
+            created_at: model.created_at.to_utc(),
+            updated_at: model.updated_at.to_utc(),
+            deleted_at: model.deleted_at.map(|dt| dt.to_utc()),
+        }
+    }
+}
+
+#[async_trait]
+impl PlayerRepository for SeaPlayerRepository {
+    async fn list(&self, params: PlayerListParams) -> Result<Vec<Player>, AppError> {
+        let page = params.page.max(1);
+        let page_size = params.page_size.clamp(1, 100);
+        let offset = (page - 1) * page_size;
+
+        let mut query = players::Entity::find();
+
+        // Apply tournament filter (required)
+        query = query.filter(players::Column::TournamentId.eq(params.tournament_id));
+
+        // Apply soft delete filter
+        if !params.include_deleted {
+            query = query.filter(players::Column::DeletedAt.is_null());
+        }
+
+        // Apply search filter (case-insensitive)
+        if let Some(search) = &params.search {
+            query = query.filter(Expr::cust(format!(
+                "name ILIKE '%{}%'",
+                search.replace("'", "''")
+            )));
+        }
+
+        let results = query
+            .order_by(players::Column::CreatedAt, Order::Desc)
+            .paginate(self.db.as_ref(), page_size)
+            .fetch_page(offset as u64)
+            .await
+            .map_err(AppError::from_db_err)?;
+
+        Ok(results.into_iter().map(Self::to_domain).collect())
+    }
+
+    async fn count(&self, search: Option<&str>, tournament_id: Uuid) -> Result<u64, AppError> {
+        let mut query = players::Entity::find();
+
+        // Apply tournament filter (required)
+        query = query.filter(players::Column::TournamentId.eq(tournament_id));
+
+        // Apply soft delete filter (consistent with list default behavior)
+        query = query.filter(players::Column::DeletedAt.is_null());
+
+        // Apply search filter (case-insensitive)
+        if let Some(search) = search {
+            query = query.filter(Expr::cust(format!(
+                "name ILIKE '%{}%'",
+                search.replace("'", "''")
+            )));
+        }
+
+        let count = query
+            .count(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
+        Ok(count)
+    }
+
+    async fn find_by_id(&self, id: Uuid) -> Result<Player, AppError> {
+        let result = players::Entity::find_by_id(id)
+            .filter(players::Column::DeletedAt.is_null())
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(crate::error::AppError::PlayerNotFound(id))?;
+
+        Ok(Self::to_domain(result))
+    }
+
+    async fn create(
+        &self,
+        tournament_id: Uuid,
+        community_id: Uuid,
+        name: String,
+        phone: Option<String>,
+    ) -> Result<Player, AppError> {
+        if name.trim().is_empty() {
+            return Err(AppError::PlayerEmptyRequiredField("name"));
+        }
+
+        let new_player = players::ActiveModel {
+            id: Set(Uuid::new_v4()),
+            tournament_id: Set(tournament_id),
+            community_id: Set(community_id),
+            name: Set(name),
+            phone: Set(phone),
+            created_at: Set(Utc::now().into()),
+            updated_at: Set(Utc::now().into()),
+            deleted_at: Set(None),
+        };
+
+        let result = new_player
+            .insert(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
+
+        Ok(Self::to_domain(result))
+    }
+
+    async fn update(
+        &self,
+        id: Uuid,
+        community_id: Option<Uuid>,
+        name: Option<String>,
+        phone: Option<String>,
+    ) -> Result<Player, AppError> {
+        // Find the player first to check if it exists and is not deleted
+        let player = players::Entity::find_by_id(id)
+            .filter(players::Column::DeletedAt.is_null())
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(AppError::PlayerNotFound(id))?;
+
+        let mut player_active: players::ActiveModel = player.into_active_model();
+
+        if let Some(community_id) = community_id {
+            player_active.community_id = Set(community_id);
+        }
+        if let Some(name) = name {
+            if name.trim().is_empty() {
+                return Err(AppError::PlayerEmptyRequiredField("name"));
+            }
+            player_active.name = Set(name);
+        }
+        if let Some(phone) = phone {
+            player_active.phone = Set(Some(phone));
+        }
+        player_active.updated_at = Set(Utc::now().into());
+
+        let result = player_active
+            .update(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
+
+        Ok(Self::to_domain(result))
+    }
+
+    async fn delete(&self, id: Uuid) -> Result<(), AppError> {
+        // Check if player exists and is not already deleted
+        let player = players::Entity::find_by_id(id)
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(AppError::PlayerNotFound(id))?;
+
+        if player.deleted_at.is_some() {
+            return Err(AppError::PlayerAlreadyDeleted(id));
+        }
+
+        let mut player_active: players::ActiveModel = player.into_active_model();
+        player_active.deleted_at = Set(Some(Utc::now().into()));
+        player_active
+            .update(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
+
+        Ok(())
+    }
+
+    async fn restore(&self, id: Uuid) -> Result<Player, AppError> {
+        // Check if player exists and is deleted
+        let player = players::Entity::find_by_id(id)
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(AppError::PlayerNotFound(id))?;
+
+        if player.deleted_at.is_none() {
+            return Err(AppError::PlayerNotFound(id));
+        }
+
+        let mut player_active: players::ActiveModel = player.into_active_model();
+        player_active.deleted_at = Set(None);
+        player_active.updated_at = Set(Utc::now().into());
+
+        let result = player_active
+            .update(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
+
+        Ok(Self::to_domain(result))
+    }
+}

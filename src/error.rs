@@ -54,6 +54,16 @@ pub enum AppError {
     #[error("Community already deleted: {0}")]
     CommunityAlreadyDeleted(uuid::Uuid),
 
+    // Player domain errors
+    #[error("Player not found: {0}")]
+    PlayerNotFound(uuid::Uuid),
+
+    #[error("Player empty required field: {0}")]
+    PlayerEmptyRequiredField(&'static str),
+
+    #[error("Player already deleted: {0}")]
+    PlayerAlreadyDeleted(uuid::Uuid),
+
     // Infrastructure errors
     #[error("Database error: {0}")]
     Database(String),
@@ -95,6 +105,12 @@ impl AppError {
             if err_msg.contains("tournament_admins_user_id_fkey") {
                 return AppError::UserNotFound(uuid::Uuid::nil());
             }
+            if err_msg.contains("players_tournament_id_fkey") {
+                return AppError::TournamentNotFound(uuid::Uuid::nil());
+            }
+            if err_msg.contains("players_community_id_fkey") {
+                return AppError::CommunityNotFound(uuid::Uuid::nil());
+            }
             // Generic foreign key error
             return AppError::BadRequest("Referenced record does not exist".to_string());
         }
@@ -124,6 +140,9 @@ impl IntoResponse for AppError {
             AppError::CommunityNotFound(_) => StatusCode::NOT_FOUND,
             AppError::CommunityEmptyRequiredField(_) => StatusCode::BAD_REQUEST,
             AppError::CommunityAlreadyDeleted(_) => StatusCode::CONFLICT,
+            AppError::PlayerNotFound(_) => StatusCode::NOT_FOUND,
+            AppError::PlayerEmptyRequiredField(_) => StatusCode::BAD_REQUEST,
+            AppError::PlayerAlreadyDeleted(_) => StatusCode::CONFLICT,
             AppError::Database(_) => StatusCode::INTERNAL_SERVER_ERROR,
             AppError::PasswordHash => StatusCode::INTERNAL_SERVER_ERROR,
             AppError::BadRequest(_) => StatusCode::BAD_REQUEST,

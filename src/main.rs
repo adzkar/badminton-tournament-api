@@ -12,11 +12,13 @@ mod services;
 use api::router;
 use config::AppConfig;
 use infrastructure::database::sea_community_repository::SeaCommunityRepository;
+use infrastructure::database::sea_player_repository::SeaPlayerRepository;
 use infrastructure::database::sea_role_repository::SeaRoleRepository;
 use infrastructure::database::sea_tournament_repository::SeaTournamentRepository;
 use infrastructure::database::sea_user_repository::SeaUserRepository;
 use services::auth_service::AuthService;
 use services::community_service::CommunityService;
+use services::player_service::PlayerService;
 use services::tournament_service::TournamentService;
 
 #[tokio::main]
@@ -48,9 +50,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let role_repo = Arc::new(SeaRoleRepository::new(db_arc.clone()));
     let tournament_repo = Arc::new(SeaTournamentRepository::new(db_arc.clone()));
     let community_repo = Arc::new(SeaCommunityRepository::new(db_arc.clone()));
+    let player_repo = Arc::new(SeaPlayerRepository::new(db_arc.clone()));
     let auth_service = Arc::new(AuthService::new(user_repo.clone(), config.jwt_secret));
     let tournament_service = Arc::new(TournamentService::new(tournament_repo));
-    let community_service = Arc::new(CommunityService::new(community_repo));
+    let community_service = Arc::new(CommunityService::new(community_repo.clone()));
+    let player_service = Arc::new(PlayerService::new(player_repo, community_repo.clone()));
 
     // 5. Router
     let app = Router::new()
@@ -61,7 +65,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             tournament_service,
             auth_service.clone(),
         ))
-        .merge(router::community_routes(community_service, auth_service))
+        .merge(router::community_routes(
+            community_service,
+            auth_service.clone(),
+        ))
+        .merge(router::player_routes(player_service, auth_service))
         .layer(CorsLayer::permissive().allow_origin(Any))
         .route(
             "/health",

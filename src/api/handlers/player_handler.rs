@@ -1,0 +1,143 @@
+use axum::{
+    extract::{Path, Query, State},
+    Extension, Json,
+};
+use std::sync::Arc;
+use uuid::Uuid;
+
+use crate::api::dto::player_dto::{
+    CreatePlayerDto, PlayerDetailDto, PlayerListDto, PlayerListQueryParams, UpdatePlayerDto,
+};
+use crate::api::dto::response_dto::{ListResponse, SuccessResponse};
+use crate::error::{AppError, JsonExtractor};
+use crate::services::auth_service::Claims;
+use crate::services::player_service::PlayerService;
+
+/// GET /players
+/// Protected — requires valid Bearer token.
+/// Returns a paginated list of players.
+/// Contextual filtering: superadmins see all players, admins only see players from their assigned tournaments.
+pub async fn list_players(
+    State(player_service): State<Arc<PlayerService>>,
+    Extension(claims): Extension<Claims>,
+    Query(params): Query<PlayerListQueryParams>,
+) -> Result<Json<SuccessResponse<ListResponse<PlayerListDto>>>, AppError> {
+    // Extract user_id from claims
+    let user_id = uuid::Uuid::parse_str(&claims.sub)
+        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
+
+    // Check if user is superadmin
+    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
+
+    let players = player_service
+        .list(
+            params.page,
+            params.page_size,
+            params.search.clone(),
+            params.include_deleted,
+            params.tournament_id,
+            Some(user_id),
+            is_superadmin,
+        )
+        .await?;
+    let total = player_service
+        .count(params.search, params.tournament_id)
+        .await?;
+
+    let response = ListResponse::new(
+        players,
+        total as i64,
+        params.page as i64,
+        params.page_size as i64,
+    );
+    Ok(Json(SuccessResponse::new(
+        "Players retrieved successfully",
+        response,
+    )))
+}
+
+/// GET /players/:id
+/// Protected — requires valid Bearer token.
+/// Returns a single player by ID.
+pub async fn get_player(
+    State(player_service): State<Arc<PlayerService>>,
+    Extension(_claims): Extension<Claims>,
+    Path(id): Path<String>,
+) -> Result<Json<SuccessResponse<PlayerDetailDto>>, AppError> {
+    let id = Uuid::parse_str(&id)
+        .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
+    let player = player_service.find_by_id(id).await?;
+
+    Ok(Json(SuccessResponse::new(
+        "Player retrieved successfully",
+        player,
+    )))
+}
+
+/// POST /players
+/// Protected — requires valid Bearer token.
+/// Creates a new player.
+pub async fn create_player(
+    State(player_service): State<Arc<PlayerService>>,
+    Extension(_claims): Extension<Claims>,
+    JsonExtractor(dto): JsonExtractor<CreatePlayerDto>,
+) -> Result<Json<SuccessResponse<PlayerDetailDto>>, AppError> {
+    let player = player_service.create(dto).await?;
+
+    Ok(Json(SuccessResponse::new(
+        "Player created successfully",
+        player,
+    )))
+}
+
+/// PUT /players/:id
+/// Protected — requires valid Bearer token.
+/// Updates a player.
+pub async fn update_player(
+    State(player_service): State<Arc<PlayerService>>,
+    Extension(_claims): Extension<Claims>,
+    Path(id): Path<Uuid>,
+    JsonExtractor(dto): JsonExtractor<UpdatePlayerDto>,
+) -> Result<Json<SuccessResponse<PlayerDetailDto>>, AppError> {
+    let player = player_service.update(id, dto).await?;
+
+    Ok(Json(SuccessResponse::new(
+        "Player updated successfully",
+        player,
+    )))
+}
+
+/// DELETE /players/:id
+/// Protected — requires valid Bearer token.
+/// Soft deletes a player.
+pub async fn delete_player(
+    State(player_service): State<Arc<PlayerService>>,
+    Extension(_claims): Extension<Claims>,
+    Path(id): Path<String>,
+) -> Result<Json<SuccessResponse<serde_json::Value>>, AppError> {
+    let id = Uuid::parse_str(&id)
+        .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
+    player_service.delete(id).await?;
+    Ok(Json(SuccessResponse::new(
+        "Player deleted successfully",
+        serde_json::json!({}),
+    )))
+}
+
+/// POST /players/:id/restore
+/// Protected — requires valid Bearer token.
+/// Restores a soft-deleted player.
+pub async fn restore_player(
+    State(player_service): State<Arc<PlayerService>>,
+    Extension(_claims): Extension<Claims>,
+    Path(id): Path<String>,
+) -> Result<Json<SuccessResponse<PlayerDetailDto>>, AppError> {
+    let id = Uuid::parse_str(&id)
+        .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
+    let player = player_service.restore(id).await?;
+
+    Ok(Json(SuccessResponse::new(
+        "Player restored successfully",
+        player,
+    )))
+}

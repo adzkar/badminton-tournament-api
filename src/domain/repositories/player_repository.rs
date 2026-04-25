@@ -1,0 +1,36 @@
+use crate::domain::models::player::Player;
+use crate::error::AppError;
+use async_trait::async_trait;
+use uuid::Uuid;
+
+#[derive(Clone)]
+pub struct PlayerListParams {
+    pub page: u64,
+    pub page_size: u64,
+    pub search: Option<String>,
+    pub include_deleted: bool,
+    pub tournament_id: Uuid,
+}
+
+#[async_trait]
+pub trait PlayerRepository: Send + Sync {
+    async fn list(&self, params: PlayerListParams) -> Result<Vec<Player>, AppError>;
+    async fn count(&self, search: Option<&str>, tournament_id: Uuid) -> Result<u64, AppError>;
+    async fn find_by_id(&self, id: Uuid) -> Result<Player, AppError>;
+    async fn create(
+        &self,
+        tournament_id: Uuid,
+        community_id: Uuid,
+        name: String,
+        phone: Option<String>,
+    ) -> Result<Player, AppError>;
+    async fn update(
+        &self,
+        id: Uuid,
+        community_id: Option<Uuid>,
+        name: Option<String>,
+        phone: Option<String>,
+    ) -> Result<Player, AppError>;
+    async fn delete(&self, id: Uuid) -> Result<(), AppError>;
+    async fn restore(&self, id: Uuid) -> Result<Player, AppError>;
+}
