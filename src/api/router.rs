@@ -42,29 +42,21 @@ pub fn user_routes(
     user_repository: Arc<dyn UserRepository>,
     auth_service: Arc<AuthService>,
 ) -> Router {
-    // Read routes - any authenticated user
-    let read_routes = Router::new()
+    // All user routes - superadmin only
+    let protected_routes = Router::new()
         .route("/users", get(user_handler::list_users))
         .route("/users/{id}", get(user_handler::get_user))
-        .route_layer(axum::middleware::from_fn_with_state(
-            auth_service.clone(),
-            auth_middleware,
-        ))
-        .with_state(user_repository.clone());
-
-    // Write routes - admin or superadmin only
-    let write_routes = Router::new()
         .route("/users/{id}", put(user_handler::update_user))
         .route("/users/{id}", delete(user_handler::delete_user))
         .route("/users/{id}/restore", post(user_handler::restore_user))
         .route_layer(axum::middleware::from_fn_with_state(
-            auth_service.clone(),
+            auth_service,
             auth_middleware,
         ))
-        .route_layer(axum::middleware::from_fn(require_admin_or_superadmin))
+        .route_layer(axum::middleware::from_fn(require_superadmin))
         .with_state(user_repository);
 
-    read_routes.merge(write_routes)
+    protected_routes
 }
 
 pub fn role_routes(
@@ -77,6 +69,7 @@ pub fn role_routes(
             auth_service,
             auth_middleware,
         ))
+        .route_layer(axum::middleware::from_fn(require_admin_or_superadmin))
         .with_state(role_repository);
 
     protected_routes

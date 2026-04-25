@@ -168,22 +168,18 @@ The API implements a three-tier role-based permission system:
 
 ### Roles
 
-- **superadmin**: Full access to all endpoints including tournaments
-- **admin**: Access to all endpoints except tournaments
-- **viewer**: Read-only access (GET requests only) to non-tournament endpoints
+- **superadmin**: Tournaments and users management
+- **admin**: Auth endpoints, roles, and other non-tournament/non-user endpoints
+- **viewer**: Read-only access (GET requests) to non-tournament/non-user endpoints
 
 ### Permission Matrix
 
-| Endpoint             | Method | superadmin | admin | viewer |
-| -------------------- | ------ | ---------- | ----- | ------ |
-| `/auth/*`            | All    | ✓          | ✓     | ✓      |
-| `/users`             | GET    | ✓          | ✓     | ✓      |
-| `/users/:id`         | GET    | ✓          | ✓     | ✓      |
-| `/users/:id`         | PUT    | ✓          | ✓     | ✗      |
-| `/users/:id`         | DELETE | ✓          | ✓     | ✗      |
-| `/users/:id/restore` | POST   | ✓          | ✓     | ✗      |
-| `/roles`             | GET    | ✓          | ✓     | ✓      |
-| `/tournaments/*`     | All    | ✓          | ✗     | ✗      |
+| Endpoint         | Method | superadmin | admin | viewer |
+| ---------------- | ------ | ---------- | ----- | ------ |
+| `/auth/*`        | All    | ✓          | ✓     | ✓      |
+| `/users`         | All    | ✓          | ✗     | ✗      |
+| `/roles`         | GET    | ✓          | ✓     | ✗      |
+| `/tournaments/*` | All    | ✓          | ✗     | ✗      |
 
 ### Implementation
 

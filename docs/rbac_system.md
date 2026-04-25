@@ -6,24 +6,24 @@ The Badminton Tournament API implements a three-tier role-based permission syste
 
 ## Roles
 
-The system defines three roles with increasing levels of access:
+The system defines three roles with different access levels:
 
 ### 1. superadmin
 
 - **ID**: 1
-- **Access**: Full access to all endpoints including tournament management
-- **Use Case**: System administrators who need complete control over the system
+- **Access**: Tournaments and users management
+- **Use Case**: System administrators who manage tournaments and users
 
 ### 2. admin
 
 - **ID**: 2
-- **Access**: All endpoints except tournament management
-- **Use Case**: Administrative users who manage users and roles but not tournaments
+- **Access**: Auth endpoints, roles, and other non-tournament/non-user endpoints
+- **Use Case**: Administrative users who manage system configuration and roles
 
 ### 3. viewer
 
 - **ID**: 3
-- **Access**: Read-only access (GET requests) to non-tournament endpoints
+- **Access**: Read-only access (GET requests) to non-tournament/non-user endpoints
 - **Use Case**: Users who need to view data but not modify it
 
 ## Permission Matrix
@@ -34,12 +34,12 @@ The system defines three roles with increasing levels of access:
 | `/auth/register`           | POST   | ✓          | ✓     | ✓      |
 | `/auth/logout`             | POST   | ✓          | ✓     | ✓      |
 | `/auth/profile`            | GET    | ✓          | ✓     | ✓      |
-| `/users`                   | GET    | ✓          | ✓     | ✓      |
-| `/users/:id`               | GET    | ✓          | ✓     | ✓      |
-| `/users/:id`               | PUT    | ✓          | ✓     | ✗      |
-| `/users/:id`               | DELETE | ✓          | ✓     | ✗      |
-| `/users/:id/restore`       | POST   | ✓          | ✓     | ✗      |
-| `/roles`                   | GET    | ✓          | ✓     | ✓      |
+| `/users`                   | GET    | ✓          | ✗     | ✗      |
+| `/users/:id`               | GET    | ✓          | ✗     | ✗      |
+| `/users/:id`               | PUT    | ✓          | ✗     | ✗      |
+| `/users/:id`               | DELETE | ✓          | ✗     | ✗      |
+| `/users/:id/restore`       | POST   | ✓          | ✗     | ✗      |
+| `/roles`                   | GET    | ✓          | ✓     | ✗      |
 | `/tournaments`             | GET    | ✓          | ✗     | ✗      |
 | `/tournaments/:id`         | GET    | ✓          | ✗     | ✗      |
 | `/tournaments`             | POST   | ✓          | ✗     | ✗      |
