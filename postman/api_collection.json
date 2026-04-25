@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Badminton Tournament API",
-    "description": "Auto-generated dynamically from live smoke tests.\nGenerated: 2026-04-25T16:45:49.168523Z",
+    "description": "Auto-generated dynamically from live smoke tests.\nGenerated: 2026-04-25T17:23:33.333750Z",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -12,6 +12,21 @@
     },
     {
       "key": "token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "tournament_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "community_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "player_id",
       "value": "",
       "type": "string"
     }
@@ -3068,6 +3083,754 @@
                 }
               ],
               "body": "{\n  \"error\": \"community with id 999999 not found\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "players",
+      "item": [
+        {
+          "name": "List Players (Default)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/players?tournament_id={{tournament_id}}&page=1&page_size=10",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "players"
+              ],
+              "query": [
+                {
+                  "key": "tournament_id",
+                  "value": "{{tournament_id}}"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "page_size",
+                  "value": "10"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK \u2014 Default",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/players?tournament_id={{tournament_id}}&page=1&page_size=10",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "players"
+                  ],
+                  "query": [
+                    {
+                      "key": "tournament_id",
+                      "value": "{{tournament_id}}"
+                    },
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "page_size",
+                      "value": "10"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Players retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"2f676d4d-d44c-4ac5-ac85-5196a40bf77b\",\n        \"tournament_id\": \"8ff59edf-be40-4212-a8b3-420f73e23fbe\",\n        \"community_id\": \"123b8a4f-b6d3-4b15-a112-dd54b81c683a\",\n        \"name\": \"John Doe\",\n        \"phone\": \"+1234567890\",\n        \"created_at\": \"2026-04-25T17:23:33.284535Z\",\n        \"updated_at\": \"2026-04-25T17:23:33.284536Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 1,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Automatically extract and set player_id from successful response",
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "    try {",
+                  "        var jsonData = pm.response.json();",
+                  "var id = jsonData.data.items[0].id;",
+                  "        if (id) {",
+                  "            pm.collectionVariables.set('player_id', id);",
+                  "            console.log('player_id set successfully: ' + id);",
+                  "        }",
+                  "    } catch(e) {",
+                  "        console.log('Error extracting id: ' + e);",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List Players (With Search)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/players?tournament_id={{tournament_id}}&page=1&page_size=10&search=John",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "players"
+              ],
+              "query": [
+                {
+                  "key": "tournament_id",
+                  "value": "{{tournament_id}}"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "page_size",
+                  "value": "10"
+                },
+                {
+                  "key": "search",
+                  "value": "John"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK \u2014 With Search",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/players?tournament_id={{tournament_id}}&page=1&page_size=10&search=John",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "players"
+                  ],
+                  "query": [
+                    {
+                      "key": "tournament_id",
+                      "value": "{{tournament_id}}"
+                    },
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "page_size",
+                      "value": "10"
+                    },
+                    {
+                      "key": "search",
+                      "value": "John"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Players retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"2f676d4d-d44c-4ac5-ac85-5196a40bf77b\",\n        \"tournament_id\": \"8ff59edf-be40-4212-a8b3-420f73e23fbe\",\n        \"community_id\": \"123b8a4f-b6d3-4b15-a112-dd54b81c683a\",\n        \"name\": \"John Doe\",\n        \"phone\": \"+1234567890\",\n        \"created_at\": \"2026-04-25T17:23:33.284535Z\",\n        \"updated_at\": \"2026-04-25T17:23:33.284536Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 1,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "List Players (Include Deleted)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/players?tournament_id={{tournament_id}}&page=1&page_size=10&include_deleted=true",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "players"
+              ],
+              "query": [
+                {
+                  "key": "tournament_id",
+                  "value": "{{tournament_id}}"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "page_size",
+                  "value": "10"
+                },
+                {
+                  "key": "include_deleted",
+                  "value": "true"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK \u2014 Include Deleted",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/players?tournament_id={{tournament_id}}&page=1&page_size=10&include_deleted=true",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "players"
+                  ],
+                  "query": [
+                    {
+                      "key": "tournament_id",
+                      "value": "{{tournament_id}}"
+                    },
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "page_size",
+                      "value": "10"
+                    },
+                    {
+                      "key": "include_deleted",
+                      "value": "true"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Players retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"2f676d4d-d44c-4ac5-ac85-5196a40bf77b\",\n        \"tournament_id\": \"8ff59edf-be40-4212-a8b3-420f73e23fbe\",\n        \"community_id\": \"123b8a4f-b6d3-4b15-a112-dd54b81c683a\",\n        \"name\": \"John Doe\",\n        \"phone\": \"+1234567890\",\n        \"created_at\": \"2026-04-25T17:23:33.284535Z\",\n        \"updated_at\": \"2026-04-25T17:23:33.284536Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 1,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Create Player",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/players",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "players"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tournament_id\": \"{{tournament_id}}\",\n  \"community_id\": \"{{community_id}}\",\n  \"name\": \"John Doe\",\n  \"phone\": \"+1234567890\"\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "201 Created",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/players",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "players"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"tournament_id\": \"{{tournament_id}}\",\n  \"community_id\": \"{{community_id}}\",\n  \"name\": \"John Doe\",\n  \"phone\": \"+1234567890\"\n}"
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Player created successfully\",\n  \"data\": {\n    \"id\": \"2f676d4d-d44c-4ac5-ac85-5196a40bf77b\",\n    \"tournament_id\": \"8ff59edf-be40-4212-a8b3-420f73e23fbe\",\n    \"community_id\": \"123b8a4f-b6d3-4b15-a112-dd54b81c683a\",\n    \"name\": \"John Doe\",\n    \"phone\": \"+1234567890\",\n    \"created_at\": \"2026-04-25T17:23:33.284535Z\",\n    \"updated_at\": \"2026-04-25T17:23:33.284536Z\",\n    \"deleted_at\": null\n  }\n}"
+            },
+            {
+              "name": "400 Bad Request",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/players",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "players"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"tournament_id\": \"{{tournament_id}}\",\n  \"community_id\": \"{{community_id}}\"\n}"
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Invalid request: Failed to deserialize the JSON body into the target type: missing field `name` at line 1 column 113\",\n  \"error\": {}\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Automatically extract and set player_id from successful response",
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "    try {",
+                  "        var jsonData = pm.response.json();",
+                  "var id = jsonData.data.id;",
+                  "        if (id) {",
+                  "            pm.collectionVariables.set('player_id', id);",
+                  "            console.log('player_id set successfully: ' + id);",
+                  "        }",
+                  "    } catch(e) {",
+                  "        console.log('Error extracting id: ' + e);",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Player by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/players/{{player_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "players",
+                "{{player_id}}"
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/players/{{player_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "players",
+                    "{{player_id}}"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Player created successfully\",\n  \"data\": {\n    \"id\": \"2f676d4d-d44c-4ac5-ac85-5196a40bf77b\",\n    \"tournament_id\": \"8ff59edf-be40-4212-a8b3-420f73e23fbe\",\n    \"community_id\": \"123b8a4f-b6d3-4b15-a112-dd54b81c683a\",\n    \"name\": \"John Doe\",\n    \"phone\": \"+1234567890\",\n    \"created_at\": \"2026-04-25T17:23:33.284535Z\",\n    \"updated_at\": \"2026-04-25T17:23:33.284536Z\",\n    \"deleted_at\": null\n  }\n}"
+            },
+            {
+              "name": "404 Not Found",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/players/{{player_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "players",
+                    "{{player_id}}"
+                  ]
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": \"player with id 999999 not found\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Update Player",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/players/{{player_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "players",
+                "{{player_id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"community_id\": \"{{community_id}}\",\n  \"name\": \"John Doe (Updated)\",\n  \"phone\": \"+9876543210\"\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/players/{{player_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "players",
+                    "{{player_id}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"community_id\": \"{{community_id}}\",\n  \"name\": \"John Doe (Updated)\",\n  \"phone\": \"+9876543210\"\n}"
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Player created successfully\",\n  \"data\": {\n    \"id\": \"2f676d4d-d44c-4ac5-ac85-5196a40bf77b\",\n    \"tournament_id\": \"8ff59edf-be40-4212-a8b3-420f73e23fbe\",\n    \"community_id\": \"123b8a4f-b6d3-4b15-a112-dd54b81c683a\",\n    \"name\": \"John Doe\",\n    \"phone\": \"+1234567890\",\n    \"created_at\": \"2026-04-25T17:23:33.284535Z\",\n    \"updated_at\": \"2026-04-25T17:23:33.284536Z\",\n    \"deleted_at\": null\n  },\n  \"community_id\": \"{{community_id}}\",\n  \"name\": \"John Doe (Updated)\",\n  \"phone\": \"+9876543210\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Delete Player",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/players/{{player_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "players",
+                "{{player_id}}"
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "204 No Content",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/players/{{player_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "players",
+                    "{{player_id}}"
+                  ]
+                }
+              },
+              "status": "No Content",
+              "code": 204,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": ""
+            }
+          ]
+        },
+        {
+          "name": "Restore Player",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/players/{{player_id}}/restore",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "players",
+                "{{player_id}}",
+                "restore"
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/players/{{player_id}}/restore",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "players",
+                    "{{player_id}}",
+                    "restore"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Player created successfully\",\n  \"data\": {\n    \"id\": \"2f676d4d-d44c-4ac5-ac85-5196a40bf77b\",\n    \"tournament_id\": \"8ff59edf-be40-4212-a8b3-420f73e23fbe\",\n    \"community_id\": \"123b8a4f-b6d3-4b15-a112-dd54b81c683a\",\n    \"name\": \"John Doe\",\n    \"phone\": \"+1234567890\",\n    \"created_at\": \"2026-04-25T17:23:33.284535Z\",\n    \"updated_at\": \"2026-04-25T17:23:33.284536Z\",\n    \"deleted_at\": null\n  }\n}"
             }
           ]
         }
