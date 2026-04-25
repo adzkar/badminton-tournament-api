@@ -106,12 +106,32 @@ if status_200 not in (200, 201):
     print(f"❌ Login failed! Status: {status_200}, Response: {login_success}")
     exit(1)
 
-# Extract token
-token = login_success.get("token") or login_success.get("access_token")
+print(f"🔍 Login response: {login_success}")
+
+# Extract token - try different response structures
+token = None
+if isinstance(login_success, dict):
+    token = login_success.get("token") or login_success.get("access_token")
+    # Check if token is in data field
+    if not token and "data" in login_success:
+        data = login_success["data"]
+        if isinstance(data, dict):
+            token = data.get("token") or data.get("access_token")
+
 if not token:
     print("❌ Could not extract token from login response!")
+    print(f"Available keys: {login_success.keys() if isinstance(login_success, dict) else 'Not a dict'}")
     exit(1)
 print("✔ Token acquired.")
+
+# Store token to file for reuse
+token_file = os.path.join(os.path.dirname(__file__), "..", "postman", ".token")
+try:
+    with open(token_file, "w") as f:
+        f.write(token)
+    print(f"💾 Token stored to: {token_file}")
+except Exception as e:
+    print(f"⚠️ Could not store token to file: {e}")
 
 print(f"🧪 Testing POST {LOGIN_PATH} (Bad Request)...")
 status_401, login_bad = make_http_call("POST", LOGIN_PATH, body=LOGIN_BAD_PAYLOAD)
@@ -170,8 +190,11 @@ def build_pm_request(method, path, body=None, auth_required=False):
         req["body"] = {"mode": "raw", "raw": json.dumps(body, indent=2)}
     return req
 
-def pm_item(name, request, responses=None):
-    return {"name": name, "request": request, "response": responses or []}
+def pm_item(name, request, responses=None, event=None):
+    item = {"name": name, "request": request, "response": responses or []}
+    if event:
+        item["event"] = event
+    return item
 
 def pm_response(name, status, code, body, original_request=None):
     return {
@@ -252,6 +275,29 @@ auth_folder["item"] = [
     pm_item("Login", login_req, [
         pm_response("200 OK", "OK", status_200, login_success, login_req),
         pm_response("401 Unauthorized", "Unauthorized", status_401, login_bad, login_bad_req),
+    ], event=[
+        {
+            "listen": "test",
+            "script": {
+                "type": "text/javascript",
+                "exec": [
+                    "// Automatically extract and set token from successful login response",
+                    "if (pm.response.code === 200) {",
+                    "    try {",
+                    "        var jsonData = pm.response.json();",
+                    "        // Token is in data.token field based on API response structure",
+                    "        var token = jsonData.data ? jsonData.data.token : jsonData.token;",
+                    "        if (token) {",
+                    "            pm.collectionVariables.set('token', token);",
+                    "            console.log('Token set successfully');",
+                    "        }",
+                    "    } catch(e) {",
+                    "        console.log('Error extracting token: ' + e);",
+                    "    }",
+                    "}"
+                ]
+            }
+        }
     ]),
     pm_item("Get Profile (Protected)", profile_req, [
         pm_response("200 OK", "OK", status_200, profile_success, profile_req),
