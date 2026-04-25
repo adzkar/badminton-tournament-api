@@ -66,7 +66,9 @@ volumes:
 Create `.env` at the project root:
 
 ```env
-DATABASE_URL=postgres://tournament_user:tournament_pass@localhost:5432/tournament_db
+POSTGRES_USER=tournament_user
+POSTGRES_PASSWORD=tournament_pass
+POSTGRES_DB=tournament_db
 JWT_SECRET=change_this_to_a_long_random_secret_in_production
 ```
 
@@ -299,7 +301,7 @@ This populates `src/entities/` with `users.rs`, `roles.rs`, `user_roles.rs`, and
 
 ### Step 4.1 — Implement `AppConfig`
 
-Create `src/config.rs`. It must read all config from environment variables using `dotenvy`. Panic with a clear message if any required variable is missing.
+Create `src/config.rs`. It must read all config from environment variables using `dotenvy`. The database URL is built from individual PostgreSQL environment variables. Panic with a clear message if any required variable is missing.
 
 ```rust
 pub struct AppConfig {
@@ -310,11 +312,16 @@ pub struct AppConfig {
 impl AppConfig {
     pub fn from_env() -> Self {
         dotenvy::dotenv().ok();
+        let postgres_user = std::env::var("POSTGRES_USER").expect("POSTGRES_USER must be set");
+        let postgres_password = std::env::var("POSTGRES_PASSWORD").expect("POSTGRES_PASSWORD must be set");
+        let postgres_db = std::env::var("POSTGRES_DB").expect("POSTGRES_DB must be set");
+        let database_url = format!(
+            "postgres://{}:{}@localhost:5432/{}",
+            postgres_user, postgres_password, postgres_db
+        );
         Self {
-            database_url: std::env::var("DATABASE_URL")
-                .expect("DATABASE_URL must be set"),
-            jwt_secret: std::env::var("JWT_SECRET")
-                .expect("JWT_SECRET must be set"),
+            database_url,
+            jwt_secret: std::env::var("JWT_SECRET").expect("JWT_SECRET must be set"),
         }
     }
 }

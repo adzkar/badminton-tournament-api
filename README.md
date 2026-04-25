@@ -45,7 +45,9 @@ cp .env.example .env
 Edit `.env` with your configuration:
 
 ```env
-DATABASE_URL=postgres://tournament_user:tournament_pass@localhost:5432/tournament_db
+POSTGRES_USER=tournament_user
+POSTGRES_PASSWORD=tournament_pass
+POSTGRES_DB=tournament_db
 JWT_SECRET=replace_with_a_long_random_secret
 ```
 
@@ -161,10 +163,12 @@ cargo run --bin migration
 
 ### Environment Variables
 
-| Variable       | Description                  | Default  |
-| -------------- | ---------------------------- | -------- |
-| `DATABASE_URL` | PostgreSQL connection string | Required |
-| `JWT_SECRET`   | Secret for JWT token signing | Required |
+| Variable            | Description                  | Default  |
+| ------------------- | ---------------------------- | -------- |
+| `POSTGRES_USER`     | PostgreSQL username          | Required |
+| `POSTGRES_PASSWORD` | PostgreSQL password          | Required |
+| `POSTGRES_DB`       | PostgreSQL database name     | Required |
+| `JWT_SECRET`        | Secret for JWT token signing | Required |
 
 ### Docker Configuration
 
