@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Badminton Tournament API",
-    "description": "Auto-generated dynamically from live smoke tests.\nGenerated: 2026-04-25T11:12:32.256442Z",
+    "description": "Auto-generated dynamically from live smoke tests.\nGenerated: 2026-04-25T11:22:18.604678Z",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -180,7 +180,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Login successful\",\n  \"data\": {\n    \"token\": \"eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhZDA3NThkNC1hZjU3LTQwNDktOGVjYy1lMGM5Zjk4N2U2NjgiLCJlbWFpbCI6InRlc3R1c2VyQGV4YW1wbGUuY29tIiwicm9sZXMiOlsiYWRtaW4iXSwiZXhwIjoxNzc3MTk2NTk3fQ.8rM0h--HXQQVK33MvRGJ3PkGCEhpvQiK-uT197PAx_I\",\n    \"user\": {\n      \"id\": \"ad0758d4-af57-4049-8ecc-e0c9f987e668\",\n      \"name\": \"Test User\",\n      \"email\": \"testuser@example.com\",\n      \"roles\": [\n        \"admin\"\n      ],\n      \"created_at\": \"2026-04-25T07:58:14.051737Z\",\n      \"updated_at\": \"2026-04-25T07:58:14.051750Z\"\n    }\n  }\n}"
+              "body": "{\n  \"message\": \"Login successful\",\n  \"data\": {\n    \"token\": \"eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhZDA3NThkNC1hZjU3LTQwNDktOGVjYy1lMGM5Zjk4N2U2NjgiLCJlbWFpbCI6InRlc3R1c2VyQGV4YW1wbGUuY29tIiwicm9sZXMiOltdLCJleHAiOjE3NzcyMDI0NzZ9.tTo1h2J3PaszNHWstBZpgWN9wTjmlIHOTwMjGmEO3_c\",\n    \"user\": {\n      \"id\": \"ad0758d4-af57-4049-8ecc-e0c9f987e668\",\n      \"name\": \"Test User\",\n      \"email\": \"testuser@example.com\",\n      \"roles\": [],\n      \"created_at\": \"2026-04-25T07:58:14.051737Z\",\n      \"updated_at\": \"2026-04-25T07:58:14.051750Z\"\n    }\n  }\n}"
             },
             {
               "name": "401 Unauthorized",
@@ -304,7 +304,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Profile retrieved successfully\",\n  \"data\": {\n    \"id\": \"ad0758d4-af57-4049-8ecc-e0c9f987e668\",\n    \"name\": \"Test User\",\n    \"email\": \"testuser@example.com\",\n    \"roles\": [\n      \"admin\"\n    ],\n    \"created_at\": \"2026-04-25T07:58:14.051737Z\",\n    \"updated_at\": \"2026-04-25T07:58:14.051750Z\"\n  }\n}"
+              "body": "{\n  \"message\": \"Profile retrieved successfully\",\n  \"data\": {\n    \"id\": \"ad0758d4-af57-4049-8ecc-e0c9f987e668\",\n    \"name\": \"Test User\",\n    \"email\": \"testuser@example.com\",\n    \"roles\": [],\n    \"created_at\": \"2026-04-25T07:58:14.051737Z\",\n    \"updated_at\": \"2026-04-25T07:58:14.051750Z\"\n  }\n}"
             },
             {
               "name": "401 Unauthorized",
@@ -542,7 +542,30 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Users retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"e2815066-d050-47d1-9198-6c28bb2caec4\",\n        \"name\": \"Jane Doe (Updated)\",\n        \"email\": \"jane.updated@example.com\",\n        \"roles\": [],\n        \"created_at\": \"2026-04-25T08:10:10.452220Z\",\n        \"updated_at\": \"2026-04-25T09:38:23.818550Z\"\n      },\n      {\n        \"id\": \"ad0758d4-af57-4049-8ecc-e0c9f987e668\",\n        \"name\": \"Test User\",\n        \"email\": \"testuser@example.com\",\n        \"roles\": [],\n        \"created_at\": \"2026-04-25T07:58:14.051737Z\",\n        \"updated_at\": \"2026-04-25T07:58:14.051750Z\"\n      }\n    ],\n    \"total\": 2,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
+              "body": "{\n  \"message\": \"Users retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"e2815066-d050-47d1-9198-6c28bb2caec4\",\n        \"name\": \"Jane Doe (Updated)\",\n        \"email\": \"jane.updated@example.com\",\n        \"roles\": [],\n        \"created_at\": \"2026-04-25T08:10:10.452220Z\",\n        \"updated_at\": \"2026-04-25T11:12:32.242770Z\"\n      },\n      {\n        \"id\": \"ad0758d4-af57-4049-8ecc-e0c9f987e668\",\n        \"name\": \"Test User\",\n        \"email\": \"testuser@example.com\",\n        \"roles\": [],\n        \"created_at\": \"2026-04-25T07:58:14.051737Z\",\n        \"updated_at\": \"2026-04-25T07:58:14.051750Z\"\n      }\n    ],\n    \"total\": 2,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Automatically extract and set user_id from successful response",
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "    try {",
+                  "        var jsonData = pm.response.json();",
+                  "var id = jsonData.data.items[0].id;",
+                  "        if (id) {",
+                  "            pm.collectionVariables.set('user_id', id);",
+                  "            console.log('user_id set successfully: ' + id);",
+                  "        }",
+                  "    } catch(e) {",
+                  "        console.log('Error extracting id: ' + e);",
+                  "    }",
+                  "}"
+                ]
+              }
             }
           ]
         },
@@ -722,7 +745,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Users retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"e2815066-d050-47d1-9198-6c28bb2caec4\",\n        \"name\": \"Jane Doe (Updated)\",\n        \"email\": \"jane.updated@example.com\",\n        \"roles\": [],\n        \"created_at\": \"2026-04-25T08:10:10.452220Z\",\n        \"updated_at\": \"2026-04-25T09:38:23.818550Z\"\n      },\n      {\n        \"id\": \"ad0758d4-af57-4049-8ecc-e0c9f987e668\",\n        \"name\": \"Test User\",\n        \"email\": \"testuser@example.com\",\n        \"roles\": [],\n        \"created_at\": \"2026-04-25T07:58:14.051737Z\",\n        \"updated_at\": \"2026-04-25T07:58:14.051750Z\"\n      }\n    ],\n    \"total\": 2,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
+              "body": "{\n  \"message\": \"Users retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"e2815066-d050-47d1-9198-6c28bb2caec4\",\n        \"name\": \"Jane Doe (Updated)\",\n        \"email\": \"jane.updated@example.com\",\n        \"roles\": [],\n        \"created_at\": \"2026-04-25T08:10:10.452220Z\",\n        \"updated_at\": \"2026-04-25T11:12:32.242770Z\"\n      },\n      {\n        \"id\": \"ad0758d4-af57-4049-8ecc-e0c9f987e668\",\n        \"name\": \"Test User\",\n        \"email\": \"testuser@example.com\",\n        \"roles\": [],\n        \"created_at\": \"2026-04-25T07:58:14.051737Z\",\n        \"updated_at\": \"2026-04-25T07:58:14.051750Z\"\n      }\n    ],\n    \"total\": 2,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
             }
           ]
         },
@@ -820,7 +843,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Users retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"e2815066-d050-47d1-9198-6c28bb2caec4\",\n        \"name\": \"Jane Doe (Updated)\",\n        \"email\": \"jane.updated@example.com\",\n        \"roles\": [],\n        \"created_at\": \"2026-04-25T08:10:10.452220Z\",\n        \"updated_at\": \"2026-04-25T09:38:23.818550Z\"\n      },\n      {\n        \"id\": \"ad0758d4-af57-4049-8ecc-e0c9f987e668\",\n        \"name\": \"Test User\",\n        \"email\": \"testuser@example.com\",\n        \"roles\": [],\n        \"created_at\": \"2026-04-25T07:58:14.051737Z\",\n        \"updated_at\": \"2026-04-25T07:58:14.051750Z\"\n      }\n    ],\n    \"total\": 2,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
+              "body": "{\n  \"message\": \"Users retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"e2815066-d050-47d1-9198-6c28bb2caec4\",\n        \"name\": \"Jane Doe (Updated)\",\n        \"email\": \"jane.updated@example.com\",\n        \"roles\": [],\n        \"created_at\": \"2026-04-25T08:10:10.452220Z\",\n        \"updated_at\": \"2026-04-25T11:12:32.242770Z\"\n      },\n      {\n        \"id\": \"ad0758d4-af57-4049-8ecc-e0c9f987e668\",\n        \"name\": \"Test User\",\n        \"email\": \"testuser@example.com\",\n        \"roles\": [],\n        \"created_at\": \"2026-04-25T07:58:14.051737Z\",\n        \"updated_at\": \"2026-04-25T07:58:14.051750Z\"\n      }\n    ],\n    \"total\": 2,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
             }
           ]
         },
@@ -884,7 +907,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"User retrieved successfully\",\n  \"data\": {\n    \"id\": \"e2815066-d050-47d1-9198-6c28bb2caec4\",\n    \"name\": \"Jane Doe (Updated)\",\n    \"email\": \"jane.updated@example.com\",\n    \"roles\": [],\n    \"created_at\": \"2026-04-25T08:10:10.452220Z\",\n    \"updated_at\": \"2026-04-25T09:38:23.818550Z\"\n  }\n}"
+              "body": "{\n  \"message\": \"User retrieved successfully\",\n  \"data\": {\n    \"id\": \"e2815066-d050-47d1-9198-6c28bb2caec4\",\n    \"name\": \"Jane Doe (Updated)\",\n    \"email\": \"jane.updated@example.com\",\n    \"roles\": [],\n    \"created_at\": \"2026-04-25T08:10:10.452220Z\",\n    \"updated_at\": \"2026-04-25T11:12:32.242770Z\"\n  }\n}"
             },
             {
               "name": "404 Not Found",
@@ -992,7 +1015,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"User updated successfully\",\n  \"data\": {\n    \"id\": \"e2815066-d050-47d1-9198-6c28bb2caec4\",\n    \"name\": \"Jane Doe (Updated)\",\n    \"email\": \"jane.updated@example.com\",\n    \"roles\": [],\n    \"created_at\": \"2026-04-25T08:10:10.452220Z\",\n    \"updated_at\": \"2026-04-25T11:12:32.214199Z\"\n  }\n}"
+              "body": "{\n  \"message\": \"User updated successfully\",\n  \"data\": {\n    \"id\": \"e2815066-d050-47d1-9198-6c28bb2caec4\",\n    \"name\": \"Jane Doe (Updated)\",\n    \"email\": \"jane.updated@example.com\",\n    \"roles\": [],\n    \"created_at\": \"2026-04-25T08:10:10.452220Z\",\n    \"updated_at\": \"2026-04-25T11:22:18.570552Z\"\n  }\n}"
             }
           ]
         },
@@ -1122,7 +1145,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"User restored successfully\",\n  \"data\": {\n    \"id\": \"e2815066-d050-47d1-9198-6c28bb2caec4\",\n    \"name\": \"Jane Doe (Updated)\",\n    \"email\": \"jane.updated@example.com\",\n    \"roles\": [],\n    \"created_at\": \"2026-04-25T08:10:10.452220Z\",\n    \"updated_at\": \"2026-04-25T11:12:32.242770Z\"\n  }\n}"
+              "body": "{\n  \"message\": \"User restored successfully\",\n  \"data\": {\n    \"id\": \"e2815066-d050-47d1-9198-6c28bb2caec4\",\n    \"name\": \"Jane Doe (Updated)\",\n    \"email\": \"jane.updated@example.com\",\n    \"roles\": [],\n    \"created_at\": \"2026-04-25T08:10:10.452220Z\",\n    \"updated_at\": \"2026-04-25T11:22:18.594251Z\"\n  }\n}"
             }
           ]
         }
@@ -1210,6 +1233,29 @@
                 }
               ],
               "body": "{\n  \"message\": \"Roles retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": 1,\n        \"name\": \"superadmin\"\n      },\n      {\n        \"id\": 2,\n        \"name\": \"admin\"\n      },\n      {\n        \"id\": 3,\n        \"name\": \"viewer\"\n      }\n    ],\n    \"total\": 3,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Automatically extract and set role_id from successful response",
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "    try {",
+                  "        var jsonData = pm.response.json();",
+                  "var id = jsonData.data.items[0].id;",
+                  "        if (id) {",
+                  "            pm.collectionVariables.set('role_id', id);",
+                  "            console.log('role_id set successfully: ' + id);",
+                  "        }",
+                  "    } catch(e) {",
+                  "        console.log('Error extracting id: ' + e);",
+                  "    }",
+                  "}"
+                ]
+              }
             }
           ]
         },
@@ -1386,7 +1432,30 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Tournaments retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"90947346-a77e-4a27-abf1-7fd72e80369e\",\n        \"name\": \"Summer Championship 2026\",\n        \"started_at\": \"2026-06-15\",\n        \"ended_at\": \"2026-06-20\",\n        \"registration_fee\": 50000,\n        \"shuttle_deposit\": 20000,\n        \"shuttle_price\": 5000,\n        \"status\": \"draft\",\n        \"created_by\": null,\n        \"created_at\": \"2026-04-25T10:49:06.645561Z\",\n        \"updated_at\": \"2026-04-25T10:49:06.645562Z\"\n      },\n      {\n        \"id\": \"169176af-153c-4674-8d70-3172b867470e\",\n        \"name\": \"Summer Championship 2026\",\n        \"started_at\": \"2026-06-15\",\n        \"ended_at\": \"2026-06-20\",\n        \"registration_fee\": 50000,\n        \"shuttle_deposit\": 20000,\n        \"shuttle_price\": 5000,\n        \"status\": \"draft\",\n        \"created_by\": null,\n        \"created_at\": \"2026-04-25T10:48:53.108149Z\",\n        \"updated_at\": \"2026-04-25T10:48:53.108150Z\"\n      }\n    ],\n    \"total\": 2,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
+              "body": "{\n  \"message\": \"Tournaments retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"c395ac5b-0847-4950-8ca0-c4aaa166dbd1\",\n        \"name\": \"Summer Championship 2026\",\n        \"started_at\": \"2026-06-15\",\n        \"ended_at\": \"2026-06-20\",\n        \"registration_fee\": 50000,\n        \"shuttle_deposit\": 20000,\n        \"shuttle_price\": 5000,\n        \"status\": \"draft\",\n        \"created_by\": null,\n        \"created_at\": \"2026-04-25T11:22:16.539609Z\",\n        \"updated_at\": \"2026-04-25T11:22:16.539610Z\"\n      },\n      {\n        \"id\": \"eac58aff-f95b-410c-aeeb-95e004446c33\",\n        \"name\": \"Summer Championship 2026 (Updated)\",\n        \"started_at\": \"2026-06-15\",\n        \"ended_at\": \"2026-06-20\",\n        \"registration_fee\": 50000,\n        \"shuttle_deposit\": 20000,\n        \"shuttle_price\": 5000,\n        \"status\": \"active\",\n        \"created_by\": null,\n        \"created_at\": \"2026-04-25T10:55:12.896277Z\",\n        \"updated_at\": \"2026-04-25T10:57:19.232336Z\"\n      },\n      {\n        \"id\": \"90947346-a77e-4a27-abf1-7fd72e80369e\",\n        \"name\": \"Summer Championship 2026\",\n        \"started_at\": \"2026-06-15\",\n        \"ended_at\": \"2026-06-20\",\n        \"registration_fee\": 50000,\n        \"shuttle_deposit\": 20000,\n        \"shuttle_price\": 5000,\n        \"status\": \"draft\",\n        \"created_by\": null,\n        \"created_at\": \"2026-04-25T10:49:06.645561Z\",\n        \"updated_at\": \"2026-04-25T10:49:06.645562Z\"\n      },\n      {\n        \"id\": \"169176af-153c-4674-8d70-3172b867470e\",\n        \"name\": \"Summer Championship 2026\",\n        \"started_at\": \"2026-06-15\",\n        \"ended_at\": \"2026-06-20\",\n        \"registration_fee\": 50000,\n        \"shuttle_deposit\": 20000,\n        \"shuttle_price\": 5000,\n        \"status\": \"draft\",\n        \"created_by\": null,\n        \"created_at\": \"2026-04-25T10:48:53.108149Z\",\n        \"updated_at\": \"2026-04-25T10:48:53.108150Z\"\n      }\n    ],\n    \"total\": 4,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Automatically extract and set tournament_id from successful response",
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "    try {",
+                  "        var jsonData = pm.response.json();",
+                  "var id = jsonData.data.items[0].id;",
+                  "        if (id) {",
+                  "            pm.collectionVariables.set('tournament_id', id);",
+                  "            console.log('tournament_id set successfully: ' + id);",
+                  "        }",
+                  "    } catch(e) {",
+                  "        console.log('Error extracting id: ' + e);",
+                  "    }",
+                  "}"
+                ]
+              }
             }
           ]
         },
@@ -1476,7 +1545,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Tournaments retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"90947346-a77e-4a27-abf1-7fd72e80369e\",\n        \"name\": \"Summer Championship 2026\",\n        \"started_at\": \"2026-06-15\",\n        \"ended_at\": \"2026-06-20\",\n        \"registration_fee\": 50000,\n        \"shuttle_deposit\": 20000,\n        \"shuttle_price\": 5000,\n        \"status\": \"draft\",\n        \"created_by\": null,\n        \"created_at\": \"2026-04-25T10:49:06.645561Z\",\n        \"updated_at\": \"2026-04-25T10:49:06.645562Z\"\n      },\n      {\n        \"id\": \"169176af-153c-4674-8d70-3172b867470e\",\n        \"name\": \"Summer Championship 2026\",\n        \"started_at\": \"2026-06-15\",\n        \"ended_at\": \"2026-06-20\",\n        \"registration_fee\": 50000,\n        \"shuttle_deposit\": 20000,\n        \"shuttle_price\": 5000,\n        \"status\": \"draft\",\n        \"created_by\": null,\n        \"created_at\": \"2026-04-25T10:48:53.108149Z\",\n        \"updated_at\": \"2026-04-25T10:48:53.108150Z\"\n      }\n    ],\n    \"total\": 2,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
+              "body": "{\n  \"message\": \"Tournaments retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"c395ac5b-0847-4950-8ca0-c4aaa166dbd1\",\n        \"name\": \"Summer Championship 2026\",\n        \"started_at\": \"2026-06-15\",\n        \"ended_at\": \"2026-06-20\",\n        \"registration_fee\": 50000,\n        \"shuttle_deposit\": 20000,\n        \"shuttle_price\": 5000,\n        \"status\": \"draft\",\n        \"created_by\": null,\n        \"created_at\": \"2026-04-25T11:22:16.539609Z\",\n        \"updated_at\": \"2026-04-25T11:22:16.539610Z\"\n      },\n      {\n        \"id\": \"eac58aff-f95b-410c-aeeb-95e004446c33\",\n        \"name\": \"Summer Championship 2026 (Updated)\",\n        \"started_at\": \"2026-06-15\",\n        \"ended_at\": \"2026-06-20\",\n        \"registration_fee\": 50000,\n        \"shuttle_deposit\": 20000,\n        \"shuttle_price\": 5000,\n        \"status\": \"active\",\n        \"created_by\": null,\n        \"created_at\": \"2026-04-25T10:55:12.896277Z\",\n        \"updated_at\": \"2026-04-25T10:57:19.232336Z\"\n      },\n      {\n        \"id\": \"90947346-a77e-4a27-abf1-7fd72e80369e\",\n        \"name\": \"Summer Championship 2026\",\n        \"started_at\": \"2026-06-15\",\n        \"ended_at\": \"2026-06-20\",\n        \"registration_fee\": 50000,\n        \"shuttle_deposit\": 20000,\n        \"shuttle_price\": 5000,\n        \"status\": \"draft\",\n        \"created_by\": null,\n        \"created_at\": \"2026-04-25T10:49:06.645561Z\",\n        \"updated_at\": \"2026-04-25T10:49:06.645562Z\"\n      },\n      {\n        \"id\": \"169176af-153c-4674-8d70-3172b867470e\",\n        \"name\": \"Summer Championship 2026\",\n        \"started_at\": \"2026-06-15\",\n        \"ended_at\": \"2026-06-20\",\n        \"registration_fee\": 50000,\n        \"shuttle_deposit\": 20000,\n        \"shuttle_price\": 5000,\n        \"status\": \"draft\",\n        \"created_by\": null,\n        \"created_at\": \"2026-04-25T10:48:53.108149Z\",\n        \"updated_at\": \"2026-04-25T10:48:53.108150Z\"\n      }\n    ],\n    \"total\": 4,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
             }
           ]
         },
@@ -1566,7 +1635,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Tournaments retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"90947346-a77e-4a27-abf1-7fd72e80369e\",\n        \"name\": \"Summer Championship 2026\",\n        \"started_at\": \"2026-06-15\",\n        \"ended_at\": \"2026-06-20\",\n        \"registration_fee\": 50000,\n        \"shuttle_deposit\": 20000,\n        \"shuttle_price\": 5000,\n        \"status\": \"draft\",\n        \"created_by\": null,\n        \"created_at\": \"2026-04-25T10:49:06.645561Z\",\n        \"updated_at\": \"2026-04-25T10:49:06.645562Z\"\n      },\n      {\n        \"id\": \"169176af-153c-4674-8d70-3172b867470e\",\n        \"name\": \"Summer Championship 2026\",\n        \"started_at\": \"2026-06-15\",\n        \"ended_at\": \"2026-06-20\",\n        \"registration_fee\": 50000,\n        \"shuttle_deposit\": 20000,\n        \"shuttle_price\": 5000,\n        \"status\": \"draft\",\n        \"created_by\": null,\n        \"created_at\": \"2026-04-25T10:48:53.108149Z\",\n        \"updated_at\": \"2026-04-25T10:48:53.108150Z\"\n      }\n    ],\n    \"total\": 2,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
+              "body": "{\n  \"message\": \"Tournaments retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"c395ac5b-0847-4950-8ca0-c4aaa166dbd1\",\n        \"name\": \"Summer Championship 2026\",\n        \"started_at\": \"2026-06-15\",\n        \"ended_at\": \"2026-06-20\",\n        \"registration_fee\": 50000,\n        \"shuttle_deposit\": 20000,\n        \"shuttle_price\": 5000,\n        \"status\": \"draft\",\n        \"created_by\": null,\n        \"created_at\": \"2026-04-25T11:22:16.539609Z\",\n        \"updated_at\": \"2026-04-25T11:22:16.539610Z\"\n      },\n      {\n        \"id\": \"eac58aff-f95b-410c-aeeb-95e004446c33\",\n        \"name\": \"Summer Championship 2026 (Updated)\",\n        \"started_at\": \"2026-06-15\",\n        \"ended_at\": \"2026-06-20\",\n        \"registration_fee\": 50000,\n        \"shuttle_deposit\": 20000,\n        \"shuttle_price\": 5000,\n        \"status\": \"active\",\n        \"created_by\": null,\n        \"created_at\": \"2026-04-25T10:55:12.896277Z\",\n        \"updated_at\": \"2026-04-25T10:57:19.232336Z\"\n      },\n      {\n        \"id\": \"90947346-a77e-4a27-abf1-7fd72e80369e\",\n        \"name\": \"Summer Championship 2026\",\n        \"started_at\": \"2026-06-15\",\n        \"ended_at\": \"2026-06-20\",\n        \"registration_fee\": 50000,\n        \"shuttle_deposit\": 20000,\n        \"shuttle_price\": 5000,\n        \"status\": \"draft\",\n        \"created_by\": null,\n        \"created_at\": \"2026-04-25T10:49:06.645561Z\",\n        \"updated_at\": \"2026-04-25T10:49:06.645562Z\"\n      },\n      {\n        \"id\": \"169176af-153c-4674-8d70-3172b867470e\",\n        \"name\": \"Summer Championship 2026\",\n        \"started_at\": \"2026-06-15\",\n        \"ended_at\": \"2026-06-20\",\n        \"registration_fee\": 50000,\n        \"shuttle_deposit\": 20000,\n        \"shuttle_price\": 5000,\n        \"status\": \"draft\",\n        \"created_by\": null,\n        \"created_at\": \"2026-04-25T10:48:53.108149Z\",\n        \"updated_at\": \"2026-04-25T10:48:53.108150Z\"\n      }\n    ],\n    \"total\": 4,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
             }
           ]
         },
@@ -1636,7 +1705,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Tournament created successfully\",\n  \"data\": {\n    \"id\": \"90947346-a77e-4a27-abf1-7fd72e80369e\",\n    \"name\": \"Summer Championship 2026\",\n    \"started_at\": \"2026-06-15\",\n    \"ended_at\": \"2026-06-20\",\n    \"registration_fee\": 50000,\n    \"shuttle_deposit\": 20000,\n    \"shuttle_price\": 5000,\n    \"status\": \"draft\",\n    \"created_by\": null,\n    \"created_at\": \"2026-04-25T10:49:06.645561Z\",\n    \"updated_at\": \"2026-04-25T10:49:06.645562Z\"\n  }\n}"
+              "body": "{\n  \"message\": \"Tournament created successfully\",\n  \"data\": {\n    \"id\": \"c395ac5b-0847-4950-8ca0-c4aaa166dbd1\",\n    \"name\": \"Summer Championship 2026\",\n    \"started_at\": \"2026-06-15\",\n    \"ended_at\": \"2026-06-20\",\n    \"registration_fee\": 50000,\n    \"shuttle_deposit\": 20000,\n    \"shuttle_price\": 5000,\n    \"status\": \"draft\",\n    \"created_by\": null,\n    \"created_at\": \"2026-04-25T11:22:16.539609Z\",\n    \"updated_at\": \"2026-04-25T11:22:16.539610Z\"\n  }\n}"
             },
             {
               "name": "400 Bad Request",
@@ -1676,6 +1745,29 @@
                 }
               ],
               "body": "{\n  \"message\": \"Invalid request: Failed to deserialize the JSON body into the target type: missing field `name` at line 1 column 27\",\n  \"error\": {}\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Automatically extract and set tournament_id from successful response",
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "    try {",
+                  "        var jsonData = pm.response.json();",
+                  "var id = jsonData.data.id;",
+                  "        if (id) {",
+                  "            pm.collectionVariables.set('tournament_id', id);",
+                  "            console.log('tournament_id set successfully: ' + id);",
+                  "        }",
+                  "    } catch(e) {",
+                  "        console.log('Error extracting id: ' + e);",
+                  "    }",
+                  "}"
+                ]
+              }
             }
           ]
         },
@@ -1739,7 +1831,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Tournament created successfully\",\n  \"data\": {\n    \"id\": \"90947346-a77e-4a27-abf1-7fd72e80369e\",\n    \"name\": \"Summer Championship 2026\",\n    \"started_at\": \"2026-06-15\",\n    \"ended_at\": \"2026-06-20\",\n    \"registration_fee\": 50000,\n    \"shuttle_deposit\": 20000,\n    \"shuttle_price\": 5000,\n    \"status\": \"draft\",\n    \"created_by\": null,\n    \"created_at\": \"2026-04-25T10:49:06.645561Z\",\n    \"updated_at\": \"2026-04-25T10:49:06.645562Z\"\n  }\n}"
+              "body": "{\n  \"message\": \"Tournament created successfully\",\n  \"data\": {\n    \"id\": \"c395ac5b-0847-4950-8ca0-c4aaa166dbd1\",\n    \"name\": \"Summer Championship 2026\",\n    \"started_at\": \"2026-06-15\",\n    \"ended_at\": \"2026-06-20\",\n    \"registration_fee\": 50000,\n    \"shuttle_deposit\": 20000,\n    \"shuttle_price\": 5000,\n    \"status\": \"draft\",\n    \"created_by\": null,\n    \"created_at\": \"2026-04-25T11:22:16.539609Z\",\n    \"updated_at\": \"2026-04-25T11:22:16.539610Z\"\n  }\n}"
             },
             {
               "name": "404 Not Found",
@@ -1847,7 +1939,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Tournament created successfully\",\n  \"data\": {\n    \"id\": \"90947346-a77e-4a27-abf1-7fd72e80369e\",\n    \"name\": \"Summer Championship 2026\",\n    \"started_at\": \"2026-06-15\",\n    \"ended_at\": \"2026-06-20\",\n    \"registration_fee\": 50000,\n    \"shuttle_deposit\": 20000,\n    \"shuttle_price\": 5000,\n    \"status\": \"draft\",\n    \"created_by\": null,\n    \"created_at\": \"2026-04-25T10:49:06.645561Z\",\n    \"updated_at\": \"2026-04-25T10:49:06.645562Z\"\n  },\n  \"name\": \"Summer Championship 2026 (Updated)\",\n  \"status\": \"active\"\n}"
+              "body": "{\n  \"message\": \"Tournament created successfully\",\n  \"data\": {\n    \"id\": \"c395ac5b-0847-4950-8ca0-c4aaa166dbd1\",\n    \"name\": \"Summer Championship 2026\",\n    \"started_at\": \"2026-06-15\",\n    \"ended_at\": \"2026-06-20\",\n    \"registration_fee\": 50000,\n    \"shuttle_deposit\": 20000,\n    \"shuttle_price\": 5000,\n    \"status\": \"draft\",\n    \"created_by\": null,\n    \"created_at\": \"2026-04-25T11:22:16.539609Z\",\n    \"updated_at\": \"2026-04-25T11:22:16.539610Z\"\n  },\n  \"name\": \"Summer Championship 2026 (Updated)\",\n  \"status\": \"active\"\n}"
             }
           ]
         },
@@ -1977,7 +2069,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Tournament created successfully\",\n  \"data\": {\n    \"id\": \"90947346-a77e-4a27-abf1-7fd72e80369e\",\n    \"name\": \"Summer Championship 2026\",\n    \"started_at\": \"2026-06-15\",\n    \"ended_at\": \"2026-06-20\",\n    \"registration_fee\": 50000,\n    \"shuttle_deposit\": 20000,\n    \"shuttle_price\": 5000,\n    \"status\": \"draft\",\n    \"created_by\": null,\n    \"created_at\": \"2026-04-25T10:49:06.645561Z\",\n    \"updated_at\": \"2026-04-25T10:49:06.645562Z\"\n  }\n}"
+              "body": "{\n  \"message\": \"Tournament created successfully\",\n  \"data\": {\n    \"id\": \"c395ac5b-0847-4950-8ca0-c4aaa166dbd1\",\n    \"name\": \"Summer Championship 2026\",\n    \"started_at\": \"2026-06-15\",\n    \"ended_at\": \"2026-06-20\",\n    \"registration_fee\": 50000,\n    \"shuttle_deposit\": 20000,\n    \"shuttle_price\": 5000,\n    \"status\": \"draft\",\n    \"created_by\": null,\n    \"created_at\": \"2026-04-25T11:22:16.539609Z\",\n    \"updated_at\": \"2026-04-25T11:22:16.539610Z\"\n  }\n}"
             }
           ]
         }
