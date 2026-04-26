@@ -255,7 +255,7 @@ pub fn player_registration_routes(
     // Protected routes (admin and superadmin with contextual access)
     let protected_routes = Router::new()
         .route(
-            "/tournaments/{tournament_id}/players",
+            "/tournaments/{tournament_id}/player-registrations",
             get(list_tournament_players),
         )
         .route(
