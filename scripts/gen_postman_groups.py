@@ -151,10 +151,9 @@ print(f"✔ Tournament created with ID: {tournament_id}")
 
 print(f"🧪 Creating a community for smoke test...")
 community_create_body = {
-    "tournament_id": tournament_id,
     "name": "Test Community"
 }
-status_comm, comm_res = make_http_call("POST", "/communities", token, community_create_body)
+status_comm, comm_res = make_http_call("POST", f"/tournaments/{tournament_id}/communities", token, community_create_body)
 if status_comm not in (200, 201):
     print(f"❌ Failed to create community. Status: {status_comm}, Response: {comm_res}")
     exit(1)
@@ -166,12 +165,11 @@ print(f"✔ Community created with ID: {community_id}")
 
 print(f"🧪 Creating players for smoke test...")
 player1_body = {
-    "tournament_id": tournament_id,
     "community_id": community_id,
     "name": "Player One",
     "phone": "+1234567890"
 }
-status_p1, p1_res = make_http_call("POST", "/players", token, player1_body)
+status_p1, p1_res = make_http_call("POST", f"/tournaments/{tournament_id}/players", token, player1_body)
 if status_p1 not in (200, 201):
     print(f"❌ Failed to create player 1. Status: {status_p1}, Response: {p1_res}")
     exit(1)
@@ -181,12 +179,11 @@ if not player1_id:
     exit(1)
 
 player2_body = {
-    "tournament_id": tournament_id,
     "community_id": community_id,
     "name": "Player Two",
     "phone": "+0987654321"
 }
-status_p2, p2_res = make_http_call("POST", "/players", token, player2_body)
+status_p2, p2_res = make_http_call("POST", f"/tournaments/{tournament_id}/players", token, player2_body)
 if status_p2 not in (200, 201):
     print(f"❌ Failed to create player 2. Status: {status_p2}, Response: {p2_res}")
     exit(1)
@@ -198,12 +195,11 @@ print(f"✔ Players created with IDs: {player1_id}, {player2_id}")
 
 print(f"🧪 Creating player pair for smoke test...")
 pair_create_body = {
-    "tournament_id": tournament_id,
     "player1_id": player1_id,
     "player2_id": player2_id,
     "status": "active"
 }
-status_pair, pair_res = make_http_call("POST", "/player_pairs", token, pair_create_body)
+status_pair, pair_res = make_http_call("POST", f"/tournaments/{tournament_id}/player_pairs", token, pair_create_body)
 if status_pair not in (200, 201):
     print(f"❌ Failed to create player pair. Status: {status_pair}, Response: {pair_res}")
     exit(1)
@@ -247,6 +243,12 @@ print(f"🧪 Testing GET /tournaments/{{tournament_id}}/{ENTITY_PLURAL} (default
 status_200, example_list = make_http_call("GET", f"/tournaments/{tournament_id}/{ENTITY_PLURAL}?page=1&page_size=10", token)
 if status_200 != 200:
     print(f"❌ Expected 200, got {status_200}. Response: {example_list}")
+    exit(1)
+
+print(f"🧪 Testing GET /tournaments/{{tournament_id}}/{ENTITY_PLURAL} (with search)...")
+status_200, example_search = make_http_call("GET", f"/tournaments/{tournament_id}/{ENTITY_PLURAL}?page=1&page_size=10&search=Player", token)
+if status_200 != 200:
+    print(f"❌ Expected 200, got {status_200}. Response: {example_search}")
     exit(1)
 # === END CUSTOM TESTS ===
 
@@ -354,14 +356,15 @@ def update_collection_timestamp(collection):
     collection["info"]["description"] = f"Auto-generated dynamically from live smoke tests.\nGenerated: {datetime.utcnow().isoformat()}Z"
 
 def update_collection_variables(collection):
-    """Ensure collection has tournament_id and pair_id variables."""
+    """Ensure collection has tournament_id, pair_id, and search_term variables."""
     existing_keys = {v["key"] for v in collection.get("variable", [])}
     required_vars = [
         {"key": "base_url", "value": BASE_URL, "type": "string"},
         {"key": "token", "value": "", "type": "string"},
         {"key": "tournament_id", "value": "", "type": "string"},
         {"key": "pair_id", "value": "", "type": "string"},
-        {"key": f"{ENTITY}_id", "value": "", "type": "string"}
+        {"key": f"{ENTITY}_id", "value": "", "type": "string"},
+        {"key": "search_term", "value": "", "type": "string"}
     ]
     
     if "variable" not in collection:
@@ -408,6 +411,7 @@ def build_id_extraction_script(entity, source="list"):
 # === CUSTOMIZE YOUR COLLECTION ITEMS BELOW ===
 # For groups, tournament_id is a path parameter
 list_req_default = build_pm_request("GET", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10"})
+list_req_search = build_pm_request("GET", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10", "search": "{{search_term}}"})
 create_req = build_pm_request("POST", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}", CREATE_BODY_SUCCESS)
 create_bad_req = build_pm_request("POST", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}", CREATE_BODY_BAD_REQUEST)
 get_req = build_pm_request("GET", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}")
@@ -425,6 +429,9 @@ folder["item"] = [
     pm_item(f"List {ENTITY_PLURAL.capitalize()} (Default)", list_req_default, [
         pm_response("200 OK — Default", "OK", 200, example_list, list_req_default),
     ], event=[build_id_extraction_script(ENTITY, source="list")]),
+    pm_item(f"List {ENTITY_PLURAL.capitalize()} (With Search)", list_req_search, [
+        pm_response("200 OK — Search", "OK", 200, example_search, list_req_search),
+    ]),
     pm_item(f"Create {ENTITY.capitalize()}", create_req, [
         pm_response("201 Created", "Created", 201, example_single, create_req),
         pm_response("400 Bad Request", "Bad Request", 400, example_400, create_bad_req),
