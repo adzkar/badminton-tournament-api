@@ -6,8 +6,7 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::api::dto::player_pair_dto::{
-    CreatePlayerPairDto, PlayerPairDetailDto, PlayerPairListDto, PlayerPairListQueryParams,
-    UpdatePlayerPairDto,
+    CreatePlayerPairDto, PlayerPairDto, PlayerPairQueryParams, UpdatePlayerPairDto,
 };
 use crate::api::dto::response_dto::{ListResponse, SuccessResponse};
 use crate::domain::models::player_pair::PlayerPair;
@@ -15,22 +14,8 @@ use crate::error::{AppError, JsonExtractor};
 use crate::services::auth_service::Claims;
 use crate::services::player_pair_service::PlayerPairService;
 
-fn to_list_dto(player_pair: PlayerPair) -> PlayerPairListDto {
-    PlayerPairListDto {
-        id: player_pair.id,
-        tournament_id: player_pair.tournament_id,
-        player1_id: player_pair.player1_id,
-        player2_id: player_pair.player2_id,
-        status: player_pair.status,
-        notes: player_pair.notes,
-        created_at: player_pair.created_at,
-        updated_at: player_pair.updated_at,
-        deleted_at: player_pair.deleted_at,
-    }
-}
-
-fn to_detail_dto(player_pair: PlayerPair) -> PlayerPairDetailDto {
-    PlayerPairDetailDto {
+fn to_dto(player_pair: PlayerPair) -> PlayerPairDto {
+    PlayerPairDto {
         id: player_pair.id,
         tournament_id: player_pair.tournament_id,
         player1_id: player_pair.player1_id,
@@ -50,8 +35,8 @@ fn to_detail_dto(player_pair: PlayerPair) -> PlayerPairDetailDto {
 pub async fn list_player_pairs(
     State(player_pair_service): State<Arc<PlayerPairService>>,
     Extension(claims): Extension<Claims>,
-    Query(params): Query<PlayerPairListQueryParams>,
-) -> Result<Json<SuccessResponse<ListResponse<PlayerPairListDto>>>, AppError> {
+    Query(params): Query<PlayerPairQueryParams>,
+) -> Result<Json<SuccessResponse<ListResponse<PlayerPairDto>>>, AppError> {
     // Extract user_id from claims
     let user_id = uuid::Uuid::parse_str(&claims.sub)
         .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
@@ -79,8 +64,7 @@ pub async fn list_player_pairs(
         )
         .await?;
 
-    let player_pair_dtos: Vec<PlayerPairListDto> =
-        player_pairs.into_iter().map(to_list_dto).collect();
+    let player_pair_dtos: Vec<PlayerPairDto> = player_pairs.into_iter().map(to_dto).collect();
 
     let response = ListResponse::new(
         player_pair_dtos,
@@ -101,14 +85,14 @@ pub async fn get_player_pair(
     State(player_pair_service): State<Arc<PlayerPairService>>,
     Extension(_claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Result<Json<SuccessResponse<PlayerPairDetailDto>>, AppError> {
+) -> Result<Json<SuccessResponse<PlayerPairDto>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
     let player_pair = player_pair_service.find_by_id(id).await?;
 
     Ok(Json(SuccessResponse::new(
         "Player pair retrieved successfully",
-        to_detail_dto(player_pair),
+        to_dto(player_pair),
     )))
 }
 
@@ -119,7 +103,7 @@ pub async fn create_player_pair(
     State(player_pair_service): State<Arc<PlayerPairService>>,
     Extension(_claims): Extension<Claims>,
     JsonExtractor(dto): JsonExtractor<CreatePlayerPairDto>,
-) -> Result<Json<SuccessResponse<PlayerPairDetailDto>>, AppError> {
+) -> Result<Json<SuccessResponse<PlayerPairDto>>, AppError> {
     let player_pair = player_pair_service
         .create(
             dto.tournament_id,
@@ -132,7 +116,7 @@ pub async fn create_player_pair(
 
     Ok(Json(SuccessResponse::new(
         "Player pair created successfully",
-        to_detail_dto(player_pair),
+        to_dto(player_pair),
     )))
 }
 
@@ -144,14 +128,14 @@ pub async fn update_player_pair(
     Extension(_claims): Extension<Claims>,
     Path(id): Path<Uuid>,
     JsonExtractor(dto): JsonExtractor<UpdatePlayerPairDto>,
-) -> Result<Json<SuccessResponse<PlayerPairDetailDto>>, AppError> {
+) -> Result<Json<SuccessResponse<PlayerPairDto>>, AppError> {
     let player_pair = player_pair_service
         .update(id, dto.player1_id, dto.player2_id, dto.status, dto.notes)
         .await?;
 
     Ok(Json(SuccessResponse::new(
         "Player pair updated successfully",
-        to_detail_dto(player_pair),
+        to_dto(player_pair),
     )))
 }
 
@@ -188,13 +172,13 @@ pub async fn restore_player_pair(
     State(player_pair_service): State<Arc<PlayerPairService>>,
     Extension(_claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Result<Json<SuccessResponse<PlayerPairDetailDto>>, AppError> {
+) -> Result<Json<SuccessResponse<PlayerPairDto>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
     let player_pair = player_pair_service.restore(id).await?;
 
     Ok(Json(SuccessResponse::new(
         "Player pair restored successfully",
-        to_detail_dto(player_pair),
+        to_dto(player_pair),
     )))
 }

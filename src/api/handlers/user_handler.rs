@@ -7,9 +7,7 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::api::dto::response_dto::{ListResponse, SuccessResponse};
-use crate::api::dto::user_dto::{
-    CreateUserDto, UpdateUserDto, UserDetailDto, UserListDto, UserListQueryParams,
-};
+use crate::api::dto::user_dto::{CreateUserDto, UpdateUserDto, UserDto, UserQueryParams};
 use crate::domain::repositories::user_repository::{UserListParams, UserRepository};
 use crate::error::{AppError, JsonExtractor};
 use crate::services::auth_service::Claims;
@@ -21,7 +19,7 @@ pub async fn create_user(
     State(user_repository): State<Arc<dyn UserRepository>>,
     Extension(_claims): Extension<Claims>,
     JsonExtractor(dto): JsonExtractor<CreateUserDto>,
-) -> Result<Json<SuccessResponse<UserDetailDto>>, AppError> {
+) -> Result<Json<SuccessResponse<UserDto>>, AppError> {
     let password_hash = hash(&dto.password, DEFAULT_COST).map_err(|_| AppError::PasswordHash)?;
 
     let user = user_repository
@@ -45,7 +43,7 @@ pub async fn create_user(
         .find_tournament_ids_by_user_id(user.id)
         .await?;
 
-    let user_dto = UserDetailDto {
+    let user_dto = UserDto {
         id: user.id,
         name: user.name,
         email: user.email,
@@ -67,8 +65,8 @@ pub async fn create_user(
 pub async fn list_users(
     State(user_repository): State<Arc<dyn UserRepository>>,
     Extension(_claims): Extension<Claims>,
-    Query(params): Query<UserListQueryParams>,
-) -> Result<Json<SuccessResponse<ListResponse<UserListDto>>>, AppError> {
+    Query(params): Query<UserQueryParams>,
+) -> Result<Json<SuccessResponse<ListResponse<UserDto>>>, AppError> {
     let list_params = UserListParams {
         page: params.page,
         page_size: params.page_size,
@@ -81,7 +79,7 @@ pub async fn list_users(
         .count(params.search.as_deref(), params.include_deleted)
         .await?;
 
-    let mut user_dtos: Vec<UserListDto> = Vec::new();
+    let mut user_dtos: Vec<UserDto> = Vec::new();
 
     for user in users {
         let roles = user_repository.find_roles_by_user_id(user.id).await?;
@@ -91,7 +89,7 @@ pub async fn list_users(
             .find_tournament_ids_by_user_id(user.id)
             .await?;
 
-        user_dtos.push(UserListDto {
+        user_dtos.push(UserDto {
             id: user.id,
             name: user.name,
             email: user.email,
@@ -121,7 +119,7 @@ pub async fn get_user(
     State(user_repository): State<Arc<dyn UserRepository>>,
     Extension(_claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Result<Json<SuccessResponse<UserDetailDto>>, AppError> {
+) -> Result<Json<SuccessResponse<UserDto>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
     let user = user_repository.find_by_id(id).await?;
@@ -132,7 +130,7 @@ pub async fn get_user(
         .find_tournament_ids_by_user_id(user.id)
         .await?;
 
-    let user_dto = UserDetailDto {
+    let user_dto = UserDto {
         id: user.id,
         name: user.name,
         email: user.email,
@@ -156,7 +154,7 @@ pub async fn update_user(
     Extension(_claims): Extension<Claims>,
     Path(id): Path<Uuid>,
     JsonExtractor(dto): JsonExtractor<UpdateUserDto>,
-) -> Result<Json<SuccessResponse<UserDetailDto>>, AppError> {
+) -> Result<Json<SuccessResponse<UserDto>>, AppError> {
     let user = user_repository.update(id, dto.name, dto.email).await?;
 
     if let Some(role_id) = dto.role_id {
@@ -186,7 +184,7 @@ pub async fn update_user(
         .find_tournament_ids_by_user_id(user.id)
         .await?;
 
-    let user_dto = UserDetailDto {
+    let user_dto = UserDto {
         id: user.id,
         name: user.name,
         email: user.email,
@@ -226,7 +224,7 @@ pub async fn restore_user(
     State(user_repository): State<Arc<dyn UserRepository>>,
     Extension(_claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Result<Json<SuccessResponse<UserDetailDto>>, AppError> {
+) -> Result<Json<SuccessResponse<UserDto>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
     let user = user_repository.restore(id).await?;
@@ -237,7 +235,7 @@ pub async fn restore_user(
         .find_tournament_ids_by_user_id(user.id)
         .await?;
 
-    let user_dto = UserDetailDto {
+    let user_dto = UserDto {
         id: user.id,
         name: user.name,
         email: user.email,

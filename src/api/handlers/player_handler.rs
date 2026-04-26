@@ -5,9 +5,7 @@ use axum::{
 use std::sync::Arc;
 use uuid::Uuid;
 
-use crate::api::dto::player_dto::{
-    CreatePlayerDto, PlayerDetailDto, PlayerListDto, PlayerListQueryParams, UpdatePlayerDto,
-};
+use crate::api::dto::player_dto::{CreatePlayerDto, PlayerDto, PlayerQueryParams, UpdatePlayerDto};
 use crate::api::dto::response_dto::{ListResponse, SuccessResponse};
 use crate::error::{AppError, JsonExtractor};
 use crate::services::auth_service::Claims;
@@ -20,8 +18,8 @@ use crate::services::player_service::PlayerService;
 pub async fn list_players(
     State(player_service): State<Arc<PlayerService>>,
     Extension(claims): Extension<Claims>,
-    Query(params): Query<PlayerListQueryParams>,
-) -> Result<Json<SuccessResponse<ListResponse<PlayerListDto>>>, AppError> {
+    Query(params): Query<PlayerQueryParams>,
+) -> Result<Json<SuccessResponse<ListResponse<PlayerDto>>>, AppError> {
     // Extract user_id from claims
     let user_id = uuid::Uuid::parse_str(&claims.sub)
         .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
@@ -63,7 +61,7 @@ pub async fn get_player(
     State(player_service): State<Arc<PlayerService>>,
     Extension(_claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Result<Json<SuccessResponse<PlayerDetailDto>>, AppError> {
+) -> Result<Json<SuccessResponse<PlayerDto>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
     let player = player_service.find_by_id(id).await?;
@@ -81,7 +79,7 @@ pub async fn create_player(
     State(player_service): State<Arc<PlayerService>>,
     Extension(_claims): Extension<Claims>,
     JsonExtractor(dto): JsonExtractor<CreatePlayerDto>,
-) -> Result<Json<SuccessResponse<PlayerDetailDto>>, AppError> {
+) -> Result<Json<SuccessResponse<PlayerDto>>, AppError> {
     let player = player_service.create(dto).await?;
 
     Ok(Json(SuccessResponse::new(
@@ -98,7 +96,7 @@ pub async fn update_player(
     Extension(_claims): Extension<Claims>,
     Path(id): Path<Uuid>,
     JsonExtractor(dto): JsonExtractor<UpdatePlayerDto>,
-) -> Result<Json<SuccessResponse<PlayerDetailDto>>, AppError> {
+) -> Result<Json<SuccessResponse<PlayerDto>>, AppError> {
     let player = player_service.update(id, dto).await?;
 
     Ok(Json(SuccessResponse::new(
@@ -131,7 +129,7 @@ pub async fn restore_player(
     State(player_service): State<Arc<PlayerService>>,
     Extension(_claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Result<Json<SuccessResponse<PlayerDetailDto>>, AppError> {
+) -> Result<Json<SuccessResponse<PlayerDto>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
     let player = player_service.restore(id).await?;
