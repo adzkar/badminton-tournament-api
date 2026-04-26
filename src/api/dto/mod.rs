@@ -3,6 +3,7 @@ pub mod common_dto;
 pub mod community_dto;
 pub mod court_dto;
 pub mod group_dto;
+pub mod phase_dto;
 pub mod player_dto;
 pub mod player_pair_dto;
 pub mod player_registration_dto;

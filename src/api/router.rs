@@ -2,6 +2,7 @@ use super::handlers::auth_handler;
 use super::handlers::community_handler;
 use super::handlers::court_handler;
 use super::handlers::group_handler;
+use super::handlers::phase_handler;
 use super::handlers::player_handler;
 use super::handlers::player_pair_handler::{PlayerPairState, *};
 use super::handlers::player_registration_handler::{PlayerRegistrationState, *};
@@ -18,6 +19,7 @@ use crate::services::auth_service::AuthService;
 use crate::services::community_service::CommunityService;
 use crate::services::court_service::CourtService;
 use crate::services::group_service::GroupService;
+use crate::services::phase_service::PhaseService;
 use crate::services::player_pair_service::PlayerPairService;
 use crate::services::player_service::PlayerService;
 use crate::services::tournament_service::TournamentService;
@@ -262,6 +264,43 @@ pub fn group_routes(group_service: Arc<GroupService>, auth_service: Arc<AuthServ
             auth_middleware,
         ))
         .with_state(group_service);
+
+    routes
+}
+
+pub fn phase_routes(phase_service: Arc<PhaseService>, auth_service: Arc<AuthService>) -> Router {
+    // All phase routes - admin and superadmin can access
+    let routes = Router::new()
+        .route(
+            "/tournaments/{tournament_id}/phases",
+            get(phase_handler::list_phases),
+        )
+        .route(
+            "/tournaments/{tournament_id}/phases",
+            post(phase_handler::create_phase),
+        )
+        .route(
+            "/tournaments/{tournament_id}/phases/{id}",
+            get(phase_handler::get_phase),
+        )
+        .route(
+            "/tournaments/{tournament_id}/phases/{id}",
+            put(phase_handler::update_phase),
+        )
+        .route(
+            "/tournaments/{tournament_id}/phases/{id}",
+            delete(phase_handler::delete_phase),
+        )
+        .route(
+            "/tournaments/{tournament_id}/phases/{id}/restore",
+            post(phase_handler::restore_phase),
+        )
+        .route_layer(axum::middleware::from_fn(require_admin_or_superadmin))
+        .route_layer(axum::middleware::from_fn_with_state(
+            auth_service,
+            auth_middleware,
+        ))
+        .with_state(phase_service);
 
     routes
 }

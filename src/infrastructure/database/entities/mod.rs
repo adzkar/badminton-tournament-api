@@ -6,6 +6,7 @@ pub mod communities;
 pub mod courts;
 pub mod group_members;
 pub mod groups;
+pub mod phase;
 pub mod player_pairs;
 pub mod player_registration;
 pub mod players;

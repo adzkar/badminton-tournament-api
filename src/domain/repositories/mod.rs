@@ -2,6 +2,7 @@ pub mod community_repository;
 pub mod court_repository;
 pub mod group_member_repository;
 pub mod group_repository;
+pub mod phase_repository;
 pub mod player_pair_repository;
 pub mod player_registration_repository;
 pub mod player_repository;

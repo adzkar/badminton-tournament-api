@@ -4,6 +4,7 @@ pub use super::communities::Entity as Communities;
 pub use super::courts::Entity as Courts;
 pub use super::group_members::Entity as GroupMembers;
 pub use super::groups::Entity as Groups;
+pub use super::phase::Entity as Phase;
 pub use super::player_pairs::Entity as PlayerPairs;
 pub use super::player_registration::Entity as PlayerRegistration;
 pub use super::players::Entity as Players;
