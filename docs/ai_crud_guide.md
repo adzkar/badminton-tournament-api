@@ -67,8 +67,10 @@ Register the new entity module in `src/infrastructure/database/entities/mod.rs` 
 **3b. Repository trait** — create `src/domain/repositories/<entity>_repository.rs`:
 
 - Use `#[async_trait::async_trait]`.
-- Declare exactly these methods:
+- Declare methods based on the table's delete policy (check `database_schema.md`):
+
   ```rust
+  // For soft delete tables (most tables):
   async fn list(&self, params: <Entity>ListParams) -> Result<Vec<<Entity>>, AppError>;
   async fn count(&self, search: Option<&str>) -> Result<u64, AppError>;
   async fn find_by_id(&self, id: i32) -> Result<<Entity>, AppError>;
@@ -76,7 +78,24 @@ Register the new entity module in `src/infrastructure/database/entities/mod.rs` 
   async fn update(&self, id: i32, ...) -> Result<<Entity>, AppError>;
   async fn delete(&self, id: i32) -> Result<(), AppError>;      // soft delete
   async fn restore(&self, id: i32) -> Result<<Entity>, AppError>; // undo soft delete
+
+  // For hard delete tables (junction tables, immutable events):
+  async fn list(&self, params: <Entity>ListParams) -> Result<Vec<<Entity>>, AppError>;
+  async fn count(&self, search: Option<&str>) -> Result<u64, AppError>;
+  async fn find_by_id(&self, id: i32) -> Result<<Entity>, AppError>;
+  async fn create(&self, ...) -> Result<<Entity>, AppError>;
+  async fn delete(&self, id: i32) -> Result<(), AppError>;      // hard delete (SQL DELETE)
+  // No restore() method for hard delete tables
+
+  // For no delete tables (permanent records, update only):
+  async fn list(&self, params: <Entity>ListParams) -> Result<Vec<<Entity>>, AppError>;
+  async fn count(&self, search: Option<&str>) -> Result<u64, AppError>;
+  async fn find_by_id(&self, id: i32) -> Result<<Entity>, AppError>;
+  async fn create(&self, ...) -> Result<<Entity>, AppError>;
+  async fn update(&self, id: i32, ...) -> Result<<Entity>, AppError>;
+  // No delete() or restore() methods for no delete tables
   ```
+
 - Define `<Entity>ListParams` as a plain struct in the same file:
   ```rust
   pub struct <Entity>ListParams {
@@ -139,13 +158,27 @@ Create `src/infrastructure/database/<entity>_repo_impl.rs`.
 - Define a struct `Postgres<Entity>Repository { pub db: DatabaseConnection }`.
 - Implement the domain repository trait on it.
 - Map SeaORM entity models to domain models using a private `to_domain()` function — never return raw SeaORM models up the stack.
-- **Soft delete rules (apply consistently across all methods):**
-  - `list()`: by default filter `.filter(<entity>::Column::DeletedAt.is_null())`. When `include_deleted` is `true`, skip that filter.
-  - `count()`: apply the same `DeletedAt` filter to keep the total consistent with `list()`.
-  - `find_by_id()`: filter by `DeletedAt.is_null()` unless you have an explicit reason to include deleted records (e.g., inside `restore()`).
-  - `delete()`: do **not** issue a SQL `DELETE`. Instead issue an `UPDATE` that sets `deleted_at = NOW()`. Before updating, check that `deleted_at` is currently `NULL`; if not, return `AppError::<Entity>AlreadyDeleted(id)`.
-  - `restore()`: issue an `UPDATE` that sets `deleted_at = NULL`. Before updating, check that `deleted_at` is currently `Some`; if it is `NULL` already, return `AppError::<Entity>NotFound(id)`.
-  - `update()`: refuse to update a soft-deleted record — return `AppError::<Entity>NotFound(id)` if `deleted_at` is `Some`.
+- **Delete policy rules (check database_schema.md for table-specific requirements):**
+  - **Soft delete tables** (most tables): Use the following rules:
+    - `list()`: by default filter `.filter(<entity>::Column::DeletedAt.is_null())`. When `include_deleted` is `true`, skip that filter.
+    - `count()`: apply the same `DeletedAt` filter to keep the total consistent with `list()`.
+    - `find_by_id()`: filter by `DeletedAt.is_null()` unless you have an explicit reason to include deleted records (e.g., inside `restore()`).
+    - `delete()`: do **not** issue a SQL `DELETE`. Instead issue an `UPDATE` that sets `deleted_at = NOW()`. Before updating, check that `deleted_at` is currently `NULL`; if not, return `AppError::<Entity>AlreadyDeleted(id)`.
+    - `restore()`: issue an `UPDATE` that sets `deleted_at = NULL`. Before updating, check that `deleted_at` is currently `Some`; if it is `NULL` already, return `AppError::<Entity>NotFound(id)`.
+    - `update()`: refuse to update a soft-deleted record — return `AppError::<Entity>NotFound(id)` if `deleted_at` is `Some`.
+  - **Hard delete tables** (junction tables, immutable events): Use SQL `DELETE` directly:
+    - `delete()`: issue a SQL `DELETE` command. No `deleted_at` column exists.
+    - No `restore()` method — hard-deleted records cannot be restored.
+    - Examples: `user_roles`, `tournament_admins`, `player_registrations`, `group_members`.
+  - **No delete tables** (permanent records, update only): Do not implement delete at all:
+    - No `delete()` method in the repository trait.
+    - No `restore()` method.
+    - Corrections are made via `update()` only.
+    - Examples: `matches`, `match_sets`, `group_standings`, `second_place_rankings`.
+  - **Period-locked tables** (financial transactions): Additional validation:
+    - Before any INSERT, UPDATE, or soft DELETE, check if the associated ledger period is locked.
+    - If period is locked (non-null `locked_at`), reject the operation with a domain error.
+    - Example: `transactions` table.
 
 **Repository Pattern for Soft-Delete Safety:**
 
