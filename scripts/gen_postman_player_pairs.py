@@ -145,7 +145,7 @@ print(f"✔ Using tournament_id: {tournament_id}")
 
 # Get players from players list
 print(f"🧪 Getting players from players list...")
-status_players, players_list = make_http_call("GET", f"/players?tournament_id={tournament_id}&page=1&page_size=10", token)
+status_players, players_list = make_http_call("GET", f"/tournaments/{tournament_id}/players?page=1&page_size=10", token)
 if status_players != 200:
     print(f"❌ Failed to get players. Status: {status_players}, Response: {players_list}")
     exit(1)
@@ -193,7 +193,7 @@ if len(player_ids) < 2:
             print(f"✔ Player created with ID: {new_player_id}")
     
     # Refresh player list to get updated data
-    status_players, players_list = make_http_call("GET", f"/players?tournament_id={tournament_id}&page=1&page_size=10", token)
+    status_players, players_list = make_http_call("GET", f"/tournaments/{tournament_id}/players?page=1&page_size=10", token)
     if status_players != 200:
         print(f"❌ Failed to refresh players list. Status: {status_players}, Response: {players_list}")
         exit(1)

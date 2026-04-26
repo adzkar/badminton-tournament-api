@@ -132,22 +132,22 @@ if status_400 != 400:
     print(f"❌ Expected 400, got {status_400}. Response: {example_400}")
     exit(1)
 
-print(f"🧪 Testing GET /{ENTITY_PLURAL} (default pagination)...")
-status_200, example_list = make_http_call("GET", f"/{ENTITY_PLURAL}", token)
+print(f"🧪 Testing GET /tournaments/{{tournament_id}}/{ENTITY_PLURAL} (default pagination)...")
+status_200, example_list = make_http_call("GET", f"/tournaments/{tournament_id}/{ENTITY_PLURAL}", token)
 if status_200 != 200:
     print(f"❌ Expected 200, got {status_200}. Response: {example_list}")
     exit(1)
 
 # Add additional smoke tests for different query parameter combinations
 # Customize these based on your actual API's query parameters
-print(f"🧪 Testing GET /{ENTITY_PLURAL} (with search)...")
-status_200, example_list_search = make_http_call("GET", f"/{ENTITY_PLURAL}?search=test", token)
+print(f"🧪 Testing GET /tournaments/{{tournament_id}}/{ENTITY_PLURAL} (with search)...")
+status_200, example_list_search = make_http_call("GET", f"/tournaments/{tournament_id}/{ENTITY_PLURAL}?search=test", token)
 if status_200 != 200:
     print(f"❌ Expected 200, got {status_200}. Response: {example_list_search}")
     exit(1)
 
-print(f"🧪 Testing GET /{ENTITY_PLURAL} (with include_deleted)...")
-status_200, example_list_deleted = make_http_call("GET", f"/{ENTITY_PLURAL}?include_deleted=true", token)
+print(f"🧪 Testing GET /tournaments/{{tournament_id}}/{ENTITY_PLURAL} (with include_deleted)...")
+status_200, example_list_deleted = make_http_call("GET", f"/tournaments/{tournament_id}/{ENTITY_PLURAL}?include_deleted=true", token)
 if status_200 != 200:
     print(f"❌ Expected 200, got {status_200}. Response: {example_list_deleted}")
     exit(1)
