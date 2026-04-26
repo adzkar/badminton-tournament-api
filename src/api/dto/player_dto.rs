@@ -1,4 +1,5 @@
 use super::common_dto::{default_page, default_page_size};
+use super::player_registration_dto::RegistrationStatusDto;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -24,6 +25,7 @@ pub struct PlayerDto {
     pub community_id: Uuid,
     pub name: String,
     pub phone: Option<String>,
+    pub registration: RegistrationStatusDto,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     pub deleted_at: Option<DateTime<Utc>>,

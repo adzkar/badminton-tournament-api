@@ -3,7 +3,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 pub struct RegistrationStatusDto {
     pub registered: bool,
     pub registered_at: Option<DateTime<Utc>>,
