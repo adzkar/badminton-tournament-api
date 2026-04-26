@@ -32,6 +32,7 @@ impl GroupService {
         &self,
         tournament_id: Uuid,
         include_deleted: bool,
+        search: Option<String>,
         user_id: Option<Uuid>,
         is_superadmin: bool,
     ) -> Result<u64, AppError> {
@@ -50,7 +51,9 @@ impl GroupService {
             }
         }
 
-        self.group_repo.count(tournament_id, include_deleted).await
+        self.group_repo
+            .count(tournament_id, include_deleted, search)
+            .await
     }
 
     pub async fn find_by_id_with_enrichment(
@@ -90,6 +93,7 @@ impl GroupService {
         page_size: u64,
         tournament_id: Uuid,
         include_deleted: bool,
+        search: Option<String>,
         user_id: Option<Uuid>,
         is_superadmin: bool,
     ) -> Result<Vec<(Group, Vec<GroupMemberWithEnrichment>)>, AppError> {
@@ -113,6 +117,7 @@ impl GroupService {
             page_size,
             tournament_id,
             include_deleted,
+            search,
         };
 
         let groups = self.group_repo.list(params).await?;

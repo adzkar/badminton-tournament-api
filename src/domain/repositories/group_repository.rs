@@ -9,12 +9,18 @@ pub struct GroupListParams {
     pub page_size: u64,
     pub tournament_id: Uuid,
     pub include_deleted: bool,
+    pub search: Option<String>,
 }
 
 #[async_trait]
 pub trait GroupRepository: Send + Sync {
     async fn list(&self, params: GroupListParams) -> Result<Vec<Group>, AppError>;
-    async fn count(&self, tournament_id: Uuid, include_deleted: bool) -> Result<u64, AppError>;
+    async fn count(
+        &self,
+        tournament_id: Uuid,
+        include_deleted: bool,
+        search: Option<String>,
+    ) -> Result<u64, AppError>;
     async fn find_by_id(&self, id: Uuid) -> Result<Group, AppError>;
     async fn create(&self, tournament_id: Uuid, name: String) -> Result<Group, AppError>;
     async fn update(&self, id: Uuid, name: Option<String>) -> Result<Group, AppError>;

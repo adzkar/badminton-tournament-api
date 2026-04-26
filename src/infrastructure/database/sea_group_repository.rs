@@ -10,7 +10,7 @@ use uuid::Uuid;
 use crate::domain::models::group::Group;
 use crate::domain::repositories::group_repository::{GroupListParams, GroupRepository};
 use crate::error::AppError;
-use crate::infrastructure::database::entities::groups;
+use crate::infrastructure::database::entities::{group_members, groups, player_pairs, players};
 use crate::infrastructure::database::tournament_access::check_tournament_access;
 
 pub struct SeaGroupRepository {
@@ -40,6 +40,83 @@ impl GroupRepository for SeaGroupRepository {
             query = query.filter(groups::Column::DeletedAt.is_null());
         }
 
+        // Apply search filter if provided
+        if let Some(search_term) = params.search {
+            let search_pattern = format!("%{}%", search_term);
+            // Search by group name OR player name
+            // First, find groups matching by name
+            let mut name_query = groups::Entity::find()
+                .filter(groups::Column::TournamentId.eq(params.tournament_id))
+                .filter(groups::Column::Name.like(&search_pattern));
+
+            if !params.include_deleted {
+                name_query = name_query.filter(groups::Column::DeletedAt.is_null());
+            }
+
+            let name_matching_groups = name_query
+                .all(self.db.as_ref())
+                .await
+                .map_err(AppError::from_db_err)?
+                .into_iter()
+                .map(|g| g.id)
+                .collect::<std::collections::HashSet<_>>();
+
+            // Then, find groups with matching player names
+            let group_members_with_pairs = group_members::Entity::find()
+                .find_also_related(player_pairs::Entity)
+                .all(self.db.as_ref())
+                .await
+                .map_err(AppError::from_db_err)?;
+
+            let mut player_matching_group_ids = std::collections::HashSet::new();
+            for (gm, pair_opt) in group_members_with_pairs {
+                if let Some(pair) = pair_opt {
+                    // Fetch player1 and player2
+                    if let Ok(Some(player1)) = players::Entity::find_by_id(pair.player1_id)
+                        .one(self.db.as_ref())
+                        .await
+                        .map_err(AppError::from_db_err)
+                    {
+                        if player1
+                            .name
+                            .to_lowercase()
+                            .contains(&search_term.to_lowercase())
+                        {
+                            player_matching_group_ids.insert(gm.group_id);
+                            continue;
+                        }
+                    }
+                    if let Ok(Some(player2)) = players::Entity::find_by_id(pair.player2_id)
+                        .one(self.db.as_ref())
+                        .await
+                        .map_err(AppError::from_db_err)
+                    {
+                        if player2
+                            .name
+                            .to_lowercase()
+                            .contains(&search_term.to_lowercase())
+                        {
+                            player_matching_group_ids.insert(gm.group_id);
+                        }
+                    }
+                }
+            }
+
+            // Combine both sets
+            let all_matching_group_ids: std::collections::HashSet<_> = name_matching_groups
+                .union(&player_matching_group_ids)
+                .cloned()
+                .collect();
+
+            if all_matching_group_ids.is_empty() {
+                // No matches, return empty result
+                return Ok(Vec::new());
+            } else {
+                // Filter by matching group IDs
+                query = query.filter(groups::Column::Id.is_in(all_matching_group_ids));
+            }
+        }
+
         // Apply pagination
         let results = query
             .order_by(groups::Column::CreatedAt, Order::Desc)
@@ -61,7 +138,12 @@ impl GroupRepository for SeaGroupRepository {
             .collect())
     }
 
-    async fn count(&self, tournament_id: Uuid, include_deleted: bool) -> Result<u64, AppError> {
+    async fn count(
+        &self,
+        tournament_id: Uuid,
+        include_deleted: bool,
+        search: Option<String>,
+    ) -> Result<u64, AppError> {
         let mut query = groups::Entity::find();
 
         // Filter by tournament_id
@@ -70,6 +152,83 @@ impl GroupRepository for SeaGroupRepository {
         // Apply soft delete filter
         if !include_deleted {
             query = query.filter(groups::Column::DeletedAt.is_null());
+        }
+
+        // Apply search filter if provided
+        if let Some(search_term) = search {
+            let search_pattern = format!("%{}%", search_term);
+            // Search by group name OR player name
+            // First, find groups matching by name
+            let mut name_query = groups::Entity::find()
+                .filter(groups::Column::TournamentId.eq(tournament_id))
+                .filter(groups::Column::Name.like(&search_pattern));
+
+            if !include_deleted {
+                name_query = name_query.filter(groups::Column::DeletedAt.is_null());
+            }
+
+            let name_matching_groups = name_query
+                .all(self.db.as_ref())
+                .await
+                .map_err(AppError::from_db_err)?
+                .into_iter()
+                .map(|g| g.id)
+                .collect::<std::collections::HashSet<_>>();
+
+            // Then, find groups with matching player names
+            let group_members_with_pairs = group_members::Entity::find()
+                .find_also_related(player_pairs::Entity)
+                .all(self.db.as_ref())
+                .await
+                .map_err(AppError::from_db_err)?;
+
+            let mut player_matching_group_ids = std::collections::HashSet::new();
+            for (gm, pair_opt) in group_members_with_pairs {
+                if let Some(pair) = pair_opt {
+                    // Fetch player1 and player2
+                    if let Ok(Some(player1)) = players::Entity::find_by_id(pair.player1_id)
+                        .one(self.db.as_ref())
+                        .await
+                        .map_err(AppError::from_db_err)
+                    {
+                        if player1
+                            .name
+                            .to_lowercase()
+                            .contains(&search_term.to_lowercase())
+                        {
+                            player_matching_group_ids.insert(gm.group_id);
+                            continue;
+                        }
+                    }
+                    if let Ok(Some(player2)) = players::Entity::find_by_id(pair.player2_id)
+                        .one(self.db.as_ref())
+                        .await
+                        .map_err(AppError::from_db_err)
+                    {
+                        if player2
+                            .name
+                            .to_lowercase()
+                            .contains(&search_term.to_lowercase())
+                        {
+                            player_matching_group_ids.insert(gm.group_id);
+                        }
+                    }
+                }
+            }
+
+            // Combine both sets
+            let all_matching_group_ids: std::collections::HashSet<_> = name_matching_groups
+                .union(&player_matching_group_ids)
+                .cloned()
+                .collect();
+
+            if all_matching_group_ids.is_empty() {
+                // No matches, return 0
+                return Ok(0);
+            } else {
+                // Filter by matching group IDs
+                query = query.filter(groups::Column::Id.is_in(all_matching_group_ids));
+            }
         }
 
         let count = query

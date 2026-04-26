@@ -28,18 +28,20 @@ pub async fn list_groups(
     // Check if user is superadmin
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
+    let search = params.search.clone();
     let groups = group_service
         .list_with_enrichment(
             params.page,
             params.page_size,
             tournament_id,
             false,
+            search.clone(),
             Some(user_id),
             is_superadmin,
         )
         .await?;
     let total = group_service
-        .count(tournament_id, false, Some(user_id), is_superadmin)
+        .count(tournament_id, false, search, Some(user_id), is_superadmin)
         .await?;
 
     // Convert to DTOs with member enrichment
