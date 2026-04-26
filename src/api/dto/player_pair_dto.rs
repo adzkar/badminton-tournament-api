@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 #[derive(Deserialize)]
-pub struct PlayerPairListQueryParams {
+pub struct PlayerPairQueryParams {
     #[serde(default = "default_page")]
     pub page: u64,
     #[serde(default = "default_page_size")]
@@ -18,7 +18,7 @@ pub struct PlayerPairListQueryParams {
 }
 
 #[derive(Serialize)]
-pub struct PlayerPairListDto {
+pub struct PlayerPairDto {
     pub id: Uuid,
     pub tournament_id: Uuid,
     pub player1_id: Uuid,
@@ -45,17 +45,4 @@ pub struct UpdatePlayerPairDto {
     pub player2_id: Option<Uuid>,
     pub status: Option<String>,
     pub notes: Option<String>,
-}
-
-#[derive(Serialize)]
-pub struct PlayerPairDetailDto {
-    pub id: Uuid,
-    pub tournament_id: Uuid,
-    pub player1_id: Uuid,
-    pub player2_id: Uuid,
-    pub status: String,
-    pub notes: Option<String>,
-    pub created_at: DateTime<Utc>,
-    pub updated_at: DateTime<Utc>,
-    pub deleted_at: Option<DateTime<Utc>>,
 }

@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 #[derive(Deserialize)]
-pub struct CommunityListQueryParams {
+pub struct CommunityQueryParams {
     #[serde(default = "default_page")]
     pub page: u64,
     #[serde(default = "default_page_size")]
@@ -18,7 +18,7 @@ pub struct CommunityListQueryParams {
 }
 
 #[derive(Serialize)]
-pub struct CommunityListDto {
+pub struct CommunityDto {
     pub id: Uuid,
     pub tournament_id: Uuid,
     pub name: String,
@@ -36,14 +36,4 @@ pub struct CreateCommunityDto {
 #[derive(Deserialize)]
 pub struct UpdateCommunityDto {
     pub name: Option<String>,
-}
-
-#[derive(Serialize)]
-pub struct CommunityDetailDto {
-    pub id: Uuid,
-    pub tournament_id: Uuid,
-    pub name: String,
-    pub created_at: DateTime<Utc>,
-    pub updated_at: DateTime<Utc>,
-    pub deleted_at: Option<DateTime<Utc>>,
 }
