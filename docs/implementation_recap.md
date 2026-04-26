@@ -450,7 +450,7 @@ POST   /prize-ranks/:id/restore
 | players               | Soft delete        | ✅ Implemented     | ✅     |
 | player_pairs          | Soft delete        | ✅ Implemented     | ✅     |
 | courts                | Soft delete        | ✅ Implemented     | ✅     |
-| groups                | Soft delete        | ❌ Not implemented | ❌     |
+| groups                | Soft delete        | ✅ Implemented     | ✅     |
 | phases                | Soft delete        | ❌ Not implemented | ❌     |
 | rounds                | Soft delete        | ❌ Not implemented | ❌     |
 | ledger_periods        | Soft delete        | ❌ Not implemented | ❌     |
@@ -459,7 +459,7 @@ POST   /prize-ranks/:id/restore
 | user_roles            | Hard delete        | ✅ Implemented     | ✅     |
 | tournament_admins     | Hard delete        | ✅ Implemented     | ✅     |
 | player_registrations  | Hard delete        | ✅ Implemented     | ✅     |
-| group_members         | Hard delete        | ❌ Not implemented | ❌     |
+| group_members         | Hard delete        | ✅ Implemented     | ✅     |
 | group_standings       | No delete          | ❌ Not implemented | ❌     |
 | second_place_rankings | No delete          | ❌ Not implemented | ❌     |
 | matches               | No delete          | ❌ Not implemented | ❌     |
@@ -680,7 +680,7 @@ POST   /prize-ranks/:id/restore
 
 ## 📌 Conclusion
 
-The Badminton Tournament API has a solid foundation with 35.7% of modules fully implemented. The layered architecture, RBAC system, and soft delete patterns are well-established and should be carried forward to the remaining modules.
+The Badminton Tournament API has a solid foundation with 50.0% of entities implemented (11/22) across 8 modules. The layered architecture, RBAC system, and soft delete patterns are well-established and should be carried forward to the remaining modules.
 
 The most critical gap is the match management system (phases, rounds, matches), which is the core tournament functionality. This should be the highest priority for implementation.
 
