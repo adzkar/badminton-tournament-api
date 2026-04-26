@@ -197,6 +197,37 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
         Ok(Self::to_domain_with_players(player_pair, player1, player2))
     }
 
+    async fn find_by_id_with_players_including_deleted(
+        &self,
+        id: Uuid,
+    ) -> Result<PlayerPairWithPlayers, AppError> {
+        let player_pair = player_pairs::Entity::find_by_id(id)
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(crate::error::AppError::PlayerPairNotFound(id))?;
+
+        let player1 = players::Entity::find_by_id(player_pair.player1_id)
+            .filter(players::Column::DeletedAt.is_null())
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(crate::error::AppError::PlayerNotFound(
+                player_pair.player1_id,
+            ))?;
+
+        let player2 = players::Entity::find_by_id(player_pair.player2_id)
+            .filter(players::Column::DeletedAt.is_null())
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(crate::error::AppError::PlayerNotFound(
+                player_pair.player2_id,
+            ))?;
+
+        Ok(Self::to_domain_with_players(player_pair, player1, player2))
+    }
+
     async fn create(
         &self,
         tournament_id: Uuid,

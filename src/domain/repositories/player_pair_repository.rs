@@ -28,6 +28,10 @@ pub trait PlayerPairRepository: Send + Sync {
         is_superadmin: bool,
     ) -> Result<u64, AppError>;
     async fn find_by_id_with_players(&self, id: Uuid) -> Result<PlayerPairWithPlayers, AppError>;
+    async fn find_by_id_with_players_including_deleted(
+        &self,
+        id: Uuid,
+    ) -> Result<PlayerPairWithPlayers, AppError>;
     async fn create(
         &self,
         tournament_id: Uuid,

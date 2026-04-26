@@ -159,7 +159,10 @@ impl PlayerPairService {
         is_superadmin: bool,
     ) -> Result<PlayerPairWithPlayers, AppError> {
         // First, find the player pair to get its tournament_id (restore works on deleted player pairs too)
-        let player_pair = self.player_pair_repo.find_by_id_with_players(id).await?;
+        let player_pair = self
+            .player_pair_repo
+            .find_by_id_with_players_including_deleted(id)
+            .await?;
 
         // RBAC check: non-superadmin must have tournament access
         if !is_superadmin {
