@@ -62,13 +62,8 @@
             ],
             "url": {
               "raw": "{{base_url}}/auth/register",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "auth",
-                "register"
-              ]
+              "host": ["{{base_url}}"],
+              "path": ["auth", "register"]
             },
             "body": {
               "mode": "raw",
@@ -88,13 +83,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/auth/register",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "auth",
-                    "register"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["auth", "register"]
                 },
                 "body": {
                   "mode": "raw",
@@ -124,13 +114,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/auth/register",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "auth",
-                    "register"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["auth", "register"]
                 },
                 "body": {
                   "mode": "raw",
@@ -162,13 +147,8 @@
             ],
             "url": {
               "raw": "{{base_url}}/auth/login",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "auth",
-                "login"
-              ]
+              "host": ["{{base_url}}"],
+              "path": ["auth", "login"]
             },
             "body": {
               "mode": "raw",
@@ -188,13 +168,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/auth/login",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "auth",
-                    "login"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["auth", "login"]
                 },
                 "body": {
                   "mode": "raw",
@@ -224,13 +199,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/auth/login",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "auth",
-                    "login"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["auth", "login"]
                 },
                 "body": {
                   "mode": "raw",
@@ -290,13 +260,8 @@
             ],
             "url": {
               "raw": "{{base_url}}/auth/profile",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "auth",
-                "profile"
-              ]
+              "host": ["{{base_url}}"],
+              "path": ["auth", "profile"]
             }
           },
           "response": [
@@ -316,13 +281,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/auth/profile",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "auth",
-                    "profile"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["auth", "profile"]
                 }
               },
               "status": "OK",
@@ -348,13 +308,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/auth/profile",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "auth",
-                    "profile"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["auth", "profile"]
                 }
               },
               "status": "Unauthorized",
@@ -386,13 +341,8 @@
             ],
             "url": {
               "raw": "{{base_url}}/auth/logout",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "auth",
-                "logout"
-              ]
+              "host": ["{{base_url}}"],
+              "path": ["auth", "logout"]
             }
           },
           "response": [
@@ -412,13 +362,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/auth/logout",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "auth",
-                    "logout"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["auth", "logout"]
                 }
               },
               "status": "OK",
@@ -451,9 +396,7 @@
             ],
             "url": {
               "raw": "{{base_url}}/",
-              "host": [
-                "{{base_url}}"
-              ],
+              "host": ["{{base_url}}"],
               "path": []
             }
           },
@@ -470,9 +413,7 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/",
-                  "host": [
-                    "{{base_url}}"
-                  ],
+                  "host": ["{{base_url}}"],
                   "path": []
                 }
               },
@@ -501,12 +442,8 @@
             ],
             "url": {
               "raw": "{{base_url}}/health",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "health"
-              ]
+              "host": ["{{base_url}}"],
+              "path": ["health"]
             }
           },
           "response": [
@@ -522,12 +459,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/health",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "health"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["health"]
                 }
               },
               "status": "OK",
@@ -564,12 +497,8 @@
             ],
             "url": {
               "raw": "{{base_url}}/users",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "users"
-              ]
+              "host": ["{{base_url}}"],
+              "path": ["users"]
             },
             "body": {
               "mode": "raw",
@@ -593,12 +522,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/users",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "users"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["users"]
                 },
                 "body": {
                   "mode": "raw",
@@ -657,12 +582,8 @@
             ],
             "url": {
               "raw": "{{base_url}}/users?page=1&page_size=10",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "users"
-              ],
+              "host": ["{{base_url}}"],
+              "path": ["users"],
               "query": [
                 {
                   "key": "page",
@@ -692,12 +613,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/users?page=1&page_size=10",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "users"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["users"],
                   "query": [
                     {
                       "key": "page",
@@ -762,12 +679,8 @@
             ],
             "url": {
               "raw": "{{base_url}}/users?page=1&page_size=10&search=test",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "users"
-              ],
+              "host": ["{{base_url}}"],
+              "path": ["users"],
               "query": [
                 {
                   "key": "page",
@@ -801,12 +714,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/users?page=1&page_size=10&search=test",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "users"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["users"],
                   "query": [
                     {
                       "key": "page",
@@ -852,12 +761,8 @@
             ],
             "url": {
               "raw": "{{base_url}}/users?page=1&page_size=10&include_deleted=true",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "users"
-              ],
+              "host": ["{{base_url}}"],
+              "path": ["users"],
               "query": [
                 {
                   "key": "page",
@@ -891,12 +796,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/users?page=1&page_size=10&include_deleted=true",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "users"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["users"],
                   "query": [
                     {
                       "key": "page",
@@ -942,12 +843,8 @@
             ],
             "url": {
               "raw": "{{base_url}}/users?page=1&page_size=10&search=test&include_deleted=true",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "users"
-              ],
+              "host": ["{{base_url}}"],
+              "path": ["users"],
               "query": [
                 {
                   "key": "page",
@@ -985,12 +882,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/users?page=1&page_size=10&search=test&include_deleted=true",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "users"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["users"],
                   "query": [
                     {
                       "key": "page",
@@ -1040,13 +933,8 @@
             ],
             "url": {
               "raw": "{{base_url}}/users/{{user_id}}",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "users",
-                "{{user_id}}"
-              ]
+              "host": ["{{base_url}}"],
+              "path": ["users", "{{user_id}}"]
             }
           },
           "response": [
@@ -1066,13 +954,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/users/{{user_id}}",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "users",
-                    "{{user_id}}"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["users", "{{user_id}}"]
                 }
               },
               "status": "OK",
@@ -1102,13 +985,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/users/{{user_id}}",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "users",
-                    "{{user_id}}"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["users", "{{user_id}}"]
                 }
               },
               "status": "Not Found",
@@ -1140,13 +1018,8 @@
             ],
             "url": {
               "raw": "{{base_url}}/users/{{user_id}}",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "users",
-                "{{user_id}}"
-              ]
+              "host": ["{{base_url}}"],
+              "path": ["users", "{{user_id}}"]
             },
             "body": {
               "mode": "raw",
@@ -1170,13 +1043,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/users/{{user_id}}",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "users",
-                    "{{user_id}}"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["users", "{{user_id}}"]
                 },
                 "body": {
                   "mode": "raw",
@@ -1212,13 +1080,8 @@
             ],
             "url": {
               "raw": "{{base_url}}/users/{{user_id}}",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "users",
-                "{{user_id}}"
-              ]
+              "host": ["{{base_url}}"],
+              "path": ["users", "{{user_id}}"]
             }
           },
           "response": [
@@ -1238,13 +1101,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/users/{{user_id}}",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "users",
-                    "{{user_id}}"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["users", "{{user_id}}"]
                 }
               },
               "status": "OK",
@@ -1276,14 +1134,8 @@
             ],
             "url": {
               "raw": "{{base_url}}/users/{{user_id}}/restore",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "users",
-                "{{user_id}}",
-                "restore"
-              ]
+              "host": ["{{base_url}}"],
+              "path": ["users", "{{user_id}}", "restore"]
             }
           },
           "response": [
@@ -1303,14 +1155,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/users/{{user_id}}/restore",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "users",
-                    "{{user_id}}",
-                    "restore"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["users", "{{user_id}}", "restore"]
                 }
               },
               "status": "OK",
@@ -1347,12 +1193,8 @@
             ],
             "url": {
               "raw": "{{base_url}}/roles?page=1&page_size=10",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "roles"
-              ],
+              "host": ["{{base_url}}"],
+              "path": ["roles"],
               "query": [
                 {
                   "key": "page",
@@ -1382,12 +1224,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/roles?page=1&page_size=10",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "roles"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["roles"],
                   "query": [
                     {
                       "key": "page",
@@ -1452,12 +1290,8 @@
             ],
             "url": {
               "raw": "{{base_url}}/roles?page=1&page_size=10&search=admin",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "roles"
-              ],
+              "host": ["{{base_url}}"],
+              "path": ["roles"],
               "query": [
                 {
                   "key": "page",
@@ -1491,12 +1325,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/roles?page=1&page_size=10&search=admin",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "roles"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["roles"],
                   "query": [
                     {
                       "key": "page",
@@ -1547,12 +1377,8 @@
             ],
             "url": {
               "raw": "{{base_url}}/tournaments?page=1&page_size=10",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "tournaments"
-              ],
+              "host": ["{{base_url}}"],
+              "path": ["tournaments"],
               "query": [
                 {
                   "key": "page",
@@ -1582,12 +1408,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/tournaments?page=1&page_size=10",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "tournaments"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["tournaments"],
                   "query": [
                     {
                       "key": "page",
@@ -1652,12 +1474,8 @@
             ],
             "url": {
               "raw": "{{base_url}}/tournaments?page=1&page_size=10&search=Summer",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "tournaments"
-              ],
+              "host": ["{{base_url}}"],
+              "path": ["tournaments"],
               "query": [
                 {
                   "key": "page",
@@ -1691,12 +1509,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/tournaments?page=1&page_size=10&search=Summer",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "tournaments"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["tournaments"],
                   "query": [
                     {
                       "key": "page",
@@ -1742,12 +1556,8 @@
             ],
             "url": {
               "raw": "{{base_url}}/tournaments?page=1&page_size=10&include_deleted=true",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "tournaments"
-              ],
+              "host": ["{{base_url}}"],
+              "path": ["tournaments"],
               "query": [
                 {
                   "key": "page",
@@ -1781,12 +1591,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/tournaments?page=1&page_size=10&include_deleted=true",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "tournaments"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["tournaments"],
                   "query": [
                     {
                       "key": "page",
@@ -1832,12 +1638,8 @@
             ],
             "url": {
               "raw": "{{base_url}}/tournaments",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "tournaments"
-              ]
+              "host": ["{{base_url}}"],
+              "path": ["tournaments"]
             },
             "body": {
               "mode": "raw",
@@ -1861,12 +1663,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/tournaments",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "tournaments"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["tournaments"]
                 },
                 "body": {
                   "mode": "raw",
@@ -1900,12 +1698,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/tournaments",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "tournaments"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["tournaments"]
                 },
                 "body": {
                   "mode": "raw",
@@ -1964,13 +1758,8 @@
             ],
             "url": {
               "raw": "{{base_url}}/tournaments/{{tournament_id}}",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "tournaments",
-                "{{tournament_id}}"
-              ]
+              "host": ["{{base_url}}"],
+              "path": ["tournaments", "{{tournament_id}}"]
             }
           },
           "response": [
@@ -1990,13 +1779,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/tournaments/{{tournament_id}}",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "tournaments",
-                    "{{tournament_id}}"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["tournaments", "{{tournament_id}}"]
                 }
               },
               "status": "OK",
@@ -2026,13 +1810,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/tournaments/{{tournament_id}}",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "tournaments",
-                    "{{tournament_id}}"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["tournaments", "{{tournament_id}}"]
                 }
               },
               "status": "Not Found",
@@ -2064,13 +1843,8 @@
             ],
             "url": {
               "raw": "{{base_url}}/tournaments/{{tournament_id}}",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "tournaments",
-                "{{tournament_id}}"
-              ]
+              "host": ["{{base_url}}"],
+              "path": ["tournaments", "{{tournament_id}}"]
             },
             "body": {
               "mode": "raw",
@@ -2094,13 +1868,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/tournaments/{{tournament_id}}",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "tournaments",
-                    "{{tournament_id}}"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["tournaments", "{{tournament_id}}"]
                 },
                 "body": {
                   "mode": "raw",
@@ -2136,13 +1905,8 @@
             ],
             "url": {
               "raw": "{{base_url}}/tournaments/{{tournament_id}}",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "tournaments",
-                "{{tournament_id}}"
-              ]
+              "host": ["{{base_url}}"],
+              "path": ["tournaments", "{{tournament_id}}"]
             }
           },
           "response": [
@@ -2162,13 +1926,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/tournaments/{{tournament_id}}",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "tournaments",
-                    "{{tournament_id}}"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["tournaments", "{{tournament_id}}"]
                 }
               },
               "status": "No Content",
@@ -2200,14 +1959,8 @@
             ],
             "url": {
               "raw": "{{base_url}}/tournaments/{{tournament_id}}/restore",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "tournaments",
-                "{{tournament_id}}",
-                "restore"
-              ]
+              "host": ["{{base_url}}"],
+              "path": ["tournaments", "{{tournament_id}}", "restore"]
             }
           },
           "response": [
@@ -2227,14 +1980,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/tournaments/{{tournament_id}}/restore",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "tournaments",
-                    "{{tournament_id}}",
-                    "restore"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["tournaments", "{{tournament_id}}", "restore"]
                 }
               },
               "status": "OK",
@@ -2271,12 +2018,8 @@
             ],
             "url": {
               "raw": "{{base_url}}/communities?page=1&page_size=10",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "communities"
-              ],
+              "host": ["{{base_url}}"],
+              "path": ["communities"],
               "query": [
                 {
                   "key": "page",
@@ -2306,12 +2049,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/communities?page=1&page_size=10",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "communities"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["communities"],
                   "query": [
                     {
                       "key": "page",
@@ -2376,12 +2115,8 @@
             ],
             "url": {
               "raw": "{{base_url}}/communities?page=1&page_size=10&search=test",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "communities"
-              ],
+              "host": ["{{base_url}}"],
+              "path": ["communities"],
               "query": [
                 {
                   "key": "page",
@@ -2415,12 +2150,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/communities?page=1&page_size=10&search=test",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "communities"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["communities"],
                   "query": [
                     {
                       "key": "page",
@@ -2466,12 +2197,8 @@
             ],
             "url": {
               "raw": "{{base_url}}/communities?page=1&page_size=10&include_deleted=true",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "communities"
-              ],
+              "host": ["{{base_url}}"],
+              "path": ["communities"],
               "query": [
                 {
                   "key": "page",
@@ -2505,12 +2232,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/communities?page=1&page_size=10&include_deleted=true",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "communities"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["communities"],
                   "query": [
                     {
                       "key": "page",
@@ -2556,12 +2279,8 @@
             ],
             "url": {
               "raw": "{{base_url}}/communities?page=1&page_size=10&tournament_id={{tournament_id}}",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "communities"
-              ],
+              "host": ["{{base_url}}"],
+              "path": ["communities"],
               "query": [
                 {
                   "key": "page",
@@ -2595,12 +2314,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/communities?page=1&page_size=10&tournament_id={{tournament_id}}",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "communities"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["communities"],
                   "query": [
                     {
                       "key": "page",
@@ -2646,12 +2361,8 @@
             ],
             "url": {
               "raw": "{{base_url}}/communities",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "communities"
-              ]
+              "host": ["{{base_url}}"],
+              "path": ["communities"]
             },
             "body": {
               "mode": "raw",
@@ -2675,12 +2386,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/communities",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "communities"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["communities"]
                 },
                 "body": {
                   "mode": "raw",
@@ -2714,12 +2421,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/communities",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "communities"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["communities"]
                 },
                 "body": {
                   "mode": "raw",
@@ -2778,13 +2481,8 @@
             ],
             "url": {
               "raw": "{{base_url}}/communities/{{community_id}}",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "communities",
-                "{{community_id}}"
-              ]
+              "host": ["{{base_url}}"],
+              "path": ["communities", "{{community_id}}"]
             }
           },
           "response": [
@@ -2804,13 +2502,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/communities/{{community_id}}",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "communities",
-                    "{{community_id}}"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["communities", "{{community_id}}"]
                 }
               },
               "status": "OK",
@@ -2840,13 +2533,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/communities/{{community_id}}",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "communities",
-                    "{{community_id}}"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["communities", "{{community_id}}"]
                 }
               },
               "status": "Not Found",
@@ -2878,13 +2566,8 @@
             ],
             "url": {
               "raw": "{{base_url}}/communities/{{community_id}}",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "communities",
-                "{{community_id}}"
-              ]
+              "host": ["{{base_url}}"],
+              "path": ["communities", "{{community_id}}"]
             },
             "body": {
               "mode": "raw",
@@ -2908,13 +2591,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/communities/{{community_id}}",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "communities",
-                    "{{community_id}}"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["communities", "{{community_id}}"]
                 },
                 "body": {
                   "mode": "raw",
@@ -2950,13 +2628,8 @@
             ],
             "url": {
               "raw": "{{base_url}}/communities/{{community_id}}",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "communities",
-                "{{community_id}}"
-              ]
+              "host": ["{{base_url}}"],
+              "path": ["communities", "{{community_id}}"]
             }
           },
           "response": [
@@ -2976,13 +2649,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/communities/{{community_id}}",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "communities",
-                    "{{community_id}}"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["communities", "{{community_id}}"]
                 }
               },
               "status": "OK",
@@ -3014,14 +2682,8 @@
             ],
             "url": {
               "raw": "{{base_url}}/communities/{{community_id}}/restore",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "communities",
-                "{{community_id}}",
-                "restore"
-              ]
+              "host": ["{{base_url}}"],
+              "path": ["communities", "{{community_id}}", "restore"]
             }
           },
           "response": [
@@ -3041,14 +2703,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/communities/{{community_id}}/restore",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "communities",
-                    "{{community_id}}",
-                    "restore"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["communities", "{{community_id}}", "restore"]
                 }
               },
               "status": "OK",
@@ -3078,14 +2734,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/communities/{{community_id}}/restore",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "communities",
-                    "{{community_id}}",
-                    "restore"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["communities", "{{community_id}}", "restore"]
                 }
               },
               "status": "Not Found",
@@ -3122,12 +2772,8 @@
             ],
             "url": {
               "raw": "{{base_url}}/players?tournament_id={{tournament_id}}&page=1&page_size=10",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "players"
-              ],
+              "host": ["{{base_url}}"],
+              "path": ["players"],
               "query": [
                 {
                   "key": "tournament_id",
@@ -3161,12 +2807,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/players?tournament_id={{tournament_id}}&page=1&page_size=10",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "players"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["players"],
                   "query": [
                     {
                       "key": "tournament_id",
@@ -3235,12 +2877,8 @@
             ],
             "url": {
               "raw": "{{base_url}}/players?tournament_id={{tournament_id}}&page=1&page_size=10&search=John",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "players"
-              ],
+              "host": ["{{base_url}}"],
+              "path": ["players"],
               "query": [
                 {
                   "key": "tournament_id",
@@ -3278,12 +2916,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/players?tournament_id={{tournament_id}}&page=1&page_size=10&search=John",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "players"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["players"],
                   "query": [
                     {
                       "key": "tournament_id",
@@ -3333,12 +2967,8 @@
             ],
             "url": {
               "raw": "{{base_url}}/players?tournament_id={{tournament_id}}&page=1&page_size=10&include_deleted=true",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "players"
-              ],
+              "host": ["{{base_url}}"],
+              "path": ["players"],
               "query": [
                 {
                   "key": "tournament_id",
@@ -3376,12 +3006,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/players?tournament_id={{tournament_id}}&page=1&page_size=10&include_deleted=true",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "players"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["players"],
                   "query": [
                     {
                       "key": "tournament_id",
@@ -3431,12 +3057,8 @@
             ],
             "url": {
               "raw": "{{base_url}}/players",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "players"
-              ]
+              "host": ["{{base_url}}"],
+              "path": ["players"]
             },
             "body": {
               "mode": "raw",
@@ -3460,12 +3082,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/players",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "players"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["players"]
                 },
                 "body": {
                   "mode": "raw",
@@ -3499,12 +3117,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/players",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "players"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["players"]
                 },
                 "body": {
                   "mode": "raw",
@@ -3563,13 +3177,8 @@
             ],
             "url": {
               "raw": "{{base_url}}/players/{{player_id}}",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "players",
-                "{{player_id}}"
-              ]
+              "host": ["{{base_url}}"],
+              "path": ["players", "{{player_id}}"]
             }
           },
           "response": [
@@ -3589,13 +3198,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/players/{{player_id}}",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "players",
-                    "{{player_id}}"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["players", "{{player_id}}"]
                 }
               },
               "status": "OK",
@@ -3625,13 +3229,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/players/{{player_id}}",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "players",
-                    "{{player_id}}"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["players", "{{player_id}}"]
                 }
               },
               "status": "Not Found",
@@ -3663,13 +3262,8 @@
             ],
             "url": {
               "raw": "{{base_url}}/players/{{player_id}}",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "players",
-                "{{player_id}}"
-              ]
+              "host": ["{{base_url}}"],
+              "path": ["players", "{{player_id}}"]
             },
             "body": {
               "mode": "raw",
@@ -3693,13 +3287,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/players/{{player_id}}",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "players",
-                    "{{player_id}}"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["players", "{{player_id}}"]
                 },
                 "body": {
                   "mode": "raw",
@@ -3735,13 +3324,8 @@
             ],
             "url": {
               "raw": "{{base_url}}/players/{{player_id}}",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "players",
-                "{{player_id}}"
-              ]
+              "host": ["{{base_url}}"],
+              "path": ["players", "{{player_id}}"]
             }
           },
           "response": [
@@ -3761,13 +3345,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/players/{{player_id}}",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "players",
-                    "{{player_id}}"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["players", "{{player_id}}"]
                 }
               },
               "status": "No Content",
@@ -3799,14 +3378,8 @@
             ],
             "url": {
               "raw": "{{base_url}}/players/{{player_id}}/restore",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "players",
-                "{{player_id}}",
-                "restore"
-              ]
+              "host": ["{{base_url}}"],
+              "path": ["players", "{{player_id}}", "restore"]
             }
           },
           "response": [
@@ -3826,14 +3399,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/players/{{player_id}}/restore",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "players",
-                    "{{player_id}}",
-                    "restore"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["players", "{{player_id}}", "restore"]
                 }
               },
               "status": "OK",
@@ -3870,12 +3437,8 @@
             ],
             "url": {
               "raw": "{{base_url}}/player_pairs?tournament_id={{tournament_id}}&page=1&page_size=10",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "player_pairs"
-              ],
+              "host": ["{{base_url}}"],
+              "path": ["player_pairs"],
               "query": [
                 {
                   "key": "tournament_id",
@@ -3909,12 +3472,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/player_pairs?tournament_id={{tournament_id}}&page=1&page_size=10",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "player_pairs"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["player_pairs"],
                   "query": [
                     {
                       "key": "tournament_id",
@@ -3968,6 +3527,96 @@
           ]
         },
         {
+          "name": "List Player_pairs (With Search)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/player_pairs?tournament_id={{tournament_id}}&page=1&page_size=10&search=test",
+              "host": ["{{base_url}}"],
+              "path": ["player_pairs"],
+              "query": [
+                {
+                  "key": "tournament_id",
+                  "value": "{{tournament_id}}"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "page_size",
+                  "value": "10"
+                },
+                {
+                  "key": "search",
+                  "value": "test"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/player_pairs?tournament_id={{tournament_id}}&page=1&page_size=10&search=test",
+                  "host": ["{{base_url}}"],
+                  "path": ["player_pairs"],
+                  "query": [
+                    {
+                      "key": "tournament_id",
+                      "value": "{{tournament_id}}"
+                    },
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "page_size",
+                      "value": "10"
+                    },
+                    {
+                      "key": "search",
+                      "value": "test"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Player pairs retrieved successfully\",\n  \"data\": {\n    \"items\": [],\n    \"total\": 0,\n    \"page\": 1,\n    \"page_size\": 10\n  }\n}"
+            }
+          ]
+        },
+        {
           "name": "List Player_pairs (Include Deleted)",
           "request": {
             "method": "GET",
@@ -3983,12 +3632,8 @@
             ],
             "url": {
               "raw": "{{base_url}}/player_pairs?tournament_id={{tournament_id}}&page=1&page_size=10&include_deleted=true",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "player_pairs"
-              ],
+              "host": ["{{base_url}}"],
+              "path": ["player_pairs"],
               "query": [
                 {
                   "key": "tournament_id",
@@ -4026,12 +3671,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/player_pairs?tournament_id={{tournament_id}}&page=1&page_size=10&include_deleted=true",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "player_pairs"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["player_pairs"],
                   "query": [
                     {
                       "key": "tournament_id",
@@ -4081,12 +3722,8 @@
             ],
             "url": {
               "raw": "{{base_url}}/player_pairs",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "player_pairs"
-              ]
+              "host": ["{{base_url}}"],
+              "path": ["player_pairs"]
             },
             "body": {
               "mode": "raw",
@@ -4110,12 +3747,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/player_pairs",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "player_pairs"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["player_pairs"]
                 },
                 "body": {
                   "mode": "raw",
@@ -4149,12 +3782,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/player_pairs",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "player_pairs"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["player_pairs"]
                 },
                 "body": {
                   "mode": "raw",
@@ -4213,13 +3842,8 @@
             ],
             "url": {
               "raw": "{{base_url}}/player_pairs/{{player_pair_id}}",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "player_pairs",
-                "{{player_pair_id}}"
-              ]
+              "host": ["{{base_url}}"],
+              "path": ["player_pairs", "{{player_pair_id}}"]
             }
           },
           "response": [
@@ -4239,13 +3863,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/player_pairs/{{player_pair_id}}",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "player_pairs",
-                    "{{player_pair_id}}"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["player_pairs", "{{player_pair_id}}"]
                 }
               },
               "status": "OK",
@@ -4275,13 +3894,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/player_pairs/{{player_pair_id}}",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "player_pairs",
-                    "{{player_pair_id}}"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["player_pairs", "{{player_pair_id}}"]
                 }
               },
               "status": "Not Found",
@@ -4313,13 +3927,8 @@
             ],
             "url": {
               "raw": "{{base_url}}/player_pairs/{{player_pair_id}}",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "player_pairs",
-                "{{player_pair_id}}"
-              ]
+              "host": ["{{base_url}}"],
+              "path": ["player_pairs", "{{player_pair_id}}"]
             },
             "body": {
               "mode": "raw",
@@ -4343,13 +3952,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/player_pairs/{{player_pair_id}}",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "player_pairs",
-                    "{{player_pair_id}}"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["player_pairs", "{{player_pair_id}}"]
                 },
                 "body": {
                   "mode": "raw",
@@ -4385,13 +3989,8 @@
             ],
             "url": {
               "raw": "{{base_url}}/player_pairs/{{player_pair_id}}",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "player_pairs",
-                "{{player_pair_id}}"
-              ]
+              "host": ["{{base_url}}"],
+              "path": ["player_pairs", "{{player_pair_id}}"]
             }
           },
           "response": [
@@ -4411,13 +4010,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/player_pairs/{{player_pair_id}}",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "player_pairs",
-                    "{{player_pair_id}}"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["player_pairs", "{{player_pair_id}}"]
                 }
               },
               "status": "No Content",
@@ -4449,14 +4043,8 @@
             ],
             "url": {
               "raw": "{{base_url}}/player_pairs/{{player_pair_id}}/restore",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "player_pairs",
-                "{{player_pair_id}}",
-                "restore"
-              ]
+              "host": ["{{base_url}}"],
+              "path": ["player_pairs", "{{player_pair_id}}", "restore"]
             }
           },
           "response": [
@@ -4476,14 +4064,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/player_pairs/{{player_pair_id}}/restore",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "player_pairs",
-                    "{{player_pair_id}}",
-                    "restore"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["player_pairs", "{{player_pair_id}}", "restore"]
                 }
               },
               "status": "OK",

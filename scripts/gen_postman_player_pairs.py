@@ -244,6 +244,12 @@ status_200, example_list_deleted = make_http_call("GET", f"/{ENTITY_PLURAL}?tour
 if status_200 != 200:
     print(f"❌ Expected 200, got {status_200}. Response: {example_list_deleted}")
     exit(1)
+
+print(f"🧪 Testing GET /{ENTITY_PLURAL} (with search)...")
+status_200, example_list_search = make_http_call("GET", f"/{ENTITY_PLURAL}?tournament_id={tournament_id}&page=1&page_size=10&search=test", token)
+if status_200 != 200:
+    print(f"❌ Expected 200, got {status_200}. Response: {example_list_search}")
+    exit(1)
 # === END CUSTOM TESTS ===
 
 print("✅ Smoke tests passed. Real data captured successfully.")
@@ -403,6 +409,7 @@ def build_id_extraction_script(entity, source="list"):
 # === CUSTOMIZE YOUR COLLECTION ITEMS BELOW ===
 # For player_pairs, tournament_id is a required query parameter
 list_req_default = build_pm_request("GET", f"/{ENTITY_PLURAL}", query_params={"tournament_id": "{{tournament_id}}", "page": "1", "page_size": "10"})
+list_req_search = build_pm_request("GET", f"/{ENTITY_PLURAL}", query_params={"tournament_id": "{{tournament_id}}", "page": "1", "page_size": "10", "search": "test"})
 list_req_deleted = build_pm_request("GET", f"/{ENTITY_PLURAL}", query_params={"tournament_id": "{{tournament_id}}", "page": "1", "page_size": "10", "include_deleted": "true"})
 create_req = build_pm_request("POST", f"/{ENTITY_PLURAL}", CREATE_BODY_SUCCESS)
 create_bad_req = build_pm_request("POST", f"/{ENTITY_PLURAL}", CREATE_BODY_BAD_REQUEST)
@@ -421,6 +428,9 @@ folder["item"] = [
     pm_item(f"List {ENTITY_PLURAL.capitalize()} (Default)", list_req_default, [
         pm_response("200 OK — Default", "OK", 200, example_list, list_req_default),
     ], event=[build_id_extraction_script(ENTITY, source="list")]),
+    pm_item(f"List {ENTITY_PLURAL.capitalize()} (With Search)", list_req_search, [
+        pm_response("200 OK", "OK", 200, example_list_search, list_req_search),
+    ]),
     pm_item(f"List {ENTITY_PLURAL.capitalize()} (Include Deleted)", list_req_deleted, [
         pm_response("200 OK — Include Deleted", "OK", 200, example_list_deleted, list_req_deleted),
     ]),
