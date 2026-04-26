@@ -7,10 +7,12 @@ use super::handlers::player_pair_handler::{PlayerPairState, *};
 use super::handlers::player_registration_handler::{PlayerRegistrationState, *};
 use super::handlers::role_handler;
 use super::handlers::tournament_handler;
+use super::handlers::transaction_type_handler;
 use super::handlers::user_handler;
 use super::middleware::auth::auth_middleware;
 use super::middleware::rbac::{require_admin_or_superadmin, require_superadmin};
 use crate::domain::repositories::role_repository::RoleRepository;
+use crate::domain::repositories::transaction_type_repository::TransactionTypeRepository;
 use crate::domain::repositories::user_repository::UserRepository;
 use crate::services::auth_service::AuthService;
 use crate::services::community_service::CommunityService;
@@ -83,6 +85,29 @@ pub fn role_routes(
             auth_middleware,
         ))
         .with_state(role_repository);
+
+    protected_routes
+}
+
+pub fn transaction_type_routes(
+    transaction_type_repository: Arc<dyn TransactionTypeRepository>,
+    auth_service: Arc<AuthService>,
+) -> Router {
+    let protected_routes = Router::new()
+        .route(
+            "/transaction-types",
+            get(transaction_type_handler::list_transaction_types),
+        )
+        .route(
+            "/transaction-types/{id}",
+            get(transaction_type_handler::get_transaction_type),
+        )
+        .route_layer(axum::middleware::from_fn(require_admin_or_superadmin))
+        .route_layer(axum::middleware::from_fn_with_state(
+            auth_service,
+            auth_middleware,
+        ))
+        .with_state(transaction_type_repository);
 
     protected_routes
 }
