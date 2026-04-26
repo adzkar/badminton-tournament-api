@@ -39,10 +39,10 @@ This document provides a comprehensive recap of the implementation status, mappi
 - [x] Player registration system
 - [x] Court management
 
-### Phase 3: Tournament Structure (❌ Not Started)
+### Phase 3: Tournament Structure (⚠️ Partial)
 
-- [ ] Group management
-- [ ] Group member assignment
+- [x] Group management
+- [x] Group member assignment
 - [ ] Group standings tracking
 - [ ] Second place rankings
 
