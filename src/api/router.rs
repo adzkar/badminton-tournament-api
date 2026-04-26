@@ -1,5 +1,6 @@
 use super::handlers::auth_handler;
 use super::handlers::community_handler;
+use super::handlers::court_handler;
 use super::handlers::player_handler;
 use super::handlers::player_pair_handler::{PlayerPairState, *};
 use super::handlers::role_handler;
@@ -11,6 +12,7 @@ use crate::domain::repositories::role_repository::RoleRepository;
 use crate::domain::repositories::user_repository::UserRepository;
 use crate::services::auth_service::AuthService;
 use crate::services::community_service::CommunityService;
+use crate::services::court_service::CourtService;
 use crate::services::player_pair_service::PlayerPairService;
 use crate::services::player_service::PlayerService;
 use crate::services::tournament_service::TournamentService;
@@ -149,6 +151,25 @@ pub fn community_routes(
             auth_middleware,
         ))
         .with_state(community_service);
+
+    routes
+}
+
+pub fn court_routes(court_service: Arc<CourtService>, auth_service: Arc<AuthService>) -> Router {
+    // All court routes - admin and superadmin can access
+    let routes = Router::new()
+        .route("/courts", get(court_handler::list_courts))
+        .route("/courts", post(court_handler::create_court))
+        .route("/courts/{id}", get(court_handler::get_court))
+        .route("/courts/{id}", put(court_handler::update_court))
+        .route("/courts/{id}", delete(court_handler::delete_court))
+        .route("/courts/{id}/restore", post(court_handler::restore_court))
+        .route_layer(axum::middleware::from_fn(require_admin_or_superadmin))
+        .route_layer(axum::middleware::from_fn_with_state(
+            auth_service,
+            auth_middleware,
+        ))
+        .with_state(court_service);
 
     routes
 }
