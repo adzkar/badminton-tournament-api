@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Badminton Tournament API",
-    "description": "Auto-generated dynamically from live smoke tests.\nGenerated: 2026-04-26T12:14:55.656361Z",
+    "description": "Auto-generated dynamically from live smoke tests.\nGenerated: 2026-04-26T12:27:58.319351Z",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -42,6 +42,16 @@
     },
     {
       "key": "player_pair_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "pair_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "group_id",
       "value": "",
       "type": "string"
     }
@@ -4971,6 +4981,578 @@
                 }
               ],
               "body": "{\n  \"error\": \"Unauthorized access\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "groups",
+      "item": [
+        {
+          "name": "List Groups (Default)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/tournaments/{tournament_id}/groups?page=1&page_size=10",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tournaments",
+                "{tournament_id}",
+                "groups"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "page_size",
+                  "value": "10"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK \u2014 Default",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tournaments/{tournament_id}/groups?page=1&page_size=10",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tournaments",
+                    "{tournament_id}",
+                    "groups"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "page_size",
+                      "value": "10"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Groups retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"b0a7863b-7067-48a5-9eba-df601d575433\",\n        \"tournament_id\": \"c6ac0611-0e6b-4549-9ec0-fde24d3cdafb\",\n        \"name\": \"Group A\",\n        \"members\": [\n          {\n            \"id\": \"eab2f7bf-d7aa-4cb3-90cd-7178d66ed8ae\",\n            \"pair_id\": \"24d7c87e-2b5b-46dd-96aa-daca3c922c6b\",\n            \"player1\": {\n              \"id\": \"98ced18a-4e91-4d17-b45d-fcdf0905a54f\",\n              \"name\": \"Player One\",\n              \"community\": \"Test Community\"\n            },\n            \"player2\": {\n              \"id\": \"e4f81ff9-a8ee-4e56-a698-4aef2ea7e5be\",\n              \"name\": \"Player Two\",\n              \"community\": \"Test Community\"\n            }\n          }\n        ],\n        \"created_at\": \"2026-04-26T12:27:58.259228Z\",\n        \"updated_at\": \"2026-04-26T12:27:58.259230Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 1,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Automatically extract and set group_id from successful response",
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "    try {",
+                  "        var jsonData = pm.response.json();",
+                  "var id = jsonData.data.items[0].id;",
+                  "        if (id) {",
+                  "            pm.collectionVariables.set('group_id', id);",
+                  "            console.log('group_id set successfully: ' + id);",
+                  "        }",
+                  "    } catch(e) {",
+                  "        console.log('Error extracting id: ' + e);",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Group",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/tournaments/{tournament_id}/groups",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tournaments",
+                "{tournament_id}",
+                "groups"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tournament_id\": \"{{tournament_id}}\",\n  \"name\": \"Group A\",\n  \"pair_ids\": [\n    \"{{pair_id}}\"\n  ]\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "201 Created",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tournaments/{tournament_id}/groups",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tournaments",
+                    "{tournament_id}",
+                    "groups"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"tournament_id\": \"{{tournament_id}}\",\n  \"name\": \"Group A\",\n  \"pair_ids\": [\n    \"{{pair_id}}\"\n  ]\n}"
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Group created successfully\",\n  \"data\": {\n    \"id\": \"b0a7863b-7067-48a5-9eba-df601d575433\",\n    \"tournament_id\": \"c6ac0611-0e6b-4549-9ec0-fde24d3cdafb\",\n    \"name\": \"Group A\",\n    \"members\": [\n      {\n        \"id\": \"eab2f7bf-d7aa-4cb3-90cd-7178d66ed8ae\",\n        \"pair_id\": \"24d7c87e-2b5b-46dd-96aa-daca3c922c6b\",\n        \"player1\": {\n          \"id\": \"98ced18a-4e91-4d17-b45d-fcdf0905a54f\",\n          \"name\": \"Player One\",\n          \"community\": \"Test Community\"\n        },\n        \"player2\": {\n          \"id\": \"e4f81ff9-a8ee-4e56-a698-4aef2ea7e5be\",\n          \"name\": \"Player Two\",\n          \"community\": \"Test Community\"\n        }\n      }\n    ],\n    \"created_at\": \"2026-04-26T12:27:58.259228Z\",\n    \"updated_at\": \"2026-04-26T12:27:58.259230Z\",\n    \"deleted_at\": null\n  }\n}"
+            },
+            {
+              "name": "400 Bad Request",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tournaments/{tournament_id}/groups",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tournaments",
+                    "{tournament_id}",
+                    "groups"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"tournament_id\": \"{{tournament_id}}\",\n  \"name\": \"Group A\"\n}"
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Invalid request: Failed to deserialize the JSON body into the target type: missing field `pair_ids` at line 1 column 19\",\n  \"error\": {}\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Automatically extract and set group_id from successful response",
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "    try {",
+                  "        var jsonData = pm.response.json();",
+                  "var id = jsonData.data.id;",
+                  "        if (id) {",
+                  "            pm.collectionVariables.set('group_id', id);",
+                  "            console.log('group_id set successfully: ' + id);",
+                  "        }",
+                  "    } catch(e) {",
+                  "        console.log('Error extracting id: ' + e);",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Group by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/tournaments/{tournament_id}/groups/{{group_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tournaments",
+                "{tournament_id}",
+                "groups",
+                "{{group_id}}"
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tournaments/{tournament_id}/groups/{{group_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tournaments",
+                    "{tournament_id}",
+                    "groups",
+                    "{{group_id}}"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Group created successfully\",\n  \"data\": {\n    \"id\": \"b0a7863b-7067-48a5-9eba-df601d575433\",\n    \"tournament_id\": \"c6ac0611-0e6b-4549-9ec0-fde24d3cdafb\",\n    \"name\": \"Group A\",\n    \"members\": [\n      {\n        \"id\": \"eab2f7bf-d7aa-4cb3-90cd-7178d66ed8ae\",\n        \"pair_id\": \"24d7c87e-2b5b-46dd-96aa-daca3c922c6b\",\n        \"player1\": {\n          \"id\": \"98ced18a-4e91-4d17-b45d-fcdf0905a54f\",\n          \"name\": \"Player One\",\n          \"community\": \"Test Community\"\n        },\n        \"player2\": {\n          \"id\": \"e4f81ff9-a8ee-4e56-a698-4aef2ea7e5be\",\n          \"name\": \"Player Two\",\n          \"community\": \"Test Community\"\n        }\n      }\n    ],\n    \"created_at\": \"2026-04-26T12:27:58.259228Z\",\n    \"updated_at\": \"2026-04-26T12:27:58.259230Z\",\n    \"deleted_at\": null\n  }\n}"
+            },
+            {
+              "name": "404 Not Found",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tournaments/{tournament_id}/groups/{{group_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tournaments",
+                    "{tournament_id}",
+                    "groups",
+                    "{{group_id}}"
+                  ]
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": \"group with id 999999 not found\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Update Group",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/tournaments/{tournament_id}/groups/{{group_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tournaments",
+                "{tournament_id}",
+                "groups",
+                "{{group_id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Group A (Updated)\",\n  \"pair_ids\": [\n    \"{{pair_id}}\"\n  ]\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tournaments/{tournament_id}/groups/{{group_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tournaments",
+                    "{tournament_id}",
+                    "groups",
+                    "{{group_id}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Group A (Updated)\",\n  \"pair_ids\": [\n    \"{{pair_id}}\"\n  ]\n}"
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Group created successfully\",\n  \"data\": {\n    \"id\": \"b0a7863b-7067-48a5-9eba-df601d575433\",\n    \"tournament_id\": \"c6ac0611-0e6b-4549-9ec0-fde24d3cdafb\",\n    \"name\": \"Group A\",\n    \"members\": [\n      {\n        \"id\": \"eab2f7bf-d7aa-4cb3-90cd-7178d66ed8ae\",\n        \"pair_id\": \"24d7c87e-2b5b-46dd-96aa-daca3c922c6b\",\n        \"player1\": {\n          \"id\": \"98ced18a-4e91-4d17-b45d-fcdf0905a54f\",\n          \"name\": \"Player One\",\n          \"community\": \"Test Community\"\n        },\n        \"player2\": {\n          \"id\": \"e4f81ff9-a8ee-4e56-a698-4aef2ea7e5be\",\n          \"name\": \"Player Two\",\n          \"community\": \"Test Community\"\n        }\n      }\n    ],\n    \"created_at\": \"2026-04-26T12:27:58.259228Z\",\n    \"updated_at\": \"2026-04-26T12:27:58.259230Z\",\n    \"deleted_at\": null\n  },\n  \"name\": \"Group A (Updated)\",\n  \"pair_ids\": [\n    \"24d7c87e-2b5b-46dd-96aa-daca3c922c6b\"\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "Delete Group",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/tournaments/{tournament_id}/groups/{{group_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tournaments",
+                "{tournament_id}",
+                "groups",
+                "{{group_id}}"
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "204 No Content",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tournaments/{tournament_id}/groups/{{group_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tournaments",
+                    "{tournament_id}",
+                    "groups",
+                    "{{group_id}}"
+                  ]
+                }
+              },
+              "status": "No Content",
+              "code": 204,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": ""
+            }
+          ]
+        },
+        {
+          "name": "Restore Group",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/tournaments/{tournament_id}/groups/{{group_id}}/restore",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tournaments",
+                "{tournament_id}",
+                "groups",
+                "{{group_id}}",
+                "restore"
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tournaments/{tournament_id}/groups/{{group_id}}/restore",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tournaments",
+                    "{tournament_id}",
+                    "groups",
+                    "{{group_id}}",
+                    "restore"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Group created successfully\",\n  \"data\": {\n    \"id\": \"b0a7863b-7067-48a5-9eba-df601d575433\",\n    \"tournament_id\": \"c6ac0611-0e6b-4549-9ec0-fde24d3cdafb\",\n    \"name\": \"Group A\",\n    \"members\": [\n      {\n        \"id\": \"eab2f7bf-d7aa-4cb3-90cd-7178d66ed8ae\",\n        \"pair_id\": \"24d7c87e-2b5b-46dd-96aa-daca3c922c6b\",\n        \"player1\": {\n          \"id\": \"98ced18a-4e91-4d17-b45d-fcdf0905a54f\",\n          \"name\": \"Player One\",\n          \"community\": \"Test Community\"\n        },\n        \"player2\": {\n          \"id\": \"e4f81ff9-a8ee-4e56-a698-4aef2ea7e5be\",\n          \"name\": \"Player Two\",\n          \"community\": \"Test Community\"\n        }\n      }\n    ],\n    \"created_at\": \"2026-04-26T12:27:58.259228Z\",\n    \"updated_at\": \"2026-04-26T12:27:58.259230Z\",\n    \"deleted_at\": null\n  }\n}"
             }
           ]
         }
