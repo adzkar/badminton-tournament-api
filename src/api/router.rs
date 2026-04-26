@@ -231,11 +231,11 @@ pub fn player_registration_routes(
     // Public routes (no auth required)
     let public_routes = Router::new()
         .route(
-            "/tournaments/:tournament_id/players/:player_id",
+            "/tournaments/{tournament_id}/players/{player_id}",
             get(get_tournament_player),
         )
         .route(
-            "/tournaments/:tournament_id/players/:player_id/register",
+            "/tournaments/{tournament_id}/players/{player_id}/register",
             post(register_player),
         )
         .with_state(state.clone());
@@ -243,15 +243,15 @@ pub fn player_registration_routes(
     // Protected routes (admin and superadmin with contextual access)
     let protected_routes = Router::new()
         .route(
-            "/tournaments/:tournament_id/players",
+            "/tournaments/{tournament_id}/players",
             get(list_tournament_players),
         )
         .route(
-            "/tournaments/:tournament_id/players/:player_id/register",
+            "/tournaments/{tournament_id}/players/{player_id}/register",
             delete(delete_registration),
         )
         .route(
-            "/tournaments/:tournament_id/registrations/summary",
+            "/tournaments/{tournament_id}/registrations/summary",
             get(get_registration_summary),
         )
         .route_layer(axum::middleware::from_fn(require_admin_or_superadmin))
