@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Badminton Tournament API",
-    "description": "Auto-generated dynamically from live smoke tests.\nGenerated: 2026-04-26T02:37:11.100234Z",
+    "description": "Auto-generated dynamically from live smoke tests.\nGenerated: 2026-04-26T03:31:10.062792Z",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -3940,7 +3940,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Player pairs retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"1b4e4fb6-f983-444f-8147-b5a81eedad03\",\n        \"tournament_id\": \"8ff59edf-be40-4212-a8b3-420f73e23fbe\",\n        \"player1_id\": \"40516255-2268-454b-9a2d-6a3e2873bf9d\",\n        \"player2_id\": \"2f676d4d-d44c-4ac5-ac85-5196a40bf77b\",\n        \"status\": \"active\",\n        \"notes\": null,\n        \"created_at\": \"2026-04-26T02:37:11.069232Z\",\n        \"updated_at\": \"2026-04-26T02:37:11.069236Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 1,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
+              "body": "{\n  \"message\": \"Player pairs retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"22d5da70-1b99-475e-ba1a-dc67ead51e80\",\n        \"tournament_id\": \"8ff59edf-be40-4212-a8b3-420f73e23fbe\",\n        \"player1\": {\n          \"id\": \"40516255-2268-454b-9a2d-6a3e2873bf9d\",\n          \"name\": \"Budi Santoso (Updated)\"\n        },\n        \"player2\": {\n          \"id\": \"2f676d4d-d44c-4ac5-ac85-5196a40bf77b\",\n          \"name\": \"John Doe\"\n        },\n        \"status\": \"active\",\n        \"notes\": null,\n        \"created_at\": \"2026-04-26T03:31:10.006558Z\",\n        \"updated_at\": \"2026-04-26T03:31:10.006560Z\",\n        \"deleted_at\": null\n      },\n      {\n        \"id\": \"4f6275a1-d333-42e6-91e6-ee3edc9c4472\",\n        \"tournament_id\": \"8ff59edf-be40-4212-a8b3-420f73e23fbe\",\n        \"player1\": {\n          \"id\": \"40516255-2268-454b-9a2d-6a3e2873bf9d\",\n          \"name\": \"Budi Santoso (Updated)\"\n        },\n        \"player2\": {\n          \"id\": \"2f676d4d-d44c-4ac5-ac85-5196a40bf77b\",\n          \"name\": \"John Doe\"\n        },\n        \"status\": \"active\",\n        \"notes\": null,\n        \"created_at\": \"2026-04-26T03:30:30.926561Z\",\n        \"updated_at\": \"2026-04-26T03:30:30.926564Z\",\n        \"deleted_at\": null\n      },\n      {\n        \"id\": \"1b4e4fb6-f983-444f-8147-b5a81eedad03\",\n        \"tournament_id\": \"8ff59edf-be40-4212-a8b3-420f73e23fbe\",\n        \"player1\": {\n          \"id\": \"40516255-2268-454b-9a2d-6a3e2873bf9d\",\n          \"name\": \"Budi Santoso (Updated)\"\n        },\n        \"player2\": {\n          \"id\": \"2f676d4d-d44c-4ac5-ac85-5196a40bf77b\",\n          \"name\": \"John Doe\"\n        },\n        \"status\": \"active\",\n        \"notes\": null,\n        \"created_at\": \"2026-04-26T02:37:11.069232Z\",\n        \"updated_at\": \"2026-04-26T02:37:11.069236Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 3,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
             }
           ],
           "event": [
@@ -4061,7 +4061,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Player pairs retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"1b4e4fb6-f983-444f-8147-b5a81eedad03\",\n        \"tournament_id\": \"8ff59edf-be40-4212-a8b3-420f73e23fbe\",\n        \"player1_id\": \"40516255-2268-454b-9a2d-6a3e2873bf9d\",\n        \"player2_id\": \"2f676d4d-d44c-4ac5-ac85-5196a40bf77b\",\n        \"status\": \"active\",\n        \"notes\": null,\n        \"created_at\": \"2026-04-26T02:37:11.069232Z\",\n        \"updated_at\": \"2026-04-26T02:37:11.069236Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 1,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
+              "body": "{\n  \"message\": \"Player pairs retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"22d5da70-1b99-475e-ba1a-dc67ead51e80\",\n        \"tournament_id\": \"8ff59edf-be40-4212-a8b3-420f73e23fbe\",\n        \"player1\": {\n          \"id\": \"40516255-2268-454b-9a2d-6a3e2873bf9d\",\n          \"name\": \"Budi Santoso (Updated)\"\n        },\n        \"player2\": {\n          \"id\": \"2f676d4d-d44c-4ac5-ac85-5196a40bf77b\",\n          \"name\": \"John Doe\"\n        },\n        \"status\": \"active\",\n        \"notes\": null,\n        \"created_at\": \"2026-04-26T03:31:10.006558Z\",\n        \"updated_at\": \"2026-04-26T03:31:10.006560Z\",\n        \"deleted_at\": null\n      },\n      {\n        \"id\": \"4f6275a1-d333-42e6-91e6-ee3edc9c4472\",\n        \"tournament_id\": \"8ff59edf-be40-4212-a8b3-420f73e23fbe\",\n        \"player1\": {\n          \"id\": \"40516255-2268-454b-9a2d-6a3e2873bf9d\",\n          \"name\": \"Budi Santoso (Updated)\"\n        },\n        \"player2\": {\n          \"id\": \"2f676d4d-d44c-4ac5-ac85-5196a40bf77b\",\n          \"name\": \"John Doe\"\n        },\n        \"status\": \"active\",\n        \"notes\": null,\n        \"created_at\": \"2026-04-26T03:30:30.926561Z\",\n        \"updated_at\": \"2026-04-26T03:30:30.926564Z\",\n        \"deleted_at\": null\n      },\n      {\n        \"id\": \"1b4e4fb6-f983-444f-8147-b5a81eedad03\",\n        \"tournament_id\": \"8ff59edf-be40-4212-a8b3-420f73e23fbe\",\n        \"player1\": {\n          \"id\": \"40516255-2268-454b-9a2d-6a3e2873bf9d\",\n          \"name\": \"Budi Santoso (Updated)\"\n        },\n        \"player2\": {\n          \"id\": \"2f676d4d-d44c-4ac5-ac85-5196a40bf77b\",\n          \"name\": \"John Doe\"\n        },\n        \"status\": \"active\",\n        \"notes\": null,\n        \"created_at\": \"2026-04-26T02:37:11.069232Z\",\n        \"updated_at\": \"2026-04-26T02:37:11.069236Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 3,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
             }
           ]
         },
@@ -4131,7 +4131,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Player pair created successfully\",\n  \"data\": {\n    \"id\": \"1b4e4fb6-f983-444f-8147-b5a81eedad03\",\n    \"tournament_id\": \"8ff59edf-be40-4212-a8b3-420f73e23fbe\",\n    \"player1_id\": \"40516255-2268-454b-9a2d-6a3e2873bf9d\",\n    \"player2_id\": \"2f676d4d-d44c-4ac5-ac85-5196a40bf77b\",\n    \"status\": \"active\",\n    \"notes\": null,\n    \"created_at\": \"2026-04-26T02:37:11.069232Z\",\n    \"updated_at\": \"2026-04-26T02:37:11.069236Z\",\n    \"deleted_at\": null\n  }\n}"
+              "body": "{\n  \"message\": \"Player pair created successfully\",\n  \"data\": {\n    \"id\": \"22d5da70-1b99-475e-ba1a-dc67ead51e80\",\n    \"tournament_id\": \"8ff59edf-be40-4212-a8b3-420f73e23fbe\",\n    \"player1\": {\n      \"id\": \"40516255-2268-454b-9a2d-6a3e2873bf9d\",\n      \"name\": \"Budi Santoso (Updated)\"\n    },\n    \"player2\": {\n      \"id\": \"2f676d4d-d44c-4ac5-ac85-5196a40bf77b\",\n      \"name\": \"John Doe\"\n    },\n    \"status\": \"active\",\n    \"notes\": null,\n    \"created_at\": \"2026-04-26T03:31:10.006558Z\",\n    \"updated_at\": \"2026-04-26T03:31:10.006560Z\",\n    \"deleted_at\": null\n  }\n}"
             },
             {
               "name": "400 Bad Request",
@@ -4257,7 +4257,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Player pair created successfully\",\n  \"data\": {\n    \"id\": \"1b4e4fb6-f983-444f-8147-b5a81eedad03\",\n    \"tournament_id\": \"8ff59edf-be40-4212-a8b3-420f73e23fbe\",\n    \"player1_id\": \"40516255-2268-454b-9a2d-6a3e2873bf9d\",\n    \"player2_id\": \"2f676d4d-d44c-4ac5-ac85-5196a40bf77b\",\n    \"status\": \"active\",\n    \"notes\": null,\n    \"created_at\": \"2026-04-26T02:37:11.069232Z\",\n    \"updated_at\": \"2026-04-26T02:37:11.069236Z\",\n    \"deleted_at\": null\n  }\n}"
+              "body": "{\n  \"message\": \"Player pair created successfully\",\n  \"data\": {\n    \"id\": \"22d5da70-1b99-475e-ba1a-dc67ead51e80\",\n    \"tournament_id\": \"8ff59edf-be40-4212-a8b3-420f73e23fbe\",\n    \"player1\": {\n      \"id\": \"40516255-2268-454b-9a2d-6a3e2873bf9d\",\n      \"name\": \"Budi Santoso (Updated)\"\n    },\n    \"player2\": {\n      \"id\": \"2f676d4d-d44c-4ac5-ac85-5196a40bf77b\",\n      \"name\": \"John Doe\"\n    },\n    \"status\": \"active\",\n    \"notes\": null,\n    \"created_at\": \"2026-04-26T03:31:10.006558Z\",\n    \"updated_at\": \"2026-04-26T03:31:10.006560Z\",\n    \"deleted_at\": null\n  }\n}"
             },
             {
               "name": "404 Not Found",
@@ -4365,7 +4365,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Player pair created successfully\",\n  \"data\": {\n    \"id\": \"1b4e4fb6-f983-444f-8147-b5a81eedad03\",\n    \"tournament_id\": \"8ff59edf-be40-4212-a8b3-420f73e23fbe\",\n    \"player1_id\": \"40516255-2268-454b-9a2d-6a3e2873bf9d\",\n    \"player2_id\": \"2f676d4d-d44c-4ac5-ac85-5196a40bf77b\",\n    \"status\": \"active\",\n    \"notes\": null,\n    \"created_at\": \"2026-04-26T02:37:11.069232Z\",\n    \"updated_at\": \"2026-04-26T02:37:11.069236Z\",\n    \"deleted_at\": null\n  },\n  \"player1_id\": \"{{player1_id}}\",\n  \"player2_id\": \"{{player2_id}}\",\n  \"status\": \"inactive\"\n}"
+              "body": "{\n  \"message\": \"Player pair created successfully\",\n  \"data\": {\n    \"id\": \"22d5da70-1b99-475e-ba1a-dc67ead51e80\",\n    \"tournament_id\": \"8ff59edf-be40-4212-a8b3-420f73e23fbe\",\n    \"player1\": {\n      \"id\": \"40516255-2268-454b-9a2d-6a3e2873bf9d\",\n      \"name\": \"Budi Santoso (Updated)\"\n    },\n    \"player2\": {\n      \"id\": \"2f676d4d-d44c-4ac5-ac85-5196a40bf77b\",\n      \"name\": \"John Doe\"\n    },\n    \"status\": \"active\",\n    \"notes\": null,\n    \"created_at\": \"2026-04-26T03:31:10.006558Z\",\n    \"updated_at\": \"2026-04-26T03:31:10.006560Z\",\n    \"deleted_at\": null\n  },\n  \"player1_id\": \"{{player1_id}}\",\n  \"player2_id\": \"{{player2_id}}\",\n  \"status\": \"inactive\"\n}"
             }
           ]
         },
@@ -4495,7 +4495,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Player pair created successfully\",\n  \"data\": {\n    \"id\": \"1b4e4fb6-f983-444f-8147-b5a81eedad03\",\n    \"tournament_id\": \"8ff59edf-be40-4212-a8b3-420f73e23fbe\",\n    \"player1_id\": \"40516255-2268-454b-9a2d-6a3e2873bf9d\",\n    \"player2_id\": \"2f676d4d-d44c-4ac5-ac85-5196a40bf77b\",\n    \"status\": \"active\",\n    \"notes\": null,\n    \"created_at\": \"2026-04-26T02:37:11.069232Z\",\n    \"updated_at\": \"2026-04-26T02:37:11.069236Z\",\n    \"deleted_at\": null\n  }\n}"
+              "body": "{\n  \"message\": \"Player pair created successfully\",\n  \"data\": {\n    \"id\": \"22d5da70-1b99-475e-ba1a-dc67ead51e80\",\n    \"tournament_id\": \"8ff59edf-be40-4212-a8b3-420f73e23fbe\",\n    \"player1\": {\n      \"id\": \"40516255-2268-454b-9a2d-6a3e2873bf9d\",\n      \"name\": \"Budi Santoso (Updated)\"\n    },\n    \"player2\": {\n      \"id\": \"2f676d4d-d44c-4ac5-ac85-5196a40bf77b\",\n      \"name\": \"John Doe\"\n    },\n    \"status\": \"active\",\n    \"notes\": null,\n    \"created_at\": \"2026-04-26T03:31:10.006558Z\",\n    \"updated_at\": \"2026-04-26T03:31:10.006560Z\",\n    \"deleted_at\": null\n  }\n}"
             }
           ]
         }
