@@ -9,6 +9,7 @@ use crate::api::dto::player_pair_dto::{
     CreatePlayerPairDto, PlayerPairDto, PlayerPairQueryParams, PlayerSummaryDto,
     UpdatePlayerPairDto,
 };
+use crate::api::dto::player_registration_dto::RegistrationStatusDto;
 use crate::api::dto::response_dto::{ListResponse, SuccessResponse};
 use crate::domain::models::player_pair::PlayerPairWithPlayers;
 use crate::error::{AppError, JsonExtractor};
@@ -21,16 +22,23 @@ pub struct PlayerPairState {
 }
 
 fn to_dto(player_pair: PlayerPairWithPlayers) -> PlayerPairDto {
+    let default_registration = RegistrationStatusDto {
+        registered: false,
+        registered_at: None,
+    };
+
     PlayerPairDto {
         id: player_pair.id,
         tournament_id: player_pair.tournament_id,
         player1: PlayerSummaryDto {
             id: player_pair.player1_id.to_string(),
             name: player_pair.player1_name,
+            registration: default_registration.clone(),
         },
         player2: PlayerSummaryDto {
             id: player_pair.player2_id.to_string(),
             name: player_pair.player2_name,
+            registration: default_registration,
         },
         status: player_pair.status,
         notes: player_pair.notes,

@@ -1,23 +1,49 @@
 use std::sync::Arc;
 
 use crate::api::dto::player_dto::{CreatePlayerDto, PlayerDto, UpdatePlayerDto};
+use crate::api::dto::player_registration_dto::RegistrationStatusDto;
 use crate::domain::repositories::community_repository::CommunityRepository;
+use crate::domain::repositories::player_registration_repository::PlayerRegistrationRepository;
 use crate::domain::repositories::player_repository::{PlayerListParams, PlayerRepository};
 use crate::error::AppError;
 
 pub struct PlayerService {
     player_repo: Arc<dyn PlayerRepository>,
     community_repo: Arc<dyn CommunityRepository>,
+    registration_repo: Arc<dyn PlayerRegistrationRepository>,
 }
 
 impl PlayerService {
     pub fn new(
         player_repo: Arc<dyn PlayerRepository>,
         community_repo: Arc<dyn CommunityRepository>,
+        registration_repo: Arc<dyn PlayerRegistrationRepository>,
     ) -> Self {
         Self {
             player_repo,
             community_repo,
+            registration_repo,
+        }
+    }
+
+    async fn get_registration_status(
+        &self,
+        player_id: uuid::Uuid,
+        tournament_id: uuid::Uuid,
+    ) -> RegistrationStatusDto {
+        match self
+            .registration_repo
+            .find_by_tournament_and_player(tournament_id, player_id)
+            .await
+        {
+            Ok(Some(reg)) => RegistrationStatusDto {
+                registered: true,
+                registered_at: Some(reg.registered_at),
+            },
+            _ => RegistrationStatusDto {
+                registered: false,
+                registered_at: None,
+            },
         }
     }
 
@@ -63,19 +89,22 @@ impl PlayerService {
 
         let players = self.player_repo.list(params).await?;
 
-        Ok(players
-            .into_iter()
-            .map(|p| PlayerDto {
+        let mut result = Vec::new();
+        for p in players {
+            let registration = self.get_registration_status(p.id, p.tournament_id).await;
+            result.push(PlayerDto {
                 id: p.id,
                 tournament_id: p.tournament_id,
                 community_id: p.community_id,
                 name: p.name,
                 phone: p.phone,
+                registration,
                 created_at: p.created_at,
                 updated_at: p.updated_at,
                 deleted_at: p.deleted_at,
-            })
-            .collect())
+            });
+        }
+        Ok(result)
     }
 
     pub async fn count(
@@ -111,12 +140,17 @@ impl PlayerService {
             }
         }
 
+        let registration = self
+            .get_registration_status(player.id, player.tournament_id)
+            .await;
+
         Ok(PlayerDto {
             id: player.id,
             tournament_id: player.tournament_id,
             community_id: player.community_id,
             name: player.name,
             phone: player.phone,
+            registration,
             created_at: player.created_at,
             updated_at: player.updated_at,
             deleted_at: player.deleted_at,
@@ -158,12 +192,17 @@ impl PlayerService {
             .create(dto.tournament_id, dto.community_id, dto.name, dto.phone)
             .await?;
 
+        let registration = self
+            .get_registration_status(player.id, player.tournament_id)
+            .await;
+
         Ok(PlayerDto {
             id: player.id,
             tournament_id: player.tournament_id,
             community_id: player.community_id,
             name: player.name,
             phone: player.phone,
+            registration,
             created_at: player.created_at,
             updated_at: player.updated_at,
             deleted_at: player.deleted_at,
@@ -211,12 +250,17 @@ impl PlayerService {
             .update(id, dto.community_id, dto.name, dto.phone)
             .await?;
 
+        let registration = self
+            .get_registration_status(player.id, player.tournament_id)
+            .await;
+
         Ok(PlayerDto {
             id: player.id,
             tournament_id: player.tournament_id,
             community_id: player.community_id,
             name: player.name,
             phone: player.phone,
+            registration,
             created_at: player.created_at,
             updated_at: player.updated_at,
             deleted_at: player.deleted_at,
@@ -276,12 +320,17 @@ impl PlayerService {
 
         let player = self.player_repo.restore(id).await?;
 
+        let registration = self
+            .get_registration_status(player.id, player.tournament_id)
+            .await;
+
         Ok(PlayerDto {
             id: player.id,
             tournament_id: player.tournament_id,
             community_id: player.community_id,
             name: player.name,
             phone: player.phone,
+            registration,
             created_at: player.created_at,
             updated_at: player.updated_at,
             deleted_at: player.deleted_at,
