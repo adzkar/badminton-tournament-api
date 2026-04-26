@@ -105,6 +105,10 @@ pub enum AppError {
     #[error("Group member not found: {0}")]
     GroupMemberNotFound(uuid::Uuid),
 
+    // TransactionType domain errors
+    #[error("Transaction type not found: {0}")]
+    TransactionTypeNotFound(i16),
+
     // Infrastructure errors
     #[error("Database error: {0}")]
     Database(String),
@@ -205,6 +209,7 @@ impl IntoResponse for AppError {
             AppError::GroupEmptyRequiredField(_) => StatusCode::BAD_REQUEST,
             AppError::GroupAlreadyDeleted(_) => StatusCode::CONFLICT,
             AppError::GroupMemberNotFound(_) => StatusCode::NOT_FOUND,
+            AppError::TransactionTypeNotFound(_) => StatusCode::NOT_FOUND,
             AppError::Database(_) => StatusCode::INTERNAL_SERVER_ERROR,
             AppError::PasswordHash => StatusCode::INTERNAL_SERVER_ERROR,
             AppError::BadRequest(_) => StatusCode::BAD_REQUEST,
