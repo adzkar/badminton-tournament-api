@@ -12,7 +12,7 @@ This document defines the full normalized PostgreSQL schema for the tournament m
 - Timestamps use `TIMESTAMPTZ` (timezone-aware). Dates without time use `DATE`.
 - `NULL` on a foreign key or timestamp means "not yet assigned / not yet occurred."
 - **Soft deletes** are used across most tables via a `deleted_at TIMESTAMPTZ NULL` column. A non-null value means the record is deleted. All queries must filter `WHERE deleted_at IS NULL` unless explicitly fetching deleted records.
-- `matches` have **no delete operation at all** — not soft, not hard. Once created, they are permanent. Score corrections are made via UPDATE only.
+- `matches` have **no delete operation at all** — not soft, not hard. Once created, they are permanent. Score corrections are made via UPDATE on the `matches` row only.
 - Lookup/seed tables (`roles`, `transaction_types`) are never deleted.
 - Tournament format (group-only, group+playoff+knockout, pure knockout) is determined entirely by which `phases` rows exist and how `matches.next_match_id` is wired — not by any enum or flag on the tournament itself.
 
@@ -346,7 +346,7 @@ A round within a phase. E.g. the knockout phase has Round of 32, Quarterfinals, 
 
 ### `matches`
 
-One row per match. Self-referential via `next_match_id` to wire the bracket. **No delete ever** — not soft, not hard. Score corrections are done via UPDATE on `match_sets` only. `points_to_win` is the only scoring config in the schema and lives here since it can vary per match.
+One row per match. Self-referential via `next_match_id` to wire the bracket. **No delete ever** — not soft, not hard. Score corrections are made via UPDATE directly on this table. `points_to_win` is the only scoring config in the schema and lives here since it can vary per match.
 
 | Column            | Type        | Constraints                             | Notes                                                                    |
 | ----------------- | ----------- | --------------------------------------- | ------------------------------------------------------------------------ |
@@ -365,6 +365,7 @@ One row per match. Self-referential via `next_match_id` to wire the bracket. **N
 | `started_at`      | TIMESTAMPTZ | NULL                                    |                                                                          |
 | `completed_at`    | TIMESTAMPTZ | NULL                                    |                                                                          |
 | `status`          | VARCHAR(20) | NOT NULL, DEFAULT 'pending'             | `pending`, `ongoing`, `completed`, `walkover`                            |
+| `walkover_reason` | TEXT        | NULL                                    | Populated only when `status = 'walkover'`. e.g. "Pair B did not show up" |
 | `created_at`      | TIMESTAMPTZ | NOT NULL, DEFAULT now()                 |                                                                          |
 | `updated_at`      | TIMESTAMPTZ | NOT NULL, DEFAULT now()                 |                                                                          |
 
@@ -376,6 +377,8 @@ When a match is marked `completed`, the service layer:
 2. Reads `next_match_id` and `next_match_slot`
 3. Writes `winner_id` into `pair_a_id` or `pair_b_id` of the next match accordingly
 4. If both slots of the next match are now filled, its status becomes `pending` (ready to schedule)
+
+When a match is marked `walkover`, the service layer follows the same progression steps (1–4) but must also set `walkover_reason` explaining why. The winning pair still advances normally.
 
 For the **Final**, `next_match_id` is NULL. The winner is written to `prize_ranks` instead.
 
@@ -508,7 +511,7 @@ users
 When generating migrations, queries, or Rust domain models from this schema, follow these rules:
 
 - **Soft deletes are the default.** All queries against soft-deletable tables must include `WHERE deleted_at IS NULL` unless explicitly fetching deleted records. Never omit this filter.
-- **`matches` and `match_sets` have no delete operation.** Do not generate DELETE queries, soft or hard, for these tables under any circumstances. Score corrections go through UPDATE on `match_sets` only.
+- **`matches` have no delete operation.** Do not generate DELETE queries, soft or hard, for this table under any circumstances. Score corrections go through UPDATE on the `matches` row only.
 - **`roles` and `transaction_types` have no delete operation.** These are seed-only tables.
 - **Never store derived values.** Running balance is always computed via window function at query time. Do not add a stored running balance column.
 - **PD must stay in sync.** Whenever `pf` or `pa` is updated on `group_standings`, the service layer must also recompute and write `pd = pf - pa` in the same UPDATE statement.
