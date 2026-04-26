@@ -295,12 +295,12 @@ def build_id_extraction_script(entity, source="list"):
 # IMPORTANT: Verify parameter names match your API's actual query params
 # Common patterns: page/page_size, search, filter, sort, include_deleted, etc.
 # Note: Use 'page_size' not 'limit' to match common API conventions
-list_req_default = build_pm_request("GET", f"/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10"})
+# For communities, tournament_id is a path parameter
+list_req_default = build_pm_request("GET", f"/tournaments/{{tournament_id}}/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10"})
 # Add additional list requests with different query parameter combinations
 # Customize these based on your actual API's query parameters
-list_req_search = build_pm_request("GET", f"/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10", "search": "test"})
-list_req_deleted = build_pm_request("GET", f"/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10", "include_deleted": "true"})
-list_req_tournament = build_pm_request("GET", f"/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10", "tournament_id": "{{tournament_id}}"})
+list_req_search = build_pm_request("GET", f"/tournaments/{{tournament_id}}/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10", "search": "test"})
+list_req_deleted = build_pm_request("GET", f"/tournaments/{{tournament_id}}/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10", "include_deleted": "true"})
 # Postman-specific body with {{tournament_id}} variable reference
 CREATE_BODY_POSTMAN = {
     "tournament_id": "{{tournament_id}}",
@@ -328,9 +328,6 @@ folder["item"] = [
     ]),
     pm_item(f"List {ENTITY_PLURAL.capitalize()} (Include Deleted)", list_req_deleted, [
         pm_response("200 OK — Include Deleted", "OK", 200, example_list_deleted, list_req_deleted),
-    ]),
-    pm_item(f"List {ENTITY_PLURAL.capitalize()} (By Tournament)", list_req_tournament, [
-        pm_response("200 OK — By Tournament", "OK", 200, example_list, list_req_tournament),
     ]),
     pm_item(f"Create {ENTITY.capitalize()}", create_req, [
         pm_response("201 Created", "Created", 201, example_single, create_req),

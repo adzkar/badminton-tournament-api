@@ -200,7 +200,7 @@ def run_smoke_test():
         print(f"  Total courts visible: {len(courts)}")
     
     # Admin should only see courts from Tournament A
-    status, response, _ = make_request("GET", f"/courts?tournament_id={tournament1_id}", None, admin_token)
+    status, response, _ = make_request("GET", f"/tournaments/{tournament1_id}/courts", None, admin_token)
     print(f"Admin list courts in Tournament A (assigned): {status}")
     if status == 200:
         courts = json.loads(response)["data"]["items"]
@@ -215,7 +215,7 @@ def run_smoke_test():
         for court in courts:
             print(f"    - {court['name']} (tournament: {court['tournament_id']})")
     
-    status, response, _ = make_request("GET", f"/courts?tournament_id={tournament2_id}", None, admin_token)
+    status, response, _ = make_request("GET", f"/tournaments/{tournament2_id}/courts", None, admin_token)
     print(f"Admin list courts in Tournament B (not assigned): {status}")
     if status == 200:
         courts = json.loads(response)["data"]["items"]

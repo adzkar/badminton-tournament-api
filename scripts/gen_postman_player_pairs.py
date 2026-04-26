@@ -233,20 +233,20 @@ if status_400 != 400:
     print(f"❌ Expected 400, got {status_400}. Response: {example_400}")
     exit(1)
 
-print(f"🧪 Testing GET /{ENTITY_PLURAL} (default pagination)...")
-status_200, example_list = make_http_call("GET", f"/{ENTITY_PLURAL}?tournament_id={tournament_id}&page=1&page_size=10", token)
+print(f"🧪 Testing GET /tournaments/{{tournament_id}}/{ENTITY_PLURAL} (default pagination)...")
+status_200, example_list = make_http_call("GET", f"/tournaments/{tournament_id}/{ENTITY_PLURAL}?page=1&page_size=10", token)
 if status_200 != 200:
     print(f"❌ Expected 200, got {status_200}. Response: {example_list}")
     exit(1)
 
-print(f"🧪 Testing GET /{ENTITY_PLURAL} (with include_deleted)...")
-status_200, example_list_deleted = make_http_call("GET", f"/{ENTITY_PLURAL}?tournament_id={tournament_id}&page=1&page_size=10&include_deleted=true", token)
+print(f"🧪 Testing GET /tournaments/{{tournament_id}}/{ENTITY_PLURAL} (with include_deleted)...")
+status_200, example_list_deleted = make_http_call("GET", f"/tournaments/{tournament_id}/{ENTITY_PLURAL}?page=1&page_size=10&include_deleted=true", token)
 if status_200 != 200:
     print(f"❌ Expected 200, got {status_200}. Response: {example_list_deleted}")
     exit(1)
 
-print(f"🧪 Testing GET /{ENTITY_PLURAL} (with search)...")
-status_200, example_list_search = make_http_call("GET", f"/{ENTITY_PLURAL}?tournament_id={tournament_id}&page=1&page_size=10&search=test", token)
+print(f"🧪 Testing GET /tournaments/{{tournament_id}}/{ENTITY_PLURAL} (with search)...")
+status_200, example_list_search = make_http_call("GET", f"/tournaments/{tournament_id}/{ENTITY_PLURAL}?page=1&page_size=10&search=test", token)
 if status_200 != 200:
     print(f"❌ Expected 200, got {status_200}. Response: {example_list_search}")
     exit(1)
@@ -407,10 +407,10 @@ def build_id_extraction_script(entity, source="list"):
     }
 
 # === CUSTOMIZE YOUR COLLECTION ITEMS BELOW ===
-# For player_pairs, tournament_id is a required query parameter
-list_req_default = build_pm_request("GET", f"/{ENTITY_PLURAL}", query_params={"tournament_id": "{{tournament_id}}", "page": "1", "page_size": "10"})
-list_req_search = build_pm_request("GET", f"/{ENTITY_PLURAL}", query_params={"tournament_id": "{{tournament_id}}", "page": "1", "page_size": "10", "search": "test"})
-list_req_deleted = build_pm_request("GET", f"/{ENTITY_PLURAL}", query_params={"tournament_id": "{{tournament_id}}", "page": "1", "page_size": "10", "include_deleted": "true"})
+# For player_pairs, tournament_id is a path parameter
+list_req_default = build_pm_request("GET", f"/tournaments/{{tournament_id}}/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10"})
+list_req_search = build_pm_request("GET", f"/tournaments/{{tournament_id}}/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10", "search": "test"})
+list_req_deleted = build_pm_request("GET", f"/tournaments/{{tournament_id}}/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10", "include_deleted": "true"})
 create_req = build_pm_request("POST", f"/{ENTITY_PLURAL}", CREATE_BODY_SUCCESS)
 create_bad_req = build_pm_request("POST", f"/{ENTITY_PLURAL}", CREATE_BODY_BAD_REQUEST)
 get_req = build_pm_request("GET", f"/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}")
