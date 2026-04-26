@@ -47,6 +47,15 @@
 - `DELETE /players/:id` - Soft delete player (authenticated, admin and superadmin)
 - `POST /players/:id/restore` - Restore deleted player (authenticated, admin and superadmin)
 
+## Player Pairs
+
+- `GET /player_pairs` - List player pairs (authenticated, admin and superadmin)
+- `POST /player_pairs` - Create player pair (authenticated, admin and superadmin)
+- `GET /player_pairs/:id` - Get player pair by ID (authenticated, admin and superadmin)
+- `PUT /player_pairs/:id` - Update player pair (authenticated, admin and superadmin)
+- `DELETE /player_pairs/:id` - Soft delete player pair (authenticated, admin and superadmin)
+- `POST /player_pairs/:id/restore` - Restore deleted player pair (authenticated, admin and superadmin)
+
 ## Health Check
 
 - `GET /` - API root message (public)
