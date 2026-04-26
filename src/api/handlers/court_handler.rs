@@ -59,12 +59,22 @@ pub async fn list_courts(
 /// Returns a single court by ID.
 pub async fn get_court(
     State(court_service): State<Arc<CourtService>>,
-    Extension(_claims): Extension<Claims>,
+    Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> Result<Json<SuccessResponse<CourtDto>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
-    let court = court_service.find_by_id(id).await?;
+
+    // Extract user_id from claims
+    let user_id = uuid::Uuid::parse_str(&claims.sub)
+        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
+
+    // Check if user is superadmin
+    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
+
+    let court = court_service
+        .find_by_id(id, Some(user_id), is_superadmin)
+        .await?;
 
     Ok(Json(SuccessResponse::new(
         "Court retrieved successfully",
@@ -77,10 +87,19 @@ pub async fn get_court(
 /// Creates a new court.
 pub async fn create_court(
     State(court_service): State<Arc<CourtService>>,
-    Extension(_claims): Extension<Claims>,
+    Extension(claims): Extension<Claims>,
     JsonExtractor(dto): JsonExtractor<CreateCourtDto>,
 ) -> Result<Json<SuccessResponse<CourtDto>>, AppError> {
-    let court = court_service.create(dto).await?;
+    // Extract user_id from claims
+    let user_id = uuid::Uuid::parse_str(&claims.sub)
+        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
+
+    // Check if user is superadmin
+    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
+
+    let court = court_service
+        .create(dto, Some(user_id), is_superadmin)
+        .await?;
 
     Ok(Json(SuccessResponse::new(
         "Court created successfully",
@@ -93,11 +112,20 @@ pub async fn create_court(
 /// Updates a court.
 pub async fn update_court(
     State(court_service): State<Arc<CourtService>>,
-    Extension(_claims): Extension<Claims>,
+    Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
     JsonExtractor(dto): JsonExtractor<UpdateCourtDto>,
 ) -> Result<Json<SuccessResponse<CourtDto>>, AppError> {
-    let court = court_service.update(id, dto).await?;
+    // Extract user_id from claims
+    let user_id = uuid::Uuid::parse_str(&claims.sub)
+        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
+
+    // Check if user is superadmin
+    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
+
+    let court = court_service
+        .update(id, dto, Some(user_id), is_superadmin)
+        .await?;
 
     Ok(Json(SuccessResponse::new(
         "Court updated successfully",
@@ -110,12 +138,22 @@ pub async fn update_court(
 /// Soft deletes a court.
 pub async fn delete_court(
     State(court_service): State<Arc<CourtService>>,
-    Extension(_claims): Extension<Claims>,
+    Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> Result<Json<SuccessResponse<serde_json::Value>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
-    court_service.delete(id).await?;
+
+    // Extract user_id from claims
+    let user_id = uuid::Uuid::parse_str(&claims.sub)
+        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
+
+    // Check if user is superadmin
+    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
+
+    court_service
+        .delete(id, Some(user_id), is_superadmin)
+        .await?;
     Ok(Json(SuccessResponse::new(
         "Court deleted successfully",
         serde_json::json!({}),
@@ -127,12 +165,22 @@ pub async fn delete_court(
 /// Restores a soft-deleted court.
 pub async fn restore_court(
     State(court_service): State<Arc<CourtService>>,
-    Extension(_claims): Extension<Claims>,
+    Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> Result<Json<SuccessResponse<CourtDto>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
-    let court = court_service.restore(id).await?;
+
+    // Extract user_id from claims
+    let user_id = uuid::Uuid::parse_str(&claims.sub)
+        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
+
+    // Check if user is superadmin
+    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
+
+    let court = court_service
+        .restore(id, Some(user_id), is_superadmin)
+        .await?;
 
     Ok(Json(SuccessResponse::new(
         "Court restored successfully",

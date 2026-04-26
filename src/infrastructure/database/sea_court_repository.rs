@@ -3,7 +3,7 @@ use chrono::Utc;
 use sea_orm::sea_query::Expr;
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, IntoActiveModel, Order,
-    PaginatorTrait, QueryFilter, QueryOrder, Set,
+    PaginatorTrait, QueryFilter, QueryOrder, QuerySelect, RelationTrait, Set,
 };
 use std::sync::Arc;
 use uuid::Uuid;
@@ -11,7 +11,8 @@ use uuid::Uuid;
 use crate::domain::models::court::Court;
 use crate::domain::repositories::court_repository::{CourtListParams, CourtRepository};
 use crate::error::AppError;
-use crate::infrastructure::database::entities::courts;
+use crate::infrastructure::database::entities::{courts, tournament_admins, tournaments};
+use sea_orm::JoinType;
 
 pub struct SeaCourtRepository {
     db: Arc<DatabaseConnection>,
@@ -41,9 +42,31 @@ impl CourtRepository for SeaCourtRepository {
 
         let mut query = courts::Entity::find();
 
-        // Apply tournament filter
-        if let Some(tournament_id) = params.tournament_id {
-            query = query.filter(courts::Column::TournamentId.eq(tournament_id));
+        // Apply contextual filtering: non-superadmins only see courts from their assigned tournaments
+        if !params.is_superadmin {
+            if let Some(user_id) = params.user_id {
+                // Always join to filter by assigned tournaments
+                query = query
+                    .join(JoinType::InnerJoin, courts::Relation::Tournaments.def())
+                    .join(
+                        JoinType::InnerJoin,
+                        tournaments::Relation::TournamentAdmins.def(),
+                    )
+                    .filter(tournament_admins::Column::UserId.eq(user_id));
+
+                // If tournament_id is also specified, add that filter
+                if let Some(tournament_id) = params.tournament_id {
+                    query = query.filter(courts::Column::TournamentId.eq(tournament_id));
+                }
+            } else {
+                // Non-superadmin without user_id sees no courts
+                query = query.filter(courts::Column::Id.eq(Uuid::nil()));
+            }
+        } else {
+            // Superadmin - apply tournament filter if specified
+            if let Some(tournament_id) = params.tournament_id {
+                query = query.filter(courts::Column::TournamentId.eq(tournament_id));
+            }
         }
 
         // Apply soft delete filter
@@ -102,6 +125,16 @@ impl CourtRepository for SeaCourtRepository {
     async fn find_by_id(&self, id: Uuid) -> Result<Court, AppError> {
         let result = courts::Entity::find_by_id(id)
             .filter(courts::Column::DeletedAt.is_null())
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(crate::error::AppError::CourtNotFound(id))?;
+
+        Ok(Self::to_domain(result))
+    }
+
+    async fn find_by_id_including_deleted(&self, id: Uuid) -> Result<Court, AppError> {
+        let result = courts::Entity::find_by_id(id)
             .one(self.db.as_ref())
             .await
             .map_err(AppError::from_db_err)?
@@ -199,5 +232,19 @@ impl CourtRepository for SeaCourtRepository {
             .map_err(AppError::from_db_err)?;
 
         Ok(Self::to_domain(result))
+    }
+
+    async fn check_tournament_access(
+        &self,
+        user_id: Uuid,
+        tournament_id: Uuid,
+    ) -> Result<bool, AppError> {
+        let count = tournament_admins::Entity::find()
+            .filter(tournament_admins::Column::UserId.eq(user_id))
+            .filter(tournament_admins::Column::TournamentId.eq(tournament_id))
+            .count(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
+        Ok(count > 0)
     }
 }

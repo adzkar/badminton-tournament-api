@@ -10,23 +10,27 @@ pub struct CourtListParams {
     pub search: Option<String>,
     pub include_deleted: bool,
     pub tournament_id: Option<Uuid>,
+    pub user_id: Option<Uuid>,
+    pub is_superadmin: bool,
 }
 
 #[async_trait]
 pub trait CourtRepository: Send + Sync {
     async fn list(&self, params: CourtListParams) -> Result<Vec<Court>, AppError>;
-    async fn count(&self, search: Option<&str>, tournament_id: Option<Uuid>) -> Result<u64, AppError>;
+    async fn count(
+        &self,
+        search: Option<&str>,
+        tournament_id: Option<Uuid>,
+    ) -> Result<u64, AppError>;
     async fn find_by_id(&self, id: Uuid) -> Result<Court, AppError>;
-    async fn create(
-        &self,
-        tournament_id: Uuid,
-        name: String,
-    ) -> Result<Court, AppError>;
-    async fn update(
-        &self,
-        id: Uuid,
-        name: Option<String>,
-    ) -> Result<Court, AppError>;
+    async fn find_by_id_including_deleted(&self, id: Uuid) -> Result<Court, AppError>;
+    async fn create(&self, tournament_id: Uuid, name: String) -> Result<Court, AppError>;
+    async fn update(&self, id: Uuid, name: Option<String>) -> Result<Court, AppError>;
     async fn delete(&self, id: Uuid) -> Result<(), AppError>;
     async fn restore(&self, id: Uuid) -> Result<Court, AppError>;
+    async fn check_tournament_access(
+        &self,
+        user_id: Uuid,
+        tournament_id: Uuid,
+    ) -> Result<bool, AppError>;
 }
