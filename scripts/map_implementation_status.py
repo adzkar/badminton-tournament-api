@@ -100,6 +100,11 @@ HANDLER_NAME_MAPPINGS = {
     "tournament_admin": "user",  # tournament_admin uses user_handler
 }
 
+# Entities that don't require a service layer (read-only, simple CRUD)
+ENTITIES_WITHOUT_SERVICE = {
+    "transaction_type",  # Read-only reference data, handler uses repository directly
+}
+
 
 def get_project_root() -> Path:
     """Get the project root directory."""
@@ -179,7 +184,11 @@ def detect_implemented_entities(project_root: Path, migration_tables: Set[str]) 
     for table_name, entity in table_to_entity.items():
         components = {}
         for component_type in ComponentType:
-            components[component_type] = check_component_exists(project_root, entity, component_type)
+            # Skip service check for entities that don't require a service layer
+            if component_type == ComponentType.SERVICE and entity in ENTITIES_WITHOUT_SERVICE:
+                components[component_type] = True
+            else:
+                components[component_type] = check_component_exists(project_root, entity, component_type)
         
         fully_implemented = all(components.values())
         entities[entity] = EntityStatus(
