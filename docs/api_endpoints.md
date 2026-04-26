@@ -79,6 +79,15 @@
 - `DELETE /tournaments/{tournament_id}/player_pairs/{id}` - Soft delete player pair (authenticated, admin and superadmin)
 - `POST /tournaments/{tournament_id}/player_pairs/{id}/restore` - Restore deleted player pair (authenticated, admin and superadmin)
 
+## Phases
+
+- `GET /tournaments/{tournament_id}/phases` - List phases (authenticated, admin and superadmin)
+- `POST /tournaments/{tournament_id}/phases` - Create phase (authenticated, admin and superadmin)
+- `GET /tournaments/{tournament_id}/phases/{id}` - Get phase by ID (authenticated, admin and superadmin)
+- `PUT /tournaments/{tournament_id}/phases/{id}` - Update phase (authenticated, admin and superadmin)
+- `DELETE /tournaments/{tournament_id}/phases/{id}` - Soft delete phase (authenticated, admin and superadmin)
+- `POST /tournaments/{tournament_id}/phases/{id}/restore` - Restore deleted phase (authenticated, admin and superadmin)
+
 ## Player Registration
 
 - `GET /tournaments/{tournament_id}/player-registrations/{player_id}` - Get tournament player (public)
