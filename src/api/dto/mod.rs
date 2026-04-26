@@ -4,6 +4,7 @@ pub mod community_dto;
 pub mod court_dto;
 pub mod player_dto;
 pub mod player_pair_dto;
+pub mod player_registration_dto;
 pub mod response_dto;
 pub mod role_dto;
 pub mod tournament_dto;
