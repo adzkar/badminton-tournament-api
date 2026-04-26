@@ -1,6 +1,7 @@
 use super::handlers::auth_handler;
 use super::handlers::community_handler;
 use super::handlers::player_handler;
+use super::handlers::player_pair_handler;
 use super::handlers::role_handler;
 use super::handlers::tournament_handler;
 use super::handlers::user_handler;
@@ -10,6 +11,7 @@ use crate::domain::repositories::role_repository::RoleRepository;
 use crate::domain::repositories::user_repository::UserRepository;
 use crate::services::auth_service::AuthService;
 use crate::services::community_service::CommunityService;
+use crate::services::player_pair_service::PlayerPairService;
 use crate::services::player_service::PlayerService;
 use crate::services::tournament_service::TournamentService;
 use axum::{
@@ -169,6 +171,44 @@ pub fn player_routes(player_service: Arc<PlayerService>, auth_service: Arc<AuthS
             auth_middleware,
         ))
         .with_state(player_service);
+
+    routes
+}
+
+pub fn player_pair_routes(
+    player_pair_service: Arc<PlayerPairService>,
+    auth_service: Arc<AuthService>,
+) -> Router {
+    // All player pair routes - admin and superadmin can access
+    // RBAC: Delete requires superadmin or admin with tournament access (enforced at service layer)
+    let routes = Router::new()
+        .route("/player_pairs", get(player_pair_handler::list_player_pairs))
+        .route(
+            "/player_pairs",
+            post(player_pair_handler::create_player_pair),
+        )
+        .route(
+            "/player_pairs/{id}",
+            get(player_pair_handler::get_player_pair),
+        )
+        .route(
+            "/player_pairs/{id}",
+            put(player_pair_handler::update_player_pair),
+        )
+        .route(
+            "/player_pairs/{id}",
+            delete(player_pair_handler::delete_player_pair),
+        )
+        .route(
+            "/player_pairs/{id}/restore",
+            post(player_pair_handler::restore_player_pair),
+        )
+        .route_layer(axum::middleware::from_fn(require_admin_or_superadmin))
+        .route_layer(axum::middleware::from_fn_with_state(
+            auth_service,
+            auth_middleware,
+        ))
+        .with_state(player_pair_service);
 
     routes
 }
