@@ -294,21 +294,21 @@ def build_id_extraction_script(entity, source="list"):
 # Common patterns: page/page_size, search, filter, sort, include_deleted, etc.
 # Note: Use 'page_size' not 'limit' to match common API conventions
 # For communities, tournament_id is a path parameter
-list_req_default = build_pm_request("GET", f"/tournaments/{{tournament_id}}/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10"})
+list_req_default = build_pm_request("GET", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10"})
 # Add additional list requests with different query parameter combinations
 # Customize these based on your actual API's query parameters
-list_req_search = build_pm_request("GET", f"/tournaments/{{tournament_id}}/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10", "search": "test"})
-list_req_deleted = build_pm_request("GET", f"/tournaments/{{tournament_id}}/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10", "include_deleted": "true"})
+list_req_search = build_pm_request("GET", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10", "search": "test"})
+list_req_deleted = build_pm_request("GET", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10", "include_deleted": "true"})
 # Postman-specific body (tournament_id is now in URL path)
 CREATE_BODY_POSTMAN = {
     "name": "Komunitas Nepak"
 }
-create_req = build_pm_request("POST", f"/tournaments/{{tournament_id}}/{ENTITY_PLURAL}", CREATE_BODY_POSTMAN)
-create_bad_req = build_pm_request("POST", f"/tournaments/{{tournament_id}}/{ENTITY_PLURAL}", CREATE_BODY_BAD_REQUEST)
-get_req = build_pm_request("GET", f"/tournaments/{{tournament_id}}/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}")
-update_req = build_pm_request("PUT", f"/tournaments/{{tournament_id}}/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}", UPDATE_BODY)
-delete_req = build_pm_request("DELETE", f"/tournaments/{{tournament_id}}/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}")
-restore_req = build_pm_request("POST", f"/tournaments/{{tournament_id}}/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}/restore")
+create_req = build_pm_request("POST", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}", CREATE_BODY_POSTMAN)
+create_bad_req = build_pm_request("POST", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}", CREATE_BODY_BAD_REQUEST)
+get_req = build_pm_request("GET", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}")
+update_req = build_pm_request("PUT", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}", UPDATE_BODY)
+delete_req = build_pm_request("DELETE", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}")
+restore_req = build_pm_request("POST", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}/restore")
 
 # Load or create collection and get/add folder
 collection, out_file = load_or_create_collection()

@@ -311,13 +311,13 @@ def build_id_extraction_script(entity, source="list"):
 # === CUSTOMIZE YOUR COLLECTION ITEMS BELOW ===
 # Player registration endpoints are nested under tournaments
 # Public endpoints (no auth required)
-get_player_req = build_pm_request("GET", "/tournaments/{{tournament_id}}/players/{{player_id}}", auth_required=False)
-register_player_req = build_pm_request("POST", "/tournaments/{{tournament_id}}/players/{{player_id}}/register", auth_required=False)
+get_player_req = build_pm_request("GET", "/tournaments/{{{{tournament_id}}}}/players/{{{{player_id}}}}", auth_required=False)
+register_player_req = build_pm_request("POST", "/tournaments/{{{{tournament_id}}}}/players/{{{{player_id}}}}/register", auth_required=False)
 
 # Protected endpoints (admin and superadmin with contextual access)
-list_players_req = build_pm_request("GET", "/tournaments/{{tournament_id}}/player-registrations", auth_required=True)
-get_summary_req = build_pm_request("GET", "/tournaments/{{tournament_id}}/registrations/summary", auth_required=True)
-delete_registration_req = build_pm_request("DELETE", "/tournaments/{{tournament_id}}/players/{{player_id}}/register", auth_required=True)
+list_players_req = build_pm_request("GET", "/tournaments/{{{{tournament_id}}}}/player-registrations", auth_required=True)
+get_summary_req = build_pm_request("GET", "/tournaments/{{{{tournament_id}}}}/registrations/summary", auth_required=True)
+delete_registration_req = build_pm_request("DELETE", "/tournaments/{{{{tournament_id}}}}/players/{{{{player_id}}}}/register", auth_required=True)
 
 # Load or create collection and get/add folder
 collection, out_file = load_or_create_collection()
