@@ -4,7 +4,7 @@
 
 - `POST /auth/login` - User login (public)
 - `POST /auth/register` - User registration (public)
-- `POST /auth/logout` - User logout (authenticated)
+- `POST /auth/logout` - User logout (public)
 - `GET /auth/profile` - Get user profile (authenticated)
 
 ## Users
@@ -64,6 +64,14 @@
 - `PUT /player_pairs/:id` - Update player pair (authenticated, admin and superadmin)
 - `DELETE /player_pairs/:id` - Soft delete player pair (authenticated, admin and superadmin)
 - `POST /player_pairs/:id/restore` - Restore deleted player pair (authenticated, admin and superadmin)
+
+## Player Registration
+
+- `GET /tournaments/:tournament_id/players/:player_id` - Get tournament player (public)
+- `POST /tournaments/:tournament_id/players/:player_id/register` - Register player (public)
+- `GET /tournaments/:tournament_id/players` - List tournament players (authenticated, admin and superadmin)
+- `DELETE /tournaments/:tournament_id/players/:player_id/register` - Delete registration (authenticated, admin and superadmin)
+- `GET /tournaments/:tournament_id/registrations/summary` - Get registration summary (authenticated, admin and superadmin)
 
 ## Health Check
 
