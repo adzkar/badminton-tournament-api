@@ -57,13 +57,13 @@ pub async fn list_communities(
     )))
 }
 
-/// GET /communities/:id
+/// GET /tournaments/{tournament_id}/communities/:id
 /// Protected — requires valid Bearer token.
 /// Returns a single community by ID.
 pub async fn get_community(
     State(community_service): State<Arc<CommunityService>>,
     Extension(claims): Extension<Claims>,
-    Path(id): Path<String>,
+    Path((tournament_id, id)): Path<(Uuid, String)>,
 ) -> Result<Json<SuccessResponse<CommunityDto>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
@@ -76,7 +76,7 @@ pub async fn get_community(
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
     let community = community_service
-        .find_by_id(id, Some(user_id), is_superadmin)
+        .find_by_id(id, tournament_id, Some(user_id), is_superadmin)
         .await?;
 
     Ok(Json(SuccessResponse::new(
@@ -85,12 +85,13 @@ pub async fn get_community(
     )))
 }
 
-/// POST /communities
+/// POST /tournaments/{tournament_id}/communities
 /// Protected — requires valid Bearer token.
 /// Creates a new community.
 pub async fn create_community(
     State(community_service): State<Arc<CommunityService>>,
     Extension(claims): Extension<Claims>,
+    Path(tournament_id): Path<Uuid>,
     JsonExtractor(dto): JsonExtractor<CreateCommunityDto>,
 ) -> Result<Json<SuccessResponse<CommunityDto>>, AppError> {
     // Extract user_id from claims
@@ -101,7 +102,7 @@ pub async fn create_community(
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
     let community = community_service
-        .create(dto, Some(user_id), is_superadmin)
+        .create(tournament_id, dto, Some(user_id), is_superadmin)
         .await?;
 
     Ok(Json(SuccessResponse::new(
@@ -110,13 +111,13 @@ pub async fn create_community(
     )))
 }
 
-/// PUT /communities/:id
+/// PUT /tournaments/{tournament_id}/communities/:id
 /// Protected — requires valid Bearer token.
 /// Updates a community.
 pub async fn update_community(
     State(community_service): State<Arc<CommunityService>>,
     Extension(claims): Extension<Claims>,
-    Path(id): Path<Uuid>,
+    Path((tournament_id, id)): Path<(Uuid, Uuid)>,
     JsonExtractor(dto): JsonExtractor<UpdateCommunityDto>,
 ) -> Result<Json<SuccessResponse<CommunityDto>>, AppError> {
     // Extract user_id from claims
@@ -127,7 +128,7 @@ pub async fn update_community(
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
     let community = community_service
-        .update(id, dto, Some(user_id), is_superadmin)
+        .update(id, tournament_id, dto, Some(user_id), is_superadmin)
         .await?;
 
     Ok(Json(SuccessResponse::new(
@@ -136,13 +137,13 @@ pub async fn update_community(
     )))
 }
 
-/// DELETE /communities/:id
+/// DELETE /tournaments/{tournament_id}/communities/:id
 /// Protected — requires valid Bearer token.
 /// Soft deletes a community.
 pub async fn delete_community(
     State(community_service): State<Arc<CommunityService>>,
     Extension(claims): Extension<Claims>,
-    Path(id): Path<String>,
+    Path((tournament_id, id)): Path<(Uuid, String)>,
 ) -> Result<Json<SuccessResponse<serde_json::Value>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
@@ -155,7 +156,7 @@ pub async fn delete_community(
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
     community_service
-        .delete(id, Some(user_id), is_superadmin)
+        .delete(id, tournament_id, Some(user_id), is_superadmin)
         .await?;
     Ok(Json(SuccessResponse::new(
         "Community deleted successfully",
@@ -163,13 +164,13 @@ pub async fn delete_community(
     )))
 }
 
-/// POST /communities/:id/restore
+/// POST /tournaments/{tournament_id}/communities/:id/restore
 /// Protected — requires valid Bearer token.
 /// Restores a soft-deleted community.
 pub async fn restore_community(
     State(community_service): State<Arc<CommunityService>>,
     Extension(claims): Extension<Claims>,
-    Path(id): Path<String>,
+    Path((tournament_id, id)): Path<(Uuid, String)>,
 ) -> Result<Json<SuccessResponse<CommunityDto>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
@@ -182,7 +183,7 @@ pub async fn restore_community(
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
     let community = community_service
-        .restore(id, Some(user_id), is_superadmin)
+        .restore(id, tournament_id, Some(user_id), is_superadmin)
         .await?;
 
     Ok(Json(SuccessResponse::new(

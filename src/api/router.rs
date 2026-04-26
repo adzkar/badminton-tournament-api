@@ -137,18 +137,24 @@ pub fn community_routes(
             "/tournaments/{tournament_id}/communities",
             get(community_handler::list_communities),
         )
-        .route("/communities", post(community_handler::create_community))
-        .route("/communities/{id}", get(community_handler::get_community))
         .route(
-            "/communities/{id}",
+            "/tournaments/{tournament_id}/communities",
+            post(community_handler::create_community),
+        )
+        .route(
+            "/tournaments/{tournament_id}/communities/{id}",
+            get(community_handler::get_community),
+        )
+        .route(
+            "/tournaments/{tournament_id}/communities/{id}",
             put(community_handler::update_community),
         )
         .route(
-            "/communities/{id}",
+            "/tournaments/{tournament_id}/communities/{id}",
             delete(community_handler::delete_community),
         )
         .route(
-            "/communities/{id}/restore",
+            "/tournaments/{tournament_id}/communities/{id}/restore",
             post(community_handler::restore_community),
         )
         .route_layer(axum::middleware::from_fn(require_admin_or_superadmin))
