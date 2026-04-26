@@ -166,24 +166,29 @@ pub async fn get_tournament_player(
 }
 
 /// POST /tournaments/:tournament_id/players/:player_id/register
-/// Public (no auth required) — player self-registration via QR code.
-/// Creates a registration for the player.
+/// Protected — requires valid Bearer token.
+/// Creates a registration for the player. registered_by is based on token role.
 pub async fn register_player(
     State(state): State<PlayerRegistrationState>,
+    Extension(claims): Extension<Claims>,
     Path(params): Path<(Uuid, Uuid)>,
     JsonExtractor(dto): JsonExtractor<RegisterPlayerDto>,
 ) -> Result<Json<SuccessResponse<RegistrationDto>>, AppError> {
     let (tournament_id, player_id) = params;
 
-    // Register the player (registered_by is "self" for self-registration)
+    // Determine registered_by based on role
+    let registered_by = if claims.roles.iter().any(|r| r == "superadmin") {
+        "superadmin".to_string()
+    } else if claims.roles.iter().any(|r| r == "admin") {
+        "admin".to_string()
+    } else {
+        "self".to_string()
+    };
+
+    // Register the player
     let registration = state
         .registration_service
-        .register(
-            tournament_id,
-            player_id,
-            "self".to_string(),
-            dto.device_info,
-        )
+        .register(tournament_id, player_id, registered_by, dto.device_info)
         .await?;
 
     Ok(Json(SuccessResponse::new(
