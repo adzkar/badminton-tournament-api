@@ -91,6 +91,23 @@ pub enum AppError {
     #[error("Player already registered for this tournament")]
     PlayerAlreadyRegistered,
 
+    // Group domain errors
+    #[error("Group not found: {0}")]
+    GroupNotFound(uuid::Uuid),
+
+    #[error("Group empty required field: {0}")]
+    GroupEmptyRequiredField(&'static str),
+
+    #[error("Group already deleted: {0}")]
+    GroupAlreadyDeleted(uuid::Uuid),
+
+    // GroupMember domain errors
+    #[error("Group member not found: {0}")]
+    GroupMemberNotFound(uuid::Uuid),
+
+    #[error("Group member empty required field: {0}")]
+    GroupMemberEmptyRequiredField(&'static str),
+
     // Infrastructure errors
     #[error("Database error: {0}")]
     Database(String),
@@ -187,6 +204,11 @@ impl IntoResponse for AppError {
             AppError::CourtAlreadyDeleted(_) => StatusCode::CONFLICT,
             AppError::PlayerRegistrationNotFound(_) => StatusCode::NOT_FOUND,
             AppError::PlayerAlreadyRegistered => StatusCode::CONFLICT,
+            AppError::GroupNotFound(_) => StatusCode::NOT_FOUND,
+            AppError::GroupEmptyRequiredField(_) => StatusCode::BAD_REQUEST,
+            AppError::GroupAlreadyDeleted(_) => StatusCode::CONFLICT,
+            AppError::GroupMemberNotFound(_) => StatusCode::NOT_FOUND,
+            AppError::GroupMemberEmptyRequiredField(_) => StatusCode::BAD_REQUEST,
             AppError::Database(_) => StatusCode::INTERNAL_SERVER_ERROR,
             AppError::PasswordHash => StatusCode::INTERNAL_SERVER_ERROR,
             AppError::BadRequest(_) => StatusCode::BAD_REQUEST,
