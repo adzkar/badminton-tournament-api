@@ -1,6 +1,7 @@
 use super::handlers::auth_handler;
 use super::handlers::community_handler;
 use super::handlers::court_handler;
+use super::handlers::group_handler;
 use super::handlers::player_handler;
 use super::handlers::player_pair_handler::{PlayerPairState, *};
 use super::handlers::player_registration_handler::{PlayerRegistrationState, *};
@@ -14,6 +15,7 @@ use crate::domain::repositories::user_repository::UserRepository;
 use crate::services::auth_service::AuthService;
 use crate::services::community_service::CommunityService;
 use crate::services::court_service::CourtService;
+use crate::services::group_service::GroupService;
 use crate::services::player_pair_service::PlayerPairService;
 use crate::services::player_service::PlayerService;
 use crate::services::tournament_service::TournamentService;
@@ -177,6 +179,43 @@ pub fn court_routes(court_service: Arc<CourtService>, auth_service: Arc<AuthServ
             auth_middleware,
         ))
         .with_state(court_service);
+
+    routes
+}
+
+pub fn group_routes(group_service: Arc<GroupService>, auth_service: Arc<AuthService>) -> Router {
+    // All group routes - admin and superadmin can access
+    let routes = Router::new()
+        .route(
+            "/tournaments/{tournament_id}/groups",
+            get(group_handler::list_groups),
+        )
+        .route(
+            "/tournaments/{tournament_id}/groups",
+            post(group_handler::create_group),
+        )
+        .route(
+            "/tournaments/{tournament_id}/groups/{id}",
+            get(group_handler::get_group),
+        )
+        .route(
+            "/tournaments/{tournament_id}/groups/{id}",
+            put(group_handler::update_group),
+        )
+        .route(
+            "/tournaments/{tournament_id}/groups/{id}",
+            delete(group_handler::delete_group),
+        )
+        .route(
+            "/tournaments/{tournament_id}/groups/{id}/restore",
+            post(group_handler::restore_group),
+        )
+        .route_layer(axum::middleware::from_fn(require_admin_or_superadmin))
+        .route_layer(axum::middleware::from_fn_with_state(
+            auth_service,
+            auth_middleware,
+        ))
+        .with_state(group_service);
 
     routes
 }
