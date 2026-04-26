@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Badminton Tournament API",
-    "description": "Auto-generated dynamically from live smoke tests.\nGenerated: 2026-04-26T15:52:29.740591Z",
+    "description": "Auto-generated dynamically from live smoke tests.\nGenerated: 2026-04-26T16:24:36.432872Z",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -6986,6 +6986,672 @@
                 }
               ],
               "body": "{\n  \"error\": \"transaction_type with id 999999 not found\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "phases",
+      "item": [
+        {
+          "name": "List Phases (Default)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/tournaments/{{tournament_id}}/phases?page=1&page_size=10",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tournaments",
+                "{{tournament_id}}",
+                "phases"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "page_size",
+                  "value": "10"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK \u2014 Default",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/phases?page=1&page_size=10",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tournaments",
+                    "{{tournament_id}}",
+                    "phases"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "page_size",
+                      "value": "10"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Phases retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"4f7e42cc-4ae5-4a86-8fea-171b342fa84e\",\n        \"tournament_id\": \"098b09a3-5d7e-4825-a2e6-d82d0e96d9f4\",\n        \"phase_type\": \"group\",\n        \"name\": \"Group Stage\",\n        \"sequence\": 1,\n        \"created_at\": \"2026-04-26T16:24:36.400492Z\",\n        \"updated_at\": \"2026-04-26T16:24:36.400493Z\",\n        \"deleted_at\": null\n      },\n      {\n        \"id\": \"f223b2eb-4525-4522-8ead-f1c7aa157521\",\n        \"tournament_id\": \"098b09a3-5d7e-4825-a2e6-d82d0e96d9f4\",\n        \"phase_type\": \"group\",\n        \"name\": \"Group Stage\",\n        \"sequence\": 1,\n        \"created_at\": \"2026-04-26T16:23:56.191754Z\",\n        \"updated_at\": \"2026-04-26T16:23:56.191756Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 2,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Automatically extract and set phase_id from successful response",
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "    try {",
+                  "        var jsonData = pm.response.json();",
+                  "var id = jsonData.data.items[0].id;",
+                  "        if (id) {",
+                  "            pm.collectionVariables.set('phase_id', id);",
+                  "            console.log('phase_id set successfully: ' + id);",
+                  "        }",
+                  "    } catch(e) {",
+                  "        console.log('Error extracting id: ' + e);",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List Phases (With Search)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/tournaments/{{tournament_id}}/phases?page=1&page_size=10&search=group",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tournaments",
+                "{{tournament_id}}",
+                "phases"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "page_size",
+                  "value": "10"
+                },
+                {
+                  "key": "search",
+                  "value": "group"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK \u2014 With Search",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/phases?page=1&page_size=10&search=group",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tournaments",
+                    "{{tournament_id}}",
+                    "phases"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "page_size",
+                      "value": "10"
+                    },
+                    {
+                      "key": "search",
+                      "value": "group"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Phases retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"4f7e42cc-4ae5-4a86-8fea-171b342fa84e\",\n        \"tournament_id\": \"098b09a3-5d7e-4825-a2e6-d82d0e96d9f4\",\n        \"phase_type\": \"group\",\n        \"name\": \"Group Stage\",\n        \"sequence\": 1,\n        \"created_at\": \"2026-04-26T16:24:36.400492Z\",\n        \"updated_at\": \"2026-04-26T16:24:36.400493Z\",\n        \"deleted_at\": null\n      },\n      {\n        \"id\": \"f223b2eb-4525-4522-8ead-f1c7aa157521\",\n        \"tournament_id\": \"098b09a3-5d7e-4825-a2e6-d82d0e96d9f4\",\n        \"phase_type\": \"group\",\n        \"name\": \"Group Stage\",\n        \"sequence\": 1,\n        \"created_at\": \"2026-04-26T16:23:56.191754Z\",\n        \"updated_at\": \"2026-04-26T16:23:56.191756Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 2,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Create Phase",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/tournaments/{{tournament_id}}/phases",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tournaments",
+                "{{tournament_id}}",
+                "phases"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phase_type\": \"group\",\n  \"name\": \"Group Stage\",\n  \"sequence\": 1\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "201 Created",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/phases",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tournaments",
+                    "{{tournament_id}}",
+                    "phases"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"phase_type\": \"group\",\n  \"name\": \"Group Stage\",\n  \"sequence\": 1\n}"
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Phase created successfully\",\n  \"data\": {\n    \"id\": \"4f7e42cc-4ae5-4a86-8fea-171b342fa84e\",\n    \"tournament_id\": \"098b09a3-5d7e-4825-a2e6-d82d0e96d9f4\",\n    \"phase_type\": \"group\",\n    \"name\": \"Group Stage\",\n    \"sequence\": 1,\n    \"created_at\": \"2026-04-26T16:24:36.400492Z\",\n    \"updated_at\": \"2026-04-26T16:24:36.400493Z\",\n    \"deleted_at\": null\n  }\n}"
+            },
+            {
+              "name": "400 Bad Request",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/phases",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tournaments",
+                    "{{tournament_id}}",
+                    "phases"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"phase_type\": \"invalid_type\",\n  \"name\": \"Test\",\n  \"sequence\": 1\n}"
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Invalid request: Invalid phase_type. Must be one of: group, playoff, knockout\",\n  \"error\": {}\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Automatically extract and set phase_id from successful response",
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "    try {",
+                  "        var jsonData = pm.response.json();",
+                  "var id = jsonData.data.id;",
+                  "        if (id) {",
+                  "            pm.collectionVariables.set('phase_id', id);",
+                  "            console.log('phase_id set successfully: ' + id);",
+                  "        }",
+                  "    } catch(e) {",
+                  "        console.log('Error extracting id: ' + e);",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Phase by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/tournaments/{{tournament_id}}/phases/{{{phase_id}}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tournaments",
+                "{{tournament_id}}",
+                "phases",
+                "{{{phase_id}}}"
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/phases/{{{phase_id}}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tournaments",
+                    "{{tournament_id}}",
+                    "phases",
+                    "{{{phase_id}}}"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Phase created successfully\",\n  \"data\": {\n    \"id\": \"4f7e42cc-4ae5-4a86-8fea-171b342fa84e\",\n    \"tournament_id\": \"098b09a3-5d7e-4825-a2e6-d82d0e96d9f4\",\n    \"phase_type\": \"group\",\n    \"name\": \"Group Stage\",\n    \"sequence\": 1,\n    \"created_at\": \"2026-04-26T16:24:36.400492Z\",\n    \"updated_at\": \"2026-04-26T16:24:36.400493Z\",\n    \"deleted_at\": null\n  }\n}"
+            },
+            {
+              "name": "404 Not Found",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/phases/{{{phase_id}}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tournaments",
+                    "{{tournament_id}}",
+                    "phases",
+                    "{{{phase_id}}}"
+                  ]
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": \"phase with id 999999 not found\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Update Phase",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/tournaments/{{tournament_id}}/phases/{{{phase_id}}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tournaments",
+                "{{tournament_id}}",
+                "phases",
+                "{{{phase_id}}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phase_type\": \"playoff\",\n  \"name\": \"Playoff Round\",\n  \"sequence\": 2\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/phases/{{{phase_id}}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tournaments",
+                    "{{tournament_id}}",
+                    "phases",
+                    "{{{phase_id}}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"phase_type\": \"playoff\",\n  \"name\": \"Playoff Round\",\n  \"sequence\": 2\n}"
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Phase created successfully\",\n  \"data\": {\n    \"id\": \"4f7e42cc-4ae5-4a86-8fea-171b342fa84e\",\n    \"tournament_id\": \"098b09a3-5d7e-4825-a2e6-d82d0e96d9f4\",\n    \"phase_type\": \"group\",\n    \"name\": \"Group Stage\",\n    \"sequence\": 1,\n    \"created_at\": \"2026-04-26T16:24:36.400492Z\",\n    \"updated_at\": \"2026-04-26T16:24:36.400493Z\",\n    \"deleted_at\": null\n  },\n  \"phase_type\": \"playoff\",\n  \"name\": \"Playoff Round\",\n  \"sequence\": 2\n}"
+            }
+          ]
+        },
+        {
+          "name": "Delete Phase",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/tournaments/{{tournament_id}}/phases/{{{phase_id}}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tournaments",
+                "{{tournament_id}}",
+                "phases",
+                "{{{phase_id}}}"
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "204 No Content",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/phases/{{{phase_id}}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tournaments",
+                    "{{tournament_id}}",
+                    "phases",
+                    "{{{phase_id}}}"
+                  ]
+                }
+              },
+              "status": "No Content",
+              "code": 204,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": ""
+            }
+          ]
+        },
+        {
+          "name": "Restore Phase",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/tournaments/{{tournament_id}}/phases/{{{phase_id}}}/restore",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tournaments",
+                "{{tournament_id}}",
+                "phases",
+                "{{{phase_id}}}",
+                "restore"
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/phases/{{{phase_id}}}/restore",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tournaments",
+                    "{{tournament_id}}",
+                    "phases",
+                    "{{{phase_id}}}",
+                    "restore"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Phase created successfully\",\n  \"data\": {\n    \"id\": \"4f7e42cc-4ae5-4a86-8fea-171b342fa84e\",\n    \"tournament_id\": \"098b09a3-5d7e-4825-a2e6-d82d0e96d9f4\",\n    \"phase_type\": \"group\",\n    \"name\": \"Group Stage\",\n    \"sequence\": 1,\n    \"created_at\": \"2026-04-26T16:24:36.400492Z\",\n    \"updated_at\": \"2026-04-26T16:24:36.400493Z\",\n    \"deleted_at\": null\n  }\n}"
             }
           ]
         }

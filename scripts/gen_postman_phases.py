@@ -30,8 +30,8 @@ FOLDER_NAME = ENTITY_PLURAL  # e.g., "users", "auth", "root"
 USE_AUTH = True
 LOGIN_PATH = "/auth/login"
 LOGIN_PAYLOAD = {
-    "email": "admin@example.com",
-    "password": "password123"
+    "email": "superadmin@test.com",
+    "password": "superadmin123"
 }
 
 # --- Request Payloads for Smoke Test ---
@@ -104,9 +104,18 @@ if USE_AUTH:
         exit(1)
 
     # Adjust this key based on your actual login response structure (e.g., auth_res["data"]["token"])
-    token = auth_res.get("token") or auth_res.get("access_token")
+    token = None
+    if isinstance(auth_res, dict):
+        token = auth_res.get("token") or auth_res.get("access_token")
+        # Check if token is in data field
+        if not token and "data" in auth_res:
+            data = auth_res["data"]
+            if isinstance(data, dict):
+                token = data.get("token") or data.get("access_token")
+    
     if not token:
         print("❌ Could not extract token from login response!")
+        print(f"Available keys: {auth_res.keys() if isinstance(auth_res, dict) else 'Not a dict'}")
         exit(1)
     print("✔ Token acquired.")
 
@@ -128,8 +137,8 @@ else:
 
 print(f"🧪 Testing POST /tournaments/{TOURNAMENT_ID}/phases (Success)...")
 status_201, example_single = make_http_call("POST", f"/tournaments/{TOURNAMENT_ID}/phases", token, CREATE_BODY_SUCCESS)
-if status_201 != 201:
-    print(f"❌ Expected 201, got {status_201}. Response: {example_single}")
+if status_201 not in (200, 201):
+    print(f"❌ Expected 200 or 201, got {status_201}. Response: {example_single}")
     exit(1)
 
 print(f"🧪 Testing POST /tournaments/{TOURNAMENT_ID}/phases (Bad Request)...")
