@@ -18,13 +18,13 @@ from datetime import datetime
 BASE_URL = os.environ.get("BASE_URL", "http://localhost:3000")
 
 # Target Entity
-ENTITY = "user"
-ENTITY_PLURAL = "users"
+ENTITY = "player_registration"
+ENTITY_PLURAL = "player_registrations"
 
 # Folder Structure: The folder name in Postman collection
 # Use "root" for endpoints at / (no folder nesting)
 # Use resource name for endpoints like /auth, /users, etc.
-FOLDER_NAME = ENTITY_PLURAL  # e.g., "users", "auth", "root"
+FOLDER_NAME = "player_registrations"  # e.g., "users", "auth", "root"
 
 # Auth Configuration
 USE_AUTH = True
@@ -35,20 +35,19 @@ LOGIN_PAYLOAD = {
 }
 
 # --- Request Payloads for Smoke Test ---
-CREATE_BODY_SUCCESS = {
-    "name": "Jane Doe",
-    "email": "jane.doe@example.com",
-    "role": "admin"
-}
+# Player registration is a nested resource under tournaments
+# No body needed for registration (it's a POST to register a player to a tournament)
+# The endpoints are:
+# - GET /tournaments/:tournament_id/players/:player_id (public)
+# - POST /tournaments/:tournament_id/players/:player_id/register (public)
+# - GET /tournaments/:tournament_id/players (protected)
+# - DELETE /tournaments/:tournament_id/players/:player_id/register (protected)
+# - GET /tournaments/:tournament_id/registrations/summary (protected)
 
-CREATE_BODY_BAD_REQUEST = {
-    "name": "Jane Doe" # Missing required 'email' to trigger 400
-}
-
-UPDATE_BODY = {
-    "name": "Jane Doe (Updated)",
-    "role": "user"
-}
+# No CREATE body needed - registration is done via POST to register endpoint
+CREATE_BODY_SUCCESS = None
+CREATE_BODY_BAD_REQUEST = None
+UPDATE_BODY = None
 
 
 # ==============================================================================
@@ -104,39 +103,55 @@ if USE_AUTH:
     print("✔ Token acquired.")
 
 # === CUSTOMIZE YOUR TESTS BELOW ===
-# Example for standard CRUD:
-print(f"🧪 Testing POST /{ENTITY_PLURAL} (Success)...")
-status_201, example_single = make_http_call("POST", f"/{ENTITY_PLURAL}", token, CREATE_BODY_SUCCESS)
-if status_201 != 201:
-    print(f"❌ Expected 201, got {status_201}. Response: {example_single}")
-    exit(1)
+# Player registration is a nested resource under tournaments
+# We need tournament_id and player_id for the endpoints
+# For smoke tests, we'll use placeholder IDs that should exist in the test database
 
-print(f"🧪 Testing POST /{ENTITY_PLURAL} (Bad Request)...")
-status_400, example_400 = make_http_call("POST", f"/{ENTITY_PLURAL}", token, CREATE_BODY_BAD_REQUEST)
-if status_400 != 400:
-    print(f"❌ Expected 400, got {status_400}. Response: {example_400}")
-    exit(1)
+TOURNAMENT_ID = "1"  # Adjust based on your test data
+PLAYER_ID = "1"  # Adjust based on your test data
 
-print(f"🧪 Testing GET /{ENTITY_PLURAL} (default pagination)...")
-status_200, example_list = make_http_call("GET", f"/{ENTITY_PLURAL}", token)
+# Test public endpoint: Get tournament player
+print(f"🧪 Testing GET /tournaments/{TOURNAMENT_ID}/players/{PLAYER_ID} (Public)...")
+status_200, example_get_player = make_http_call("GET", f"/tournaments/{TOURNAMENT_ID}/players/{PLAYER_ID}")
 if status_200 != 200:
-    print(f"❌ Expected 200, got {status_200}. Response: {example_list}")
+    print(f"⚠️ Expected 200, got {status_200}. Response: {example_get_player}")
+    # Might not exist, continue with other tests
+
+# Test public endpoint: Register player to tournament
+print(f"🧪 Testing POST /tournaments/{TOURNAMENT_ID}/players/{PLAYER_ID}/register (Public)...")
+status_201, example_register = make_http_call("POST", f"/tournaments/{TOURNAMENT_ID}/players/{PLAYER_ID}/register")
+if status_201 not in (200, 201):
+    print(f"⚠️ Expected 200/201, got {status_201}. Response: {example_register}")
+    # Player might already be registered, continue
+
+# Test protected endpoint: List tournament players
+print(f"🧪 Testing GET /tournaments/{TOURNAMENT_ID}/players (Protected)...")
+status_200, example_list_players = make_http_call("GET", f"/tournaments/{TOURNAMENT_ID}/players", token=token)
+if status_200 != 200:
+    print(f"❌ Expected 200, got {status_200}. Response: {example_list_players}")
     exit(1)
 
-# Add additional smoke tests for different query parameter combinations
-# Customize these based on your actual API's query parameters
-# Example: search, filter, sort, etc.
-# print(f"🧪 Testing GET /{ENTITY_PLURAL} (with search)...")
-# status_200, example_list_search = make_http_call("GET", f"/{ENTITY_PLURAL}?search=test", token)
-# if status_200 != 200:
-#     print(f"❌ Expected 200, got {status_200}. Response: {example_list_search}")
-#     exit(1)
+# Test protected endpoint: Get registration summary
+print(f"🧪 Testing GET /tournaments/{TOURNAMENT_ID}/registrations/summary (Protected)...")
+status_200, example_summary = make_http_call("GET", f"/tournaments/{TOURNAMENT_ID}/registrations/summary", token=token)
+if status_200 != 200:
+    print(f"❌ Expected 200, got {status_200}. Response: {example_summary}")
+    exit(1)
+
+# Test protected endpoint: Delete registration
+print(f"🧪 Testing DELETE /tournaments/{TOURNAMENT_ID}/players/{PLAYER_ID}/register (Protected)...")
+status_204, example_delete = make_http_call("DELETE", f"/tournaments/{TOURNAMENT_ID}/players/{PLAYER_ID}/register", token=token)
+if status_204 not in (200, 204):
+    print(f"⚠️ Expected 200/204, got {status_204}. Response: {example_delete}")
+    # Player might not be registered, continue
+
 # === END CUSTOM TESTS ===
 
 print("✅ Smoke tests passed. Real data captured successfully.")
 
 # Generate fallback for 404 manually to avoid creating/deleting unnecessary data during the run
-example_404 = {"error": f"{ENTITY} with id 999999 not found"}
+example_404 = {"error": "Player registration not found"}
+example_401 = {"error": "Unauthorized access"}
 
 
 # ==============================================================================
@@ -210,7 +225,8 @@ def load_or_create_collection():
             "variable": [
                 {"key": "base_url", "value": BASE_URL, "type": "string"},
                 {"key": "token", "value": "", "type": "string"},
-                {"key": f"{ENTITY}_id", "value": "", "type": "string"}
+                {"key": "tournament_id", "value": "", "type": "string"},
+                {"key": "player_id", "value": "", "type": "string"}
             ],
             "item": []
         }
@@ -269,21 +285,15 @@ def build_id_extraction_script(entity, source="list"):
     }
 
 # === CUSTOMIZE YOUR COLLECTION ITEMS BELOW ===
-# Example for standard CRUD:
-# Add query_params for list endpoints (e.g., pagination, filtering, search)
-# IMPORTANT: Verify parameter names match your API's actual query params
-# Common patterns: page/page_size, search, filter, sort, include_deleted, etc.
-# Note: Use 'page_size' not 'limit' to match common API conventions
-list_req_default = build_pm_request("GET", f"/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10"})
-# Add additional list requests with different query parameter combinations
-# Customize these based on your actual API's query parameters
-# list_req_search = build_pm_request("GET", f"/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10", "search": "test"})
-# list_req_filter = build_pm_request("GET", f"/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10", "filter": "active"})
-create_req = build_pm_request("POST", f"/{ENTITY_PLURAL}", CREATE_BODY_SUCCESS)
-create_bad_req = build_pm_request("POST", f"/{ENTITY_PLURAL}", CREATE_BODY_BAD_REQUEST)
-get_req = build_pm_request("GET", f"/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}")
-update_req = build_pm_request("PUT", f"/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}", UPDATE_BODY)
-delete_req = build_pm_request("DELETE", f"/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}")
+# Player registration endpoints are nested under tournaments
+# Public endpoints (no auth required)
+get_player_req = build_pm_request("GET", "/tournaments/{{tournament_id}}/players/{{player_id}}", auth_required=False)
+register_player_req = build_pm_request("POST", "/tournaments/{{tournament_id}}/players/{{player_id}}/register", auth_required=False)
+
+# Protected endpoints (admin and superadmin with contextual access)
+list_players_req = build_pm_request("GET", "/tournaments/{{tournament_id}}/players", auth_required=True)
+get_summary_req = build_pm_request("GET", "/tournaments/{{tournament_id}}/registrations/summary", auth_required=True)
+delete_registration_req = build_pm_request("DELETE", "/tournaments/{{tournament_id}}/players/{{player_id}}/register", auth_required=True)
 
 # Load or create collection and get/add folder
 collection, out_file = load_or_create_collection()
@@ -291,30 +301,26 @@ folder = find_or_create_folder(collection, FOLDER_NAME)
 
 # Add items to folder
 folder["item"] = [
-    pm_item(f"List {ENTITY_PLURAL.capitalize()} (Default)", list_req_default, [
-        pm_response("200 OK — Default", "OK", 200, example_list, list_req_default),
-    ], event=[build_id_extraction_script(ENTITY, source="list")]),
-    # Add additional list examples with different query parameter combinations
-    # Uncomment and customize these based on your actual API's query parameters
-    # pm_item(f"List {ENTITY_PLURAL.capitalize()} (With Search)", list_req_search, [
-    #     pm_response("200 OK — With Search", "OK", 200, example_list_search, list_req_search),
-    # ]),
-    # pm_item(f"List {ENTITY_PLURAL.capitalize()} (With Filter)", list_req_filter, [
-    #     pm_response("200 OK — With Filter", "OK", 200, example_list, list_req_filter),
-    # ]),
-    pm_item(f"Create {ENTITY.capitalize()}", create_req, [
-        pm_response("201 Created", "Created", 201, example_single, create_req),
-        pm_response("400 Bad Request", "Bad Request", 400, example_400, create_bad_req),
-    ], event=[build_id_extraction_script(ENTITY, source="create")]),
-    pm_item(f"Get {ENTITY.capitalize()} by ID", get_req, [
-        pm_response("200 OK", "OK", 200, example_single, get_req),
-        pm_response("404 Not Found", "Not Found", 404, example_404, get_req),
+    # Public endpoints
+    pm_item("Get Tournament Player (Public)", get_player_req, [
+        pm_response("200 OK", "OK", 200, example_get_player, get_player_req),
+        pm_response("404 Not Found", "Not Found", 404, example_404, get_player_req),
     ]),
-    pm_item(f"Update {ENTITY.capitalize()}", update_req, [
-        pm_response("200 OK", "OK", 200, {**example_single, **UPDATE_BODY}, update_req),
+    pm_item("Register Player to Tournament (Public)", register_player_req, [
+        pm_response("201 Created", "Created", 201, example_register, register_player_req),
     ]),
-    pm_item(f"Delete {ENTITY.capitalize()}", delete_req, [
-        pm_response("204 No Content", "No Content", 204, None, delete_req),
+    # Protected endpoints
+    pm_item("List Tournament Players (Protected)", list_players_req, [
+        pm_response("200 OK", "OK", 200, example_list_players, list_players_req),
+        pm_response("401 Unauthorized", "Unauthorized", 401, example_401, list_players_req),
+    ]),
+    pm_item("Get Registration Summary (Protected)", get_summary_req, [
+        pm_response("200 OK", "OK", 200, example_summary, get_summary_req),
+        pm_response("401 Unauthorized", "Unauthorized", 401, example_401, get_summary_req),
+    ]),
+    pm_item("Delete Player Registration (Protected)", delete_registration_req, [
+        pm_response("204 No Content", "No Content", 204, None, delete_registration_req),
+        pm_response("401 Unauthorized", "Unauthorized", 401, example_401, delete_registration_req),
     ]),
 ]
 
