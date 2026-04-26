@@ -28,40 +28,6 @@ impl GroupService {
         }
     }
 
-    pub async fn list(
-        &self,
-        page: u64,
-        page_size: u64,
-        tournament_id: Uuid,
-        include_deleted: bool,
-        user_id: Option<Uuid>,
-        is_superadmin: bool,
-    ) -> Result<Vec<Group>, AppError> {
-        // RBAC check: non-superadmins must have tournament access
-        if !is_superadmin {
-            if let Some(uid) = user_id {
-                let has_access = self
-                    .group_repo
-                    .check_tournament_access(uid, tournament_id)
-                    .await?;
-                if !has_access {
-                    return Err(AppError::Forbidden);
-                }
-            } else {
-                return Err(AppError::Forbidden);
-            }
-        }
-
-        let params = GroupListParams {
-            page,
-            page_size,
-            tournament_id,
-            include_deleted,
-        };
-
-        self.group_repo.list(params).await
-    }
-
     pub async fn count(
         &self,
         tournament_id: Uuid,
@@ -85,32 +51,6 @@ impl GroupService {
         }
 
         self.group_repo.count(tournament_id, include_deleted).await
-    }
-
-    pub async fn find_by_id(
-        &self,
-        id: Uuid,
-        user_id: Option<Uuid>,
-        is_superadmin: bool,
-    ) -> Result<Group, AppError> {
-        let group = self.group_repo.find_by_id(id).await?;
-
-        // RBAC check: non-superadmins must have tournament access
-        if !is_superadmin {
-            if let Some(uid) = user_id {
-                let has_access = self
-                    .group_repo
-                    .check_tournament_access(uid, group.tournament_id)
-                    .await?;
-                if !has_access {
-                    return Err(AppError::Forbidden);
-                }
-            } else {
-                return Err(AppError::Forbidden);
-            }
-        }
-
-        Ok(group)
     }
 
     pub async fn find_by_id_with_enrichment(

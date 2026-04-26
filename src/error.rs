@@ -105,9 +105,6 @@ pub enum AppError {
     #[error("Group member not found: {0}")]
     GroupMemberNotFound(uuid::Uuid),
 
-    #[error("Group member empty required field: {0}")]
-    GroupMemberEmptyRequiredField(&'static str),
-
     // Infrastructure errors
     #[error("Database error: {0}")]
     Database(String),
@@ -208,7 +205,6 @@ impl IntoResponse for AppError {
             AppError::GroupEmptyRequiredField(_) => StatusCode::BAD_REQUEST,
             AppError::GroupAlreadyDeleted(_) => StatusCode::CONFLICT,
             AppError::GroupMemberNotFound(_) => StatusCode::NOT_FOUND,
-            AppError::GroupMemberEmptyRequiredField(_) => StatusCode::BAD_REQUEST,
             AppError::Database(_) => StatusCode::INTERNAL_SERVER_ERROR,
             AppError::PasswordHash => StatusCode::INTERNAL_SERVER_ERROR,
             AppError::BadRequest(_) => StatusCode::BAD_REQUEST,

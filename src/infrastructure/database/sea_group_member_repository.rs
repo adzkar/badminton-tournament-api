@@ -1,8 +1,5 @@
 use async_trait::async_trait;
-use sea_orm::{
-    ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, IntoActiveModel, JoinType,
-    QueryFilter, RelationTrait, Set,
-};
+use sea_orm::{ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, Set};
 use std::sync::Arc;
 use uuid::Uuid;
 
@@ -28,23 +25,6 @@ impl SeaGroupMemberRepository {
 
 #[async_trait]
 impl GroupMemberRepository for SeaGroupMemberRepository {
-    async fn list_by_group(&self, group_id: Uuid) -> Result<Vec<GroupMember>, AppError> {
-        let results = group_members::Entity::find()
-            .filter(group_members::Column::GroupId.eq(group_id))
-            .all(self.db.as_ref())
-            .await
-            .map_err(AppError::from_db_err)?;
-
-        Ok(results
-            .into_iter()
-            .map(|m| GroupMember {
-                id: m.id,
-                group_id: m.group_id,
-                pair_id: m.pair_id,
-            })
-            .collect())
-    }
-
     async fn list_by_group_with_enrichment(
         &self,
         group_id: Uuid,
@@ -142,16 +122,6 @@ impl GroupMemberRepository for SeaGroupMemberRepository {
     async fn delete_by_group(&self, group_id: Uuid) -> Result<(), AppError> {
         group_members::Entity::delete_many()
             .filter(group_members::Column::GroupId.eq(group_id))
-            .exec(self.db.as_ref())
-            .await
-            .map_err(AppError::from_db_err)?;
-
-        Ok(())
-    }
-
-    async fn delete_by_pair(&self, pair_id: Uuid) -> Result<(), AppError> {
-        group_members::Entity::delete_many()
-            .filter(group_members::Column::PairId.eq(pair_id))
             .exec(self.db.as_ref())
             .await
             .map_err(AppError::from_db_err)?;

@@ -7,6 +7,8 @@ use uuid::Uuid;
 #[derive(Debug, Clone)]
 pub struct GroupMemberWithEnrichment {
     pub id: Uuid,
+    // TODO: Field is used in infrastructure layer mapping (sea_group_member_repository.rs)
+    #[allow(dead_code)]
     pub group_id: Uuid,
     pub pair_id: Uuid,
     pub player1: Player,
@@ -17,12 +19,10 @@ pub struct GroupMemberWithEnrichment {
 
 #[async_trait]
 pub trait GroupMemberRepository: Send + Sync {
-    async fn list_by_group(&self, group_id: Uuid) -> Result<Vec<GroupMember>, AppError>;
     async fn list_by_group_with_enrichment(
         &self,
         group_id: Uuid,
     ) -> Result<Vec<GroupMemberWithEnrichment>, AppError>;
     async fn create(&self, group_id: Uuid, pair_id: Uuid) -> Result<GroupMember, AppError>;
     async fn delete_by_group(&self, group_id: Uuid) -> Result<(), AppError>;
-    async fn delete_by_pair(&self, pair_id: Uuid) -> Result<(), AppError>;
 }
