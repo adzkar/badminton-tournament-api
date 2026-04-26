@@ -88,9 +88,6 @@ pub enum AppError {
     #[error("Player registration not found: {0}")]
     PlayerRegistrationNotFound(uuid::Uuid),
 
-    #[error("Player registration empty required field: {0}")]
-    PlayerRegistrationEmptyRequiredField(&'static str),
-
     #[error("Player already registered for this tournament")]
     PlayerAlreadyRegistered,
 
@@ -189,7 +186,6 @@ impl IntoResponse for AppError {
             AppError::CourtEmptyRequiredField(_) => StatusCode::BAD_REQUEST,
             AppError::CourtAlreadyDeleted(_) => StatusCode::CONFLICT,
             AppError::PlayerRegistrationNotFound(_) => StatusCode::NOT_FOUND,
-            AppError::PlayerRegistrationEmptyRequiredField(_) => StatusCode::BAD_REQUEST,
             AppError::PlayerAlreadyRegistered => StatusCode::CONFLICT,
             AppError::Database(_) => StatusCode::INTERNAL_SERVER_ERROR,
             AppError::PasswordHash => StatusCode::INTERNAL_SERVER_ERROR,
