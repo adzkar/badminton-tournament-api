@@ -26,6 +26,8 @@ pub enum Relation {
         on_delete = "NoAction"
     )]
     Communities,
+    #[sea_orm(has_many = "super::player_registration::Entity")]
+    PlayerRegistration,
     #[sea_orm(
         belongs_to = "super::tournaments::Entity",
         from = "Column::TournamentId",
@@ -39,6 +41,12 @@ pub enum Relation {
 impl Related<super::communities::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Communities.def()
+    }
+}
+
+impl Related<super::player_registration::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::PlayerRegistration.def()
     }
 }
 

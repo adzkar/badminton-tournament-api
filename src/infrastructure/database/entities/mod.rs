@@ -5,6 +5,7 @@ pub mod prelude;
 pub mod communities;
 pub mod courts;
 pub mod player_pairs;
+pub mod player_registration;
 pub mod players;
 pub mod roles;
 pub mod tournament_admins;

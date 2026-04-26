@@ -14,6 +14,7 @@ use config::AppConfig;
 use infrastructure::database::sea_community_repository::SeaCommunityRepository;
 use infrastructure::database::sea_court_repository::SeaCourtRepository;
 use infrastructure::database::sea_player_pair_repository::SeaPlayerPairRepository;
+use infrastructure::database::sea_player_registration_repository::SeaPlayerRegistrationRepository;
 use infrastructure::database::sea_player_repository::SeaPlayerRepository;
 use infrastructure::database::sea_role_repository::SeaRoleRepository;
 use infrastructure::database::sea_tournament_repository::SeaTournamentRepository;
@@ -22,6 +23,7 @@ use services::auth_service::AuthService;
 use services::community_service::CommunityService;
 use services::court_service::CourtService;
 use services::player_pair_service::PlayerPairService;
+use services::player_registration_service::PlayerRegistrationService;
 use services::player_service::PlayerService;
 use services::tournament_service::TournamentService;
 
@@ -57,14 +59,30 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let court_repo = Arc::new(SeaCourtRepository::new(db_arc.clone()));
     let player_repo = Arc::new(SeaPlayerRepository::new(db_arc.clone()));
     let player_pair_repo = Arc::new(SeaPlayerPairRepository::new(db_arc.clone()));
+    let player_registration_repo = Arc::new(SeaPlayerRegistrationRepository::new(db_arc.clone()));
     let auth_service = Arc::new(AuthService::new(user_repo.clone(), config.jwt_secret));
-    let tournament_service = Arc::new(TournamentService::new(tournament_repo));
+    let tournament_service = Arc::new(TournamentService::new(tournament_repo.clone()));
     let community_service = Arc::new(CommunityService::new(community_repo.clone()));
     let court_service = Arc::new(CourtService::new(court_repo));
-    let player_service = Arc::new(PlayerService::new(player_repo, community_repo.clone()));
+    let player_service = Arc::new(PlayerService::new(
+        player_repo.clone(),
+        community_repo.clone(),
+    ));
     let player_pair_service = Arc::new(PlayerPairService::new(player_pair_repo));
+    let player_registration_service = Arc::new(PlayerRegistrationService::new(
+        player_registration_repo,
+        player_repo.clone(),
+    ));
 
     // 5. Router
+    let player_registration_state =
+        api::handlers::player_registration_handler::PlayerRegistrationState {
+            registration_service: player_registration_service,
+            player_repo: player_repo.clone(),
+            community_repo: community_repo.clone(),
+            tournament_repo: tournament_repo.clone(),
+        };
+
     let app = Router::new()
         .merge(router::auth_routes(auth_service.clone()))
         .merge(router::user_routes(user_repo, auth_service.clone()))
@@ -84,6 +102,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         ))
         .merge(router::player_pair_routes(
             player_pair_service,
+            auth_service.clone(),
+        ))
+        .merge(router::player_registration_routes(
+            player_registration_state,
             auth_service,
         ))
         .layer(CorsLayer::permissive().allow_origin(Any))
