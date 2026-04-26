@@ -11,6 +11,8 @@ mod m20260425_171045_create_players_table;
 mod m20260426_022336_create_player_pairs_table;
 mod m20260426_035135_create_courts_table;
 mod m20260426_070052_create_player_registrations_table;
+mod m20260426_095034_create_groups_table;
+mod m20260426_095058_create_group_members_table;
 
 pub struct Migrator;
 
@@ -29,6 +31,8 @@ impl MigratorTrait for Migrator {
             Box::new(m20260426_022336_create_player_pairs_table::Migration),
             Box::new(m20260426_035135_create_courts_table::Migration),
             Box::new(m20260426_070052_create_player_registrations_table::Migration),
+            Box::new(m20260426_095034_create_groups_table::Migration),
+            Box::new(m20260426_095058_create_group_members_table::Migration),
         ]
     }
 }
