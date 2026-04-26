@@ -12,6 +12,7 @@ mod services;
 use api::router;
 use config::AppConfig;
 use infrastructure::database::sea_community_repository::SeaCommunityRepository;
+use infrastructure::database::sea_court_repository::SeaCourtRepository;
 use infrastructure::database::sea_player_pair_repository::SeaPlayerPairRepository;
 use infrastructure::database::sea_player_repository::SeaPlayerRepository;
 use infrastructure::database::sea_role_repository::SeaRoleRepository;
@@ -19,6 +20,7 @@ use infrastructure::database::sea_tournament_repository::SeaTournamentRepository
 use infrastructure::database::sea_user_repository::SeaUserRepository;
 use services::auth_service::AuthService;
 use services::community_service::CommunityService;
+use services::court_service::CourtService;
 use services::player_pair_service::PlayerPairService;
 use services::player_service::PlayerService;
 use services::tournament_service::TournamentService;
@@ -52,11 +54,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let role_repo = Arc::new(SeaRoleRepository::new(db_arc.clone()));
     let tournament_repo = Arc::new(SeaTournamentRepository::new(db_arc.clone()));
     let community_repo = Arc::new(SeaCommunityRepository::new(db_arc.clone()));
+    let court_repo = Arc::new(SeaCourtRepository::new(db_arc.clone()));
     let player_repo = Arc::new(SeaPlayerRepository::new(db_arc.clone()));
     let player_pair_repo = Arc::new(SeaPlayerPairRepository::new(db_arc.clone()));
     let auth_service = Arc::new(AuthService::new(user_repo.clone(), config.jwt_secret));
     let tournament_service = Arc::new(TournamentService::new(tournament_repo));
     let community_service = Arc::new(CommunityService::new(community_repo.clone()));
+    let court_service = Arc::new(CourtService::new(court_repo));
     let player_service = Arc::new(PlayerService::new(player_repo, community_repo.clone()));
     let player_pair_service = Arc::new(PlayerPairService::new(player_pair_repo));
 
@@ -73,6 +77,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             community_service,
             auth_service.clone(),
         ))
+        .merge(router::court_routes(court_service, auth_service.clone()))
         .merge(router::player_routes(
             player_service.clone(),
             auth_service.clone(),
