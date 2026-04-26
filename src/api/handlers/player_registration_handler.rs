@@ -10,6 +10,7 @@ use crate::api::dto::player_registration_dto::{
     TournamentPlayerDetailDto, TournamentPlayerDto, TournamentPlayersQueryParams,
 };
 use crate::api::dto::response_dto::SuccessResponse;
+use crate::domain::models::player_registration::RegisteredBy;
 use crate::domain::repositories::community_repository::CommunityRepository;
 use crate::domain::repositories::player_repository::{PlayerListParams, PlayerRepository};
 use crate::domain::repositories::tournament_repository::TournamentRepository;
@@ -41,7 +42,7 @@ pub async fn list_tournament_players(
     // Check if user is superadmin
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
-    // RBAC check: non-superadmins must have tournament access
+    // RBAC check: non-superadmin must have tournament access
     if !is_superadmin {
         let has_access = state
             .player_repo
@@ -178,11 +179,11 @@ pub async fn register_player(
 
     // Determine registered_by based on role
     let registered_by = if claims.roles.iter().any(|r| r == "superadmin") {
-        "superadmin".to_string()
+        RegisteredBy::Superadmin
     } else if claims.roles.iter().any(|r| r == "admin") {
-        "admin".to_string()
+        RegisteredBy::Admin
     } else {
-        "self".to_string()
+        RegisteredBy::Player
     };
 
     // Register the player
@@ -218,7 +219,7 @@ pub async fn delete_registration(
     // Check if user is superadmin
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
-    // RBAC check: non-superadmins must have tournament access
+    // RBAC check: non-superadmin must have tournament access
     if !is_superadmin {
         let has_access = state
             .player_repo
@@ -260,7 +261,7 @@ pub async fn get_registration_summary(
     // Check if user is superadmin
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
-    // RBAC check: non-superadmins must have tournament access
+    // RBAC check: non-superadmin must have tournament access
     if !is_superadmin {
         let has_access = state
             .player_repo

@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use crate::domain::models::player_registration::PlayerRegistration;
+use crate::domain::models::player_registration::{PlayerRegistration, RegisteredBy};
 use crate::domain::repositories::player_registration_repository::{
     PlayerRegistrationListParams, PlayerRegistrationRepository,
 };
@@ -60,7 +60,7 @@ impl PlayerRegistrationService {
         &self,
         tournament_id: uuid::Uuid,
         player_id: uuid::Uuid,
-        registered_by: String,
+        registered_by: RegisteredBy,
         device_info: Option<String>,
     ) -> Result<PlayerRegistration, AppError> {
         // Validate that the player exists and belongs to the tournament
@@ -97,10 +97,7 @@ impl PlayerRegistrationService {
         let registered_count = self.registration_repo.count(tournament_id).await?;
 
         // Get total players count from player repository
-        let total_players = self
-            .player_repo
-            .count(None, Some(tournament_id))
-            .await?;
+        let total_players = self.player_repo.count(None, Some(tournament_id)).await?;
 
         let unregistered = total_players.saturating_sub(registered_count);
         let registration_rate = if total_players > 0 {

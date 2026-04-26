@@ -7,7 +7,7 @@ use sea_orm::{
 use std::sync::Arc;
 use uuid::Uuid;
 
-use crate::domain::models::player_registration::PlayerRegistration;
+use crate::domain::models::player_registration::{PlayerRegistration, RegisteredBy};
 use crate::domain::repositories::player_registration_repository::{
     PlayerRegistrationListParams, PlayerRegistrationRepository,
 };
@@ -29,7 +29,8 @@ impl SeaPlayerRegistrationRepository {
             tournament_id: model.tournament_id,
             player_id: model.player_id,
             registered_at: model.registered_at.to_utc(),
-            registered_by: model.registered_by,
+            registered_by: RegisteredBy::from_str(&model.registered_by)
+                .unwrap_or(RegisteredBy::Player),
             device_info: model.device_info,
         }
     }
@@ -94,21 +95,17 @@ impl PlayerRegistrationRepository for SeaPlayerRegistrationRepository {
         &self,
         tournament_id: Uuid,
         player_id: Uuid,
-        registered_by: String,
+        registered_by: RegisteredBy,
         device_info: Option<String>,
     ) -> Result<PlayerRegistration, AppError> {
-        if registered_by.trim().is_empty() {
-            return Err(AppError::PlayerRegistrationEmptyRequiredField(
-                "registered_by",
-            ));
-        }
+        let registered_by_str = registered_by.as_str().to_string();
 
         let new_registration = player_registration::ActiveModel {
             id: Set(Uuid::new_v4()),
             tournament_id: Set(tournament_id),
             player_id: Set(player_id),
             registered_at: Set(Utc::now().into()),
-            registered_by: Set(registered_by),
+            registered_by: Set(registered_by_str),
             device_info: Set(device_info),
         };
 
