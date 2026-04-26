@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Badminton Tournament API",
-    "description": "Auto-generated dynamically from live smoke tests.\nGenerated: 2026-04-26T09:46:07.690216Z",
+    "description": "Auto-generated dynamically from live smoke tests.\nGenerated: 2026-04-26T12:14:55.656361Z",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -4652,7 +4652,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "\"Missing request extension: Extension of type `badminton_tournament_api::services::auth_service::Claims` was not found. Perhaps you forgot to add it? See `axum::Extension`.\""
+              "body": "{\n  \"message\": \"Player not found: 00000000-0000-0000-0000-000000000001\",\n  \"error\": {}\n}"
             }
           ]
         },
@@ -4671,14 +4671,14 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/tournaments/{{tournament_id}}/players",
+              "raw": "{{base_url}}/tournaments/{{tournament_id}}/player-registrations",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
                 "tournaments",
                 "{{tournament_id}}",
-                "players"
+                "player-registrations"
               ]
             }
           },
@@ -4698,14 +4698,14 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/players",
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/player-registrations",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "tournaments",
                     "{{tournament_id}}",
-                    "players"
+                    "player-registrations"
                   ]
                 }
               },
@@ -4735,14 +4735,14 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/players",
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/player-registrations",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "tournaments",
                     "{{tournament_id}}",
-                    "players"
+                    "player-registrations"
                   ]
                 }
               },
