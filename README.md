@@ -129,6 +129,7 @@ For detailed schema information, see [docs/database_schema.md](docs/database_sch
 - [CRUD Operations Guide](docs/ai_crud_guide.md) - Database operation patterns
 - [Postman Collection Generator](docs/ai_postman_generator.md) - API documentation generation
 - [Git Commit Guide](docs/ai_git_guide.md) - Commit conventions and workflow
+- [Implementation Recap](docs/implementation_recap.md) - Implementation status and progress tracking
 
 ## Development
 
