@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Badminton Tournament API",
-    "description": "Auto-generated dynamically from live smoke tests.\nGenerated: 2026-04-26T16:24:36.432872Z",
+    "description": "Auto-generated dynamically from live smoke tests.\nGenerated: 2026-04-26T16:48:59.681883Z",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -7076,7 +7076,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Phases retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"4f7e42cc-4ae5-4a86-8fea-171b342fa84e\",\n        \"tournament_id\": \"098b09a3-5d7e-4825-a2e6-d82d0e96d9f4\",\n        \"phase_type\": \"group\",\n        \"name\": \"Group Stage\",\n        \"sequence\": 1,\n        \"created_at\": \"2026-04-26T16:24:36.400492Z\",\n        \"updated_at\": \"2026-04-26T16:24:36.400493Z\",\n        \"deleted_at\": null\n      },\n      {\n        \"id\": \"f223b2eb-4525-4522-8ead-f1c7aa157521\",\n        \"tournament_id\": \"098b09a3-5d7e-4825-a2e6-d82d0e96d9f4\",\n        \"phase_type\": \"group\",\n        \"name\": \"Group Stage\",\n        \"sequence\": 1,\n        \"created_at\": \"2026-04-26T16:23:56.191754Z\",\n        \"updated_at\": \"2026-04-26T16:23:56.191756Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 2,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
+              "body": "{\n  \"message\": \"Phases retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"0a9aa995-bd17-4d45-a361-8c829b8c64b5\",\n        \"tournament_id\": \"098b09a3-5d7e-4825-a2e6-d82d0e96d9f4\",\n        \"phase_type\": \"group\",\n        \"name\": \"Group Stage\",\n        \"sequence\": 1,\n        \"created_at\": \"2026-04-26T16:48:59.634968Z\",\n        \"updated_at\": \"2026-04-26T16:48:59.634971Z\",\n        \"deleted_at\": null\n      },\n      {\n        \"id\": \"4f7e42cc-4ae5-4a86-8fea-171b342fa84e\",\n        \"tournament_id\": \"098b09a3-5d7e-4825-a2e6-d82d0e96d9f4\",\n        \"phase_type\": \"group\",\n        \"name\": \"Group Stage\",\n        \"sequence\": 1,\n        \"created_at\": \"2026-04-26T16:24:36.400492Z\",\n        \"updated_at\": \"2026-04-26T16:24:36.400493Z\",\n        \"deleted_at\": null\n      },\n      {\n        \"id\": \"f223b2eb-4525-4522-8ead-f1c7aa157521\",\n        \"tournament_id\": \"098b09a3-5d7e-4825-a2e6-d82d0e96d9f4\",\n        \"phase_type\": \"group\",\n        \"name\": \"Group Stage\",\n        \"sequence\": 1,\n        \"created_at\": \"2026-04-26T16:23:56.191754Z\",\n        \"updated_at\": \"2026-04-26T16:23:56.191756Z\",\n        \"deleted_at\": null\n      },\n      {\n        \"id\": \"053bcb41-7d1e-4183-af7b-ffa3121ae316\",\n        \"tournament_id\": \"098b09a3-5d7e-4825-a2e6-d82d0e96d9f4\",\n        \"phase_type\": \"playoff\",\n        \"name\": \"Playoff Round\",\n        \"sequence\": 2,\n        \"created_at\": \"2026-04-26T16:31:22.652337Z\",\n        \"updated_at\": \"2026-04-26T16:35:15.835036Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 4,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
             }
           ],
           "event": [
@@ -7193,7 +7193,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Phases retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"4f7e42cc-4ae5-4a86-8fea-171b342fa84e\",\n        \"tournament_id\": \"098b09a3-5d7e-4825-a2e6-d82d0e96d9f4\",\n        \"phase_type\": \"group\",\n        \"name\": \"Group Stage\",\n        \"sequence\": 1,\n        \"created_at\": \"2026-04-26T16:24:36.400492Z\",\n        \"updated_at\": \"2026-04-26T16:24:36.400493Z\",\n        \"deleted_at\": null\n      },\n      {\n        \"id\": \"f223b2eb-4525-4522-8ead-f1c7aa157521\",\n        \"tournament_id\": \"098b09a3-5d7e-4825-a2e6-d82d0e96d9f4\",\n        \"phase_type\": \"group\",\n        \"name\": \"Group Stage\",\n        \"sequence\": 1,\n        \"created_at\": \"2026-04-26T16:23:56.191754Z\",\n        \"updated_at\": \"2026-04-26T16:23:56.191756Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 2,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
+              "body": "{\n  \"message\": \"Phases retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"0a9aa995-bd17-4d45-a361-8c829b8c64b5\",\n        \"tournament_id\": \"098b09a3-5d7e-4825-a2e6-d82d0e96d9f4\",\n        \"phase_type\": \"group\",\n        \"name\": \"Group Stage\",\n        \"sequence\": 1,\n        \"created_at\": \"2026-04-26T16:48:59.634968Z\",\n        \"updated_at\": \"2026-04-26T16:48:59.634971Z\",\n        \"deleted_at\": null\n      },\n      {\n        \"id\": \"4f7e42cc-4ae5-4a86-8fea-171b342fa84e\",\n        \"tournament_id\": \"098b09a3-5d7e-4825-a2e6-d82d0e96d9f4\",\n        \"phase_type\": \"group\",\n        \"name\": \"Group Stage\",\n        \"sequence\": 1,\n        \"created_at\": \"2026-04-26T16:24:36.400492Z\",\n        \"updated_at\": \"2026-04-26T16:24:36.400493Z\",\n        \"deleted_at\": null\n      },\n      {\n        \"id\": \"f223b2eb-4525-4522-8ead-f1c7aa157521\",\n        \"tournament_id\": \"098b09a3-5d7e-4825-a2e6-d82d0e96d9f4\",\n        \"phase_type\": \"group\",\n        \"name\": \"Group Stage\",\n        \"sequence\": 1,\n        \"created_at\": \"2026-04-26T16:23:56.191754Z\",\n        \"updated_at\": \"2026-04-26T16:23:56.191756Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 3,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
             }
           ]
         },
@@ -7267,7 +7267,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Phase created successfully\",\n  \"data\": {\n    \"id\": \"4f7e42cc-4ae5-4a86-8fea-171b342fa84e\",\n    \"tournament_id\": \"098b09a3-5d7e-4825-a2e6-d82d0e96d9f4\",\n    \"phase_type\": \"group\",\n    \"name\": \"Group Stage\",\n    \"sequence\": 1,\n    \"created_at\": \"2026-04-26T16:24:36.400492Z\",\n    \"updated_at\": \"2026-04-26T16:24:36.400493Z\",\n    \"deleted_at\": null\n  }\n}"
+              "body": "{\n  \"message\": \"Phase created successfully\",\n  \"data\": {\n    \"id\": \"0a9aa995-bd17-4d45-a361-8c829b8c64b5\",\n    \"tournament_id\": \"098b09a3-5d7e-4825-a2e6-d82d0e96d9f4\",\n    \"phase_type\": \"group\",\n    \"name\": \"Group Stage\",\n    \"sequence\": 1,\n    \"created_at\": \"2026-04-26T16:48:59.634968Z\",\n    \"updated_at\": \"2026-04-26T16:48:59.634971Z\",\n    \"deleted_at\": null\n  }\n}"
             },
             {
               "name": "400 Bad Request",
@@ -7350,7 +7350,7 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/tournaments/{{tournament_id}}/phases/{{{phase_id}}}",
+              "raw": "{{base_url}}/tournaments/{{tournament_id}}/phases/{{phase_id}}",
               "host": [
                 "{{base_url}}"
               ],
@@ -7358,7 +7358,7 @@
                 "tournaments",
                 "{{tournament_id}}",
                 "phases",
-                "{{{phase_id}}}"
+                "{{phase_id}}"
               ]
             }
           },
@@ -7378,7 +7378,7 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/phases/{{{phase_id}}}",
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/phases/{{phase_id}}",
                   "host": [
                     "{{base_url}}"
                   ],
@@ -7386,7 +7386,7 @@
                     "tournaments",
                     "{{tournament_id}}",
                     "phases",
-                    "{{{phase_id}}}"
+                    "{{phase_id}}"
                   ]
                 }
               },
@@ -7399,7 +7399,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Phase created successfully\",\n  \"data\": {\n    \"id\": \"4f7e42cc-4ae5-4a86-8fea-171b342fa84e\",\n    \"tournament_id\": \"098b09a3-5d7e-4825-a2e6-d82d0e96d9f4\",\n    \"phase_type\": \"group\",\n    \"name\": \"Group Stage\",\n    \"sequence\": 1,\n    \"created_at\": \"2026-04-26T16:24:36.400492Z\",\n    \"updated_at\": \"2026-04-26T16:24:36.400493Z\",\n    \"deleted_at\": null\n  }\n}"
+              "body": "{\n  \"message\": \"Phase created successfully\",\n  \"data\": {\n    \"id\": \"0a9aa995-bd17-4d45-a361-8c829b8c64b5\",\n    \"tournament_id\": \"098b09a3-5d7e-4825-a2e6-d82d0e96d9f4\",\n    \"phase_type\": \"group\",\n    \"name\": \"Group Stage\",\n    \"sequence\": 1,\n    \"created_at\": \"2026-04-26T16:48:59.634968Z\",\n    \"updated_at\": \"2026-04-26T16:48:59.634971Z\",\n    \"deleted_at\": null\n  }\n}"
             },
             {
               "name": "404 Not Found",
@@ -7416,7 +7416,7 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/phases/{{{phase_id}}}",
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/phases/{{phase_id}}",
                   "host": [
                     "{{base_url}}"
                   ],
@@ -7424,7 +7424,7 @@
                     "tournaments",
                     "{{tournament_id}}",
                     "phases",
-                    "{{{phase_id}}}"
+                    "{{phase_id}}"
                   ]
                 }
               },
@@ -7456,7 +7456,7 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/tournaments/{{tournament_id}}/phases/{{{phase_id}}}",
+              "raw": "{{base_url}}/tournaments/{{tournament_id}}/phases/{{phase_id}}",
               "host": [
                 "{{base_url}}"
               ],
@@ -7464,7 +7464,7 @@
                 "tournaments",
                 "{{tournament_id}}",
                 "phases",
-                "{{{phase_id}}}"
+                "{{phase_id}}"
               ]
             },
             "body": {
@@ -7488,7 +7488,7 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/phases/{{{phase_id}}}",
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/phases/{{phase_id}}",
                   "host": [
                     "{{base_url}}"
                   ],
@@ -7496,7 +7496,7 @@
                     "tournaments",
                     "{{tournament_id}}",
                     "phases",
-                    "{{{phase_id}}}"
+                    "{{phase_id}}"
                   ]
                 },
                 "body": {
@@ -7513,7 +7513,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Phase created successfully\",\n  \"data\": {\n    \"id\": \"4f7e42cc-4ae5-4a86-8fea-171b342fa84e\",\n    \"tournament_id\": \"098b09a3-5d7e-4825-a2e6-d82d0e96d9f4\",\n    \"phase_type\": \"group\",\n    \"name\": \"Group Stage\",\n    \"sequence\": 1,\n    \"created_at\": \"2026-04-26T16:24:36.400492Z\",\n    \"updated_at\": \"2026-04-26T16:24:36.400493Z\",\n    \"deleted_at\": null\n  },\n  \"phase_type\": \"playoff\",\n  \"name\": \"Playoff Round\",\n  \"sequence\": 2\n}"
+              "body": "{\n  \"message\": \"Phase created successfully\",\n  \"data\": {\n    \"id\": \"0a9aa995-bd17-4d45-a361-8c829b8c64b5\",\n    \"tournament_id\": \"098b09a3-5d7e-4825-a2e6-d82d0e96d9f4\",\n    \"phase_type\": \"group\",\n    \"name\": \"Group Stage\",\n    \"sequence\": 1,\n    \"created_at\": \"2026-04-26T16:48:59.634968Z\",\n    \"updated_at\": \"2026-04-26T16:48:59.634971Z\",\n    \"deleted_at\": null\n  },\n  \"phase_type\": \"playoff\",\n  \"name\": \"Playoff Round\",\n  \"sequence\": 2\n}"
             }
           ]
         },
@@ -7532,7 +7532,7 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/tournaments/{{tournament_id}}/phases/{{{phase_id}}}",
+              "raw": "{{base_url}}/tournaments/{{tournament_id}}/phases/{{phase_id}}",
               "host": [
                 "{{base_url}}"
               ],
@@ -7540,7 +7540,7 @@
                 "tournaments",
                 "{{tournament_id}}",
                 "phases",
-                "{{{phase_id}}}"
+                "{{phase_id}}"
               ]
             }
           },
@@ -7560,7 +7560,7 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/phases/{{{phase_id}}}",
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/phases/{{phase_id}}",
                   "host": [
                     "{{base_url}}"
                   ],
@@ -7568,7 +7568,7 @@
                     "tournaments",
                     "{{tournament_id}}",
                     "phases",
-                    "{{{phase_id}}}"
+                    "{{phase_id}}"
                   ]
                 }
               },
@@ -7600,7 +7600,7 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/tournaments/{{tournament_id}}/phases/{{{phase_id}}}/restore",
+              "raw": "{{base_url}}/tournaments/{{tournament_id}}/phases/{{phase_id}}/restore",
               "host": [
                 "{{base_url}}"
               ],
@@ -7608,7 +7608,7 @@
                 "tournaments",
                 "{{tournament_id}}",
                 "phases",
-                "{{{phase_id}}}",
+                "{{phase_id}}",
                 "restore"
               ]
             }
@@ -7629,7 +7629,7 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/phases/{{{phase_id}}}/restore",
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/phases/{{phase_id}}/restore",
                   "host": [
                     "{{base_url}}"
                   ],
@@ -7637,7 +7637,7 @@
                     "tournaments",
                     "{{tournament_id}}",
                     "phases",
-                    "{{{phase_id}}}",
+                    "{{phase_id}}",
                     "restore"
                   ]
                 }
@@ -7651,7 +7651,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Phase created successfully\",\n  \"data\": {\n    \"id\": \"4f7e42cc-4ae5-4a86-8fea-171b342fa84e\",\n    \"tournament_id\": \"098b09a3-5d7e-4825-a2e6-d82d0e96d9f4\",\n    \"phase_type\": \"group\",\n    \"name\": \"Group Stage\",\n    \"sequence\": 1,\n    \"created_at\": \"2026-04-26T16:24:36.400492Z\",\n    \"updated_at\": \"2026-04-26T16:24:36.400493Z\",\n    \"deleted_at\": null\n  }\n}"
+              "body": "{\n  \"message\": \"Phase created successfully\",\n  \"data\": {\n    \"id\": \"0a9aa995-bd17-4d45-a361-8c829b8c64b5\",\n    \"tournament_id\": \"098b09a3-5d7e-4825-a2e6-d82d0e96d9f4\",\n    \"phase_type\": \"group\",\n    \"name\": \"Group Stage\",\n    \"sequence\": 1,\n    \"created_at\": \"2026-04-26T16:48:59.634968Z\",\n    \"updated_at\": \"2026-04-26T16:48:59.634971Z\",\n    \"deleted_at\": null\n  }\n}"
             }
           ]
         }
