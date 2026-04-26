@@ -38,6 +38,13 @@ Open the script and configure the **"Configuration & Payloads"** section.
   - Include filtering params: `search`, `filter`, `include_deleted`, etc.
   - Add multiple example requests with different parameter combinations to demonstrate usage
 
+**Important: Postman Variable Formatting**
+
+- When building Postman request paths with variables, use double braces in Python f-strings to produce Postman's double-brace syntax
+- Example: `f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}"` produces `/tournaments/{{tournament_id}}/communities` in the Postman collection
+- For entity IDs: `f"/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}"` produces `/communities/{{community_id}}`
+- This is required because Python f-strings use `{{` to escape a single `{` in the output
+
 **Folder Naming Convention**:
 
 - Use `"root"` for endpoints at `/` (no folder nesting)
