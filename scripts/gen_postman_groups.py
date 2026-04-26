@@ -202,7 +202,8 @@ print(f"🧪 Creating player pair for smoke test...")
 pair_create_body = {
     "tournament_id": tournament_id,
     "player1_id": player1_id,
-    "player2_id": player2_id
+    "player2_id": player2_id,
+    "status": "active"
 }
 status_pair, pair_res = make_http_call("POST", "/player_pairs", token, pair_create_body)
 if status_pair not in (200, 201):
