@@ -13,6 +13,7 @@ mod m20260426_035135_create_courts_table;
 mod m20260426_070052_create_player_registrations_table;
 mod m20260426_095034_create_groups_table;
 mod m20260426_095058_create_group_members_table;
+mod m20260426_152852_create_transaction_types_table;
 
 pub struct Migrator;
 
@@ -33,6 +34,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20260426_070052_create_player_registrations_table::Migration),
             Box::new(m20260426_095034_create_groups_table::Migration),
             Box::new(m20260426_095058_create_group_members_table::Migration),
+            Box::new(m20260426_152852_create_transaction_types_table::Migration),
         ]
     }
 }
