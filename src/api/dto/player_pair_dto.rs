@@ -21,6 +21,8 @@ pub struct PlayerPairQueryParams {
     pub search: Option<String>,
     #[serde(default)]
     pub include_deleted: bool,
+    #[serde(default)]
+    pub community_id: Option<Uuid>,
 }
 
 #[derive(Serialize)]

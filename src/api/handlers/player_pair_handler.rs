@@ -75,6 +75,7 @@ pub async fn list_player_pairs(
             Some(tournament_id),
             Some(user_id),
             is_superadmin,
+            params.community_id,
         )
         .await?;
     let total = state
@@ -84,6 +85,7 @@ pub async fn list_player_pairs(
             Some(tournament_id),
             Some(user_id),
             is_superadmin,
+            params.community_id,
         )
         .await?;
 

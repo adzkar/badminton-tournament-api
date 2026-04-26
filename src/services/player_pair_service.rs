@@ -24,6 +24,7 @@ impl PlayerPairService {
         tournament_id: Option<uuid::Uuid>,
         user_id: Option<uuid::Uuid>,
         is_superadmin: bool,
+        community_id: Option<uuid::Uuid>,
     ) -> Result<Vec<PlayerPairWithPlayers>, AppError> {
         let params = PlayerPairListParams {
             page,
@@ -33,6 +34,7 @@ impl PlayerPairService {
             tournament_id,
             user_id,
             is_superadmin,
+            community_id,
         };
 
         self.player_pair_repo.list_with_players(params).await
@@ -44,9 +46,16 @@ impl PlayerPairService {
         tournament_id: Option<uuid::Uuid>,
         user_id: Option<uuid::Uuid>,
         is_superadmin: bool,
+        community_id: Option<uuid::Uuid>,
     ) -> Result<u64, AppError> {
         self.player_pair_repo
-            .count(search.as_deref(), tournament_id, user_id, is_superadmin)
+            .count(
+                search.as_deref(),
+                tournament_id,
+                user_id,
+                is_superadmin,
+                community_id,
+            )
             .await
     }
 

@@ -12,6 +12,7 @@ pub struct PlayerPairListParams {
     pub tournament_id: Option<Uuid>,
     pub user_id: Option<Uuid>,
     pub is_superadmin: bool,
+    pub community_id: Option<Uuid>,
 }
 
 #[async_trait]
@@ -26,6 +27,7 @@ pub trait PlayerPairRepository: Send + Sync {
         tournament_id: Option<Uuid>,
         user_id: Option<Uuid>,
         is_superadmin: bool,
+        community_id: Option<Uuid>,
     ) -> Result<u64, AppError>;
     async fn find_by_id_with_players(&self, id: Uuid) -> Result<PlayerPairWithPlayers, AppError>;
     async fn find_by_id_with_players_including_deleted(

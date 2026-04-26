@@ -86,6 +86,18 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
             )));
         }
 
+        // Apply community_id filter (pairs where either player belongs to the community)
+        if let Some(community_id) = params.community_id {
+            query = query.filter(Expr::cust(format!(
+                "player_pairs.id IN (
+                    SELECT pp.id FROM player_pairs pp
+                    WHERE pp.player1_id IN (SELECT id FROM players WHERE community_id = '{}')
+                       OR pp.player2_id IN (SELECT id FROM players WHERE community_id = '{}')
+                )",
+                community_id, community_id
+            )));
+        }
+
         let results = query
             .order_by(player_pairs::Column::CreatedAt, Order::Desc)
             .paginate(self.db.as_ref(), page_size)
@@ -132,6 +144,7 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
         tournament_id: Option<Uuid>,
         user_id: Option<Uuid>,
         is_superadmin: bool,
+        community_id: Option<Uuid>,
     ) -> Result<u64, AppError> {
         let mut query = player_pairs::Entity::find();
 
@@ -158,6 +171,18 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
                      LEFT JOIN players p2 ON pp.player2_id = p2.id \
                      WHERE (p1.name ILIKE '{}' OR p2.name ILIKE '{}'))",
                 search_pattern, search_pattern
+            )));
+        }
+
+        // Apply community_id filter (pairs where either player belongs to the community)
+        if let Some(community_id) = community_id {
+            query = query.filter(Expr::cust(format!(
+                "player_pairs.id IN (
+                    SELECT pp.id FROM player_pairs pp
+                    WHERE pp.player1_id IN (SELECT id FROM players WHERE community_id = '{}')
+                       OR pp.player2_id IN (SELECT id FROM players WHERE community_id = '{}')
+                )",
+                community_id, community_id
             )));
         }
 
