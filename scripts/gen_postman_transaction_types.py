@@ -30,8 +30,8 @@ FOLDER_NAME = "transaction-types"  # e.g., "users", "auth", "root"
 USE_AUTH = True
 LOGIN_PATH = "/auth/login"
 LOGIN_PAYLOAD = {
-    "email": "admin@example.com",
-    "password": "password123"
+    "email": "superadmin@test.com",
+    "password": "superadmin123"
 }
 
 # --- Request Payloads for Smoke Test ---
@@ -97,7 +97,7 @@ if USE_AUTH:
         exit(1)
 
     # Adjust this key based on your actual login response structure (e.g., auth_res["data"]["token"])
-    token = auth_res.get("token") or auth_res.get("access_token")
+    token = auth_res.get("data", {}).get("token") or auth_res.get("token") or auth_res.get("access_token")
     if not token:
         print("❌ Could not extract token from login response!")
         exit(1)
@@ -105,20 +105,20 @@ if USE_AUTH:
 
 # === CUSTOMIZE YOUR TESTS BELOW ===
 # transaction_types is read-only - only GET endpoints
-print(f"🧪 Testing GET /{ENTITY_PLURAL} (default pagination)...")
-status_200, example_list = make_http_call("GET", f"/{ENTITY_PLURAL}", token)
+print(f"🧪 Testing GET /{FOLDER_NAME} (default pagination)...")
+status_200, example_list = make_http_call("GET", f"/{FOLDER_NAME}", token)
 if status_200 != 200:
     print(f"❌ Expected 200, got {status_200}. Response: {example_list}")
     exit(1)
 
-print(f"🧪 Testing GET /{ENTITY_PLURAL} (with search)...")
-status_200, example_list_search = make_http_call("GET", f"/{ENTITY_PLURAL}?search=fee", token)
+print(f"🧪 Testing GET /{FOLDER_NAME} (with search)...")
+status_200, example_list_search = make_http_call("GET", f"/{FOLDER_NAME}?search=fee", token)
 if status_200 != 200:
     print(f"❌ Expected 200, got {status_200}. Response: {example_list_search}")
     exit(1)
 
-print(f"🧪 Testing GET /{ENTITY_PLURAL}/1 (single item)...")
-status_200, example_single = make_http_call("GET", f"/{ENTITY_PLURAL}/1", token)
+print(f"🧪 Testing GET /{FOLDER_NAME}/1 (single item)...")
+status_200, example_single = make_http_call("GET", f"/{FOLDER_NAME}/1", token)
 if status_200 != 200:
     print(f"❌ Expected 200, got {status_200}. Response: {example_single}")
     exit(1)
