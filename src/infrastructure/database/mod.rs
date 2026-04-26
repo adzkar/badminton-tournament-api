@@ -8,5 +8,6 @@ pub mod sea_player_registration_repository;
 pub mod sea_player_repository;
 pub mod sea_role_repository;
 pub mod sea_tournament_repository;
+pub mod sea_transaction_type_repository;
 pub mod sea_user_repository;
 pub mod tournament_access;
