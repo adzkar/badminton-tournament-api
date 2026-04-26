@@ -209,14 +209,14 @@ pub struct <Entity>Dto {
 
 **7b. Handler** — create `src/api/handlers/<entity>_handler.rs` with these six functions:
 
-| Function           | Method | Path                      |
-| ------------------ | ------ | ------------------------- |
-| `list_<entities>`  | GET    | `/<entities>`             |
-| `get_<entity>`     | GET    | `/<entities>/:id`         |
-| `create_<entity>`  | POST   | `/<entities>`             |
-| `update_<entity>`  | PUT    | `/<entities>/:id`         |
-| `delete_<entity>`  | DELETE | `/<entities>/:id`         |
-| `restore_<entity>` | POST   | `/<entities>/:id/restore` |
+| Function           | Method | Path                       |
+| ------------------ | ------ | -------------------------- |
+| `list_<entities>`  | GET    | `/<entities>`              |
+| `get_<entity>`     | GET    | `/<entities>/{id}`         |
+| `create_<entity>`  | POST   | `/<entities>`              |
+| `update_<entity>`  | PUT    | `/<entities>/{id}`         |
+| `delete_<entity>`  | DELETE | `/<entities>/{id}`         |
+| `restore_<entity>` | POST   | `/<entities>/{id}/restore` |
 
 - Import the custom extractor: `use crate::error::{AppError, JsonExtractor};`
 - For POST/PUT handlers that accept JSON bodies, use `JsonExtractor(dto): JsonExtractor<CreateDto>` instead of `Json(dto): Json<CreateDto>`.
