@@ -28,7 +28,24 @@ impl GroupService {
         page_size: u64,
         tournament_id: Uuid,
         include_deleted: bool,
+        user_id: Option<Uuid>,
+        is_superadmin: bool,
     ) -> Result<Vec<Group>, AppError> {
+        // RBAC check: non-superadmins must have tournament access
+        if !is_superadmin {
+            if let Some(uid) = user_id {
+                let has_access = self
+                    .group_repo
+                    .check_tournament_access(uid, tournament_id)
+                    .await?;
+                if !has_access {
+                    return Err(AppError::Forbidden);
+                }
+            } else {
+                return Err(AppError::Forbidden);
+            }
+        }
+
         let params = GroupListParams {
             page,
             page_size,
@@ -43,12 +60,51 @@ impl GroupService {
         &self,
         tournament_id: Uuid,
         include_deleted: bool,
+        user_id: Option<Uuid>,
+        is_superadmin: bool,
     ) -> Result<u64, AppError> {
+        // RBAC check: non-superadmins must have tournament access
+        if !is_superadmin {
+            if let Some(uid) = user_id {
+                let has_access = self
+                    .group_repo
+                    .check_tournament_access(uid, tournament_id)
+                    .await?;
+                if !has_access {
+                    return Err(AppError::Forbidden);
+                }
+            } else {
+                return Err(AppError::Forbidden);
+            }
+        }
+
         self.group_repo.count(tournament_id, include_deleted).await
     }
 
-    pub async fn find_by_id(&self, id: Uuid) -> Result<Group, AppError> {
-        self.group_repo.find_by_id(id).await
+    pub async fn find_by_id(
+        &self,
+        id: Uuid,
+        user_id: Option<Uuid>,
+        is_superadmin: bool,
+    ) -> Result<Group, AppError> {
+        let group = self.group_repo.find_by_id(id).await?;
+
+        // RBAC check: non-superadmins must have tournament access
+        if !is_superadmin {
+            if let Some(uid) = user_id {
+                let has_access = self
+                    .group_repo
+                    .check_tournament_access(uid, group.tournament_id)
+                    .await?;
+                if !has_access {
+                    return Err(AppError::Forbidden);
+                }
+            } else {
+                return Err(AppError::Forbidden);
+            }
+        }
+
+        Ok(group)
     }
 
     pub async fn create(
@@ -56,7 +112,24 @@ impl GroupService {
         tournament_id: Uuid,
         name: String,
         pair_ids: Vec<Uuid>,
+        user_id: Option<Uuid>,
+        is_superadmin: bool,
     ) -> Result<Group, AppError> {
+        // RBAC check: non-superadmins must have tournament access
+        if !is_superadmin {
+            if let Some(uid) = user_id {
+                let has_access = self
+                    .group_repo
+                    .check_tournament_access(uid, tournament_id)
+                    .await?;
+                if !has_access {
+                    return Err(AppError::Forbidden);
+                }
+            } else {
+                return Err(AppError::Forbidden);
+            }
+        }
+
         // Validate name length (1-10 characters)
         if name.is_empty() || name.len() > 10 {
             return Err(AppError::GroupEmptyRequiredField("name"));
@@ -70,12 +143,13 @@ impl GroupService {
         // Check for duplicate pair_ids
         let unique_pairs: std::collections::HashSet<_> = pair_ids.iter().collect();
         if unique_pairs.len() != pair_ids.len() {
-            return Err(AppError::BadRequest("Duplicate pair_ids in request".to_string()));
+            return Err(AppError::BadRequest(
+                "Duplicate pair_ids in request".to_string(),
+            ));
         }
 
-        // Note: Pair ownership validation (all pairs must belong to tournament)
-        // should be done by checking player_pairs table. This is a simplified version
-        // - in a full implementation, we'd add a method to verify all pairs belong to the tournament.
+        // TODO: Pair ownership validation (all pairs must belong to tournament)
+        // This requires adding a method to check if pairs belong to the tournament
 
         // Create the group
         let group = self.group_repo.create(tournament_id, name).await?;
@@ -93,7 +167,27 @@ impl GroupService {
         id: Uuid,
         name: Option<String>,
         pair_ids: Option<Vec<Uuid>>,
+        user_id: Option<Uuid>,
+        is_superadmin: bool,
     ) -> Result<Group, AppError> {
+        // First, find the group to get its tournament_id
+        let existing_group = self.group_repo.find_by_id(id).await?;
+
+        // RBAC check: non-superadmins must have tournament access
+        if !is_superadmin {
+            if let Some(uid) = user_id {
+                let has_access = self
+                    .group_repo
+                    .check_tournament_access(uid, existing_group.tournament_id)
+                    .await?;
+                if !has_access {
+                    return Err(AppError::Forbidden);
+                }
+            } else {
+                return Err(AppError::Forbidden);
+            }
+        }
+
         // Validate name if provided
         if let Some(ref name) = name {
             if name.is_empty() || name.len() > 10 {
@@ -110,15 +204,20 @@ impl GroupService {
             // Check for duplicate pair_ids
             let unique_pairs: std::collections::HashSet<_> = pair_ids.iter().collect();
             if unique_pairs.len() != pair_ids.len() {
-                return Err(AppError::BadRequest("Duplicate pair_ids in request".to_string()));
+                return Err(AppError::BadRequest(
+                    "Duplicate pair_ids in request".to_string(),
+                ));
             }
+
+            // TODO: Pair ownership validation (all pairs must belong to tournament)
+            // This requires adding a method to check if pairs belong to the tournament
         }
 
         // Update the group name if provided
         let group = if name.is_some() {
             self.group_repo.update(id, name).await?
         } else {
-            self.group_repo.find_by_id(id).await?
+            existing_group
         };
 
         // Replace member list if pair_ids provided
@@ -135,11 +234,57 @@ impl GroupService {
         Ok(group)
     }
 
-    pub async fn delete(&self, id: Uuid) -> Result<(), AppError> {
+    pub async fn delete(
+        &self,
+        id: Uuid,
+        user_id: Option<Uuid>,
+        is_superadmin: bool,
+    ) -> Result<(), AppError> {
+        // First, find the group to get its tournament_id
+        let existing_group = self.group_repo.find_by_id(id).await?;
+
+        // RBAC check: non-superadmins must have tournament access
+        if !is_superadmin {
+            if let Some(uid) = user_id {
+                let has_access = self
+                    .group_repo
+                    .check_tournament_access(uid, existing_group.tournament_id)
+                    .await?;
+                if !has_access {
+                    return Err(AppError::Forbidden);
+                }
+            } else {
+                return Err(AppError::Forbidden);
+            }
+        }
+
         self.group_repo.delete(id).await
     }
 
-    pub async fn restore(&self, id: Uuid) -> Result<Group, AppError> {
+    pub async fn restore(
+        &self,
+        id: Uuid,
+        user_id: Option<Uuid>,
+        is_superadmin: bool,
+    ) -> Result<Group, AppError> {
+        // First, find the group to get its tournament_id (restore works on deleted groups too)
+        let existing_group = self.group_repo.find_by_id(id).await?;
+
+        // RBAC check: non-superadmins must have tournament access
+        if !is_superadmin {
+            if let Some(uid) = user_id {
+                let has_access = self
+                    .group_repo
+                    .check_tournament_access(uid, existing_group.tournament_id)
+                    .await?;
+                if !has_access {
+                    return Err(AppError::Forbidden);
+                }
+            } else {
+                return Err(AppError::Forbidden);
+            }
+        }
+
         self.group_repo.restore(id).await
     }
 }

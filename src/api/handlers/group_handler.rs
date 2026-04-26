@@ -18,27 +18,29 @@ use crate::services::group_service::GroupService;
 pub async fn list_groups(
     State(group_service): State<Arc<GroupService>>,
     Extension(claims): Extension<Claims>,
-    Path(_tournament_id): Path<Uuid>,
+    Path(tournament_id): Path<Uuid>,
     Query(params): Query<GroupQueryParams>,
 ) -> Result<Json<SuccessResponse<ListResponse<GroupDto>>>, AppError> {
     // Extract user_id from claims
-    let _user_id = uuid::Uuid::parse_str(&claims.sub)
+    let user_id = uuid::Uuid::parse_str(&claims.sub)
         .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
 
     // Check if user is superadmin
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
-    // RBAC check: non-superadmins must have tournament access
-    if !is_superadmin {
-        // TODO: Add tournament access check
-        // For now, we'll skip this check as it requires additional repository method
-        return Err(AppError::Forbidden);
-    }
-
     let groups = group_service
-        .list(params.page, params.page_size, tournament_id, false)
+        .list(
+            params.page,
+            params.page_size,
+            tournament_id,
+            false,
+            Some(user_id),
+            is_superadmin,
+        )
         .await?;
-    let total = group_service.count(tournament_id, false).await?;
+    let total = group_service
+        .count(tournament_id, false, Some(user_id), is_superadmin)
+        .await?;
 
     // Convert to DTOs with member enrichment
     // TODO: Add member enrichment logic
@@ -79,19 +81,15 @@ pub async fn get_group(
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
 
     // Extract user_id from claims
-    let _user_id = uuid::Uuid::parse_str(&claims.sub)
+    let user_id = uuid::Uuid::parse_str(&claims.sub)
         .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
 
     // Check if user is superadmin
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
-    // RBAC check: non-superadmins must have tournament access
-    if !is_superadmin {
-        // TODO: Add tournament access check
-        return Err(AppError::Forbidden);
-    }
-
-    let group = group_service.find_by_id(id).await?;
+    let group = group_service
+        .find_by_id(id, Some(user_id), is_superadmin)
+        .await?;
 
     // Convert to DTO with member enrichment
     // TODO: Add member enrichment logic
@@ -117,25 +115,25 @@ pub async fn get_group(
 pub async fn create_group(
     State(group_service): State<Arc<GroupService>>,
     Extension(claims): Extension<Claims>,
-    Path(_tournament_id): Path<Uuid>,
+    Path(tournament_id): Path<Uuid>,
     JsonExtractor(dto): JsonExtractor<CreateGroupDto>,
 ) -> Result<Json<SuccessResponse<GroupDto>>, AppError> {
     // Extract user_id from claims
-    let _user_id = uuid::Uuid::parse_str(&claims.sub)
+    let user_id = uuid::Uuid::parse_str(&claims.sub)
         .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
 
     // Check if user is superadmin
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
-    // RBAC check: non-superadmins must have tournament access
-    if !is_superadmin {
-        // TODO: Add tournament access check
-        return Err(AppError::Forbidden);
-    }
-
     // TODO: Validate that all pair_ids belong to this tournament
     let group = group_service
-        .create(tournament_id, dto.name, dto.pair_ids)
+        .create(
+            tournament_id,
+            dto.name,
+            dto.pair_ids,
+            Some(user_id),
+            is_superadmin,
+        )
         .await?;
 
     // Convert to DTO with member enrichment
@@ -169,20 +167,16 @@ pub async fn update_group(
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
 
     // Extract user_id from claims
-    let _user_id = uuid::Uuid::parse_str(&claims.sub)
+    let user_id = uuid::Uuid::parse_str(&claims.sub)
         .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
 
     // Check if user is superadmin
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
-    // RBAC check: non-superadmins must have tournament access
-    if !is_superadmin {
-        // TODO: Add tournament access check
-        return Err(AppError::Forbidden);
-    }
-
     // TODO: Validate that all pair_ids belong to this tournament
-    let group = group_service.update(id, dto.name, dto.pair_ids).await?;
+    let group = group_service
+        .update(id, dto.name, dto.pair_ids, Some(user_id), is_superadmin)
+        .await?;
 
     // Convert to DTO with member enrichment
     // TODO: Add member enrichment logic
@@ -214,19 +208,15 @@ pub async fn delete_group(
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
 
     // Extract user_id from claims
-    let _user_id = uuid::Uuid::parse_str(&claims.sub)
+    let user_id = uuid::Uuid::parse_str(&claims.sub)
         .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
 
     // Check if user is superadmin
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
-    // RBAC check: non-superadmins must have tournament access
-    if !is_superadmin {
-        // TODO: Add tournament access check
-        return Err(AppError::Forbidden);
-    }
-
-    group_service.delete(id).await?;
+    group_service
+        .delete(id, Some(user_id), is_superadmin)
+        .await?;
 
     Ok(Json(SuccessResponse::new(
         "Group deleted successfully",
@@ -246,19 +236,15 @@ pub async fn restore_group(
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
 
     // Extract user_id from claims
-    let _user_id = uuid::Uuid::parse_str(&claims.sub)
+    let user_id = uuid::Uuid::parse_str(&claims.sub)
         .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
 
     // Check if user is superadmin
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
-    // RBAC check: non-superadmins must have tournament access
-    if !is_superadmin {
-        // TODO: Add tournament access check
-        return Err(AppError::Forbidden);
-    }
-
-    let group = group_service.restore(id).await?;
+    let group = group_service
+        .restore(id, Some(user_id), is_superadmin)
+        .await?;
 
     // Convert to DTO with member enrichment
     // TODO: Add member enrichment logic

@@ -12,6 +12,7 @@ use crate::domain::models::group::Group;
 use crate::domain::repositories::group_repository::{GroupListParams, GroupRepository};
 use crate::error::AppError;
 use crate::infrastructure::database::entities::groups;
+use crate::infrastructure::database::tournament_access::check_tournament_access;
 
 pub struct SeaGroupRepository {
     db: Arc<DatabaseConnection>,
@@ -97,11 +98,7 @@ impl GroupRepository for SeaGroupRepository {
         })
     }
 
-    async fn create(
-        &self,
-        tournament_id: Uuid,
-        name: String,
-    ) -> Result<Group, AppError> {
+    async fn create(&self, tournament_id: Uuid, name: String) -> Result<Group, AppError> {
         let new_group = groups::ActiveModel {
             id: Set(Uuid::new_v4()),
             tournament_id: Set(tournament_id),
@@ -126,11 +123,7 @@ impl GroupRepository for SeaGroupRepository {
         })
     }
 
-    async fn update(
-        &self,
-        id: Uuid,
-        name: Option<String>,
-    ) -> Result<Group, AppError> {
+    async fn update(&self, id: Uuid, name: Option<String>) -> Result<Group, AppError> {
         let group = groups::Entity::find_by_id(id)
             .filter(groups::Column::DeletedAt.is_null())
             .one(self.db.as_ref())
@@ -209,5 +202,13 @@ impl GroupRepository for SeaGroupRepository {
             updated_at: result.updated_at.to_utc(),
             deleted_at: result.deleted_at.map(|dt| dt.to_utc()),
         })
+    }
+
+    async fn check_tournament_access(
+        &self,
+        user_id: Uuid,
+        tournament_id: Uuid,
+    ) -> Result<bool, AppError> {
+        check_tournament_access(self.db.as_ref(), user_id, tournament_id).await
     }
 }
