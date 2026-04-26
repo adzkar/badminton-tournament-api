@@ -20,6 +20,7 @@ use infrastructure::database::sea_player_registration_repository::SeaPlayerRegis
 use infrastructure::database::sea_player_repository::SeaPlayerRepository;
 use infrastructure::database::sea_role_repository::SeaRoleRepository;
 use infrastructure::database::sea_tournament_repository::SeaTournamentRepository;
+use infrastructure::database::sea_transaction_type_repository::SeaTransactionTypeRepository;
 use infrastructure::database::sea_user_repository::SeaUserRepository;
 use services::auth_service::AuthService;
 use services::community_service::CommunityService;
@@ -57,6 +58,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let db_arc = Arc::new(db);
     let user_repo = Arc::new(SeaUserRepository::new(db_arc.clone()));
     let role_repo = Arc::new(SeaRoleRepository::new(db_arc.clone()));
+    let transaction_type_repo = Arc::new(SeaTransactionTypeRepository::new(db_arc.clone()));
     let tournament_repo = Arc::new(SeaTournamentRepository::new(db_arc.clone()));
     let community_repo = Arc::new(SeaCommunityRepository::new(db_arc.clone()));
     let court_repo = Arc::new(SeaCourtRepository::new(db_arc.clone()));
@@ -98,6 +100,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .merge(router::auth_routes(auth_service.clone()))
         .merge(router::user_routes(user_repo, auth_service.clone()))
         .merge(router::role_routes(role_repo, auth_service.clone()))
+        .merge(router::transaction_type_routes(
+            transaction_type_repo,
+            auth_service.clone(),
+        ))
         .merge(router::tournament_routes(
             tournament_service,
             auth_service.clone(),
