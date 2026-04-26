@@ -12,7 +12,7 @@ This document defines the full normalized PostgreSQL schema for the tournament m
 - Timestamps use `TIMESTAMPTZ` (timezone-aware). Dates without time use `DATE`.
 - `NULL` on a foreign key or timestamp means "not yet assigned / not yet occurred."
 - **Soft deletes** are used across most tables via a `deleted_at TIMESTAMPTZ NULL` column. A non-null value means the record is deleted. All queries must filter `WHERE deleted_at IS NULL` unless explicitly fetching deleted records.
-- `matches` and `match_sets` have **no delete operation at all** — not soft, not hard. Once created, they are permanent. Score corrections are made via UPDATE only.
+- `matches` have **no delete operation at all** — not soft, not hard. Once created, they are permanent. Score corrections are made via UPDATE only.
 - Lookup/seed tables (`roles`, `transaction_types`) are never deleted.
 - Tournament format (group-only, group+playoff+knockout, pure knockout) is determined entirely by which `phases` rows exist and how `matches.next_match_id` is wired — not by any enum or flag on the tournament itself.
 
@@ -38,7 +38,6 @@ This document defines the full normalized PostgreSQL schema for the tournament m
 | `phases`                | ✅          | —           | —                   |
 | `rounds`                | ✅          | —           | —                   |
 | `matches`               | —           | —           | ✅ (no delete ever) |
-| `match_sets`            | —           | —           | ✅ (no delete ever) |
 | `ledger_periods`        | ✅          | —           | —                   |
 | `transactions`          | ✅          | —           | —                   |
 | `prize_ranks`           | ✅          | —           | —                   |
@@ -380,23 +379,6 @@ When a match is marked `completed`, the service layer:
 
 For the **Final**, `next_match_id` is NULL. The winner is written to `prize_ranks` instead.
 
-### `match_sets`
-
-Individual set scores within a match. **No delete ever** — corrections are via UPDATE only. Number of rows per match depends on how many sets were actually played.
-
-| Column        | Type        | Constraints                         | Notes                |
-| ------------- | ----------- | ----------------------------------- | -------------------- |
-| `id`          | UUID        | PK                                  |                      |
-| `match_id`    | UUID        | FK → `matches.id` ON DELETE CASCADE |                      |
-| `set_number`  | SMALLINT    | NOT NULL                            | 1, 2, 3, etc.        |
-| `score_a`     | SMALLINT    | NOT NULL                            | Score for `pair_a`   |
-| `score_b`     | SMALLINT    | NOT NULL                            | Score for `pair_b`   |
-| `winner_slot` | VARCHAR(10) | NOT NULL                            | `pair_a` or `pair_b` |
-
-**Unique constraint:** (`match_id`, `set_number`)
-
----
-
 ## 7. Financial Ledger
 
 ### `transaction_types`
@@ -500,7 +482,6 @@ tournaments
   ├── phases
   │   └── rounds
   │       └── matches ──────────────────────┐
-  │           ├── match_sets                │ self-ref (next_match_id)
   │           └── next_match_id ────────────┘
   ├── groups
   │   ├── group_members         (→ player_pairs)

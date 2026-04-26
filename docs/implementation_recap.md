@@ -13,11 +13,11 @@ This document provides a comprehensive recap of the implementation status, mappi
 | Communities & Players    | 4      | 3                      | ⚠️ Partial  | 25%  |
 | Groups & Standings       | 4      | 2                      | ⚠️ Partial  | 50%  |
 | Courts                   | 1      | 1                      | ✅ Complete | None |
-| Phases, Rounds & Matches | 4      | 0                      | ❌ Missing  | 100% |
+| Phases, Rounds & Matches | 3      | 0                      | ❌ Missing  | 100% |
 | Financial Ledger         | 3      | 0                      | ❌ Missing  | 100% |
 | Prizes                   | 1      | 0                      | ❌ Missing  | 100% |
 
-**Overall Progress: 11/22 entities implemented (50.0%)**
+**Overall Progress: 11/21 entities implemented (52.4%)**
 
 ---
 
@@ -51,7 +51,6 @@ This document provides a comprehensive recap of the implementation status, mappi
 - [ ] Phase management (group, playoff, knockout)
 - [ ] Round management
 - [ ] Match scheduling and scoring
-- [ ] Match set tracking
 - [ ] Bracket progression
 
 ### Phase 5: Financial Management (❌ Not Started)
@@ -278,7 +277,6 @@ POST   /courts/:id/restore   (admin, superadmin)
 - `phases` - Tournament phases (group, playoff, knockout) (soft delete)
 - `rounds` - Rounds within phases (soft delete)
 - `matches` - Individual matches (NO DELETE - permanent)
-- `match_sets` - Set scores within matches (NO DELETE - permanent)
 
 **Required API Routes:**
 
@@ -308,12 +306,6 @@ PUT    /matches/:id
 POST   /matches/:id/start
 POST   /matches/:id/complete
 PUT    /matches/:id/assign-court
-
-# Match Sets
-GET    /matches/:match_id/sets
-POST   /matches/:match_id/sets
-PUT   /matches/:match_id/sets/:set_number
-# NO DELETE for match sets
 ```
 
 **Implementation Requirements:**
@@ -322,7 +314,7 @@ PUT   /matches/:match_id/sets/:set_number
 - Bracket progression via `next_match_id` and `next_match_slot`
 - When match completes, winner advances to next match
 - Final match winner written to `prize_ranks`
-- No delete on matches or match_sets (corrections via UPDATE only)
+- No delete on matches (corrections via UPDATE only)
 - `points_to_win` configurable per match
 - Match status: pending, ongoing, completed, walkover
 
@@ -463,7 +455,6 @@ POST   /prize-ranks/:id/restore
 | group_standings       | No delete          | ❌ Not implemented | ❌     |
 | second_place_rankings | No delete          | ❌ Not implemented | ❌     |
 | matches               | No delete          | ❌ Not implemented | ❌     |
-| match_sets            | No delete          | ❌ Not implemented | ❌     |
 | roles                 | Seed only          | ✅ Implemented     | ✅     |
 | transaction_types     | Seed only          | ❌ Not implemented | ❌     |
 
@@ -542,9 +533,8 @@ POST   /prize-ranks/:id/restore
 
 ### Priority 2: Match Management (Critical)
 
-3. **Matches & Match Sets** - Core tournament functionality
+3. **Matches** - Core tournament functionality
    - Match CRUD (no delete)
-   - Match set tracking (no delete)
    - Bracket progression
    - Winner advancement logic
    - Court assignment

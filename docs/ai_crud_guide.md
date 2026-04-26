@@ -174,7 +174,7 @@ Create `src/infrastructure/database/<entity>_repo_impl.rs`.
     - No `delete()` method in the repository trait.
     - No `restore()` method.
     - Corrections are made via `update()` only.
-    - Examples: `matches`, `match_sets`, `group_standings`, `second_place_rankings`.
+    - Examples: `matches`, `group_standings`, `second_place_rankings`.
   - **Period-locked tables** (financial transactions): Additional validation:
     - Before any INSERT, UPDATE, or soft DELETE, check if the associated ledger period is locked.
     - If period is locked (non-null `locked_at`), reject the operation with a domain error.
