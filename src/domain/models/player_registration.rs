@@ -34,7 +34,5 @@ pub struct PlayerRegistration {
     pub player_id: Uuid,
     pub registered_at: DateTime<Utc>,
     pub registered_by: RegisteredBy,
-    // TODO: Field is used in infrastructure layer mapping (sea_player_registration_repository.rs) and passed through service layer
-    #[allow(dead_code)]
     pub device_info: Option<String>,
 }

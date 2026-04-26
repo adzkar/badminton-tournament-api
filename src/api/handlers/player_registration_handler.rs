@@ -199,6 +199,7 @@ pub async fn register_player(
             tournament_id: registration.tournament_id,
             registered_at: registration.registered_at,
             registered_by: registration.registered_by.as_str().to_string(),
+            device_info: registration.device_info,
         },
     )))
 }
