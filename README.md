@@ -124,37 +124,11 @@ For detailed schema information, see [docs/database_schema.md](docs/database_sch
 - [API Endpoints](docs/api_endpoints.md) - Complete API reference
 - [Database Schema](docs/database_schema.md) - Complete database design
 - [Project Architecture](docs/axum_project_architecture.md) - Architecture patterns
+- [RBAC System](docs/rbac_system.md) - Role-based access control implementation
 - [AI Development Guide](docs/ai_init_guide.md) - AI assistant development guidelines
 - [CRUD Operations Guide](docs/ai_crud_guide.md) - Database operation patterns
 - [Postman Collection Generator](docs/ai_postman_generator.md) - API documentation generation
 - [Git Commit Guide](docs/ai_git_guide.md) - Commit conventions and workflow
-
-## Role-Based Access Control (RBAC)
-
-The API implements a three-tier role-based permission system:
-
-### Roles
-
-- **superadmin**: Tournaments and users management
-- **admin**: Auth endpoints, roles, and other non-tournament/non-user endpoints
-- **viewer**: Read-only access (GET requests) to non-tournament/non-user endpoints
-
-### Permission Matrix
-
-| Endpoint         | Method | superadmin | admin | viewer |
-| ---------------- | ------ | ---------- | ----- | ------ |
-| `/auth/*`        | All    | ✓          | ✓     | ✓      |
-| `/users`         | All    | ✓          | ✗     | ✗      |
-| `/roles`         | GET    | ✓          | ✓     | ✗      |
-| `/tournaments/*` | All    | ✓          | ✗     | ✗      |
-
-### Implementation
-
-The RBAC system is implemented through:
-
-- JWT tokens containing user roles in the `claims.roles` field
-- Authorization middleware that validates roles before allowing access
-- Route-specific middleware layers in `src/api/router.rs`
 
 ## Development
 
