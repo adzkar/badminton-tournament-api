@@ -409,13 +409,13 @@ def build_id_extraction_script(entity, source="list"):
 
 # === CUSTOMIZE YOUR COLLECTION ITEMS BELOW ===
 # For groups, tournament_id is a path parameter
-list_req_default = build_pm_request("GET", f"/tournaments/{{tournament_id}}/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10"})
-create_req = build_pm_request("POST", f"/tournaments/{{tournament_id}}/{ENTITY_PLURAL}", CREATE_BODY_SUCCESS)
-create_bad_req = build_pm_request("POST", f"/tournaments/{{tournament_id}}/{ENTITY_PLURAL}", CREATE_BODY_BAD_REQUEST)
-get_req = build_pm_request("GET", f"/tournaments/{{tournament_id}}/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}")
-update_req = build_pm_request("PUT", f"/tournaments/{{tournament_id}}/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}", UPDATE_BODY)
-delete_req = build_pm_request("DELETE", f"/tournaments/{{tournament_id}}/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}")
-restore_req = build_pm_request("POST", f"/tournaments/{{tournament_id}}/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}/restore")
+list_req_default = build_pm_request("GET", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10"})
+create_req = build_pm_request("POST", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}", CREATE_BODY_SUCCESS)
+create_bad_req = build_pm_request("POST", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}", CREATE_BODY_BAD_REQUEST)
+get_req = build_pm_request("GET", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}")
+update_req = build_pm_request("PUT", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}", UPDATE_BODY)
+delete_req = build_pm_request("DELETE", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}")
+restore_req = build_pm_request("POST", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}/restore")
 
 # Load or create collection and get/add folder
 collection, out_file = load_or_create_collection()
