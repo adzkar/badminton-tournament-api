@@ -38,6 +38,15 @@
 - `DELETE /communities/:id` - Soft delete community (authenticated, admin and superadmin)
 - `POST /communities/:id/restore` - Restore deleted community (authenticated, admin and superadmin)
 
+## Courts
+
+- `GET /courts` - List courts (authenticated, admin and superadmin)
+- `POST /courts` - Create court (authenticated, admin and superadmin)
+- `GET /courts/:id` - Get court by ID (authenticated, admin and superadmin)
+- `PUT /courts/:id` - Update court (authenticated, admin and superadmin)
+- `DELETE /courts/:id` - Soft delete court (authenticated, admin and superadmin)
+- `POST /courts/:id/restore` - Restore deleted court (authenticated, admin and superadmin)
+
 ## Players
 
 - `GET /players` - List players (authenticated, admin and superadmin)

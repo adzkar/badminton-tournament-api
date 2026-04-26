@@ -34,6 +34,7 @@ The system defines three roles with different access levels:
 | `/auth/register`            | POST   | ✓          | ✓     | ✓      |
 | `/auth/logout`              | POST   | ✓          | ✓     | ✓      |
 | `/auth/profile`             | GET    | ✓          | ✓     | ✓      |
+| `/users`                    | POST   | ✓          | ✗     | ✗      |
 | `/users`                    | GET    | ✓          | ✗     | ✗      |
 | `/users/:id`                | GET    | ✓          | ✗     | ✗      |
 | `/users/:id`                | PUT    | ✓          | ✗     | ✗      |
@@ -52,6 +53,12 @@ The system defines three roles with different access levels:
 | `/communities/:id`          | PUT    | ✓          | ✓     | ✗      |
 | `/communities/:id`          | DELETE | ✓          | ✓     | ✗      |
 | `/communities/:id/restore`  | POST   | ✓          | ✓     | ✗      |
+| `/courts`                   | GET    | ✓          | ✓     | ✗      |
+| `/courts/:id`               | GET    | ✓          | ✓     | ✗      |
+| `/courts`                   | POST   | ✓          | ✓     | ✗      |
+| `/courts/:id`               | PUT    | ✓          | ✓     | ✗      |
+| `/courts/:id`               | DELETE | ✓          | ✓     | ✗      |
+| `/courts/:id/restore`       | POST   | ✓          | ✓     | ✗      |
 | `/players`                  | GET    | ✓          | ✓     | ✗      |
 | `/players/:id`              | GET    | ✓          | ✓     | ✗      |
 | `/players`                  | POST   | ✓          | ✓     | ✗      |
