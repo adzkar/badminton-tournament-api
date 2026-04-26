@@ -1,9 +1,11 @@
 use async_trait::async_trait;
-use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, Order, QueryFilter};
+use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, Order, QueryFilter, QueryOrder};
 use std::sync::Arc;
 
 use crate::domain::models::transaction_type::TransactionType;
-use crate::domain::repositories::transaction_type_repository::{TransactionTypeListParams, TransactionTypeRepository};
+use crate::domain::repositories::transaction_type_repository::{
+    TransactionTypeListParams, TransactionTypeRepository,
+};
 use crate::error::AppError;
 use crate::infrastructure::database::entities::transaction_type;
 
@@ -19,7 +21,10 @@ impl SeaTransactionTypeRepository {
 
 #[async_trait]
 impl TransactionTypeRepository for SeaTransactionTypeRepository {
-    async fn list(&self, params: TransactionTypeListParams) -> Result<Vec<TransactionType>, AppError> {
+    async fn list(
+        &self,
+        params: TransactionTypeListParams,
+    ) -> Result<Vec<TransactionType>, AppError> {
         let page = params.page.max(1);
         let page_size = params.page_size.clamp(1, 100);
         let offset = (page - 1) * page_size;
@@ -29,7 +34,8 @@ impl TransactionTypeRepository for SeaTransactionTypeRepository {
         // Apply search filter (case-insensitive)
         if let Some(search) = &params.search {
             let search_lower = search.to_lowercase();
-            query = query.filter(transaction_type::Column::Name.like(format!("%{}%", search_lower)));
+            query =
+                query.filter(transaction_type::Column::Name.like(format!("%{}%", search_lower)));
         }
 
         // Apply pagination

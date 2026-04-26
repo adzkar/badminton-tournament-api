@@ -6,7 +6,9 @@ use std::sync::Arc;
 
 use crate::api::dto::response_dto::{ListResponse, SuccessResponse};
 use crate::api::dto::transaction_type_dto::{TransactionTypeDto, TransactionTypeListQueryParams};
-use crate::domain::repositories::transaction_type_repository::{TransactionTypeListParams, TransactionTypeRepository};
+use crate::domain::repositories::transaction_type_repository::{
+    TransactionTypeListParams, TransactionTypeRepository,
+};
 use crate::error::AppError;
 use crate::services::auth_service::Claims;
 
@@ -34,9 +36,11 @@ pub async fn list_transaction_types(
         })
         .collect();
 
+    let total = transaction_type_dtos.len() as i64;
+
     let response = ListResponse::new(
         transaction_type_dtos,
-        transaction_type_dtos.len() as i64,
+        total,
         params.page as i64,
         params.page_size as i64,
     );
