@@ -74,7 +74,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         community_repo.clone(),
         player_registration_repo.clone(),
     ));
-    let player_pair_service = Arc::new(PlayerPairService::new(player_pair_repo));
+    let player_pair_service = Arc::new(PlayerPairService::new(player_pair_repo.clone()));
     let player_registration_service = Arc::new(PlayerRegistrationService::new(
         player_registration_repo,
         player_repo.clone(),

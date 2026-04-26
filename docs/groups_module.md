@@ -184,12 +184,7 @@ If member insertion fails for any reason, the group row is also rolled back — 
 ```json
 {
   "name": "A",
-  "pair_ids": [
-    "uuid-pair-1",
-    "uuid-pair-2",
-    "uuid-pair-3",
-    "uuid-pair-4"
-  ]
+  "pair_ids": ["uuid-pair-1", "uuid-pair-2", "uuid-pair-3", "uuid-pair-4"]
 }
 ```
 
@@ -286,11 +281,7 @@ When `pair_ids` is provided, the entire member list is **replaced atomically** (
 ```json
 {
   "name": "B",
-  "pair_ids": [
-    "uuid-pair-1",
-    "uuid-pair-2",
-    "uuid-pair-5"
-  ]
+  "pair_ids": ["uuid-pair-1", "uuid-pair-2", "uuid-pair-5"]
 }
 ```
 
