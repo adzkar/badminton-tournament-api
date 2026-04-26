@@ -86,11 +86,15 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
             query = query.filter(player_pairs::Column::DeletedAt.is_null());
         }
 
-        // Apply search filter (case-insensitive on notes)
+        // Apply search filter (case-insensitive on player1 or player2 name) using JOINs
         if let Some(search) = &params.search {
+            let search_pattern = format!("%{}%", search.replace("'", "''"));
             query = query.filter(Expr::cust(format!(
-                "notes ILIKE '%{}%'",
-                search.replace("'", "''")
+                "player_pairs.id IN (SELECT pp.id FROM player_pairs pp \
+                     LEFT JOIN players p1 ON pp.player1_id = p1.id \
+                     LEFT JOIN players p2 ON pp.player2_id = p2.id \
+                     WHERE (p1.name ILIKE '{}' OR p2.name ILIKE '{}'))",
+                search_pattern, search_pattern
             )));
         }
 
@@ -112,6 +116,7 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
         let page_size = params.page_size.clamp(1, 100);
         let offset = (page - 1) * page_size;
 
+        // Use custom query with JOINs for better performance when searching
         let mut query = player_pairs::Entity::find();
 
         // Apply tournament filter
@@ -129,11 +134,15 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
             query = query.filter(player_pairs::Column::DeletedAt.is_null());
         }
 
-        // Apply search filter (case-insensitive on notes)
+        // Apply search filter (case-insensitive on player1 or player2 name) using JOINs
         if let Some(search) = &params.search {
+            let search_pattern = format!("%{}%", search.replace("'", "''"));
             query = query.filter(Expr::cust(format!(
-                "notes ILIKE '%{}%'",
-                search.replace("'", "''")
+                "player_pairs.id IN (SELECT pp.id FROM player_pairs pp \
+                     LEFT JOIN players p1 ON pp.player1_id = p1.id \
+                     LEFT JOIN players p2 ON pp.player2_id = p2.id \
+                     WHERE (p1.name ILIKE '{}' OR p2.name ILIKE '{}'))",
+                search_pattern, search_pattern
             )));
         }
 
@@ -200,11 +209,15 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
         // Apply soft delete filter (consistent with list default behavior)
         query = query.filter(player_pairs::Column::DeletedAt.is_null());
 
-        // Apply search filter (case-insensitive on notes)
+        // Apply search filter (case-insensitive on player1 or player2 name) using JOINs
         if let Some(search) = search {
+            let search_pattern = format!("%{}%", search.replace("'", "''"));
             query = query.filter(Expr::cust(format!(
-                "notes ILIKE '%{}%'",
-                search.replace("'", "''")
+                "player_pairs.id IN (SELECT pp.id FROM player_pairs pp \
+                     LEFT JOIN players p1 ON pp.player1_id = p1.id \
+                     LEFT JOIN players p2 ON pp.player2_id = p2.id \
+                     WHERE (p1.name ILIKE '{}' OR p2.name ILIKE '{}'))",
+                search_pattern, search_pattern
             )));
         }
 
