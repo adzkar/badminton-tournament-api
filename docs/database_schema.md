@@ -28,6 +28,7 @@ This document defines the full normalized PostgreSQL schema for the tournament m
 | `tournaments`           | ✅          | —           | —                   |
 | `communities`           | ✅          | —           | —                   |
 | `players`               | ✅          | —           | —                   |
+| `player_registrations`  | —           | ✅          | —                   |
 | `player_pairs`          | ✅          | —           | —                   |
 | `groups`                | ✅          | —           | —                   |
 | `group_members`         | —           | ✅          | —                   |
@@ -190,11 +191,29 @@ A doubles pair competing in a tournament. Each pair is made up of exactly two pl
 | `player2_id`    | UUID        | FK → `players.id`                       |                              |
 | `status`        | VARCHAR(20) | NOT NULL, DEFAULT 'active'              | `active`, `disqualified`     |
 | `notes`         | TEXT        | NULL                                    | e.g. disqualification reason |
-| `created_at`    | TIMESTAMPTZ | NOT NULL, DEFAULT now()                 |                              |
 | `updated_at`    | TIMESTAMPTZ | NOT NULL, DEFAULT now()                 |                              |
 | `deleted_at`    | TIMESTAMPTZ | NULL                                    | Soft delete                  |
 
 **Constraint:** `player1_id <> player2_id`
+
+### `player_registrations`
+
+Tracks which players have registered for a tournament. Registration is an immutable event record — once created, it is never updated. To undo a registration, hard delete the row. No soft delete needed.
+
+| Column          | Type        | Constraints                                       | Notes                                        |
+| --------------- | ----------- | ------------------------------------------------- | -------------------------------------------- |
+| `id`            | UUID        | PK                                                | App-generated                                |
+| `tournament_id` | UUID        | NOT NULL, FK → `tournaments.id` ON DELETE CASCADE |                                              |
+| `player_id`     | UUID        | NOT NULL, FK → `players.id`                       |                                              |
+| `registered_at` | TIMESTAMPTZ | NOT NULL, DEFAULT now()                           |                                              |
+| `registered_by` | VARCHAR(50) | NOT NULL                                          | `"self"`, `"admin"`, or `"superadmin"`       |
+| `device_info`   | TEXT        | NULL                                              | Optional: browser/UA string from their phone |
+
+**Unique constraint:** (`tournament_id`, `player_id`) — a player registers once per tournament
+
+**No `deleted_at`** — registration is either present or not. To undo, hard delete the row.
+
+**No `updated_at`** — registration is immutable once created.
 
 ---
 
@@ -485,15 +504,16 @@ tournaments
   │           └── next_match_id ────────────┘
   ├── groups
   │   ├── group_members         (→ player_pairs)
-│   ├── group_standings       (→ player_pairs)
-│   └── second_place_rankings (→ player_pairs)
+  │   ├── group_standings       (→ player_pairs)
+  │   └── second_place_rankings (→ player_pairs)
   ├── communities
   ├── players                   (→ communities)
-│   ├── player_pairs             (→ player1, player2)
+  │   ├── player_pairs             (→ player1, player2)
+  │   └── player_registrations    (one per registered player per tournament)
   ├── courts
   ├── ledger_periods
   │   └── transactions          (→ players, transaction_types)
-│   └── prize_ranks               (→ player_pairs)
+  └── prize_ranks               (→ player_pairs)
 
 users
   ├── user_roles                (→ roles)
@@ -517,6 +537,7 @@ When generating migrations, queries, or Rust domain models from this schema, fol
 - **Bracket wiring is app-side.** The `next_match_id` chain is built by the service layer during bracket generation — not by database triggers or stored procedures.
 - **Tiebreakers are service-side.** Group standings position and second-place rankings are computed and written by the service layer after each group stage match completes. The DB stores the result, not the logic.
 - **Monetary values are INTEGER in IDR.** Never use DECIMAL or FLOAT for money columns.
+- **`player_registrations` uses hard delete.** Registration is an immutable event record. To undo a registration, hard delete the row. No soft delete, no `updated_at`.
 - **UUIDs are app-generated.** Do not use `gen_random_uuid()` as a column default. The application layer provides the UUID on INSERT.
 - **All timestamps are TIMESTAMPTZ.** Never use TIMESTAMP WITHOUT TIME ZONE.
 - **Cascade deletes follow tournament scope.** Any table with `tournament_id` as a FK should use `ON DELETE CASCADE`. Records do not outlive their tournament.
