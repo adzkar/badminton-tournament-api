@@ -207,6 +207,12 @@ status_200, example_list_deleted = make_http_call("GET", f"/tournaments/{tournam
 if status_200 != 200:
     print(f"❌ Expected 200, got {status_200}. Response: {example_list_deleted}")
     exit(1)
+
+print(f"🧪 Testing GET /tournaments/{{tournament_id}}/{ENTITY_PLURAL} (with community_id filter)...")
+status_200, example_list_community = make_http_call("GET", f"/tournaments/{tournament_id}/{ENTITY_PLURAL}?page=1&page_size=10&community_id={community_id}", token)
+if status_200 != 200:
+    print(f"❌ Expected 200, got {status_200}. Response: {example_list_community}")
+    exit(1)
 # === END CUSTOM TESTS ===
 
 print("✅ Smoke tests passed. Real data captured successfully.")
@@ -373,6 +379,7 @@ def build_id_extraction_script(entity, source="list"):
 list_req_default = build_pm_request("GET", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10"})
 list_req_search = build_pm_request("GET", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10", "search": "John"})
 list_req_deleted = build_pm_request("GET", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10", "include_deleted": "true"})
+list_req_community = build_pm_request("GET", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10", "community_id": "{{community_id}}"})
 create_req = build_pm_request("POST", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}", CREATE_BODY_SUCCESS)
 create_bad_req = build_pm_request("POST", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}", CREATE_BODY_BAD_REQUEST)
 get_req = build_pm_request("GET", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}")
@@ -395,6 +402,9 @@ folder["item"] = [
     ]),
     pm_item(f"List {ENTITY_PLURAL.capitalize()} (Include Deleted)", list_req_deleted, [
         pm_response("200 OK — Include Deleted", "OK", 200, example_list_deleted, list_req_deleted),
+    ]),
+    pm_item(f"List {ENTITY_PLURAL.capitalize()} (Filter by Community)", list_req_community, [
+        pm_response("200 OK — Filter by Community", "OK", 200, example_list_community, list_req_community),
     ]),
     pm_item(f"Create {ENTITY.capitalize()}", create_req, [
         pm_response("201 Created", "Created", 201, example_single, create_req),
