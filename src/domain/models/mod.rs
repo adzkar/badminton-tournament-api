@@ -7,4 +7,5 @@ pub mod player_pair;
 pub mod player_registration;
 pub mod role;
 pub mod tournament;
+pub mod transaction_type;
 pub mod user;
