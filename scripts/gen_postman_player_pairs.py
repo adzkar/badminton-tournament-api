@@ -41,14 +41,12 @@ LOGIN_PAYLOAD = {
 # --- Request Payloads for Smoke Test ---
 # These will be dynamically replaced with environment variables in the Postman collection
 CREATE_BODY_SUCCESS = {
-    "tournament_id": "{{tournament_id}}",
     "player1_id": "{{player1_id}}",
     "player2_id": "{{player2_id}}",
     "status": "active"
 }
 
 CREATE_BODY_BAD_REQUEST = {
-    "tournament_id": "{{tournament_id}}"
     # Missing required player1_id, player2_id, and status to trigger 400
 }
 
@@ -161,10 +159,9 @@ if len(player_ids) < 2:
     # First, create a community if needed
     print(f"🧪 Creating a community for smoke test...")
     community_create_body = {
-        "tournament_id": tournament_id,
         "name": "Test Community for Player Pairs"
     }
-    status_comm, comm_res = make_http_call("POST", "/communities", token, community_create_body)
+    status_comm, comm_res = make_http_call("POST", f"/tournaments/{tournament_id}/communities", token, community_create_body)
     if status_comm not in (200, 201):
         print(f"❌ Failed to create community. Status: {status_comm}, Response: {comm_res}")
         exit(1)
@@ -177,13 +174,12 @@ if len(player_ids) < 2:
     # Create players until we have at least 2
     for i in range(len(player_ids), 2):
         player_create_body = {
-            "tournament_id": tournament_id,
             "community_id": community_id,
             "name": f"Test Player {i+1}",
             "phone": f"+123456789{i}"
         }
         print(f"🧪 Creating player {i+1}...")
-        status_p, player_res = make_http_call("POST", "/players", token, player_create_body)
+        status_p, player_res = make_http_call("POST", f"/tournaments/{tournament_id}/players", token, player_create_body)
         if status_p not in (200, 201):
             print(f"❌ Failed to create player. Status: {status_p}, Response: {player_res}")
             exit(1)
@@ -210,25 +206,23 @@ print(f"✔ Using player1_id: {player1_id}, player2_id: {player2_id}")
 
 # Now use these IDs for player_pair tests
 CREATE_BODY_SUCCESS_TEST = {
-    "tournament_id": tournament_id,
     "player1_id": player1_id,
     "player2_id": player2_id,
     "status": "active"
 }
 
 CREATE_BODY_BAD_REQUEST_TEST = {
-    "tournament_id": tournament_id
     # Missing required player1_id, player2_id, and status to trigger 400
 }
 
-print(f"🧪 Testing POST /{ENTITY_PLURAL} (Success)...")
-status_201, example_single = make_http_call("POST", f"/{ENTITY_PLURAL}", token, CREATE_BODY_SUCCESS_TEST)
+print(f"🧪 Testing POST /tournaments/{{tournament_id}}/{ENTITY_PLURAL} (Success)...")
+status_201, example_single = make_http_call("POST", f"/tournaments/{tournament_id}/{ENTITY_PLURAL}", token, CREATE_BODY_SUCCESS_TEST)
 if status_201 not in (200, 201):
     print(f"❌ Expected 200 or 201, got {status_201}. Response: {example_single}")
     exit(1)
 
-print(f"🧪 Testing POST /{ENTITY_PLURAL} (Bad Request)...")
-status_400, example_400 = make_http_call("POST", f"/{ENTITY_PLURAL}", token, CREATE_BODY_BAD_REQUEST_TEST)
+print(f"🧪 Testing POST /tournaments/{{tournament_id}}/{ENTITY_PLURAL} (Bad Request)...")
+status_400, example_400 = make_http_call("POST", f"/tournaments/{tournament_id}/{ENTITY_PLURAL}", token, CREATE_BODY_BAD_REQUEST_TEST)
 if status_400 != 400:
     print(f"❌ Expected 400, got {status_400}. Response: {example_400}")
     exit(1)
@@ -411,12 +405,12 @@ def build_id_extraction_script(entity, source="list"):
 list_req_default = build_pm_request("GET", f"/tournaments/{{tournament_id}}/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10"})
 list_req_search = build_pm_request("GET", f"/tournaments/{{tournament_id}}/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10", "search": "test"})
 list_req_deleted = build_pm_request("GET", f"/tournaments/{{tournament_id}}/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10", "include_deleted": "true"})
-create_req = build_pm_request("POST", f"/{ENTITY_PLURAL}", CREATE_BODY_SUCCESS)
-create_bad_req = build_pm_request("POST", f"/{ENTITY_PLURAL}", CREATE_BODY_BAD_REQUEST)
-get_req = build_pm_request("GET", f"/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}")
-update_req = build_pm_request("PUT", f"/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}", UPDATE_BODY)
-delete_req = build_pm_request("DELETE", f"/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}")
-restore_req = build_pm_request("POST", f"/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}/restore")
+create_req = build_pm_request("POST", f"/tournaments/{{tournament_id}}/{ENTITY_PLURAL}", CREATE_BODY_SUCCESS)
+create_bad_req = build_pm_request("POST", f"/tournaments/{{tournament_id}}/{ENTITY_PLURAL}", CREATE_BODY_BAD_REQUEST)
+get_req = build_pm_request("GET", f"/tournaments/{{tournament_id}}/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}")
+update_req = build_pm_request("PUT", f"/tournaments/{{tournament_id}}/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}", UPDATE_BODY)
+delete_req = build_pm_request("DELETE", f"/tournaments/{{tournament_id}}/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}")
+restore_req = build_pm_request("POST", f"/tournaments/{{tournament_id}}/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}/restore")
 
 # Load or create collection and get/add folder
 collection, out_file = load_or_create_collection()
