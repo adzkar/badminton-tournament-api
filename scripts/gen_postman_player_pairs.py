@@ -43,17 +43,19 @@ LOGIN_PAYLOAD = {
 CREATE_BODY_SUCCESS = {
     "tournament_id": "{{tournament_id}}",
     "player1_id": "{{player1_id}}",
-    "player2_id": "{{player2_id}}"
+    "player2_id": "{{player2_id}}",
+    "status": "active"
 }
 
 CREATE_BODY_BAD_REQUEST = {
     "tournament_id": "{{tournament_id}}"
-    # Missing required player1_id and player2_id to trigger 400
+    # Missing required player1_id, player2_id, and status to trigger 400
 }
 
 UPDATE_BODY = {
     "player1_id": "{{player1_id}}",
-    "player2_id": "{{player2_id}}"
+    "player2_id": "{{player2_id}}",
+    "status": "inactive"
 }
 
 
@@ -210,12 +212,13 @@ print(f"✔ Using player1_id: {player1_id}, player2_id: {player2_id}")
 CREATE_BODY_SUCCESS_TEST = {
     "tournament_id": tournament_id,
     "player1_id": player1_id,
-    "player2_id": player2_id
+    "player2_id": player2_id,
+    "status": "active"
 }
 
 CREATE_BODY_BAD_REQUEST_TEST = {
     "tournament_id": tournament_id
-    # Missing required player1_id and player2_id to trigger 400
+    # Missing required player1_id, player2_id, and status to trigger 400
 }
 
 print(f"🧪 Testing POST /{ENTITY_PLURAL} (Success)...")
