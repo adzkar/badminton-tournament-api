@@ -1,4 +1,4 @@
-use crate::domain::models::player_pair::{PlayerPair, PlayerPairWithPlayers};
+use crate::domain::models::player_pair::PlayerPairWithPlayers;
 use crate::error::AppError;
 use async_trait::async_trait;
 use uuid::Uuid;
@@ -16,9 +16,6 @@ pub struct PlayerPairListParams {
 
 #[async_trait]
 pub trait PlayerPairRepository: Send + Sync {
-    // TODO: Kept for backward compatibility and potential future use. Currently unused after optimization with list_with_players
-    #[allow(dead_code)]
-    async fn list(&self, params: PlayerPairListParams) -> Result<Vec<PlayerPair>, AppError>;
     async fn list_with_players(
         &self,
         params: PlayerPairListParams,
@@ -30,9 +27,6 @@ pub trait PlayerPairRepository: Send + Sync {
         user_id: Option<Uuid>,
         is_superadmin: bool,
     ) -> Result<u64, AppError>;
-    // TODO: Kept for backward compatibility and potential future use. Currently unused after optimization with find_by_id_with_players
-    #[allow(dead_code)]
-    async fn find_by_id(&self, id: Uuid) -> Result<PlayerPair, AppError>;
     async fn find_by_id_with_players(&self, id: Uuid) -> Result<PlayerPairWithPlayers, AppError>;
     async fn create(
         &self,
@@ -41,7 +35,7 @@ pub trait PlayerPairRepository: Send + Sync {
         player2_id: Uuid,
         status: String,
         notes: Option<String>,
-    ) -> Result<PlayerPair, AppError>;
+    ) -> Result<PlayerPairWithPlayers, AppError>;
     async fn update(
         &self,
         id: Uuid,
@@ -49,9 +43,9 @@ pub trait PlayerPairRepository: Send + Sync {
         player2_id: Option<Uuid>,
         status: Option<String>,
         notes: Option<String>,
-    ) -> Result<PlayerPair, AppError>;
+    ) -> Result<PlayerPairWithPlayers, AppError>;
     async fn delete(&self, id: Uuid) -> Result<(), AppError>;
-    async fn restore(&self, id: Uuid) -> Result<PlayerPair, AppError>;
+    async fn restore(&self, id: Uuid) -> Result<PlayerPairWithPlayers, AppError>;
     async fn check_tournament_access(
         &self,
         user_id: Uuid,

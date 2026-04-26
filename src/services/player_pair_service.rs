@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use crate::domain::models::player_pair::{PlayerPair, PlayerPairWithPlayers};
+use crate::domain::models::player_pair::PlayerPairWithPlayers;
 use crate::domain::repositories::player_pair_repository::{
     PlayerPairListParams, PlayerPairRepository,
 };
@@ -13,31 +13,6 @@ pub struct PlayerPairService {
 impl PlayerPairService {
     pub fn new(player_pair_repo: Arc<dyn PlayerPairRepository>) -> Self {
         Self { player_pair_repo }
-    }
-
-    // TODO: Kept for backward compatibility and potential future use. Currently unused after optimization with list_with_players
-    #[allow(dead_code)]
-    pub async fn list(
-        &self,
-        page: u64,
-        page_size: u64,
-        search: Option<String>,
-        include_deleted: bool,
-        tournament_id: Option<uuid::Uuid>,
-        user_id: Option<uuid::Uuid>,
-        is_superadmin: bool,
-    ) -> Result<Vec<PlayerPair>, AppError> {
-        let params = PlayerPairListParams {
-            page,
-            page_size,
-            search,
-            include_deleted,
-            tournament_id,
-            user_id,
-            is_superadmin,
-        };
-
-        self.player_pair_repo.list(params).await
     }
 
     pub async fn list_with_players(
@@ -75,12 +50,6 @@ impl PlayerPairService {
             .await
     }
 
-    // TODO: Kept for backward compatibility and potential future use. Currently unused after optimization with find_by_id_with_players
-    #[allow(dead_code)]
-    pub async fn find_by_id(&self, id: uuid::Uuid) -> Result<PlayerPair, AppError> {
-        self.player_pair_repo.find_by_id(id).await
-    }
-
     pub async fn find_by_id_with_players(
         &self,
         id: uuid::Uuid,
@@ -89,7 +58,7 @@ impl PlayerPairService {
     ) -> Result<PlayerPairWithPlayers, AppError> {
         let player_pair = self.player_pair_repo.find_by_id_with_players(id).await?;
 
-        // RBAC check: non-superadmins must have tournament access
+        // RBAC check: non-superadmin must have tournament access
         if !is_superadmin {
             if let Some(uid) = user_id {
                 let has_access = self
@@ -116,8 +85,8 @@ impl PlayerPairService {
         notes: Option<String>,
         user_id: Option<uuid::Uuid>,
         is_superadmin: bool,
-    ) -> Result<PlayerPair, AppError> {
-        // RBAC check: non-superadmins must have tournament access
+    ) -> Result<PlayerPairWithPlayers, AppError> {
+        // RBAC check: non-superadmin must have tournament access
         if !is_superadmin {
             if let Some(uid) = user_id {
                 let has_access = self
@@ -146,11 +115,11 @@ impl PlayerPairService {
         notes: Option<String>,
         user_id: Option<uuid::Uuid>,
         is_superadmin: bool,
-    ) -> Result<PlayerPair, AppError> {
+    ) -> Result<PlayerPairWithPlayers, AppError> {
         // First, find the player pair to get its tournament_id
-        let player_pair = self.player_pair_repo.find_by_id(id).await?;
+        let player_pair = self.player_pair_repo.find_by_id_with_players(id).await?;
 
-        // RBAC check: non-superadmins must have tournament access
+        // RBAC check: non-superadmin must have tournament access
         if !is_superadmin {
             if let Some(uid) = user_id {
                 let has_access = self
@@ -188,11 +157,11 @@ impl PlayerPairService {
         id: uuid::Uuid,
         user_id: Option<uuid::Uuid>,
         is_superadmin: bool,
-    ) -> Result<PlayerPair, AppError> {
+    ) -> Result<PlayerPairWithPlayers, AppError> {
         // First, find the player pair to get its tournament_id (restore works on deleted player pairs too)
-        let player_pair = self.player_pair_repo.find_by_id(id).await?;
+        let player_pair = self.player_pair_repo.find_by_id_with_players(id).await?;
 
-        // RBAC check: non-superadmins must have tournament access
+        // RBAC check: non-superadmin must have tournament access
         if !is_superadmin {
             if let Some(uid) = user_id {
                 let has_access = self

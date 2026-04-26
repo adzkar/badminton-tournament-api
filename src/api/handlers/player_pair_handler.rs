@@ -51,7 +51,7 @@ fn to_dto(player_pair: PlayerPairWithPlayers) -> PlayerPairDto {
 /// GET /player_pairs
 /// Protected — requires valid Bearer token.
 /// Returns a paginated list of player pairs.
-/// Contextual filtering: superadmins see all player pairs, admins only see player pairs from their assigned tournaments.
+/// Contextual filtering: superadmin see all player pairs, admins only see player pairs from their assigned tournaments.
 pub async fn list_player_pairs(
     State(state): State<PlayerPairState>,
     Extension(claims): Extension<Claims>,
@@ -144,7 +144,7 @@ pub async fn create_player_pair(
     // Check if user is superadmin
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
-    let player_pair = state
+    let player_pair_with_players = state
         .player_pair_service
         .create(
             dto.tournament_id,
@@ -155,12 +155,6 @@ pub async fn create_player_pair(
             Some(user_id),
             is_superadmin,
         )
-        .await?;
-
-    // Fetch with players for the response
-    let player_pair_with_players = state
-        .player_pair_service
-        .find_by_id_with_players(player_pair.id, Some(user_id), is_superadmin)
         .await?;
 
     Ok(Json(SuccessResponse::new(
@@ -185,7 +179,7 @@ pub async fn update_player_pair(
     // Check if user is superadmin
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
-    let player_pair = state
+    let player_pair_with_players = state
         .player_pair_service
         .update(
             id,
@@ -196,12 +190,6 @@ pub async fn update_player_pair(
             Some(user_id),
             is_superadmin,
         )
-        .await?;
-
-    // Fetch with players for the response
-    let player_pair_with_players = state
-        .player_pair_service
-        .find_by_id_with_players(player_pair.id, Some(user_id), is_superadmin)
         .await?;
 
     Ok(Json(SuccessResponse::new(
@@ -255,15 +243,9 @@ pub async fn restore_player_pair(
     // Check if user is superadmin
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
-    let player_pair = state
-        .player_pair_service
-        .restore(id, Some(user_id), is_superadmin)
-        .await?;
-
-    // Fetch with players for the response
     let player_pair_with_players = state
         .player_pair_service
-        .find_by_id_with_players(player_pair.id, Some(user_id), is_superadmin)
+        .restore(id, Some(user_id), is_superadmin)
         .await?;
 
     Ok(Json(SuccessResponse::new(

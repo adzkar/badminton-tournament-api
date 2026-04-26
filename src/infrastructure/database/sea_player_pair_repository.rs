@@ -8,7 +8,7 @@ use sea_orm::{
 use std::sync::Arc;
 use uuid::Uuid;
 
-use crate::domain::models::player_pair::{PlayerPair, PlayerPairWithPlayers};
+use crate::domain::models::player_pair::PlayerPairWithPlayers;
 use crate::domain::repositories::player_pair_repository::{
     PlayerPairListParams, PlayerPairRepository,
 };
@@ -23,20 +23,6 @@ pub struct SeaPlayerPairRepository {
 impl SeaPlayerPairRepository {
     pub fn new(db: Arc<DatabaseConnection>) -> Self {
         Self { db }
-    }
-
-    fn to_domain(model: player_pairs::Model) -> PlayerPair {
-        PlayerPair {
-            id: model.id,
-            tournament_id: model.tournament_id,
-            player1_id: model.player1_id,
-            player2_id: model.player2_id,
-            status: model.status,
-            notes: model.notes,
-            created_at: model.created_at.to_utc(),
-            updated_at: model.updated_at.to_utc(),
-            deleted_at: model.deleted_at.map(|dt| dt.to_utc()),
-        }
     }
 
     fn to_domain_with_players(
@@ -62,53 +48,6 @@ impl SeaPlayerPairRepository {
 
 #[async_trait]
 impl PlayerPairRepository for SeaPlayerPairRepository {
-    async fn list(&self, params: PlayerPairListParams) -> Result<Vec<PlayerPair>, AppError> {
-        let page = params.page.max(1);
-        let page_size = params.page_size.clamp(1, 100);
-        let offset = (page - 1) * page_size;
-
-        let mut query = player_pairs::Entity::find();
-
-        // Apply tournament filter
-        if let Some(tournament_id) = params.tournament_id {
-            query = query.filter(player_pairs::Column::TournamentId.eq(tournament_id));
-        }
-
-        // Apply contextual filtering for non-superadmin users
-        // Note: For player_pairs, we filter by tournament_id which should already be validated
-        // at the handler/service level based on user's tournament_admins assignments
-        if !params.is_superadmin && params.user_id.is_none() {
-            // Non-superadmin without user_id sees no player pairs
-            query = query.filter(player_pairs::Column::TournamentId.eq(uuid::Uuid::nil()));
-        }
-
-        // Apply soft delete filter
-        if !params.include_deleted {
-            query = query.filter(player_pairs::Column::DeletedAt.is_null());
-        }
-
-        // Apply search filter (case-insensitive on player1 or player2 name) using JOINs
-        if let Some(search) = &params.search {
-            let search_pattern = format!("%{}%", search.replace("'", "''"));
-            query = query.filter(Expr::cust(format!(
-                "player_pairs.id IN (SELECT pp.id FROM player_pairs pp \
-                     LEFT JOIN players p1 ON pp.player1_id = p1.id \
-                     LEFT JOIN players p2 ON pp.player2_id = p2.id \
-                     WHERE (p1.name ILIKE '{}' OR p2.name ILIKE '{}'))",
-                search_pattern, search_pattern
-            )));
-        }
-
-        let results = query
-            .order_by(player_pairs::Column::CreatedAt, Order::Desc)
-            .paginate(self.db.as_ref(), page_size)
-            .fetch_page(offset as u64)
-            .await
-            .map_err(AppError::from_db_err)?;
-
-        Ok(results.into_iter().map(Self::to_domain).collect())
-    }
-
     async fn list_with_players(
         &self,
         params: PlayerPairListParams,
@@ -229,17 +168,6 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
         Ok(count)
     }
 
-    async fn find_by_id(&self, id: Uuid) -> Result<PlayerPair, AppError> {
-        let result = player_pairs::Entity::find_by_id(id)
-            .filter(player_pairs::Column::DeletedAt.is_null())
-            .one(self.db.as_ref())
-            .await
-            .map_err(AppError::from_db_err)?
-            .ok_or(crate::error::AppError::PlayerPairNotFound(id))?;
-
-        Ok(Self::to_domain(result))
-    }
-
     async fn find_by_id_with_players(&self, id: Uuid) -> Result<PlayerPairWithPlayers, AppError> {
         let player_pair = player_pairs::Entity::find_by_id(id)
             .filter(player_pairs::Column::DeletedAt.is_null())
@@ -276,7 +204,7 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
         player2_id: Uuid,
         status: String,
         notes: Option<String>,
-    ) -> Result<PlayerPair, AppError> {
+    ) -> Result<PlayerPairWithPlayers, AppError> {
         // Validate constraint: player1_id <> player2_id
         if player1_id == player2_id {
             return Err(AppError::PlayerPairEmptyRequiredField(
@@ -288,8 +216,9 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
             return Err(AppError::PlayerPairEmptyRequiredField("status"));
         }
 
+        let id = Uuid::new_v4();
         let new_player_pair = player_pairs::ActiveModel {
-            id: Set(Uuid::new_v4()),
+            id: Set(id),
             tournament_id: Set(tournament_id),
             player1_id: Set(player1_id),
             player2_id: Set(player2_id),
@@ -300,12 +229,13 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
             deleted_at: Set(None),
         };
 
-        let result = new_player_pair
+        new_player_pair
             .insert(self.db.as_ref())
             .await
             .map_err(AppError::from_db_err)?;
 
-        Ok(Self::to_domain(result))
+        // Fetch with players for the response
+        self.find_by_id_with_players(id).await
     }
 
     async fn update(
@@ -315,7 +245,7 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
         player2_id: Option<Uuid>,
         status: Option<String>,
         notes: Option<String>,
-    ) -> Result<PlayerPair, AppError> {
+    ) -> Result<PlayerPairWithPlayers, AppError> {
         // Find the player pair first to check if it exists and is not deleted
         let player_pair = player_pairs::Entity::find_by_id(id)
             .filter(player_pairs::Column::DeletedAt.is_null())
@@ -365,12 +295,13 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
 
         player_pair_active.updated_at = Set(Utc::now().into());
 
-        let result = player_pair_active
+        player_pair_active
             .update(self.db.as_ref())
             .await
             .map_err(AppError::from_db_err)?;
 
-        Ok(Self::to_domain(result))
+        // Fetch with players for the response
+        self.find_by_id_with_players(id).await
     }
 
     async fn delete(&self, id: Uuid) -> Result<(), AppError> {
@@ -395,7 +326,7 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
         Ok(())
     }
 
-    async fn restore(&self, id: Uuid) -> Result<PlayerPair, AppError> {
+    async fn restore(&self, id: Uuid) -> Result<PlayerPairWithPlayers, AppError> {
         // Check if player pair exists and is deleted
         let player_pair = player_pairs::Entity::find_by_id(id)
             .one(self.db.as_ref())
@@ -411,12 +342,13 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
         player_pair_active.deleted_at = Set(None);
         player_pair_active.updated_at = Set(Utc::now().into());
 
-        let result = player_pair_active
+        player_pair_active
             .update(self.db.as_ref())
             .await
             .map_err(AppError::from_db_err)?;
 
-        Ok(Self::to_domain(result))
+        // Fetch with players for the response
+        self.find_by_id_with_players(id).await
     }
 
     async fn check_tournament_access(
