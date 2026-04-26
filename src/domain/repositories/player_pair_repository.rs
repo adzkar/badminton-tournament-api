@@ -55,4 +55,9 @@ pub trait PlayerPairRepository: Send + Sync {
         user_id: Uuid,
         tournament_id: Uuid,
     ) -> Result<bool, AppError>;
+    async fn check_pairs_belong_to_tournament(
+        &self,
+        pair_ids: &[Uuid],
+        tournament_id: Uuid,
+    ) -> Result<bool, AppError>;
 }

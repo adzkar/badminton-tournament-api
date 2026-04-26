@@ -389,4 +389,25 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
     ) -> Result<bool, AppError> {
         check_tournament_access(&self.db, user_id, tournament_id).await
     }
+
+    async fn check_pairs_belong_to_tournament(
+        &self,
+        pair_ids: &[Uuid],
+        tournament_id: Uuid,
+    ) -> Result<bool, AppError> {
+        if pair_ids.is_empty() {
+            return Ok(true);
+        }
+
+        // Check if all pairs belong to the tournament
+        let count = player_pairs::Entity::find()
+            .filter(player_pairs::Column::Id.is_in(pair_ids.iter().copied()))
+            .filter(player_pairs::Column::TournamentId.eq(tournament_id))
+            .filter(player_pairs::Column::DeletedAt.is_null())
+            .count(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
+
+        Ok(count as usize == pair_ids.len())
+    }
 }

@@ -4,21 +4,25 @@ use uuid::Uuid;
 use crate::domain::models::group::Group;
 use crate::domain::repositories::group_member_repository::GroupMemberRepository;
 use crate::domain::repositories::group_repository::{GroupListParams, GroupRepository};
+use crate::domain::repositories::player_pair_repository::PlayerPairRepository;
 use crate::error::AppError;
 
 pub struct GroupService {
     group_repo: Arc<dyn GroupRepository>,
     group_member_repo: Arc<dyn GroupMemberRepository>,
+    player_pair_repo: Arc<dyn PlayerPairRepository>,
 }
 
 impl GroupService {
     pub fn new(
         group_repo: Arc<dyn GroupRepository>,
         group_member_repo: Arc<dyn GroupMemberRepository>,
+        player_pair_repo: Arc<dyn PlayerPairRepository>,
     ) -> Self {
         Self {
             group_repo,
             group_member_repo,
+            player_pair_repo,
         }
     }
 
@@ -148,8 +152,16 @@ impl GroupService {
             ));
         }
 
-        // TODO: Pair ownership validation (all pairs must belong to tournament)
-        // This requires adding a method to check if pairs belong to the tournament
+        // Pair ownership validation (all pairs must belong to tournament)
+        let pairs_belong = self
+            .player_pair_repo
+            .check_pairs_belong_to_tournament(&pair_ids, tournament_id)
+            .await?;
+        if !pairs_belong {
+            return Err(AppError::BadRequest(
+                "One or more pairs do not belong to this tournament".to_string(),
+            ));
+        }
 
         // Create the group
         let group = self.group_repo.create(tournament_id, name).await?;
@@ -209,8 +221,16 @@ impl GroupService {
                 ));
             }
 
-            // TODO: Pair ownership validation (all pairs must belong to tournament)
-            // This requires adding a method to check if pairs belong to the tournament
+            // Pair ownership validation (all pairs must belong to tournament)
+            let pairs_belong = self
+                .player_pair_repo
+                .check_pairs_belong_to_tournament(&pair_ids, existing_group.tournament_id)
+                .await?;
+            if !pairs_belong {
+                return Err(AppError::BadRequest(
+                    "One or more pairs do not belong to this tournament".to_string(),
+                ));
+            }
         }
 
         // Update the group name if provided

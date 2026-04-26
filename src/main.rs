@@ -79,7 +79,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         player_registration_repo,
         player_repo.clone(),
     ));
-    let group_service = Arc::new(GroupService::new(group_repo, group_member_repo));
+    let group_service = Arc::new(GroupService::new(
+        group_repo,
+        group_member_repo,
+        player_pair_repo.clone(),
+    ));
 
     // 5. Router
     let player_registration_state =
