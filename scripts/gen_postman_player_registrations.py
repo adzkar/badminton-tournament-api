@@ -149,8 +149,8 @@ if status_201 not in (200, 201, 404, 500):
     # Player might already be registered or data doesn't exist, continue
 
 # Test protected endpoint: List tournament players
-print(f"🧪 Testing GET /tournaments/{TOURNAMENT_ID}/players (Protected)...")
-status_200, example_list_players = make_http_call("GET", f"/tournaments/{TOURNAMENT_ID}/players", token=token)
+print(f"🧪 Testing GET /tournaments/{TOURNAMENT_ID}/player-registrations (Protected)...")
+status_200, example_list_players = make_http_call("GET", f"/tournaments/{TOURNAMENT_ID}/player-registrations", token=token)
 if status_200 != 200:
     print(f"⚠️ Expected 200, got {status_200}. Response: {example_list_players}")
     # Tournament might not exist or user doesn't have access, continue
@@ -315,7 +315,7 @@ get_player_req = build_pm_request("GET", "/tournaments/{{tournament_id}}/players
 register_player_req = build_pm_request("POST", "/tournaments/{{tournament_id}}/players/{{player_id}}/register", auth_required=False)
 
 # Protected endpoints (admin and superadmin with contextual access)
-list_players_req = build_pm_request("GET", "/tournaments/{{tournament_id}}/players", auth_required=True)
+list_players_req = build_pm_request("GET", "/tournaments/{{tournament_id}}/player-registrations", auth_required=True)
 get_summary_req = build_pm_request("GET", "/tournaments/{{tournament_id}}/registrations/summary", auth_required=True)
 delete_registration_req = build_pm_request("DELETE", "/tournaments/{{tournament_id}}/players/{{player_id}}/register", auth_required=True)
 
