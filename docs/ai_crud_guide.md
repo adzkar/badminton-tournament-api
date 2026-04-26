@@ -193,23 +193,15 @@ pub struct <Entity>QueryParams {
     pub include_deleted: Option<bool>,   // soft-delete filter
 }
 
-// Response — single item
-pub struct <Entity>ResponseDto {
+// Response — single item (used for both list and detail endpoints)
+pub struct <Entity>Dto {
     /* all fields */
     pub deleted_at: Option<String>,      // ISO 8601, None when active
-}
-
-// Response — paginated list
-pub struct Paginated<Entity>ResponseDto {
-    pub results: Vec<<Entity>ResponseDto>,
-    pub page: u64,
-    pub page_size: u64,
-    pub total: u64,
 }
 ```
 
 - Derive `Deserialize` on inputs and query params, `Serialize` on responses.
-- Implement `From<<Entity>> for <Entity>ResponseDto`.
+- Use the same `<Entity>Dto` for both list and detail endpoints (no separate ListDto/DetailDto).
 - Do **not** create a separate service-level input type — pass DTOs directly into the service.
 
 **7b. Handler** — create `src/api/handlers/<entity>_handler.rs` with these six functions:

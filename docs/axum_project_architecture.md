@@ -202,7 +202,7 @@ When a `POST /users` request is received, the data follows this precise path:
    - Executes the raw `INSERT` SQL query against the database.
    - Returns a `User` domain model back up the chain.
 4. **API (`api/handlers/user_handler.rs`):**
-   - Maps the returned `User` model to a `UserResponseDto`.
+   - Maps the returned `User` model to a `UserDto`.
    - Returns a `201 Created` HTTP response to the client.
 
 ---
