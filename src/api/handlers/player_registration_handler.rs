@@ -1,6 +1,6 @@
 use axum::{
-    extract::{Path, Query, State},
-    Extension, Json,
+    extract::{Extension, Path, Query, State},
+    Json,
 };
 use std::sync::Arc;
 use uuid::Uuid;
