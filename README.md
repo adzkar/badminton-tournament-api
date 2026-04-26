@@ -5,7 +5,7 @@ A comprehensive tournament management system built with Rust, Axum, and PostgreS
 ## Features
 
 - **Tournament Management**: Create and manage tournaments with flexible formats (group stages, playoffs, knockouts)
-- **Player & Pair Registration**: Register individual players and pairs for doubles competitions
+- **Player & Player Pair Registration**: Register individual players and player pairs for doubles competitions
 - **Match Management**: Schedule matches, track scores, and manage tournament progression
 - **Financial Ledger**: Complete prize money and transaction tracking
 - **User Authentication**: JWT-based authentication with role-based access control

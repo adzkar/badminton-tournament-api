@@ -28,7 +28,7 @@ This document defines the full normalized PostgreSQL schema for the tournament m
 | `tournaments`           | ✅          | —           | —                   |
 | `communities`           | ✅          | —           | —                   |
 | `players`               | ✅          | —           | —                   |
-| `pairs`                 | ✅          | —           | —                   |
+| `player_pairs`          | ✅          | —           | —                   |
 | `groups`                | ✅          | —           | —                   |
 | `group_members`         | —           | ✅          | —                   |
 | `group_standings`       | —           | —           | ✅ (update only)    |
@@ -178,7 +178,7 @@ Individual participants. Each player belongs to one community within a tournamen
 | `updated_at`    | TIMESTAMPTZ  | NOT NULL, DEFAULT now()                 |             |
 | `deleted_at`    | TIMESTAMPTZ  | NULL                                    | Soft delete |
 
-### `pairs`
+### `player_pairs`
 
 A doubles pair competing in a tournament. Each pair is made up of exactly two players.
 
@@ -214,13 +214,13 @@ Logical groups within a tournament (e.g. Group A through Group J).
 
 ### `group_members`
 
-Which pairs belong to which group. Hard delete — reassigning a pair to a group is a deliberate correction with no audit trail needed.
+Which player_pairs belong to which group. Hard delete — reassigning a player_pair to a group is a deliberate correction with no audit trail needed.
 
 | Column     | Type | Constraints                        | Notes |
 | ---------- | ---- | ---------------------------------- | ----- |
 | `id`       | UUID | PK                                 |       |
 | `group_id` | UUID | FK → `groups.id` ON DELETE CASCADE |       |
-| `pair_id`  | UUID | FK → `pairs.id`                    |       |
+| `pair_id`  | UUID | FK → `player_pairs.id`             |       |
 
 **Unique constraint:** (`group_id`, `pair_id`)
 
@@ -232,7 +232,7 @@ Computed standings per pair within their group. Updated after each group stage m
 | ---------------- | ----------- | ---------------------------------- | ------------------------------------------------------------------------------------------ |
 | `id`             | UUID        | PK                                 |                                                                                            |
 | `group_id`       | UUID        | FK → `groups.id` ON DELETE CASCADE |                                                                                            |
-| `pair_id`        | UUID        | FK → `pairs.id`                    |                                                                                            |
+| `pair_id`        | UUID        | FK → `player_pairs.id`             |                                                                                            |
 | `matches_played` | SMALLINT    | NOT NULL, DEFAULT 0                |                                                                                            |
 | `wins`           | SMALLINT    | NOT NULL, DEFAULT 0                |                                                                                            |
 | `losses`         | SMALLINT    | NOT NULL, DEFAULT 0                |                                                                                            |
@@ -266,7 +266,7 @@ Ranks all runner-ups across groups against each other to determine who advances 
 | --------------- | ----------- | --------------------------------------- | ----------------------------------------------------------------- |
 | `id`            | UUID        | PK                                      |                                                                   |
 | `tournament_id` | UUID        | FK → `tournaments.id` ON DELETE CASCADE |                                                                   |
-| `pair_id`       | UUID        | FK → `pairs.id`                         |                                                                   |
+| `pair_id`       | UUID        | FK → `player_pairs.id`                  |                                                                   |
 | `group_id`      | UUID        | FK → `groups.id`                        | Source group                                                      |
 | `rank`          | SMALLINT    | NULL                                    | Overall rank among all 2nd places (1 = best). NULL until computed |
 | `advancement`   | VARCHAR(20) | NULL                                    | `direct_knockout`, `playoff`, `eliminated`. NULL until decided    |
@@ -335,10 +335,10 @@ One row per match. Self-referential via `next_match_id` to wire the bracket. **N
 | `id`              | UUID        | PK                                      |                                                                          |
 | `tournament_id`   | UUID        | FK → `tournaments.id` ON DELETE CASCADE |                                                                          |
 | `round_id`        | UUID        | FK → `rounds.id`                        |                                                                          |
-| `pair_a_id`       | UUID        | FK → `pairs.id` NULL                    | NULL until bracket is seeded                                             |
-| `pair_b_id`       | UUID        | FK → `pairs.id` NULL                    | NULL until bracket is seeded                                             |
-| `winner_id`       | UUID        | FK → `pairs.id` NULL                    | NULL until match is completed                                            |
-| `loser_id`        | UUID        | FK → `pairs.id` NULL                    | NULL until match is completed                                            |
+| `pair_a_id`       | UUID        | FK → `player_pairs.id` NULL             | NULL until bracket is seeded                                             |
+| `pair_b_id`       | UUID        | FK → `player_pairs.id` NULL             | NULL until bracket is seeded                                             |
+| `winner_id`       | UUID        | FK → `player_pairs.id` NULL             | NULL until match is completed                                            |
+| `loser_id`        | UUID        | FK → `player_pairs.id` NULL             | NULL until match is completed                                            |
 | `next_match_id`   | UUID        | FK → `matches.id` NULL                  | Where the winner advances to. NULL for the Final                         |
 | `next_match_slot` | VARCHAR(10) | NULL                                    | `pair_a` or `pair_b` — slot to fill in the next match                    |
 | `court_id`        | UUID        | FK → `courts.id` NULL                   | Assigned court                                                           |
@@ -465,7 +465,7 @@ Records final standings and prize amounts. `shuttle_deduction` is calculated fro
 | `id`                | UUID        | PK                                      |                                                    |
 | `tournament_id`     | UUID        | FK → `tournaments.id` ON DELETE CASCADE |                                                    |
 | `rank`              | SMALLINT    | NOT NULL                                | 1 = champion, 2 = runner-up, 3 = joint third, etc. |
-| `pair_id`           | UUID        | FK → `pairs.id`                         |                                                    |
+| `pair_id`           | UUID        | FK → `player_pairs.id`                  |                                                    |
 | `gross_amount`      | INTEGER     | NOT NULL                                | Total prize before deductions, in IDR              |
 | `shuttle_deduction` | INTEGER     | NOT NULL, DEFAULT 0                     | Shuttlecocks used × shuttle_price, in IDR          |
 | `net_amount`        | INTEGER     | NOT NULL                                | `gross_amount - shuttle_deduction`, in IDR         |
@@ -484,16 +484,16 @@ tournaments
   │           ├── match_sets                │ self-ref (next_match_id)
   │           └── next_match_id ────────────┘
   ├── groups
-  │   ├── group_members         (→ pairs)
-  │   ├── group_standings       (→ pairs)
-  │   └── second_place_rankings (→ pairs)
+  │   ├── group_members         (→ player_pairs)
+│   ├── group_standings       (→ player_pairs)
+│   └── second_place_rankings (→ player_pairs)
   ├── communities
   ├── players                   (→ communities)
-  ├── pairs                     (→ player1, player2)
+│   ├── player_pairs             (→ player1, player2)
   ├── courts
   ├── ledger_periods
   │   └── transactions          (→ players, transaction_types)
-  └── prize_ranks               (→ pairs)
+│   └── prize_ranks               (→ player_pairs)
 
 users
   ├── user_roles                (→ roles)
