@@ -35,14 +35,13 @@ LOGIN_PAYLOAD = {
 }
 
 # --- Request Payloads for Smoke Test ---
-# Note: tournament_id should be a valid UUID from your database
+# Note: tournament_id is now in URL path, not in body
 CREATE_BODY_SUCCESS = {
-    "tournament_id": "00000000-0000-0000-0000-000000000001",
     "name": "Komunitas Nepak"
 }
 
 CREATE_BODY_BAD_REQUEST = {
-    "name": "Komunitas Nepak"  # Missing required 'tournament_id' to trigger 400
+    "name": ""  # Empty name to trigger 400
 }
 
 UPDATE_BODY = {
@@ -114,20 +113,19 @@ if status_200 != 200:
 if tournaments_list and "data" in tournaments_list and "items" in tournaments_list["data"] and len(tournaments_list["data"]["items"]) > 0:
     tournament_id = tournaments_list["data"]["items"][0]["id"]
     print(f"✔ Using tournament_id: {tournament_id}")
-    CREATE_BODY_SUCCESS["tournament_id"] = tournament_id
 else:
     print("❌ No tournaments found. Please create a tournament first.")
     exit(1)
 
 # Example for standard CRUD:
-print(f"🧪 Testing POST /{ENTITY_PLURAL} (Success)...")
-status_201, example_single = make_http_call("POST", f"/{ENTITY_PLURAL}", token, CREATE_BODY_SUCCESS)
+print(f"🧪 Testing POST /tournaments/{{tournament_id}}/{ENTITY_PLURAL} (Success)...")
+status_201, example_single = make_http_call("POST", f"/tournaments/{tournament_id}/{ENTITY_PLURAL}", token, CREATE_BODY_SUCCESS)
 if status_201 not in (200, 201):
     print(f"❌ Expected 200 or 201, got {status_201}. Response: {example_single}")
     exit(1)
 
-print(f"🧪 Testing POST /{ENTITY_PLURAL} (Bad Request)...")
-status_400, example_400 = make_http_call("POST", f"/{ENTITY_PLURAL}", token, CREATE_BODY_BAD_REQUEST)
+print(f"🧪 Testing POST /tournaments/{{tournament_id}}/{ENTITY_PLURAL} (Bad Request)...")
+status_400, example_400 = make_http_call("POST", f"/tournaments/{tournament_id}/{ENTITY_PLURAL}", token, CREATE_BODY_BAD_REQUEST)
 if status_400 != 400:
     print(f"❌ Expected 400, got {status_400}. Response: {example_400}")
     exit(1)
@@ -301,17 +299,16 @@ list_req_default = build_pm_request("GET", f"/tournaments/{{tournament_id}}/{ENT
 # Customize these based on your actual API's query parameters
 list_req_search = build_pm_request("GET", f"/tournaments/{{tournament_id}}/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10", "search": "test"})
 list_req_deleted = build_pm_request("GET", f"/tournaments/{{tournament_id}}/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10", "include_deleted": "true"})
-# Postman-specific body with {{tournament_id}} variable reference
+# Postman-specific body (tournament_id is now in URL path)
 CREATE_BODY_POSTMAN = {
-    "tournament_id": "{{tournament_id}}",
     "name": "Komunitas Nepak"
 }
-create_req = build_pm_request("POST", f"/{ENTITY_PLURAL}", CREATE_BODY_POSTMAN)
-create_bad_req = build_pm_request("POST", f"/{ENTITY_PLURAL}", CREATE_BODY_BAD_REQUEST)
-get_req = build_pm_request("GET", f"/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}")
-update_req = build_pm_request("PUT", f"/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}", UPDATE_BODY)
-delete_req = build_pm_request("DELETE", f"/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}")
-restore_req = build_pm_request("POST", f"/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}/restore")
+create_req = build_pm_request("POST", f"/tournaments/{{tournament_id}}/{ENTITY_PLURAL}", CREATE_BODY_POSTMAN)
+create_bad_req = build_pm_request("POST", f"/tournaments/{{tournament_id}}/{ENTITY_PLURAL}", CREATE_BODY_BAD_REQUEST)
+get_req = build_pm_request("GET", f"/tournaments/{{tournament_id}}/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}")
+update_req = build_pm_request("PUT", f"/tournaments/{{tournament_id}}/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}", UPDATE_BODY)
+delete_req = build_pm_request("DELETE", f"/tournaments/{{tournament_id}}/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}")
+restore_req = build_pm_request("POST", f"/tournaments/{{tournament_id}}/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}/restore")
 
 # Load or create collection and get/add folder
 collection, out_file = load_or_create_collection()

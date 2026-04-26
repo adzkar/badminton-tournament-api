@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Badminton Tournament API",
-    "description": "Auto-generated dynamically from live smoke tests.\nGenerated: 2026-04-26T12:35:05.883310Z",
+    "description": "Auto-generated dynamically from live smoke tests.\nGenerated: 2026-04-26T12:50:38.103257Z",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -2347,7 +2347,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Communities retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"cf397dd4-068b-4d01-bcbd-6d95208062a7\",\n        \"tournament_id\": \"024d4e88-1444-42c7-acea-2d66691e2caf\",\n        \"name\": \"Komunitas Nepak\",\n        \"created_at\": \"2026-04-26T09:45:35.107256Z\",\n        \"updated_at\": \"2026-04-26T09:45:35.107259Z\",\n        \"deleted_at\": null\n      },\n      {\n        \"id\": \"6ae371eb-49d7-486c-aa46-5f14d274a9bb\",\n        \"tournament_id\": \"024d4e88-1444-42c7-acea-2d66691e2caf\",\n        \"name\": \"Test Community\",\n        \"created_at\": \"2026-04-26T09:40:06.330047Z\",\n        \"updated_at\": \"2026-04-26T09:40:06.330049Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 2,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
+              "body": "{\n  \"message\": \"Communities retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"42cdf1a6-41fb-4e16-998b-7de2754f922d\",\n        \"tournament_id\": \"e802cbed-d8f5-48fd-990f-ff9e69cf3b32\",\n        \"name\": \"Komunitas Nepak\",\n        \"created_at\": \"2026-04-26T12:50:38.061580Z\",\n        \"updated_at\": \"2026-04-26T12:50:38.061582Z\",\n        \"deleted_at\": null\n      },\n      {\n        \"id\": \"69abc469-2da4-4d7a-bed9-4f6a20289f75\",\n        \"tournament_id\": \"e802cbed-d8f5-48fd-990f-ff9e69cf3b32\",\n        \"name\": \"Test Community\",\n        \"created_at\": \"2026-04-26T12:35:05.797065Z\",\n        \"updated_at\": \"2026-04-26T12:35:05.797066Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 2,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
             }
           ],
           "event": [
@@ -2464,7 +2464,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Communities retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"6ae371eb-49d7-486c-aa46-5f14d274a9bb\",\n        \"tournament_id\": \"024d4e88-1444-42c7-acea-2d66691e2caf\",\n        \"name\": \"Test Community\",\n        \"created_at\": \"2026-04-26T09:40:06.330047Z\",\n        \"updated_at\": \"2026-04-26T09:40:06.330049Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 1,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
+              "body": "{\n  \"message\": \"Communities retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"69abc469-2da4-4d7a-bed9-4f6a20289f75\",\n        \"tournament_id\": \"e802cbed-d8f5-48fd-990f-ff9e69cf3b32\",\n        \"name\": \"Test Community\",\n        \"created_at\": \"2026-04-26T12:35:05.797065Z\",\n        \"updated_at\": \"2026-04-26T12:35:05.797066Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 1,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
             }
           ]
         },
@@ -2558,7 +2558,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Communities retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"cf397dd4-068b-4d01-bcbd-6d95208062a7\",\n        \"tournament_id\": \"024d4e88-1444-42c7-acea-2d66691e2caf\",\n        \"name\": \"Komunitas Nepak\",\n        \"created_at\": \"2026-04-26T09:45:35.107256Z\",\n        \"updated_at\": \"2026-04-26T09:45:35.107259Z\",\n        \"deleted_at\": null\n      },\n      {\n        \"id\": \"6ae371eb-49d7-486c-aa46-5f14d274a9bb\",\n        \"tournament_id\": \"024d4e88-1444-42c7-acea-2d66691e2caf\",\n        \"name\": \"Test Community\",\n        \"created_at\": \"2026-04-26T09:40:06.330047Z\",\n        \"updated_at\": \"2026-04-26T09:40:06.330049Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 2,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
+              "body": "{\n  \"message\": \"Communities retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"42cdf1a6-41fb-4e16-998b-7de2754f922d\",\n        \"tournament_id\": \"e802cbed-d8f5-48fd-990f-ff9e69cf3b32\",\n        \"name\": \"Komunitas Nepak\",\n        \"created_at\": \"2026-04-26T12:50:38.061580Z\",\n        \"updated_at\": \"2026-04-26T12:50:38.061582Z\",\n        \"deleted_at\": null\n      },\n      {\n        \"id\": \"69abc469-2da4-4d7a-bed9-4f6a20289f75\",\n        \"tournament_id\": \"e802cbed-d8f5-48fd-990f-ff9e69cf3b32\",\n        \"name\": \"Test Community\",\n        \"created_at\": \"2026-04-26T12:35:05.797065Z\",\n        \"updated_at\": \"2026-04-26T12:35:05.797066Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 2,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
             }
           ]
         },
@@ -2577,17 +2577,19 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/communities",
+              "raw": "{{base_url}}/tournaments/{tournament_id}/communities",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
+                "tournaments",
+                "{tournament_id}",
                 "communities"
               ]
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"tournament_id\": \"{{tournament_id}}\",\n  \"name\": \"Komunitas Nepak\"\n}"
+              "raw": "{\n  \"name\": \"Komunitas Nepak\"\n}"
             }
           },
           "response": [
@@ -2606,17 +2608,19 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/communities",
+                  "raw": "{{base_url}}/tournaments/{tournament_id}/communities",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
+                    "tournaments",
+                    "{tournament_id}",
                     "communities"
                   ]
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"tournament_id\": \"{{tournament_id}}\",\n  \"name\": \"Komunitas Nepak\"\n}"
+                  "raw": "{\n  \"name\": \"Komunitas Nepak\"\n}"
                 }
               },
               "status": "Created",
@@ -2628,7 +2632,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Community created successfully\",\n  \"data\": {\n    \"id\": \"cf397dd4-068b-4d01-bcbd-6d95208062a7\",\n    \"tournament_id\": \"024d4e88-1444-42c7-acea-2d66691e2caf\",\n    \"name\": \"Komunitas Nepak\",\n    \"created_at\": \"2026-04-26T09:45:35.107256Z\",\n    \"updated_at\": \"2026-04-26T09:45:35.107259Z\",\n    \"deleted_at\": null\n  }\n}"
+              "body": "{\n  \"message\": \"Community created successfully\",\n  \"data\": {\n    \"id\": \"42cdf1a6-41fb-4e16-998b-7de2754f922d\",\n    \"tournament_id\": \"e802cbed-d8f5-48fd-990f-ff9e69cf3b32\",\n    \"name\": \"Komunitas Nepak\",\n    \"created_at\": \"2026-04-26T12:50:38.061580Z\",\n    \"updated_at\": \"2026-04-26T12:50:38.061582Z\",\n    \"deleted_at\": null\n  }\n}"
             },
             {
               "name": "400 Bad Request",
@@ -2645,17 +2649,19 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/communities",
+                  "raw": "{{base_url}}/tournaments/{tournament_id}/communities",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
+                    "tournaments",
+                    "{tournament_id}",
                     "communities"
                   ]
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"Komunitas Nepak\"\n}"
+                  "raw": "{\n  \"name\": \"\"\n}"
                 }
               },
               "status": "Bad Request",
@@ -2667,7 +2673,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Invalid request: Failed to deserialize the JSON body into the target type: missing field `tournament_id` at line 1 column 27\",\n  \"error\": {}\n}"
+              "body": "{\n  \"message\": \"Community empty required field: name\",\n  \"error\": {}\n}"
             }
           ],
           "event": [
@@ -2709,11 +2715,13 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/communities/{{community_id}}",
+              "raw": "{{base_url}}/tournaments/{tournament_id}/communities/{{community_id}}",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
+                "tournaments",
+                "{tournament_id}",
                 "communities",
                 "{{community_id}}"
               ]
@@ -2735,11 +2743,13 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/communities/{{community_id}}",
+                  "raw": "{{base_url}}/tournaments/{tournament_id}/communities/{{community_id}}",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
+                    "tournaments",
+                    "{tournament_id}",
                     "communities",
                     "{{community_id}}"
                   ]
@@ -2754,7 +2764,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Community created successfully\",\n  \"data\": {\n    \"id\": \"cf397dd4-068b-4d01-bcbd-6d95208062a7\",\n    \"tournament_id\": \"024d4e88-1444-42c7-acea-2d66691e2caf\",\n    \"name\": \"Komunitas Nepak\",\n    \"created_at\": \"2026-04-26T09:45:35.107256Z\",\n    \"updated_at\": \"2026-04-26T09:45:35.107259Z\",\n    \"deleted_at\": null\n  }\n}"
+              "body": "{\n  \"message\": \"Community created successfully\",\n  \"data\": {\n    \"id\": \"42cdf1a6-41fb-4e16-998b-7de2754f922d\",\n    \"tournament_id\": \"e802cbed-d8f5-48fd-990f-ff9e69cf3b32\",\n    \"name\": \"Komunitas Nepak\",\n    \"created_at\": \"2026-04-26T12:50:38.061580Z\",\n    \"updated_at\": \"2026-04-26T12:50:38.061582Z\",\n    \"deleted_at\": null\n  }\n}"
             },
             {
               "name": "404 Not Found",
@@ -2771,11 +2781,13 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/communities/{{community_id}}",
+                  "raw": "{{base_url}}/tournaments/{tournament_id}/communities/{{community_id}}",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
+                    "tournaments",
+                    "{tournament_id}",
                     "communities",
                     "{{community_id}}"
                   ]
@@ -2809,11 +2821,13 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/communities/{{community_id}}",
+              "raw": "{{base_url}}/tournaments/{tournament_id}/communities/{{community_id}}",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
+                "tournaments",
+                "{tournament_id}",
                 "communities",
                 "{{community_id}}"
               ]
@@ -2839,11 +2853,13 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/communities/{{community_id}}",
+                  "raw": "{{base_url}}/tournaments/{tournament_id}/communities/{{community_id}}",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
+                    "tournaments",
+                    "{tournament_id}",
                     "communities",
                     "{{community_id}}"
                   ]
@@ -2862,7 +2878,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Community created successfully\",\n  \"data\": {\n    \"id\": \"cf397dd4-068b-4d01-bcbd-6d95208062a7\",\n    \"tournament_id\": \"024d4e88-1444-42c7-acea-2d66691e2caf\",\n    \"name\": \"Komunitas Nepak\",\n    \"created_at\": \"2026-04-26T09:45:35.107256Z\",\n    \"updated_at\": \"2026-04-26T09:45:35.107259Z\",\n    \"deleted_at\": null\n  },\n  \"name\": \"Komunitas Nepak (Updated)\"\n}"
+              "body": "{\n  \"message\": \"Community created successfully\",\n  \"data\": {\n    \"id\": \"42cdf1a6-41fb-4e16-998b-7de2754f922d\",\n    \"tournament_id\": \"e802cbed-d8f5-48fd-990f-ff9e69cf3b32\",\n    \"name\": \"Komunitas Nepak\",\n    \"created_at\": \"2026-04-26T12:50:38.061580Z\",\n    \"updated_at\": \"2026-04-26T12:50:38.061582Z\",\n    \"deleted_at\": null\n  },\n  \"name\": \"Komunitas Nepak (Updated)\"\n}"
             }
           ]
         },
@@ -2881,11 +2897,13 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/communities/{{community_id}}",
+              "raw": "{{base_url}}/tournaments/{tournament_id}/communities/{{community_id}}",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
+                "tournaments",
+                "{tournament_id}",
                 "communities",
                 "{{community_id}}"
               ]
@@ -2907,11 +2925,13 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/communities/{{community_id}}",
+                  "raw": "{{base_url}}/tournaments/{tournament_id}/communities/{{community_id}}",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
+                    "tournaments",
+                    "{tournament_id}",
                     "communities",
                     "{{community_id}}"
                   ]
@@ -2945,11 +2965,13 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/communities/{{community_id}}/restore",
+              "raw": "{{base_url}}/tournaments/{tournament_id}/communities/{{community_id}}/restore",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
+                "tournaments",
+                "{tournament_id}",
                 "communities",
                 "{{community_id}}",
                 "restore"
@@ -2972,11 +2994,13 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/communities/{{community_id}}/restore",
+                  "raw": "{{base_url}}/tournaments/{tournament_id}/communities/{{community_id}}/restore",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
+                    "tournaments",
+                    "{tournament_id}",
                     "communities",
                     "{{community_id}}",
                     "restore"
@@ -2992,7 +3016,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Community created successfully\",\n  \"data\": {\n    \"id\": \"cf397dd4-068b-4d01-bcbd-6d95208062a7\",\n    \"tournament_id\": \"024d4e88-1444-42c7-acea-2d66691e2caf\",\n    \"name\": \"Komunitas Nepak\",\n    \"created_at\": \"2026-04-26T09:45:35.107256Z\",\n    \"updated_at\": \"2026-04-26T09:45:35.107259Z\",\n    \"deleted_at\": null\n  }\n}"
+              "body": "{\n  \"message\": \"Community created successfully\",\n  \"data\": {\n    \"id\": \"42cdf1a6-41fb-4e16-998b-7de2754f922d\",\n    \"tournament_id\": \"e802cbed-d8f5-48fd-990f-ff9e69cf3b32\",\n    \"name\": \"Komunitas Nepak\",\n    \"created_at\": \"2026-04-26T12:50:38.061580Z\",\n    \"updated_at\": \"2026-04-26T12:50:38.061582Z\",\n    \"deleted_at\": null\n  }\n}"
             },
             {
               "name": "404 Not Found",
@@ -3009,11 +3033,13 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/communities/{{community_id}}/restore",
+                  "raw": "{{base_url}}/tournaments/{tournament_id}/communities/{{community_id}}/restore",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
+                    "tournaments",
+                    "{tournament_id}",
                     "communities",
                     "{{community_id}}",
                     "restore"
