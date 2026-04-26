@@ -84,8 +84,27 @@ impl PlayerPairService {
     pub async fn find_by_id_with_players(
         &self,
         id: uuid::Uuid,
+        user_id: Option<uuid::Uuid>,
+        is_superadmin: bool,
     ) -> Result<PlayerPairWithPlayers, AppError> {
-        self.player_pair_repo.find_by_id_with_players(id).await
+        let player_pair = self.player_pair_repo.find_by_id_with_players(id).await?;
+
+        // RBAC check: non-superadmins must have tournament access
+        if !is_superadmin {
+            if let Some(uid) = user_id {
+                let has_access = self
+                    .player_pair_repo
+                    .check_tournament_access(uid, player_pair.tournament_id)
+                    .await?;
+                if !has_access {
+                    return Err(AppError::Forbidden);
+                }
+            } else {
+                return Err(AppError::Forbidden);
+            }
+        }
+
+        Ok(player_pair)
     }
 
     pub async fn create(
@@ -95,7 +114,24 @@ impl PlayerPairService {
         player2_id: uuid::Uuid,
         status: String,
         notes: Option<String>,
+        user_id: Option<uuid::Uuid>,
+        is_superadmin: bool,
     ) -> Result<PlayerPair, AppError> {
+        // RBAC check: non-superadmins must have tournament access
+        if !is_superadmin {
+            if let Some(uid) = user_id {
+                let has_access = self
+                    .player_pair_repo
+                    .check_tournament_access(uid, tournament_id)
+                    .await?;
+                if !has_access {
+                    return Err(AppError::Forbidden);
+                }
+            } else {
+                return Err(AppError::Forbidden);
+            }
+        }
+
         self.player_pair_repo
             .create(tournament_id, player1_id, player2_id, status, notes)
             .await
@@ -108,7 +144,27 @@ impl PlayerPairService {
         player2_id: Option<uuid::Uuid>,
         status: Option<String>,
         notes: Option<String>,
+        user_id: Option<uuid::Uuid>,
+        is_superadmin: bool,
     ) -> Result<PlayerPair, AppError> {
+        // First, find the player pair to get its tournament_id
+        let player_pair = self.player_pair_repo.find_by_id(id).await?;
+
+        // RBAC check: non-superadmins must have tournament access
+        if !is_superadmin {
+            if let Some(uid) = user_id {
+                let has_access = self
+                    .player_pair_repo
+                    .check_tournament_access(uid, player_pair.tournament_id)
+                    .await?;
+                if !has_access {
+                    return Err(AppError::Forbidden);
+                }
+            } else {
+                return Err(AppError::Forbidden);
+            }
+        }
+
         self.player_pair_repo
             .update(id, player1_id, player2_id, status, notes)
             .await
@@ -127,7 +183,30 @@ impl PlayerPairService {
         Ok(())
     }
 
-    pub async fn restore(&self, id: uuid::Uuid) -> Result<PlayerPair, AppError> {
+    pub async fn restore(
+        &self,
+        id: uuid::Uuid,
+        user_id: Option<uuid::Uuid>,
+        is_superadmin: bool,
+    ) -> Result<PlayerPair, AppError> {
+        // First, find the player pair to get its tournament_id (restore works on deleted player pairs too)
+        let player_pair = self.player_pair_repo.find_by_id(id).await?;
+
+        // RBAC check: non-superadmins must have tournament access
+        if !is_superadmin {
+            if let Some(uid) = user_id {
+                let has_access = self
+                    .player_pair_repo
+                    .check_tournament_access(uid, player_pair.tournament_id)
+                    .await?;
+                if !has_access {
+                    return Err(AppError::Forbidden);
+                }
+            } else {
+                return Err(AppError::Forbidden);
+            }
+        }
+
         self.player_pair_repo.restore(id).await
     }
 }

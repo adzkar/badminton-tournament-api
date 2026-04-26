@@ -97,14 +97,22 @@ pub async fn list_player_pairs(
 /// Returns a single player pair by ID.
 pub async fn get_player_pair(
     State(state): State<PlayerPairState>,
-    Extension(_claims): Extension<Claims>,
+    Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> Result<Json<SuccessResponse<PlayerPairDto>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
+
+    // Extract user_id from claims
+    let user_id = uuid::Uuid::parse_str(&claims.sub)
+        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
+
+    // Check if user is superadmin
+    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
+
     let player_pair = state
         .player_pair_service
-        .find_by_id_with_players(id)
+        .find_by_id_with_players(id, Some(user_id), is_superadmin)
         .await?;
 
     Ok(Json(SuccessResponse::new(
@@ -118,9 +126,16 @@ pub async fn get_player_pair(
 /// Creates a new player pair.
 pub async fn create_player_pair(
     State(state): State<PlayerPairState>,
-    Extension(_claims): Extension<Claims>,
+    Extension(claims): Extension<Claims>,
     JsonExtractor(dto): JsonExtractor<CreatePlayerPairDto>,
 ) -> Result<Json<SuccessResponse<PlayerPairDto>>, AppError> {
+    // Extract user_id from claims
+    let user_id = uuid::Uuid::parse_str(&claims.sub)
+        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
+
+    // Check if user is superadmin
+    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
+
     let player_pair = state
         .player_pair_service
         .create(
@@ -129,13 +144,15 @@ pub async fn create_player_pair(
             dto.player2_id,
             dto.status,
             dto.notes,
+            Some(user_id),
+            is_superadmin,
         )
         .await?;
 
     // Fetch with players for the response
     let player_pair_with_players = state
         .player_pair_service
-        .find_by_id_with_players(player_pair.id)
+        .find_by_id_with_players(player_pair.id, Some(user_id), is_superadmin)
         .await?;
 
     Ok(Json(SuccessResponse::new(
@@ -149,19 +166,34 @@ pub async fn create_player_pair(
 /// Updates a player pair.
 pub async fn update_player_pair(
     State(state): State<PlayerPairState>,
-    Extension(_claims): Extension<Claims>,
+    Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
     JsonExtractor(dto): JsonExtractor<UpdatePlayerPairDto>,
 ) -> Result<Json<SuccessResponse<PlayerPairDto>>, AppError> {
+    // Extract user_id from claims
+    let user_id = uuid::Uuid::parse_str(&claims.sub)
+        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
+
+    // Check if user is superadmin
+    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
+
     let player_pair = state
         .player_pair_service
-        .update(id, dto.player1_id, dto.player2_id, dto.status, dto.notes)
+        .update(
+            id,
+            dto.player1_id,
+            dto.player2_id,
+            dto.status,
+            dto.notes,
+            Some(user_id),
+            is_superadmin,
+        )
         .await?;
 
     // Fetch with players for the response
     let player_pair_with_players = state
         .player_pair_service
-        .find_by_id_with_players(player_pair.id)
+        .find_by_id_with_players(player_pair.id, Some(user_id), is_superadmin)
         .await?;
 
     Ok(Json(SuccessResponse::new(
@@ -202,17 +234,28 @@ pub async fn delete_player_pair(
 /// Restores a soft-deleted player pair.
 pub async fn restore_player_pair(
     State(state): State<PlayerPairState>,
-    Extension(_claims): Extension<Claims>,
+    Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> Result<Json<SuccessResponse<PlayerPairDto>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
-    let player_pair = state.player_pair_service.restore(id).await?;
+
+    // Extract user_id from claims
+    let user_id = uuid::Uuid::parse_str(&claims.sub)
+        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
+
+    // Check if user is superadmin
+    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
+
+    let player_pair = state
+        .player_pair_service
+        .restore(id, Some(user_id), is_superadmin)
+        .await?;
 
     // Fetch with players for the response
     let player_pair_with_players = state
         .player_pair_service
-        .find_by_id_with_players(player_pair.id)
+        .find_by_id_with_players(player_pair.id, Some(user_id), is_superadmin)
         .await?;
 
     Ok(Json(SuccessResponse::new(

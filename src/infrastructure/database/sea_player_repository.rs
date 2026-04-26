@@ -12,6 +12,7 @@ use crate::domain::models::player::Player;
 use crate::domain::repositories::player_repository::{PlayerListParams, PlayerRepository};
 use crate::error::AppError;
 use crate::infrastructure::database::entities::players;
+use crate::infrastructure::database::tournament_access::check_tournament_access;
 
 pub struct SeaPlayerRepository {
     db: Arc<DatabaseConnection>,
@@ -227,5 +228,13 @@ impl PlayerRepository for SeaPlayerRepository {
             .map_err(AppError::from_db_err)?;
 
         Ok(Self::to_domain(result))
+    }
+
+    async fn check_tournament_access(
+        &self,
+        user_id: Uuid,
+        tournament_id: Uuid,
+    ) -> Result<bool, AppError> {
+        check_tournament_access(&self.db, user_id, tournament_id).await
     }
 }

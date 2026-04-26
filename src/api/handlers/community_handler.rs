@@ -61,12 +61,22 @@ pub async fn list_communities(
 /// Returns a single community by ID.
 pub async fn get_community(
     State(community_service): State<Arc<CommunityService>>,
-    Extension(_claims): Extension<Claims>,
+    Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> Result<Json<SuccessResponse<CommunityDto>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
-    let community = community_service.find_by_id(id).await?;
+
+    // Extract user_id from claims
+    let user_id = uuid::Uuid::parse_str(&claims.sub)
+        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
+
+    // Check if user is superadmin
+    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
+
+    let community = community_service
+        .find_by_id(id, Some(user_id), is_superadmin)
+        .await?;
 
     Ok(Json(SuccessResponse::new(
         "Community retrieved successfully",
@@ -79,10 +89,19 @@ pub async fn get_community(
 /// Creates a new community.
 pub async fn create_community(
     State(community_service): State<Arc<CommunityService>>,
-    Extension(_claims): Extension<Claims>,
+    Extension(claims): Extension<Claims>,
     JsonExtractor(dto): JsonExtractor<CreateCommunityDto>,
 ) -> Result<Json<SuccessResponse<CommunityDto>>, AppError> {
-    let community = community_service.create(dto).await?;
+    // Extract user_id from claims
+    let user_id = uuid::Uuid::parse_str(&claims.sub)
+        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
+
+    // Check if user is superadmin
+    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
+
+    let community = community_service
+        .create(dto, Some(user_id), is_superadmin)
+        .await?;
 
     Ok(Json(SuccessResponse::new(
         "Community created successfully",
@@ -95,11 +114,20 @@ pub async fn create_community(
 /// Updates a community.
 pub async fn update_community(
     State(community_service): State<Arc<CommunityService>>,
-    Extension(_claims): Extension<Claims>,
+    Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
     JsonExtractor(dto): JsonExtractor<UpdateCommunityDto>,
 ) -> Result<Json<SuccessResponse<CommunityDto>>, AppError> {
-    let community = community_service.update(id, dto).await?;
+    // Extract user_id from claims
+    let user_id = uuid::Uuid::parse_str(&claims.sub)
+        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
+
+    // Check if user is superadmin
+    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
+
+    let community = community_service
+        .update(id, dto, Some(user_id), is_superadmin)
+        .await?;
 
     Ok(Json(SuccessResponse::new(
         "Community updated successfully",
@@ -112,12 +140,22 @@ pub async fn update_community(
 /// Soft deletes a community.
 pub async fn delete_community(
     State(community_service): State<Arc<CommunityService>>,
-    Extension(_claims): Extension<Claims>,
+    Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> Result<Json<SuccessResponse<serde_json::Value>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
-    community_service.delete(id).await?;
+
+    // Extract user_id from claims
+    let user_id = uuid::Uuid::parse_str(&claims.sub)
+        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
+
+    // Check if user is superadmin
+    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
+
+    community_service
+        .delete(id, Some(user_id), is_superadmin)
+        .await?;
     Ok(Json(SuccessResponse::new(
         "Community deleted successfully",
         serde_json::json!({}),
@@ -129,12 +167,22 @@ pub async fn delete_community(
 /// Restores a soft-deleted community.
 pub async fn restore_community(
     State(community_service): State<Arc<CommunityService>>,
-    Extension(_claims): Extension<Claims>,
+    Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> Result<Json<SuccessResponse<CommunityDto>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
-    let community = community_service.restore(id).await?;
+
+    // Extract user_id from claims
+    let user_id = uuid::Uuid::parse_str(&claims.sub)
+        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
+
+    // Check if user is superadmin
+    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
+
+    let community = community_service
+        .restore(id, Some(user_id), is_superadmin)
+        .await?;
 
     Ok(Json(SuccessResponse::new(
         "Community restored successfully",

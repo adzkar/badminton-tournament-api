@@ -28,16 +28,29 @@ impl PlayerService {
         search: Option<String>,
         include_deleted: bool,
         tournament_id: Option<uuid::Uuid>,
-        _user_id: Option<uuid::Uuid>,
+        user_id: Option<uuid::Uuid>,
         is_superadmin: bool,
     ) -> Result<Vec<PlayerDto>, AppError> {
         // Apply contextual filtering: non-superadmins only see players from their assigned tournaments
         let filtered_tournament_id = if is_superadmin {
             tournament_id
+        } else if let Some(uid) = user_id {
+            // For non-superadmins, filter by their assigned tournaments
+            if let Some(tid) = tournament_id {
+                // Check if user has access to this specific tournament
+                let has_access = self.player_repo.check_tournament_access(uid, tid).await?;
+                if has_access {
+                    Some(tid)
+                } else {
+                    None
+                }
+            } else {
+                // If no tournament_id specified, we can't filter - return empty for non-superadmin
+                None
+            }
         } else {
-            // For non-superadmins, we need to check their assigned tournaments
-            // This is a simplified version - in production, you'd query tournament_admins
-            tournament_id
+            // Non-superadmin without user_id sees no players
+            None
         };
 
         let params = PlayerListParams {
@@ -75,8 +88,28 @@ impl PlayerService {
             .await
     }
 
-    pub async fn find_by_id(&self, id: uuid::Uuid) -> Result<PlayerDto, AppError> {
+    pub async fn find_by_id(
+        &self,
+        id: uuid::Uuid,
+        user_id: Option<uuid::Uuid>,
+        is_superadmin: bool,
+    ) -> Result<PlayerDto, AppError> {
         let player = self.player_repo.find_by_id(id).await?;
+
+        // RBAC check: non-superadmins must have tournament access
+        if !is_superadmin {
+            if let Some(uid) = user_id {
+                let has_access = self
+                    .player_repo
+                    .check_tournament_access(uid, player.tournament_id)
+                    .await?;
+                if !has_access {
+                    return Err(AppError::Forbidden);
+                }
+            } else {
+                return Err(AppError::Forbidden);
+            }
+        }
 
         Ok(PlayerDto {
             id: player.id,
@@ -90,7 +123,27 @@ impl PlayerService {
         })
     }
 
-    pub async fn create(&self, dto: CreatePlayerDto) -> Result<PlayerDto, AppError> {
+    pub async fn create(
+        &self,
+        dto: CreatePlayerDto,
+        user_id: Option<uuid::Uuid>,
+        is_superadmin: bool,
+    ) -> Result<PlayerDto, AppError> {
+        // RBAC check: non-superadmins must have tournament access
+        if !is_superadmin {
+            if let Some(uid) = user_id {
+                let has_access = self
+                    .player_repo
+                    .check_tournament_access(uid, dto.tournament_id)
+                    .await?;
+                if !has_access {
+                    return Err(AppError::Forbidden);
+                }
+            } else {
+                return Err(AppError::Forbidden);
+            }
+        }
+
         // Validate that the community belongs to the same tournament
         let community = self.community_repo.find_by_id(dto.community_id).await?;
 
@@ -121,10 +174,29 @@ impl PlayerService {
         &self,
         id: uuid::Uuid,
         dto: UpdatePlayerDto,
+        user_id: Option<uuid::Uuid>,
+        is_superadmin: bool,
     ) -> Result<PlayerDto, AppError> {
+        // First, find the player to get its tournament_id
+        let player = self.player_repo.find_by_id(id).await?;
+
+        // RBAC check: non-superadmins must have tournament access
+        if !is_superadmin {
+            if let Some(uid) = user_id {
+                let has_access = self
+                    .player_repo
+                    .check_tournament_access(uid, player.tournament_id)
+                    .await?;
+                if !has_access {
+                    return Err(AppError::Forbidden);
+                }
+            } else {
+                return Err(AppError::Forbidden);
+            }
+        }
+
         // If community_id is being updated, validate it belongs to the same tournament
         if let Some(community_id) = dto.community_id {
-            let player = self.player_repo.find_by_id(id).await?;
             let community = self.community_repo.find_by_id(community_id).await?;
 
             if community.tournament_id != player.tournament_id {
@@ -151,11 +223,57 @@ impl PlayerService {
         })
     }
 
-    pub async fn delete(&self, id: uuid::Uuid) -> Result<(), AppError> {
+    pub async fn delete(
+        &self,
+        id: uuid::Uuid,
+        user_id: Option<uuid::Uuid>,
+        is_superadmin: bool,
+    ) -> Result<(), AppError> {
+        // First, find the player to get its tournament_id
+        let player = self.player_repo.find_by_id(id).await?;
+
+        // RBAC check: non-superadmins must have tournament access
+        if !is_superadmin {
+            if let Some(uid) = user_id {
+                let has_access = self
+                    .player_repo
+                    .check_tournament_access(uid, player.tournament_id)
+                    .await?;
+                if !has_access {
+                    return Err(AppError::Forbidden);
+                }
+            } else {
+                return Err(AppError::Forbidden);
+            }
+        }
+
         self.player_repo.delete(id).await
     }
 
-    pub async fn restore(&self, id: uuid::Uuid) -> Result<PlayerDto, AppError> {
+    pub async fn restore(
+        &self,
+        id: uuid::Uuid,
+        user_id: Option<uuid::Uuid>,
+        is_superadmin: bool,
+    ) -> Result<PlayerDto, AppError> {
+        // First, find the player to get its tournament_id (restore works on deleted players too)
+        let player = self.player_repo.find_by_id(id).await?;
+
+        // RBAC check: non-superadmins must have tournament access
+        if !is_superadmin {
+            if let Some(uid) = user_id {
+                let has_access = self
+                    .player_repo
+                    .check_tournament_access(uid, player.tournament_id)
+                    .await?;
+                if !has_access {
+                    return Err(AppError::Forbidden);
+                }
+            } else {
+                return Err(AppError::Forbidden);
+            }
+        }
+
         let player = self.player_repo.restore(id).await?;
 
         Ok(PlayerDto {

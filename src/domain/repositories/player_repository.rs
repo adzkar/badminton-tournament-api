@@ -37,4 +37,9 @@ pub trait PlayerRepository: Send + Sync {
     ) -> Result<Player, AppError>;
     async fn delete(&self, id: Uuid) -> Result<(), AppError>;
     async fn restore(&self, id: Uuid) -> Result<Player, AppError>;
+    async fn check_tournament_access(
+        &self,
+        user_id: Uuid,
+        tournament_id: Uuid,
+    ) -> Result<bool, AppError>;
 }
