@@ -43,13 +43,11 @@ LOGIN_PAYLOAD = {
 # --- Request Payloads for Smoke Test ---
 # These will be dynamically replaced with environment variables in the Postman collection
 CREATE_BODY_SUCCESS = {
-    "tournament_id": "{{tournament_id}}",
     "name": "Group A",
     "pair_ids": ["{{pair_id}}"]
 }
 
 CREATE_BODY_BAD_REQUEST = {
-    "tournament_id": "{{tournament_id}}",
     "name": "Group A"
     # Missing required 'pair_ids' to trigger 400
 }
