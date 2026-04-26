@@ -28,36 +28,42 @@ The system defines three roles with different access levels:
 
 ## Permission Matrix
 
-| Resource/Endpoint          | Method | superadmin | admin | viewer |
-| -------------------------- | ------ | ---------- | ----- | ------ |
-| `/auth/login`              | POST   | ✓          | ✓     | ✓      |
-| `/auth/register`           | POST   | ✓          | ✓     | ✓      |
-| `/auth/logout`             | POST   | ✓          | ✓     | ✓      |
-| `/auth/profile`            | GET    | ✓          | ✓     | ✓      |
-| `/users`                   | GET    | ✓          | ✗     | ✗      |
-| `/users/:id`               | GET    | ✓          | ✗     | ✗      |
-| `/users/:id`               | PUT    | ✓          | ✗     | ✗      |
-| `/users/:id`               | DELETE | ✓          | ✗     | ✗      |
-| `/users/:id/restore`       | POST   | ✓          | ✗     | ✗      |
-| `/roles`                   | GET    | ✓          | ✗     | ✗      |
-| `/tournaments`             | GET    | ✓          | ✓     | ✗      |
-| `/tournaments/:id`         | GET    | ✓          | ✓     | ✗      |
-| `/tournaments`             | POST   | ✓          | ✗     | ✗      |
-| `/tournaments/:id`         | PUT    | ✓          | ✗     | ✗      |
-| `/tournaments/:id`         | DELETE | ✓          | ✗     | ✗      |
-| `/tournaments/:id/restore` | POST   | ✓          | ✗     | ✗      |
-| `/communities`             | GET    | ✓          | ✓     | ✗      |
-| `/communities/:id`         | GET    | ✓          | ✓     | ✗      |
-| `/communities`             | POST   | ✓          | ✓     | ✗      |
-| `/communities/:id`         | PUT    | ✓          | ✓     | ✗      |
-| `/communities/:id`         | DELETE | ✓          | ✓     | ✗      |
-| `/communities/:id/restore` | POST   | ✓          | ✓     | ✗      |
-| `/players`                 | GET    | ✓          | ✓     | ✗      |
-| `/players/:id`             | GET    | ✓          | ✓     | ✗      |
-| `/players`                 | POST   | ✓          | ✓     | ✗      |
-| `/players/:id`             | PUT    | ✓          | ✓     | ✗      |
-| `/players/:id`             | DELETE | ✓          | ✓     | ✗      |
-| `/players/:id/restore`     | POST   | ✓          | ✓     | ✗      |
+| Resource/Endpoint           | Method | superadmin | admin | viewer |
+| --------------------------- | ------ | ---------- | ----- | ------ |
+| `/auth/login`               | POST   | ✓          | ✓     | ✓      |
+| `/auth/register`            | POST   | ✓          | ✓     | ✓      |
+| `/auth/logout`              | POST   | ✓          | ✓     | ✓      |
+| `/auth/profile`             | GET    | ✓          | ✓     | ✓      |
+| `/users`                    | GET    | ✓          | ✗     | ✗      |
+| `/users/:id`                | GET    | ✓          | ✗     | ✗      |
+| `/users/:id`                | PUT    | ✓          | ✗     | ✗      |
+| `/users/:id`                | DELETE | ✓          | ✗     | ✗      |
+| `/users/:id/restore`        | POST   | ✓          | ✗     | ✗      |
+| `/roles`                    | GET    | ✓          | ✗     | ✗      |
+| `/tournaments`              | GET    | ✓          | ✓     | ✗      |
+| `/tournaments/:id`          | GET    | ✓          | ✓     | ✗      |
+| `/tournaments`              | POST   | ✓          | ✗     | ✗      |
+| `/tournaments/:id`          | PUT    | ✓          | ✗     | ✗      |
+| `/tournaments/:id`          | DELETE | ✓          | ✗     | ✗      |
+| `/tournaments/:id/restore`  | POST   | ✓          | ✗     | ✗      |
+| `/communities`              | GET    | ✓          | ✓     | ✗      |
+| `/communities/:id`          | GET    | ✓          | ✓     | ✗      |
+| `/communities`              | POST   | ✓          | ✓     | ✗      |
+| `/communities/:id`          | PUT    | ✓          | ✓     | ✗      |
+| `/communities/:id`          | DELETE | ✓          | ✓     | ✗      |
+| `/communities/:id/restore`  | POST   | ✓          | ✓     | ✗      |
+| `/players`                  | GET    | ✓          | ✓     | ✗      |
+| `/players/:id`              | GET    | ✓          | ✓     | ✗      |
+| `/players`                  | POST   | ✓          | ✓     | ✗      |
+| `/players/:id`              | PUT    | ✓          | ✓     | ✗      |
+| `/players/:id`              | DELETE | ✓          | ✓     | ✗      |
+| `/players/:id/restore`      | POST   | ✓          | ✓     | ✗      |
+| `/player_pairs`             | GET    | ✓          | ✓     | ✗      |
+| `/player_pairs/:id`         | GET    | ✓          | ✓     | ✗      |
+| `/player_pairs`             | POST   | ✓          | ✓     | ✗      |
+| `/player_pairs/:id`         | PUT    | ✓          | ✓     | ✗      |
+| `/player_pairs/:id`         | DELETE | ✓          | ✓     | ✗      |
+| `/player_pairs/:id/restore` | POST   | ✓          | ✓     | ✗      |
 
 ## Implementation Details
 
@@ -191,6 +197,11 @@ The authorization logic checks:
 2. **For user endpoints**: User must have `superadmin` role
 3. **For roles endpoint**: User must have `superadmin` role
 4. **For auth endpoints**: Any authenticated user can access
+5. **For player_pairs endpoints**:
+   - Superadmin: Full access to all player pairs
+   - Admin: Contextual access to player pairs in assigned tournaments only
+   - Delete operations: Superadmin or admin with tournament access (enforced at handler/service layer)
+   - Viewer: No access
 
 ### Error Responses
 
