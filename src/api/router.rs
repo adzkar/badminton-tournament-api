@@ -131,7 +131,10 @@ pub fn community_routes(
 ) -> Router {
     // All community routes - admin and superadmin can access
     let routes = Router::new()
-        .route("/communities", get(community_handler::list_communities))
+        .route(
+            "/tournaments/{tournament_id}/communities",
+            get(community_handler::list_communities),
+        )
         .route("/communities", post(community_handler::create_community))
         .route("/communities/{id}", get(community_handler::get_community))
         .route(
@@ -159,7 +162,10 @@ pub fn community_routes(
 pub fn court_routes(court_service: Arc<CourtService>, auth_service: Arc<AuthService>) -> Router {
     // All court routes - admin and superadmin can access
     let routes = Router::new()
-        .route("/courts", get(court_handler::list_courts))
+        .route(
+            "/tournaments/{tournament_id}/courts",
+            get(court_handler::list_courts),
+        )
         .route("/courts", post(court_handler::create_court))
         .route("/courts/{id}", get(court_handler::get_court))
         .route("/courts/{id}", put(court_handler::update_court))
@@ -178,7 +184,10 @@ pub fn court_routes(court_service: Arc<CourtService>, auth_service: Arc<AuthServ
 pub fn player_routes(player_service: Arc<PlayerService>, auth_service: Arc<AuthService>) -> Router {
     // All player routes - admin and superadmin can access
     let routes = Router::new()
-        .route("/players", get(player_handler::list_players))
+        .route(
+            "/tournaments/{tournament_id}/players",
+            get(player_handler::list_players),
+        )
         .route("/players", post(player_handler::create_player))
         .route("/players/{id}", get(player_handler::get_player))
         .route("/players/{id}", put(player_handler::update_player))
@@ -208,7 +217,10 @@ pub fn player_pair_routes(
     };
 
     let routes = Router::new()
-        .route("/player_pairs", get(list_player_pairs))
+        .route(
+            "/tournaments/{tournament_id}/player_pairs",
+            get(list_player_pairs),
+        )
         .route("/player_pairs", post(create_player_pair))
         .route("/player_pairs/{id}", get(get_player_pair))
         .route("/player_pairs/{id}", put(update_player_pair))
