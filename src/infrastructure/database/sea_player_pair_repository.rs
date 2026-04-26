@@ -1,0 +1,285 @@
+use async_trait::async_trait;
+use chrono::Utc;
+use sea_orm::sea_query::Expr;
+use sea_orm::{
+    ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, IntoActiveModel, Order,
+    PaginatorTrait, QueryFilter, QueryOrder, Set,
+};
+use std::sync::Arc;
+use uuid::Uuid;
+
+use crate::domain::models::player_pair::PlayerPair;
+use crate::domain::repositories::player_pair_repository::{
+    PlayerPairListParams, PlayerPairRepository,
+};
+use crate::error::AppError;
+use crate::infrastructure::database::entities::player_pairs;
+
+pub struct SeaPlayerPairRepository {
+    db: Arc<DatabaseConnection>,
+}
+
+impl SeaPlayerPairRepository {
+    pub fn new(db: Arc<DatabaseConnection>) -> Self {
+        Self { db }
+    }
+
+    fn to_domain(model: player_pairs::Model) -> PlayerPair {
+        PlayerPair {
+            id: model.id,
+            tournament_id: model.tournament_id,
+            player1_id: model.player1_id,
+            player2_id: model.player2_id,
+            status: model.status,
+            notes: model.notes,
+            created_at: model.created_at.to_utc(),
+            updated_at: model.updated_at.to_utc(),
+            deleted_at: model.deleted_at.map(|dt| dt.to_utc()),
+        }
+    }
+}
+
+#[async_trait]
+impl PlayerPairRepository for SeaPlayerPairRepository {
+    async fn list(&self, params: PlayerPairListParams) -> Result<Vec<PlayerPair>, AppError> {
+        let page = params.page.max(1);
+        let page_size = params.page_size.clamp(1, 100);
+        let offset = (page - 1) * page_size;
+
+        let mut query = player_pairs::Entity::find();
+
+        // Apply tournament filter
+        if let Some(tournament_id) = params.tournament_id {
+            query = query.filter(player_pairs::Column::TournamentId.eq(tournament_id));
+        }
+
+        // Apply contextual filtering for non-superadmin users
+        // Note: For player_pairs, we filter by tournament_id which should already be validated
+        // at the handler/service level based on user's tournament_admins assignments
+        if !params.is_superadmin && params.user_id.is_none() {
+            // Non-superadmin without user_id sees no player pairs
+            query = query.filter(player_pairs::Column::TournamentId.eq(uuid::Uuid::nil()));
+        }
+
+        // Apply soft delete filter
+        if !params.include_deleted {
+            query = query.filter(player_pairs::Column::DeletedAt.is_null());
+        }
+
+        // Apply search filter (case-insensitive on notes)
+        if let Some(search) = &params.search {
+            query = query.filter(Expr::cust(format!(
+                "notes ILIKE '%{}%'",
+                search.replace("'", "''")
+            )));
+        }
+
+        let results = query
+            .order_by(player_pairs::Column::CreatedAt, Order::Desc)
+            .paginate(self.db.as_ref(), page_size)
+            .fetch_page(offset as u64)
+            .await
+            .map_err(AppError::from_db_err)?;
+
+        Ok(results.into_iter().map(Self::to_domain).collect())
+    }
+
+    async fn count(
+        &self,
+        search: Option<&str>,
+        tournament_id: Option<Uuid>,
+        user_id: Option<Uuid>,
+        is_superadmin: bool,
+    ) -> Result<u64, AppError> {
+        let mut query = player_pairs::Entity::find();
+
+        // Apply tournament filter
+        if let Some(tournament_id) = tournament_id {
+            query = query.filter(player_pairs::Column::TournamentId.eq(tournament_id));
+        }
+
+        // Apply contextual filtering for non-superadmin users
+        if !is_superadmin && user_id.is_none() {
+            // Non-superadmin without user_id sees no player pairs
+            query = query.filter(player_pairs::Column::TournamentId.eq(uuid::Uuid::nil()));
+        }
+
+        // Apply soft delete filter (consistent with list default behavior)
+        query = query.filter(player_pairs::Column::DeletedAt.is_null());
+
+        // Apply search filter (case-insensitive on notes)
+        if let Some(search) = search {
+            query = query.filter(Expr::cust(format!(
+                "notes ILIKE '%{}%'",
+                search.replace("'", "''")
+            )));
+        }
+
+        let count = query
+            .count(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
+        Ok(count)
+    }
+
+    async fn find_by_id(&self, id: Uuid) -> Result<PlayerPair, AppError> {
+        let result = player_pairs::Entity::find_by_id(id)
+            .filter(player_pairs::Column::DeletedAt.is_null())
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(crate::error::AppError::PlayerPairNotFound(id))?;
+
+        Ok(Self::to_domain(result))
+    }
+
+    async fn create(
+        &self,
+        tournament_id: Uuid,
+        player1_id: Uuid,
+        player2_id: Uuid,
+        status: String,
+        notes: Option<String>,
+    ) -> Result<PlayerPair, AppError> {
+        // Validate constraint: player1_id <> player2_id
+        if player1_id == player2_id {
+            return Err(AppError::PlayerPairEmptyRequiredField(
+                "player1_id and player2_id must be different",
+            ));
+        }
+
+        if status.trim().is_empty() {
+            return Err(AppError::PlayerPairEmptyRequiredField("status"));
+        }
+
+        let new_player_pair = player_pairs::ActiveModel {
+            id: Set(Uuid::new_v4()),
+            tournament_id: Set(tournament_id),
+            player1_id: Set(player1_id),
+            player2_id: Set(player2_id),
+            status: Set(status),
+            notes: Set(notes),
+            created_at: Set(Utc::now().into()),
+            updated_at: Set(Utc::now().into()),
+            deleted_at: Set(None),
+        };
+
+        let result = new_player_pair
+            .insert(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
+
+        Ok(Self::to_domain(result))
+    }
+
+    async fn update(
+        &self,
+        id: Uuid,
+        player1_id: Option<Uuid>,
+        player2_id: Option<Uuid>,
+        status: Option<String>,
+        notes: Option<String>,
+    ) -> Result<PlayerPair, AppError> {
+        // Find the player pair first to check if it exists and is not deleted
+        let player_pair = player_pairs::Entity::find_by_id(id)
+            .filter(player_pairs::Column::DeletedAt.is_null())
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(AppError::PlayerPairNotFound(id))?;
+
+        let mut player_pair_active: player_pairs::ActiveModel = player_pair.into_active_model();
+
+        if let Some(player1_id) = player1_id {
+            // Validate constraint: player1_id <> player2_id
+            let current_player2_id = player_pair_active.player2_id.clone();
+            if let Set(current_p2) = current_player2_id {
+                if player1_id == current_p2 {
+                    return Err(AppError::PlayerPairEmptyRequiredField(
+                        "player1_id and player2_id must be different",
+                    ));
+                }
+            }
+            player_pair_active.player1_id = Set(player1_id);
+        }
+
+        if let Some(player2_id) = player2_id {
+            // Validate constraint: player1_id <> player2_id
+            let current_player1_id = player_pair_active.player1_id.clone();
+            if let Set(current_p1) = current_player1_id {
+                if player2_id == current_p1 {
+                    return Err(AppError::PlayerPairEmptyRequiredField(
+                        "player1_id and player2_id must be different",
+                    ));
+                }
+            }
+            player_pair_active.player2_id = Set(player2_id);
+        }
+
+        if let Some(status) = status {
+            if status.trim().is_empty() {
+                return Err(AppError::PlayerPairEmptyRequiredField("status"));
+            }
+            player_pair_active.status = Set(status);
+        }
+
+        if let Some(notes) = notes {
+            player_pair_active.notes = Set(Some(notes));
+        }
+
+        player_pair_active.updated_at = Set(Utc::now().into());
+
+        let result = player_pair_active
+            .update(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
+
+        Ok(Self::to_domain(result))
+    }
+
+    async fn delete(&self, id: Uuid) -> Result<(), AppError> {
+        // Check if player pair exists and is not already deleted
+        let player_pair = player_pairs::Entity::find_by_id(id)
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(AppError::PlayerPairNotFound(id))?;
+
+        if player_pair.deleted_at.is_some() {
+            return Err(AppError::PlayerPairAlreadyDeleted(id));
+        }
+
+        let mut player_pair_active: player_pairs::ActiveModel = player_pair.into_active_model();
+        player_pair_active.deleted_at = Set(Some(Utc::now().into()));
+        player_pair_active
+            .update(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
+
+        Ok(())
+    }
+
+    async fn restore(&self, id: Uuid) -> Result<PlayerPair, AppError> {
+        // Check if player pair exists and is deleted
+        let player_pair = player_pairs::Entity::find_by_id(id)
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(AppError::PlayerPairNotFound(id))?;
+
+        if player_pair.deleted_at.is_none() {
+            return Err(AppError::PlayerPairNotFound(id));
+        }
+
+        let mut player_pair_active: player_pairs::ActiveModel = player_pair.into_active_model();
+        player_pair_active.deleted_at = Set(None);
+        player_pair_active.updated_at = Set(Utc::now().into());
+
+        let result = player_pair_active
+            .update(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
+
+        Ok(Self::to_domain(result))
+    }
+}
