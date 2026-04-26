@@ -1,0 +1,38 @@
+# ==========================================
+# 1. Build Artifacts
+# (CRITICAL: 'target' contains massive compiled binaries,
+# debug info, and dependencies that will confuse the AI)
+# ==========================================
+target/
+
+# ==========================================
+# 2. Package Lock Files
+# (Cargo.lock is huge and strictly for Cargo's dependency resolution. 
+# The AI only needs your Cargo.toml to understand your stack)
+# ==========================================
+Cargo.lock
+
+# ==========================================
+# 3. Editor & AI State
+# ==========================================
+.windsurf/
+.vscode/
+.idea/
+*.rs.bk
+
+# ==========================================
+# 4. Secrets & Database Configs
+# (Crucial if you have local Postgres connection strings)
+# ==========================================
+.env
+.env.*
+*.pem
+*.key
+
+# ==========================================
+# 5. Database Data / Migrations State
+# (If you are keeping local SQLite files or Docker volumes in the repo)
+# ==========================================
+*.sqlite
+*.sqlite3
+*.db
