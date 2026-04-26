@@ -46,6 +46,8 @@ The system defines three roles with different access levels:
 | `/users/{id}`                                                            | DELETE | ✓          | ✗     | ✗      |
 | `/users/{id}/restore`                                                    | POST   | ✓          | ✗     | ✗      |
 | `/roles`                                                                 | GET    | ✓          | ✗     | ✗      |
+| `/transaction-types`                                                     | GET    | ✓          | ✓     | ✗      |
+| `/transaction-types/{id}`                                                | GET    | ✓          | ✓     | ✗      |
 | `/tournaments`                                                           | GET    | ✓          | ✓     | ✗      |
 | `/tournaments/{id}`                                                      | GET    | ✓          | ✓     | ✗      |
 | `/tournaments`                                                           | POST   | ✓          | ✗     | ✗      |

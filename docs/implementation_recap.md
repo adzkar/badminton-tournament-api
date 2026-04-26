@@ -11,13 +11,13 @@ This document provides a comprehensive recap of the implementation status, mappi
 | Users & Roles            | 4      | 4                      | ✅ Complete | None |
 | Tournaments              | 1      | 1                      | ✅ Complete | None |
 | Communities & Players    | 4      | 3                      | ⚠️ Partial  | 25%  |
-| Groups & Standings       | 4      | 2                      | ⚠️ Partial  | 50%  |
+| Groups & Standings       | 4      | 1                      | ⚠️ Partial  | 75%  |
 | Courts                   | 1      | 1                      | ✅ Complete | None |
-| Phases, Rounds & Matches | 3      | 0                      | ❌ Missing  | 100% |
-| Financial Ledger         | 3      | 0                      | ❌ Missing  | 100% |
+| Phases, Rounds & Matches | 4      | 0                      | ❌ Missing  | 100% |
+| Financial Ledger         | 3      | 1                      | ⚠️ Partial  | 67%  |
 | Prizes                   | 1      | 0                      | ❌ Missing  | 100% |
 
-**Overall Progress: 11/21 entities implemented (52.4%)**
+**Overall Progress: 12/22 entities implemented (54.5%)**
 
 ---
 
@@ -53,9 +53,9 @@ This document provides a comprehensive recap of the implementation status, mappi
 - [ ] Match scheduling and scoring
 - [ ] Bracket progression
 
-### Phase 5: Financial Management (❌ Not Started)
+### Phase 5: Financial Management (⚠️ Partial)
 
-- [ ] Transaction type management
+- [x] Transaction type management (read-only)
 - [ ] Ledger period management
 - [ ] Transaction tracking
 - [ ] Running balance computation
@@ -136,7 +136,7 @@ POST   /tournaments/:id/restore (superadmin)
 
 ---
 
-### 3. Communities & Players (✅ Complete)
+### 3. Communities & Players (⚠️ Partial)
 
 **Schema Tables:**
 
@@ -189,11 +189,11 @@ GET    /tournaments/:tournament_id/registrations/summary (admin, superadmin)
 - ✅ Contextual access for admins
 - ✅ Registration status integrated into player/pair DTOs
 
-**Gaps:** None
+**Gaps:** tournament_admin entity not implemented (no model, repository, dto, or routes) - handled within user_repository
 
 ---
 
-### 4. Groups & Standings (❌ Missing)
+### 4. Groups & Standings (⚠️ Partial)
 
 **Schema Tables:**
 
@@ -237,7 +237,14 @@ PUT   /tournaments/:tournament_id/second-place-rankings/:pair_id
 - Second place rankings determine playoff vs direct knockout advancement
 - No delete on standings/rankings (update only)
 
-**Gaps:** 100% - No implementation exists
+**Implementation Status:**
+
+- ✅ groups - Fully implemented (model, repository, service, dto, handler, routes)
+- ❌ group_members - Missing: service, dto, handler, routes (handled in group_repository)
+- ❌ group_standings - Not implemented
+- ❌ second_place_rankings - Not implemented
+
+**Gaps:** 75% - Only groups CRUD implemented, missing standings and rankings
 
 **Priority:** High - Required for group stage tournaments
 
@@ -331,7 +338,7 @@ PUT    /matches/:id/assign-court
 
 ---
 
-### 7. Financial Ledger (❌ Missing)
+### 7. Financial Ledger (⚠️ Partial)
 
 **Schema Tables:**
 
@@ -385,7 +392,13 @@ INSERT INTO transaction_types (id, name) VALUES
   (5, 'other');
 ```
 
-**Gaps:** 100% - No implementation exists
+**Implementation Status:**
+
+- ⚠️ transaction_types - Routes implemented (read-only GET), missing service layer
+- ❌ ledger_periods - Not implemented
+- ❌ transactions - Not implemented
+
+**Gaps:** 67% - Only transaction types read-only endpoints implemented
 
 **Priority:** Medium - Important for tournament financial management
 
@@ -434,29 +447,29 @@ POST   /prize-ranks/:id/restore
 
 ### Soft Delete Implementation
 
-| Table                 | Schema Requirement | Implementation     | Status |
-| --------------------- | ------------------ | ------------------ | ------ |
-| users                 | Soft delete        | ✅ Implemented     | ✅     |
-| tournaments           | Soft delete        | ✅ Implemented     | ✅     |
-| communities           | Soft delete        | ✅ Implemented     | ✅     |
-| players               | Soft delete        | ✅ Implemented     | ✅     |
-| player_pairs          | Soft delete        | ✅ Implemented     | ✅     |
-| courts                | Soft delete        | ✅ Implemented     | ✅     |
-| groups                | Soft delete        | ✅ Implemented     | ✅     |
-| phases                | Soft delete        | ❌ Not implemented | ❌     |
-| rounds                | Soft delete        | ❌ Not implemented | ❌     |
-| ledger_periods        | Soft delete        | ❌ Not implemented | ❌     |
-| transactions          | Soft delete        | ❌ Not implemented | ❌     |
-| prize_ranks           | Soft delete        | ❌ Not implemented | ❌     |
-| user_roles            | Hard delete        | ✅ Implemented     | ✅     |
-| tournament_admins     | Hard delete        | ✅ Implemented     | ✅     |
-| player_registrations  | Hard delete        | ✅ Implemented     | ✅     |
-| group_members         | Hard delete        | ✅ Implemented     | ✅     |
-| group_standings       | No delete          | ❌ Not implemented | ❌     |
-| second_place_rankings | No delete          | ❌ Not implemented | ❌     |
-| matches               | No delete          | ❌ Not implemented | ❌     |
-| roles                 | Seed only          | ✅ Implemented     | ✅     |
-| transaction_types     | Seed only          | ❌ Not implemented | ❌     |
+| Table                 | Schema Requirement | Implementation           | Status |
+| --------------------- | ------------------ | ------------------------ | ------ |
+| users                 | Soft delete        | ✅ Implemented           | ✅     |
+| tournaments           | Soft delete        | ✅ Implemented           | ✅     |
+| communities           | Soft delete        | ✅ Implemented           | ✅     |
+| players               | Soft delete        | ✅ Implemented           | ✅     |
+| player_pairs          | Soft delete        | ✅ Implemented           | ✅     |
+| courts                | Soft delete        | ✅ Implemented           | ✅     |
+| groups                | Soft delete        | ✅ Implemented           | ✅     |
+| phases                | Soft delete        | ❌ Not implemented       | ❌     |
+| rounds                | Soft delete        | ❌ Not implemented       | ❌     |
+| ledger_periods        | Soft delete        | ❌ Not implemented       | ❌     |
+| transactions          | Soft delete        | ❌ Not implemented       | ❌     |
+| prize_ranks           | Soft delete        | ❌ Not implemented       | ❌     |
+| user_roles            | Hard delete        | ✅ Implemented           | ✅     |
+| tournament_admins     | Hard delete        | ✅ Implemented           | ✅     |
+| player_registrations  | Hard delete        | ✅ Implemented           | ✅     |
+| group_members         | Hard delete        | ✅ Implemented           | ✅     |
+| group_standings       | No delete          | ❌ Not implemented       | ❌     |
+| second_place_rankings | No delete          | ❌ Not implemented       | ❌     |
+| matches               | No delete          | ❌ Not implemented       | ❌     |
+| roles                 | Seed only          | ✅ Implemented           | ✅     |
+| transaction_types     | Seed only          | ⚠️ Partial (routes only) | ⚠️     |
 
 ### RBAC Implementation
 

@@ -20,6 +20,11 @@
 
 - `GET /roles` - List roles (authenticated, superadmin only)
 
+## Transaction Types
+
+- `GET /transaction-types` - List transaction types (authenticated, admin and superadmin)
+- `GET /transaction-types/{id}` - Get transaction type by ID (authenticated, admin and superadmin)
+
 ## Tournaments
 
 - `GET /tournaments` - List tournaments (authenticated, admin and superadmin)
