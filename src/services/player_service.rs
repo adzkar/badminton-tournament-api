@@ -53,6 +53,7 @@ impl PlayerService {
         page_size: u64,
         search: Option<String>,
         include_deleted: bool,
+        community_id: Option<uuid::Uuid>,
         tournament_id: Option<uuid::Uuid>,
         user_id: Option<uuid::Uuid>,
         is_superadmin: bool,
@@ -85,6 +86,7 @@ impl PlayerService {
             search,
             include_deleted,
             tournament_id: filtered_tournament_id,
+            community_id,
         };
 
         let players = self.player_repo.list(params).await?;
@@ -110,10 +112,11 @@ impl PlayerService {
     pub async fn count(
         &self,
         search: Option<String>,
+        community_id: Option<uuid::Uuid>,
         tournament_id: Option<uuid::Uuid>,
     ) -> Result<u64, AppError> {
         self.player_repo
-            .count(search.as_deref(), tournament_id)
+            .count(search.as_deref(), community_id, tournament_id)
             .await
     }
 

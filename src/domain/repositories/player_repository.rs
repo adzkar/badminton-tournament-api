@@ -10,6 +10,7 @@ pub struct PlayerListParams {
     pub search: Option<String>,
     pub include_deleted: bool,
     pub tournament_id: Option<Uuid>,
+    pub community_id: Option<Uuid>,
 }
 
 #[async_trait]
@@ -18,6 +19,7 @@ pub trait PlayerRepository: Send + Sync {
     async fn count(
         &self,
         search: Option<&str>,
+        community_id: Option<Uuid>,
         tournament_id: Option<Uuid>,
     ) -> Result<u64, AppError>;
     async fn find_by_id(&self, id: Uuid) -> Result<Player, AppError>;

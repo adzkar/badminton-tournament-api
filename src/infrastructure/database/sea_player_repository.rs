@@ -51,6 +51,11 @@ impl PlayerRepository for SeaPlayerRepository {
             query = query.filter(players::Column::TournamentId.eq(tournament_id));
         }
 
+        // Apply community filter (optional)
+        if let Some(community_id) = params.community_id {
+            query = query.filter(players::Column::CommunityId.eq(community_id));
+        }
+
         // Apply soft delete filter
         if !params.include_deleted {
             query = query.filter(players::Column::DeletedAt.is_null());
@@ -77,6 +82,7 @@ impl PlayerRepository for SeaPlayerRepository {
     async fn count(
         &self,
         search: Option<&str>,
+        community_id: Option<Uuid>,
         tournament_id: Option<Uuid>,
     ) -> Result<u64, AppError> {
         let mut query = players::Entity::find();
@@ -84,6 +90,11 @@ impl PlayerRepository for SeaPlayerRepository {
         // Apply tournament filter (required)
         if let Some(tournament_id) = tournament_id {
             query = query.filter(players::Column::TournamentId.eq(tournament_id));
+        }
+
+        // Apply community filter (optional)
+        if let Some(community_id) = community_id {
+            query = query.filter(players::Column::CommunityId.eq(community_id));
         }
 
         // Apply soft delete filter (consistent with list default behavior)

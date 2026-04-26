@@ -72,7 +72,10 @@ impl PlayerRegistrationService {
         let registered_count = self.registration_repo.count(tournament_id).await?;
 
         // Get total players count from player repository
-        let total_players = self.player_repo.count(None, Some(tournament_id)).await?;
+        let total_players = self
+            .player_repo
+            .count(None, None, Some(tournament_id))
+            .await?;
 
         let unregistered = total_players.saturating_sub(registered_count);
         let registration_rate = if total_players > 0 {

@@ -34,13 +34,14 @@ pub async fn list_players(
             params.page_size,
             params.search.clone(),
             params.include_deleted,
+            params.community_id,
             Some(tournament_id),
             Some(user_id),
             is_superadmin,
         )
         .await?;
     let total = player_service
-        .count(params.search, Some(tournament_id))
+        .count(params.search, params.community_id, Some(tournament_id))
         .await?;
 
     let response = ListResponse::new(

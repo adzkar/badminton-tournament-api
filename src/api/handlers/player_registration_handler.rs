@@ -90,13 +90,14 @@ pub async fn list_tournament_players(
             search: params.search.clone(),
             include_deleted: params.include_deleted,
             tournament_id: Some(tournament_id),
+            community_id: None,
         })
         .await?;
 
     // Get total count for pagination
     let total = state
         .player_repo
-        .count(params.search.as_deref(), Some(tournament_id))
+        .count(params.search.as_deref(), None, Some(tournament_id))
         .await?;
 
     // Get registration status for each player
