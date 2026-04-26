@@ -64,6 +64,16 @@ pub enum AppError {
     #[error("Player already deleted: {0}")]
     PlayerAlreadyDeleted(uuid::Uuid),
 
+    // PlayerPair domain errors
+    #[error("Player pair not found: {0}")]
+    PlayerPairNotFound(uuid::Uuid),
+
+    #[error("Player pair empty required field: {0}")]
+    PlayerPairEmptyRequiredField(&'static str),
+
+    #[error("Player pair already deleted: {0}")]
+    PlayerPairAlreadyDeleted(uuid::Uuid),
+
     // Infrastructure errors
     #[error("Database error: {0}")]
     Database(String),
@@ -143,6 +153,9 @@ impl IntoResponse for AppError {
             AppError::PlayerNotFound(_) => StatusCode::NOT_FOUND,
             AppError::PlayerEmptyRequiredField(_) => StatusCode::BAD_REQUEST,
             AppError::PlayerAlreadyDeleted(_) => StatusCode::CONFLICT,
+            AppError::PlayerPairNotFound(_) => StatusCode::NOT_FOUND,
+            AppError::PlayerPairEmptyRequiredField(_) => StatusCode::BAD_REQUEST,
+            AppError::PlayerPairAlreadyDeleted(_) => StatusCode::CONFLICT,
             AppError::Database(_) => StatusCode::INTERNAL_SERVER_ERROR,
             AppError::PasswordHash => StatusCode::INTERNAL_SERVER_ERROR,
             AppError::BadRequest(_) => StatusCode::BAD_REQUEST,
