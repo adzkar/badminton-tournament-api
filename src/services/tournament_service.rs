@@ -1,8 +1,6 @@
 use std::sync::Arc;
 
-use crate::api::dto::tournament_dto::{
-    CreateTournamentDto, TournamentDetailDto, TournamentListDto, UpdateTournamentDto,
-};
+use crate::api::dto::tournament_dto::{CreateTournamentDto, TournamentDto, UpdateTournamentDto};
 use crate::domain::repositories::tournament_repository::{
     TournamentListParams, TournamentRepository,
 };
@@ -25,7 +23,7 @@ impl TournamentService {
         include_deleted: bool,
         user_id: Option<uuid::Uuid>,
         is_superadmin: bool,
-    ) -> Result<Vec<TournamentListDto>, AppError> {
+    ) -> Result<Vec<TournamentDto>, AppError> {
         let params = TournamentListParams {
             page,
             page_size,
@@ -39,7 +37,7 @@ impl TournamentService {
 
         Ok(tournaments
             .into_iter()
-            .map(|t| TournamentListDto {
+            .map(|t| TournamentDto {
                 id: t.id,
                 name: t.name,
                 started_at: t.started_at,
@@ -60,10 +58,10 @@ impl TournamentService {
         self.tournament_repo.count(search.as_deref()).await
     }
 
-    pub async fn find_by_id(&self, id: uuid::Uuid) -> Result<TournamentDetailDto, AppError> {
+    pub async fn find_by_id(&self, id: uuid::Uuid) -> Result<TournamentDto, AppError> {
         let tournament = self.tournament_repo.find_by_id(id).await?;
 
-        Ok(TournamentDetailDto {
+        Ok(TournamentDto {
             id: tournament.id,
             name: tournament.name,
             started_at: tournament.started_at,
@@ -79,7 +77,7 @@ impl TournamentService {
         })
     }
 
-    pub async fn create(&self, dto: CreateTournamentDto) -> Result<TournamentDetailDto, AppError> {
+    pub async fn create(&self, dto: CreateTournamentDto) -> Result<TournamentDto, AppError> {
         if dto.name.trim().is_empty() {
             return Err(AppError::TournamentEmptyRequiredField("name"));
         }
@@ -98,7 +96,7 @@ impl TournamentService {
             )
             .await?;
 
-        Ok(TournamentDetailDto {
+        Ok(TournamentDto {
             id: tournament.id,
             name: tournament.name,
             started_at: tournament.started_at,
@@ -118,7 +116,7 @@ impl TournamentService {
         &self,
         id: uuid::Uuid,
         dto: UpdateTournamentDto,
-    ) -> Result<TournamentDetailDto, AppError> {
+    ) -> Result<TournamentDto, AppError> {
         let tournament = self
             .tournament_repo
             .update(
@@ -133,7 +131,7 @@ impl TournamentService {
             )
             .await?;
 
-        Ok(TournamentDetailDto {
+        Ok(TournamentDto {
             id: tournament.id,
             name: tournament.name,
             started_at: tournament.started_at,
@@ -153,10 +151,10 @@ impl TournamentService {
         self.tournament_repo.delete(id).await
     }
 
-    pub async fn restore(&self, id: uuid::Uuid) -> Result<TournamentDetailDto, AppError> {
+    pub async fn restore(&self, id: uuid::Uuid) -> Result<TournamentDto, AppError> {
         let tournament = self.tournament_repo.restore(id).await?;
 
-        Ok(TournamentDetailDto {
+        Ok(TournamentDto {
             id: tournament.id,
             name: tournament.name,
             started_at: tournament.started_at,

@@ -1,8 +1,6 @@
 use std::sync::Arc;
 
-use crate::api::dto::community_dto::{
-    CommunityDetailDto, CommunityListDto, CreateCommunityDto, UpdateCommunityDto,
-};
+use crate::api::dto::community_dto::{CommunityDto, CreateCommunityDto, UpdateCommunityDto};
 use crate::domain::repositories::community_repository::{CommunityListParams, CommunityRepository};
 use crate::error::AppError;
 
@@ -24,7 +22,7 @@ impl CommunityService {
         tournament_id: Option<uuid::Uuid>,
         _user_id: Option<uuid::Uuid>,
         is_superadmin: bool,
-    ) -> Result<Vec<CommunityListDto>, AppError> {
+    ) -> Result<Vec<CommunityDto>, AppError> {
         // Apply contextual filtering: non-superadmins only see communities from their assigned tournaments
         let filtered_tournament_id = if is_superadmin {
             tournament_id
@@ -46,7 +44,7 @@ impl CommunityService {
 
         Ok(communities
             .into_iter()
-            .map(|c| CommunityListDto {
+            .map(|c| CommunityDto {
                 id: c.id,
                 tournament_id: c.tournament_id,
                 name: c.name,
@@ -67,10 +65,10 @@ impl CommunityService {
             .await
     }
 
-    pub async fn find_by_id(&self, id: uuid::Uuid) -> Result<CommunityDetailDto, AppError> {
+    pub async fn find_by_id(&self, id: uuid::Uuid) -> Result<CommunityDto, AppError> {
         let community = self.community_repo.find_by_id(id).await?;
 
-        Ok(CommunityDetailDto {
+        Ok(CommunityDto {
             id: community.id,
             tournament_id: community.tournament_id,
             name: community.name,
@@ -80,13 +78,13 @@ impl CommunityService {
         })
     }
 
-    pub async fn create(&self, dto: CreateCommunityDto) -> Result<CommunityDetailDto, AppError> {
+    pub async fn create(&self, dto: CreateCommunityDto) -> Result<CommunityDto, AppError> {
         let community = self
             .community_repo
             .create(dto.tournament_id, dto.name)
             .await?;
 
-        Ok(CommunityDetailDto {
+        Ok(CommunityDto {
             id: community.id,
             tournament_id: community.tournament_id,
             name: community.name,
@@ -100,10 +98,10 @@ impl CommunityService {
         &self,
         id: uuid::Uuid,
         dto: UpdateCommunityDto,
-    ) -> Result<CommunityDetailDto, AppError> {
+    ) -> Result<CommunityDto, AppError> {
         let community = self.community_repo.update(id, dto.name).await?;
 
-        Ok(CommunityDetailDto {
+        Ok(CommunityDto {
             id: community.id,
             tournament_id: community.tournament_id,
             name: community.name,
@@ -117,10 +115,10 @@ impl CommunityService {
         self.community_repo.delete(id).await
     }
 
-    pub async fn restore(&self, id: uuid::Uuid) -> Result<CommunityDetailDto, AppError> {
+    pub async fn restore(&self, id: uuid::Uuid) -> Result<CommunityDto, AppError> {
         let community = self.community_repo.restore(id).await?;
 
-        Ok(CommunityDetailDto {
+        Ok(CommunityDto {
             id: community.id,
             tournament_id: community.tournament_id,
             name: community.name,

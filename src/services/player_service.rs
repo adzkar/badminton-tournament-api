@@ -1,8 +1,6 @@
 use std::sync::Arc;
 
-use crate::api::dto::player_dto::{
-    CreatePlayerDto, PlayerDetailDto, PlayerListDto, UpdatePlayerDto,
-};
+use crate::api::dto::player_dto::{CreatePlayerDto, PlayerDto, UpdatePlayerDto};
 use crate::domain::repositories::community_repository::CommunityRepository;
 use crate::domain::repositories::player_repository::{PlayerListParams, PlayerRepository};
 use crate::error::AppError;
@@ -32,7 +30,7 @@ impl PlayerService {
         tournament_id: Option<uuid::Uuid>,
         _user_id: Option<uuid::Uuid>,
         is_superadmin: bool,
-    ) -> Result<Vec<PlayerListDto>, AppError> {
+    ) -> Result<Vec<PlayerDto>, AppError> {
         // Apply contextual filtering: non-superadmins only see players from their assigned tournaments
         let filtered_tournament_id = if is_superadmin {
             tournament_id
@@ -54,7 +52,7 @@ impl PlayerService {
 
         Ok(players
             .into_iter()
-            .map(|p| PlayerListDto {
+            .map(|p| PlayerDto {
                 id: p.id,
                 tournament_id: p.tournament_id,
                 community_id: p.community_id,
@@ -77,10 +75,10 @@ impl PlayerService {
             .await
     }
 
-    pub async fn find_by_id(&self, id: uuid::Uuid) -> Result<PlayerDetailDto, AppError> {
+    pub async fn find_by_id(&self, id: uuid::Uuid) -> Result<PlayerDto, AppError> {
         let player = self.player_repo.find_by_id(id).await?;
 
-        Ok(PlayerDetailDto {
+        Ok(PlayerDto {
             id: player.id,
             tournament_id: player.tournament_id,
             community_id: player.community_id,
@@ -92,7 +90,7 @@ impl PlayerService {
         })
     }
 
-    pub async fn create(&self, dto: CreatePlayerDto) -> Result<PlayerDetailDto, AppError> {
+    pub async fn create(&self, dto: CreatePlayerDto) -> Result<PlayerDto, AppError> {
         // Validate that the community belongs to the same tournament
         let community = self.community_repo.find_by_id(dto.community_id).await?;
 
@@ -107,7 +105,7 @@ impl PlayerService {
             .create(dto.tournament_id, dto.community_id, dto.name, dto.phone)
             .await?;
 
-        Ok(PlayerDetailDto {
+        Ok(PlayerDto {
             id: player.id,
             tournament_id: player.tournament_id,
             community_id: player.community_id,
@@ -123,7 +121,7 @@ impl PlayerService {
         &self,
         id: uuid::Uuid,
         dto: UpdatePlayerDto,
-    ) -> Result<PlayerDetailDto, AppError> {
+    ) -> Result<PlayerDto, AppError> {
         // If community_id is being updated, validate it belongs to the same tournament
         if let Some(community_id) = dto.community_id {
             let player = self.player_repo.find_by_id(id).await?;
@@ -141,7 +139,7 @@ impl PlayerService {
             .update(id, dto.community_id, dto.name, dto.phone)
             .await?;
 
-        Ok(PlayerDetailDto {
+        Ok(PlayerDto {
             id: player.id,
             tournament_id: player.tournament_id,
             community_id: player.community_id,
@@ -157,10 +155,10 @@ impl PlayerService {
         self.player_repo.delete(id).await
     }
 
-    pub async fn restore(&self, id: uuid::Uuid) -> Result<PlayerDetailDto, AppError> {
+    pub async fn restore(&self, id: uuid::Uuid) -> Result<PlayerDto, AppError> {
         let player = self.player_repo.restore(id).await?;
 
-        Ok(PlayerDetailDto {
+        Ok(PlayerDto {
             id: player.id,
             tournament_id: player.tournament_id,
             community_id: player.community_id,
