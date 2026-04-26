@@ -11,13 +11,14 @@ use crate::error::{AppError, JsonExtractor};
 use crate::services::auth_service::Claims;
 use crate::services::player_service::PlayerService;
 
-/// GET /players
+/// GET /tournaments/{tournament_id}/players
 /// Protected — requires valid Bearer token.
-/// Returns a paginated list of players.
+/// Returns a paginated list of players for a specific tournament.
 /// Contextual filtering: superadmins see all players, admins only see players from their assigned tournaments.
 pub async fn list_players(
     State(player_service): State<Arc<PlayerService>>,
     Extension(claims): Extension<Claims>,
+    Path(tournament_id): Path<Uuid>,
     Query(params): Query<PlayerQueryParams>,
 ) -> Result<Json<SuccessResponse<ListResponse<PlayerDto>>>, AppError> {
     // Extract user_id from claims
@@ -33,13 +34,13 @@ pub async fn list_players(
             params.page_size,
             params.search.clone(),
             params.include_deleted,
-            params.tournament_id,
+            Some(tournament_id),
             Some(user_id),
             is_superadmin,
         )
         .await?;
     let total = player_service
-        .count(params.search, params.tournament_id)
+        .count(params.search, Some(tournament_id))
         .await?;
 
     let response = ListResponse::new(

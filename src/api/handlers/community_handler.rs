@@ -13,13 +13,14 @@ use crate::error::{AppError, JsonExtractor};
 use crate::services::auth_service::Claims;
 use crate::services::community_service::CommunityService;
 
-/// GET /communities
+/// GET /tournaments/{tournament_id}/communities
 /// Protected — requires valid Bearer token.
-/// Returns a paginated list of communities.
+/// Returns a paginated list of communities for a specific tournament.
 /// Contextual filtering: superadmins see all communities, admins only see communities from their assigned tournaments.
 pub async fn list_communities(
     State(community_service): State<Arc<CommunityService>>,
     Extension(claims): Extension<Claims>,
+    Path(tournament_id): Path<Uuid>,
     Query(params): Query<CommunityQueryParams>,
 ) -> Result<Json<SuccessResponse<ListResponse<CommunityDto>>>, AppError> {
     // Extract user_id from claims
@@ -35,13 +36,13 @@ pub async fn list_communities(
             params.page_size,
             params.search.clone(),
             params.include_deleted,
-            params.tournament_id,
+            Some(tournament_id),
             Some(user_id),
             is_superadmin,
         )
         .await?;
     let total = community_service
-        .count(params.search, params.tournament_id)
+        .count(params.search, Some(tournament_id))
         .await?;
 
     let response = ListResponse::new(

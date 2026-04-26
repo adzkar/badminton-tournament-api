@@ -48,13 +48,14 @@ fn to_dto(player_pair: PlayerPairWithPlayers) -> PlayerPairDto {
     }
 }
 
-/// GET /player_pairs
+/// GET /tournaments/{tournament_id}/player_pairs
 /// Protected — requires valid Bearer token.
-/// Returns a paginated list of player pairs.
+/// Returns a paginated list of player pairs for a specific tournament.
 /// Contextual filtering: superadmin see all player pairs, admins only see player pairs from their assigned tournaments.
 pub async fn list_player_pairs(
     State(state): State<PlayerPairState>,
     Extension(claims): Extension<Claims>,
+    Path(tournament_id): Path<Uuid>,
     Query(params): Query<PlayerPairQueryParams>,
 ) -> Result<Json<SuccessResponse<ListResponse<PlayerPairDto>>>, AppError> {
     // Extract user_id from claims
@@ -71,7 +72,7 @@ pub async fn list_player_pairs(
             params.page_size,
             params.search.clone(),
             params.include_deleted,
-            params.tournament_id,
+            Some(tournament_id),
             Some(user_id),
             is_superadmin,
         )
@@ -80,7 +81,7 @@ pub async fn list_player_pairs(
         .player_pair_service
         .count(
             params.search,
-            params.tournament_id,
+            Some(tournament_id),
             Some(user_id),
             is_superadmin,
         )
