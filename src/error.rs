@@ -84,6 +84,16 @@ pub enum AppError {
     #[error("Court already deleted: {0}")]
     CourtAlreadyDeleted(uuid::Uuid),
 
+    // PlayerRegistration domain errors
+    #[error("Player registration not found: {0}")]
+    PlayerRegistrationNotFound(uuid::Uuid),
+
+    #[error("Player registration empty required field: {0}")]
+    PlayerRegistrationEmptyRequiredField(&'static str),
+
+    #[error("Player already registered for this tournament")]
+    PlayerAlreadyRegistered,
+
     // Infrastructure errors
     #[error("Database error: {0}")]
     Database(String),
@@ -108,6 +118,9 @@ impl AppError {
             if err_msg.contains("users_pkey") {
                 return AppError::BadRequest("Invalid user ID".to_string());
             }
+            if err_msg.contains("idx_player_registrations_unique") {
+                return AppError::PlayerAlreadyRegistered;
+            }
             // Generic duplicate key error
             return AppError::BadRequest("A record with this value already exists".to_string());
         }
@@ -130,6 +143,12 @@ impl AppError {
             }
             if err_msg.contains("players_community_id_fkey") {
                 return AppError::CommunityNotFound(uuid::Uuid::nil());
+            }
+            if err_msg.contains("player_registrations_tournament_id_fkey") {
+                return AppError::TournamentNotFound(uuid::Uuid::nil());
+            }
+            if err_msg.contains("player_registrations_player_id_fkey") {
+                return AppError::PlayerNotFound(uuid::Uuid::nil());
             }
             // Generic foreign key error
             return AppError::BadRequest("Referenced record does not exist".to_string());
@@ -169,6 +188,9 @@ impl IntoResponse for AppError {
             AppError::CourtNotFound(_) => StatusCode::NOT_FOUND,
             AppError::CourtEmptyRequiredField(_) => StatusCode::BAD_REQUEST,
             AppError::CourtAlreadyDeleted(_) => StatusCode::CONFLICT,
+            AppError::PlayerRegistrationNotFound(_) => StatusCode::NOT_FOUND,
+            AppError::PlayerRegistrationEmptyRequiredField(_) => StatusCode::BAD_REQUEST,
+            AppError::PlayerAlreadyRegistered => StatusCode::CONFLICT,
             AppError::Database(_) => StatusCode::INTERNAL_SERVER_ERROR,
             AppError::PasswordHash => StatusCode::INTERNAL_SERVER_ERROR,
             AppError::BadRequest(_) => StatusCode::BAD_REQUEST,
