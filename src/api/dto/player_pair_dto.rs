@@ -3,6 +3,12 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+#[derive(Serialize)]
+pub struct PlayerSummaryDto {
+    pub id: String,
+    pub name: String,
+}
+
 #[derive(Deserialize)]
 pub struct PlayerPairQueryParams {
     #[serde(default = "default_page")]
@@ -21,8 +27,8 @@ pub struct PlayerPairQueryParams {
 pub struct PlayerPairDto {
     pub id: Uuid,
     pub tournament_id: Uuid,
-    pub player1_id: Uuid,
-    pub player2_id: Uuid,
+    pub player1: PlayerSummaryDto,
+    pub player2: PlayerSummaryDto,
     pub status: String,
     pub notes: Option<String>,
     pub created_at: DateTime<Utc>,

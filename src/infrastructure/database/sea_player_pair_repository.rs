@@ -8,12 +8,12 @@ use sea_orm::{
 use std::sync::Arc;
 use uuid::Uuid;
 
-use crate::domain::models::player_pair::PlayerPair;
+use crate::domain::models::player_pair::{PlayerPair, PlayerPairWithPlayers};
 use crate::domain::repositories::player_pair_repository::{
     PlayerPairListParams, PlayerPairRepository,
 };
 use crate::error::AppError;
-use crate::infrastructure::database::entities::player_pairs;
+use crate::infrastructure::database::entities::{player_pairs, players};
 
 pub struct SeaPlayerPairRepository {
     db: Arc<DatabaseConnection>,
@@ -35,6 +35,26 @@ impl SeaPlayerPairRepository {
             created_at: model.created_at.to_utc(),
             updated_at: model.updated_at.to_utc(),
             deleted_at: model.deleted_at.map(|dt| dt.to_utc()),
+        }
+    }
+
+    fn to_domain_with_players(
+        player_pair: player_pairs::Model,
+        player1: players::Model,
+        player2: players::Model,
+    ) -> PlayerPairWithPlayers {
+        PlayerPairWithPlayers {
+            id: player_pair.id,
+            tournament_id: player_pair.tournament_id,
+            player1_id: player_pair.player1_id,
+            player1_name: player1.name,
+            player2_id: player_pair.player2_id,
+            player2_name: player2.name,
+            status: player_pair.status,
+            notes: player_pair.notes,
+            created_at: player_pair.created_at.to_utc(),
+            updated_at: player_pair.updated_at.to_utc(),
+            deleted_at: player_pair.deleted_at.map(|dt| dt.to_utc()),
         }
     }
 }
@@ -84,6 +104,79 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
         Ok(results.into_iter().map(Self::to_domain).collect())
     }
 
+    async fn list_with_players(
+        &self,
+        params: PlayerPairListParams,
+    ) -> Result<Vec<PlayerPairWithPlayers>, AppError> {
+        let page = params.page.max(1);
+        let page_size = params.page_size.clamp(1, 100);
+        let offset = (page - 1) * page_size;
+
+        let mut query = player_pairs::Entity::find();
+
+        // Apply tournament filter
+        if let Some(tournament_id) = params.tournament_id {
+            query = query.filter(player_pairs::Column::TournamentId.eq(tournament_id));
+        }
+
+        // Apply contextual filtering for non-superadmin users
+        if !params.is_superadmin && params.user_id.is_none() {
+            query = query.filter(player_pairs::Column::TournamentId.eq(uuid::Uuid::nil()));
+        }
+
+        // Apply soft delete filter
+        if !params.include_deleted {
+            query = query.filter(player_pairs::Column::DeletedAt.is_null());
+        }
+
+        // Apply search filter (case-insensitive on notes)
+        if let Some(search) = &params.search {
+            query = query.filter(Expr::cust(format!(
+                "notes ILIKE '%{}%'",
+                search.replace("'", "''")
+            )));
+        }
+
+        let results = query
+            .order_by(player_pairs::Column::CreatedAt, Order::Desc)
+            .paginate(self.db.as_ref(), page_size)
+            .fetch_page(offset as u64)
+            .await
+            .map_err(AppError::from_db_err)?;
+
+        // Collect player IDs and fetch in batch (2 queries instead of 2N)
+        let player_ids: Vec<Uuid> = results
+            .iter()
+            .flat_map(|pp| vec![pp.player1_id, pp.player2_id])
+            .collect();
+
+        let players_map = players::Entity::find()
+            .filter(players::Column::Id.is_in(player_ids))
+            .filter(players::Column::DeletedAt.is_null())
+            .all(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .into_iter()
+            .map(|p| (p.id, p))
+            .collect::<std::collections::HashMap<_, _>>();
+
+        let mut player_pairs_with_players = Vec::new();
+        for player_pair in results {
+            if let (Some(player1), Some(player2)) = (
+                players_map.get(&player_pair.player1_id),
+                players_map.get(&player_pair.player2_id),
+            ) {
+                player_pairs_with_players.push(Self::to_domain_with_players(
+                    player_pair,
+                    player1.clone(),
+                    player2.clone(),
+                ));
+            }
+        }
+
+        Ok(player_pairs_with_players)
+    }
+
     async fn count(
         &self,
         search: Option<&str>,
@@ -131,6 +224,35 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
             .ok_or(crate::error::AppError::PlayerPairNotFound(id))?;
 
         Ok(Self::to_domain(result))
+    }
+
+    async fn find_by_id_with_players(&self, id: Uuid) -> Result<PlayerPairWithPlayers, AppError> {
+        let player_pair = player_pairs::Entity::find_by_id(id)
+            .filter(player_pairs::Column::DeletedAt.is_null())
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(crate::error::AppError::PlayerPairNotFound(id))?;
+
+        let player1 = players::Entity::find_by_id(player_pair.player1_id)
+            .filter(players::Column::DeletedAt.is_null())
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(crate::error::AppError::PlayerNotFound(
+                player_pair.player1_id,
+            ))?;
+
+        let player2 = players::Entity::find_by_id(player_pair.player2_id)
+            .filter(players::Column::DeletedAt.is_null())
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(crate::error::AppError::PlayerNotFound(
+                player_pair.player2_id,
+            ))?;
+
+        Ok(Self::to_domain_with_players(player_pair, player1, player2))
     }
 
     async fn create(

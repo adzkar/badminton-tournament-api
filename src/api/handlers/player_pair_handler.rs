@@ -6,20 +6,32 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::api::dto::player_pair_dto::{
-    CreatePlayerPairDto, PlayerPairDto, PlayerPairQueryParams, UpdatePlayerPairDto,
+    CreatePlayerPairDto, PlayerPairDto, PlayerPairQueryParams, PlayerSummaryDto,
+    UpdatePlayerPairDto,
 };
 use crate::api::dto::response_dto::{ListResponse, SuccessResponse};
-use crate::domain::models::player_pair::PlayerPair;
+use crate::domain::models::player_pair::PlayerPairWithPlayers;
 use crate::error::{AppError, JsonExtractor};
 use crate::services::auth_service::Claims;
 use crate::services::player_pair_service::PlayerPairService;
 
-fn to_dto(player_pair: PlayerPair) -> PlayerPairDto {
+#[derive(Clone)]
+pub struct PlayerPairState {
+    pub player_pair_service: Arc<PlayerPairService>,
+}
+
+fn to_dto(player_pair: PlayerPairWithPlayers) -> PlayerPairDto {
     PlayerPairDto {
         id: player_pair.id,
         tournament_id: player_pair.tournament_id,
-        player1_id: player_pair.player1_id,
-        player2_id: player_pair.player2_id,
+        player1: PlayerSummaryDto {
+            id: player_pair.player1_id.to_string(),
+            name: player_pair.player1_name,
+        },
+        player2: PlayerSummaryDto {
+            id: player_pair.player2_id.to_string(),
+            name: player_pair.player2_name,
+        },
         status: player_pair.status,
         notes: player_pair.notes,
         created_at: player_pair.created_at,
@@ -33,7 +45,7 @@ fn to_dto(player_pair: PlayerPair) -> PlayerPairDto {
 /// Returns a paginated list of player pairs.
 /// Contextual filtering: superadmins see all player pairs, admins only see player pairs from their assigned tournaments.
 pub async fn list_player_pairs(
-    State(player_pair_service): State<Arc<PlayerPairService>>,
+    State(state): State<PlayerPairState>,
     Extension(claims): Extension<Claims>,
     Query(params): Query<PlayerPairQueryParams>,
 ) -> Result<Json<SuccessResponse<ListResponse<PlayerPairDto>>>, AppError> {
@@ -44,8 +56,9 @@ pub async fn list_player_pairs(
     // Check if user is superadmin
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
-    let player_pairs = player_pair_service
-        .list(
+    let player_pairs = state
+        .player_pair_service
+        .list_with_players(
             params.page,
             params.page_size,
             params.search.clone(),
@@ -55,7 +68,8 @@ pub async fn list_player_pairs(
             is_superadmin,
         )
         .await?;
-    let total = player_pair_service
+    let total = state
+        .player_pair_service
         .count(
             params.search,
             params.tournament_id,
@@ -82,13 +96,16 @@ pub async fn list_player_pairs(
 /// Protected — requires valid Bearer token.
 /// Returns a single player pair by ID.
 pub async fn get_player_pair(
-    State(player_pair_service): State<Arc<PlayerPairService>>,
+    State(state): State<PlayerPairState>,
     Extension(_claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> Result<Json<SuccessResponse<PlayerPairDto>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
-    let player_pair = player_pair_service.find_by_id(id).await?;
+    let player_pair = state
+        .player_pair_service
+        .find_by_id_with_players(id)
+        .await?;
 
     Ok(Json(SuccessResponse::new(
         "Player pair retrieved successfully",
@@ -100,11 +117,12 @@ pub async fn get_player_pair(
 /// Protected — requires valid Bearer token.
 /// Creates a new player pair.
 pub async fn create_player_pair(
-    State(player_pair_service): State<Arc<PlayerPairService>>,
+    State(state): State<PlayerPairState>,
     Extension(_claims): Extension<Claims>,
     JsonExtractor(dto): JsonExtractor<CreatePlayerPairDto>,
 ) -> Result<Json<SuccessResponse<PlayerPairDto>>, AppError> {
-    let player_pair = player_pair_service
+    let player_pair = state
+        .player_pair_service
         .create(
             dto.tournament_id,
             dto.player1_id,
@@ -114,9 +132,15 @@ pub async fn create_player_pair(
         )
         .await?;
 
+    // Fetch with players for the response
+    let player_pair_with_players = state
+        .player_pair_service
+        .find_by_id_with_players(player_pair.id)
+        .await?;
+
     Ok(Json(SuccessResponse::new(
         "Player pair created successfully",
-        to_dto(player_pair),
+        to_dto(player_pair_with_players),
     )))
 }
 
@@ -124,18 +148,25 @@ pub async fn create_player_pair(
 /// Protected — requires valid Bearer token.
 /// Updates a player pair.
 pub async fn update_player_pair(
-    State(player_pair_service): State<Arc<PlayerPairService>>,
+    State(state): State<PlayerPairState>,
     Extension(_claims): Extension<Claims>,
     Path(id): Path<Uuid>,
     JsonExtractor(dto): JsonExtractor<UpdatePlayerPairDto>,
 ) -> Result<Json<SuccessResponse<PlayerPairDto>>, AppError> {
-    let player_pair = player_pair_service
+    let player_pair = state
+        .player_pair_service
         .update(id, dto.player1_id, dto.player2_id, dto.status, dto.notes)
+        .await?;
+
+    // Fetch with players for the response
+    let player_pair_with_players = state
+        .player_pair_service
+        .find_by_id_with_players(player_pair.id)
         .await?;
 
     Ok(Json(SuccessResponse::new(
         "Player pair updated successfully",
-        to_dto(player_pair),
+        to_dto(player_pair_with_players),
     )))
 }
 
@@ -144,7 +175,7 @@ pub async fn update_player_pair(
 /// RBAC: Only superadmin or admin with tournament access can delete.
 /// Soft deletes a player pair.
 pub async fn delete_player_pair(
-    State(player_pair_service): State<Arc<PlayerPairService>>,
+    State(state): State<PlayerPairState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> Result<Json<SuccessResponse<serde_json::Value>>, AppError> {
@@ -156,7 +187,8 @@ pub async fn delete_player_pair(
         .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
-    player_pair_service
+    state
+        .player_pair_service
         .delete(id, Some(user_id), is_superadmin)
         .await?;
     Ok(Json(SuccessResponse::new(
@@ -169,16 +201,22 @@ pub async fn delete_player_pair(
 /// Protected — requires valid Bearer token.
 /// Restores a soft-deleted player pair.
 pub async fn restore_player_pair(
-    State(player_pair_service): State<Arc<PlayerPairService>>,
+    State(state): State<PlayerPairState>,
     Extension(_claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> Result<Json<SuccessResponse<PlayerPairDto>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
-    let player_pair = player_pair_service.restore(id).await?;
+    let player_pair = state.player_pair_service.restore(id).await?;
+
+    // Fetch with players for the response
+    let player_pair_with_players = state
+        .player_pair_service
+        .find_by_id_with_players(player_pair.id)
+        .await?;
 
     Ok(Json(SuccessResponse::new(
         "Player pair restored successfully",
-        to_dto(player_pair),
+        to_dto(player_pair_with_players),
     )))
 }

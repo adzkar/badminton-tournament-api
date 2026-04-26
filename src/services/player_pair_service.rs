@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use crate::domain::models::player_pair::PlayerPair;
+use crate::domain::models::player_pair::{PlayerPair, PlayerPairWithPlayers};
 use crate::domain::repositories::player_pair_repository::{
     PlayerPairListParams, PlayerPairRepository,
 };
@@ -15,6 +15,8 @@ impl PlayerPairService {
         Self { player_pair_repo }
     }
 
+    // TODO: Kept for backward compatibility and potential future use. Currently unused after optimization with list_with_players
+    #[allow(dead_code)]
     pub async fn list(
         &self,
         page: u64,
@@ -38,6 +40,29 @@ impl PlayerPairService {
         self.player_pair_repo.list(params).await
     }
 
+    pub async fn list_with_players(
+        &self,
+        page: u64,
+        page_size: u64,
+        search: Option<String>,
+        include_deleted: bool,
+        tournament_id: Option<uuid::Uuid>,
+        user_id: Option<uuid::Uuid>,
+        is_superadmin: bool,
+    ) -> Result<Vec<PlayerPairWithPlayers>, AppError> {
+        let params = PlayerPairListParams {
+            page,
+            page_size,
+            search,
+            include_deleted,
+            tournament_id,
+            user_id,
+            is_superadmin,
+        };
+
+        self.player_pair_repo.list_with_players(params).await
+    }
+
     pub async fn count(
         &self,
         search: Option<String>,
@@ -50,8 +75,17 @@ impl PlayerPairService {
             .await
     }
 
+    // TODO: Kept for backward compatibility and potential future use. Currently unused after optimization with find_by_id_with_players
+    #[allow(dead_code)]
     pub async fn find_by_id(&self, id: uuid::Uuid) -> Result<PlayerPair, AppError> {
         self.player_pair_repo.find_by_id(id).await
+    }
+
+    pub async fn find_by_id_with_players(
+        &self,
+        id: uuid::Uuid,
+    ) -> Result<PlayerPairWithPlayers, AppError> {
+        self.player_pair_repo.find_by_id_with_players(id).await
     }
 
     pub async fn create(

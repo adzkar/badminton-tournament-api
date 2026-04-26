@@ -1,4 +1,4 @@
-use crate::domain::models::player_pair::PlayerPair;
+use crate::domain::models::player_pair::{PlayerPair, PlayerPairWithPlayers};
 use crate::error::AppError;
 use async_trait::async_trait;
 use uuid::Uuid;
@@ -16,7 +16,13 @@ pub struct PlayerPairListParams {
 
 #[async_trait]
 pub trait PlayerPairRepository: Send + Sync {
+    // TODO: Kept for backward compatibility and potential future use. Currently unused after optimization with list_with_players
+    #[allow(dead_code)]
     async fn list(&self, params: PlayerPairListParams) -> Result<Vec<PlayerPair>, AppError>;
+    async fn list_with_players(
+        &self,
+        params: PlayerPairListParams,
+    ) -> Result<Vec<PlayerPairWithPlayers>, AppError>;
     async fn count(
         &self,
         search: Option<&str>,
@@ -24,7 +30,10 @@ pub trait PlayerPairRepository: Send + Sync {
         user_id: Option<Uuid>,
         is_superadmin: bool,
     ) -> Result<u64, AppError>;
+    // TODO: Kept for backward compatibility and potential future use. Currently unused after optimization with find_by_id_with_players
+    #[allow(dead_code)]
     async fn find_by_id(&self, id: Uuid) -> Result<PlayerPair, AppError>;
+    async fn find_by_id_with_players(&self, id: Uuid) -> Result<PlayerPairWithPlayers, AppError>;
     async fn create(
         &self,
         tournament_id: Uuid,

@@ -1,7 +1,7 @@
 use super::handlers::auth_handler;
 use super::handlers::community_handler;
 use super::handlers::player_handler;
-use super::handlers::player_pair_handler;
+use super::handlers::player_pair_handler::{PlayerPairState, *};
 use super::handlers::role_handler;
 use super::handlers::tournament_handler;
 use super::handlers::user_handler;
@@ -181,34 +181,23 @@ pub fn player_pair_routes(
 ) -> Router {
     // All player pair routes - admin and superadmin can access
     // RBAC: Delete requires superadmin or admin with tournament access (enforced at service layer)
+    let state = PlayerPairState {
+        player_pair_service,
+    };
+
     let routes = Router::new()
-        .route("/player_pairs", get(player_pair_handler::list_player_pairs))
-        .route(
-            "/player_pairs",
-            post(player_pair_handler::create_player_pair),
-        )
-        .route(
-            "/player_pairs/{id}",
-            get(player_pair_handler::get_player_pair),
-        )
-        .route(
-            "/player_pairs/{id}",
-            put(player_pair_handler::update_player_pair),
-        )
-        .route(
-            "/player_pairs/{id}",
-            delete(player_pair_handler::delete_player_pair),
-        )
-        .route(
-            "/player_pairs/{id}/restore",
-            post(player_pair_handler::restore_player_pair),
-        )
+        .route("/player_pairs", get(list_player_pairs))
+        .route("/player_pairs", post(create_player_pair))
+        .route("/player_pairs/{id}", get(get_player_pair))
+        .route("/player_pairs/{id}", put(update_player_pair))
+        .route("/player_pairs/{id}", delete(delete_player_pair))
+        .route("/player_pairs/{id}/restore", post(restore_player_pair))
         .route_layer(axum::middleware::from_fn(require_admin_or_superadmin))
         .route_layer(axum::middleware::from_fn_with_state(
             auth_service,
             auth_middleware,
         ))
-        .with_state(player_pair_service);
+        .with_state(state);
 
     routes
 }

@@ -73,7 +73,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             community_service,
             auth_service.clone(),
         ))
-        .merge(router::player_routes(player_service, auth_service.clone()))
+        .merge(router::player_routes(
+            player_service.clone(),
+            auth_service.clone(),
+        ))
         .merge(router::player_pair_routes(
             player_pair_service,
             auth_service,
