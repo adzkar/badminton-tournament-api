@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Badminton Tournament API",
-    "description": "Auto-generated dynamically from live smoke tests.\nGenerated: 2026-04-26T08:01:38.539271Z",
+    "description": "Auto-generated dynamically from live smoke tests.\nGenerated: 2026-04-26T09:46:07.690216Z",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -210,7 +210,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Login successful\",\n  \"data\": {\n    \"token\": \"eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJzdWIiOiI1NTBlODQwMC1lMjliLTQxZDQtYTcxNi00NDY2NTU0NDAwMDEiLCJlbWFpbCI6InN1cGVyYWRtaW5AdGVzdC5jb20iLCJyb2xlcyI6WyJzdXBlcmFkbWluIl0sImV4cCI6MTc3NzIyMTk0N30.Rr53irhoiLnJnlIl_hg--SAEuiU-9T7XvHHp6_jX5ug\",\n    \"user\": {\n      \"id\": \"550e8400-e29b-41d4-a716-446655440001\",\n      \"name\": \"Super Admin (Updated)\",\n      \"email\": \"superadmin@test.com\",\n      \"roles\": [\n        \"superadmin\"\n      ],\n      \"created_at\": \"2026-04-25T11:56:18.557501Z\",\n      \"updated_at\": \"2026-04-25T14:10:09.935651Z\"\n    }\n  }\n}"
+              "body": "{\n  \"message\": \"Login successful\",\n  \"data\": {\n    \"token\": \"eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJzdWIiOiI1NTBlODQwMC1lMjliLTQxZDQtYTcxNi00NDY2NTU0NDAwMDEiLCJlbWFpbCI6InN1cGVyYWRtaW5AdGVzdC5jb20iLCJyb2xlcyI6WyJzdXBlcmFkbWluIl0sImV4cCI6MTc3NzI4Mjc5M30.4isE5kww2zU9CGLSdi5y7b2G_EOOQ6uT7XZM3KXHzxo\",\n    \"user\": {\n      \"id\": \"550e8400-e29b-41d4-a716-446655440001\",\n      \"name\": \"Super Admin (Updated)\",\n      \"email\": \"superadmin@test.com\",\n      \"roles\": [\n        \"superadmin\"\n      ],\n      \"created_at\": \"2026-04-25T11:56:18.557501Z\",\n      \"updated_at\": \"2026-04-25T14:10:09.935651Z\"\n    }\n  }\n}"
             },
             {
               "name": "401 Unauthorized",
@@ -2270,11 +2270,13 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/communities?page=1&page_size=10",
+              "raw": "{{base_url}}/tournaments/{tournament_id}/communities?page=1&page_size=10",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
+                "tournaments",
+                "{tournament_id}",
                 "communities"
               ],
               "query": [
@@ -2305,11 +2307,13 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/communities?page=1&page_size=10",
+                  "raw": "{{base_url}}/tournaments/{tournament_id}/communities?page=1&page_size=10",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
+                    "tournaments",
+                    "{tournament_id}",
                     "communities"
                   ],
                   "query": [
@@ -2333,7 +2337,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Communities retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"f13254e1-2403-4b4b-9a3f-75654c665844\",\n        \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n        \"name\": \"Komunitas Nepak\",\n        \"created_at\": \"2026-04-25T16:39:53.167656Z\",\n        \"updated_at\": \"2026-04-25T16:39:53.167658Z\",\n        \"deleted_at\": null\n      },\n      {\n        \"id\": \"06bb8672-3842-4378-aa2a-e39559819d49\",\n        \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n        \"name\": \"Komunitas Nepak\",\n        \"created_at\": \"2026-04-25T16:33:12.746956Z\",\n        \"updated_at\": \"2026-04-25T16:33:12.746958Z\",\n        \"deleted_at\": null\n      },\n      {\n        \"id\": \"4115e9d1-5644-4ac8-98bd-600271e02629\",\n        \"tournament_id\": \"eac58aff-f95b-410c-aeeb-95e004446c33\",\n        \"name\": \"SukaBadminton\",\n        \"created_at\": \"2026-04-25T16:27:07.673249Z\",\n        \"updated_at\": \"2026-04-25T16:28:05.496947Z\",\n        \"deleted_at\": null\n      },\n      {\n        \"id\": \"d27d9cde-9332-4255-ad3c-f8267ab7949a\",\n        \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n        \"name\": \"Test Community\",\n        \"created_at\": \"2026-04-25T16:20:30.385605Z\",\n        \"updated_at\": \"2026-04-25T16:20:30.385607Z\",\n        \"deleted_at\": null\n      },\n      {\n        \"id\": \"facdd9fd-a344-417f-819d-b97bd96504c8\",\n        \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n        \"name\": \"Test Community\",\n        \"created_at\": \"2026-04-25T16:20:09.163366Z\",\n        \"updated_at\": \"2026-04-25T16:20:09.163368Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 5,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
+              "body": "{\n  \"message\": \"Communities retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"cf397dd4-068b-4d01-bcbd-6d95208062a7\",\n        \"tournament_id\": \"024d4e88-1444-42c7-acea-2d66691e2caf\",\n        \"name\": \"Komunitas Nepak\",\n        \"created_at\": \"2026-04-26T09:45:35.107256Z\",\n        \"updated_at\": \"2026-04-26T09:45:35.107259Z\",\n        \"deleted_at\": null\n      },\n      {\n        \"id\": \"6ae371eb-49d7-486c-aa46-5f14d274a9bb\",\n        \"tournament_id\": \"024d4e88-1444-42c7-acea-2d66691e2caf\",\n        \"name\": \"Test Community\",\n        \"created_at\": \"2026-04-26T09:40:06.330047Z\",\n        \"updated_at\": \"2026-04-26T09:40:06.330049Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 2,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
             }
           ],
           "event": [
@@ -2375,11 +2379,13 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/communities?page=1&page_size=10&search=test",
+              "raw": "{{base_url}}/tournaments/{tournament_id}/communities?page=1&page_size=10&search=test",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
+                "tournaments",
+                "{tournament_id}",
                 "communities"
               ],
               "query": [
@@ -2414,11 +2420,13 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/communities?page=1&page_size=10&search=test",
+                  "raw": "{{base_url}}/tournaments/{tournament_id}/communities?page=1&page_size=10&search=test",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
+                    "tournaments",
+                    "{tournament_id}",
                     "communities"
                   ],
                   "query": [
@@ -2446,7 +2454,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Communities retrieved successfully\",\n  \"data\": {\n    \"items\": [],\n    \"total\": 0,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
+              "body": "{\n  \"message\": \"Communities retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"6ae371eb-49d7-486c-aa46-5f14d274a9bb\",\n        \"tournament_id\": \"024d4e88-1444-42c7-acea-2d66691e2caf\",\n        \"name\": \"Test Community\",\n        \"created_at\": \"2026-04-26T09:40:06.330047Z\",\n        \"updated_at\": \"2026-04-26T09:40:06.330049Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 1,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
             }
           ]
         },
@@ -2465,11 +2473,13 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/communities?page=1&page_size=10&include_deleted=true",
+              "raw": "{{base_url}}/tournaments/{tournament_id}/communities?page=1&page_size=10&include_deleted=true",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
+                "tournaments",
+                "{tournament_id}",
                 "communities"
               ],
               "query": [
@@ -2504,11 +2514,13 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/communities?page=1&page_size=10&include_deleted=true",
+                  "raw": "{{base_url}}/tournaments/{tournament_id}/communities?page=1&page_size=10&include_deleted=true",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
+                    "tournaments",
+                    "{tournament_id}",
                     "communities"
                   ],
                   "query": [
@@ -2536,97 +2548,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Communities retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"f13254e1-2403-4b4b-9a3f-75654c665844\",\n        \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n        \"name\": \"Komunitas Nepak\",\n        \"created_at\": \"2026-04-25T16:39:53.167656Z\",\n        \"updated_at\": \"2026-04-25T16:39:53.167658Z\",\n        \"deleted_at\": null\n      },\n      {\n        \"id\": \"06bb8672-3842-4378-aa2a-e39559819d49\",\n        \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n        \"name\": \"Komunitas Nepak\",\n        \"created_at\": \"2026-04-25T16:33:12.746956Z\",\n        \"updated_at\": \"2026-04-25T16:33:12.746958Z\",\n        \"deleted_at\": null\n      },\n      {\n        \"id\": \"4115e9d1-5644-4ac8-98bd-600271e02629\",\n        \"tournament_id\": \"eac58aff-f95b-410c-aeeb-95e004446c33\",\n        \"name\": \"SukaBadminton\",\n        \"created_at\": \"2026-04-25T16:27:07.673249Z\",\n        \"updated_at\": \"2026-04-25T16:28:05.496947Z\",\n        \"deleted_at\": null\n      },\n      {\n        \"id\": \"d27d9cde-9332-4255-ad3c-f8267ab7949a\",\n        \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n        \"name\": \"Test Community\",\n        \"created_at\": \"2026-04-25T16:20:30.385605Z\",\n        \"updated_at\": \"2026-04-25T16:20:30.385607Z\",\n        \"deleted_at\": null\n      },\n      {\n        \"id\": \"facdd9fd-a344-417f-819d-b97bd96504c8\",\n        \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n        \"name\": \"Test Community\",\n        \"created_at\": \"2026-04-25T16:20:09.163366Z\",\n        \"updated_at\": \"2026-04-25T16:20:09.163368Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 5,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
-            }
-          ]
-        },
-        {
-          "name": "List Communities (By Tournament)",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{token}}"
-              }
-            ],
-            "url": {
-              "raw": "{{base_url}}/communities?page=1&page_size=10&tournament_id={{tournament_id}}",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "communities"
-              ],
-              "query": [
-                {
-                  "key": "page",
-                  "value": "1"
-                },
-                {
-                  "key": "page_size",
-                  "value": "10"
-                },
-                {
-                  "key": "tournament_id",
-                  "value": "{{tournament_id}}"
-                }
-              ]
-            }
-          },
-          "response": [
-            {
-              "name": "200 OK \u2014 By Tournament",
-              "originalRequest": {
-                "method": "GET",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  },
-                  {
-                    "key": "Authorization",
-                    "value": "Bearer {{token}}"
-                  }
-                ],
-                "url": {
-                  "raw": "{{base_url}}/communities?page=1&page_size=10&tournament_id={{tournament_id}}",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "communities"
-                  ],
-                  "query": [
-                    {
-                      "key": "page",
-                      "value": "1"
-                    },
-                    {
-                      "key": "page_size",
-                      "value": "10"
-                    },
-                    {
-                      "key": "tournament_id",
-                      "value": "{{tournament_id}}"
-                    }
-                  ]
-                }
-              },
-              "status": "OK",
-              "code": 200,
-              "_postman_previewlanguage": "json",
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"message\": \"Communities retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"f13254e1-2403-4b4b-9a3f-75654c665844\",\n        \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n        \"name\": \"Komunitas Nepak\",\n        \"created_at\": \"2026-04-25T16:39:53.167656Z\",\n        \"updated_at\": \"2026-04-25T16:39:53.167658Z\",\n        \"deleted_at\": null\n      },\n      {\n        \"id\": \"06bb8672-3842-4378-aa2a-e39559819d49\",\n        \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n        \"name\": \"Komunitas Nepak\",\n        \"created_at\": \"2026-04-25T16:33:12.746956Z\",\n        \"updated_at\": \"2026-04-25T16:33:12.746958Z\",\n        \"deleted_at\": null\n      },\n      {\n        \"id\": \"4115e9d1-5644-4ac8-98bd-600271e02629\",\n        \"tournament_id\": \"eac58aff-f95b-410c-aeeb-95e004446c33\",\n        \"name\": \"SukaBadminton\",\n        \"created_at\": \"2026-04-25T16:27:07.673249Z\",\n        \"updated_at\": \"2026-04-25T16:28:05.496947Z\",\n        \"deleted_at\": null\n      },\n      {\n        \"id\": \"d27d9cde-9332-4255-ad3c-f8267ab7949a\",\n        \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n        \"name\": \"Test Community\",\n        \"created_at\": \"2026-04-25T16:20:30.385605Z\",\n        \"updated_at\": \"2026-04-25T16:20:30.385607Z\",\n        \"deleted_at\": null\n      },\n      {\n        \"id\": \"facdd9fd-a344-417f-819d-b97bd96504c8\",\n        \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n        \"name\": \"Test Community\",\n        \"created_at\": \"2026-04-25T16:20:09.163366Z\",\n        \"updated_at\": \"2026-04-25T16:20:09.163368Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 5,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
+              "body": "{\n  \"message\": \"Communities retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"cf397dd4-068b-4d01-bcbd-6d95208062a7\",\n        \"tournament_id\": \"024d4e88-1444-42c7-acea-2d66691e2caf\",\n        \"name\": \"Komunitas Nepak\",\n        \"created_at\": \"2026-04-26T09:45:35.107256Z\",\n        \"updated_at\": \"2026-04-26T09:45:35.107259Z\",\n        \"deleted_at\": null\n      },\n      {\n        \"id\": \"6ae371eb-49d7-486c-aa46-5f14d274a9bb\",\n        \"tournament_id\": \"024d4e88-1444-42c7-acea-2d66691e2caf\",\n        \"name\": \"Test Community\",\n        \"created_at\": \"2026-04-26T09:40:06.330047Z\",\n        \"updated_at\": \"2026-04-26T09:40:06.330049Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 2,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
             }
           ]
         },
@@ -2696,7 +2618,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Community created successfully\",\n  \"data\": {\n    \"id\": \"f13254e1-2403-4b4b-9a3f-75654c665844\",\n    \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n    \"name\": \"Komunitas Nepak\",\n    \"created_at\": \"2026-04-25T16:39:53.167656Z\",\n    \"updated_at\": \"2026-04-25T16:39:53.167658Z\",\n    \"deleted_at\": null\n  }\n}"
+              "body": "{\n  \"message\": \"Community created successfully\",\n  \"data\": {\n    \"id\": \"cf397dd4-068b-4d01-bcbd-6d95208062a7\",\n    \"tournament_id\": \"024d4e88-1444-42c7-acea-2d66691e2caf\",\n    \"name\": \"Komunitas Nepak\",\n    \"created_at\": \"2026-04-26T09:45:35.107256Z\",\n    \"updated_at\": \"2026-04-26T09:45:35.107259Z\",\n    \"deleted_at\": null\n  }\n}"
             },
             {
               "name": "400 Bad Request",
@@ -2822,7 +2744,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Community created successfully\",\n  \"data\": {\n    \"id\": \"f13254e1-2403-4b4b-9a3f-75654c665844\",\n    \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n    \"name\": \"Komunitas Nepak\",\n    \"created_at\": \"2026-04-25T16:39:53.167656Z\",\n    \"updated_at\": \"2026-04-25T16:39:53.167658Z\",\n    \"deleted_at\": null\n  }\n}"
+              "body": "{\n  \"message\": \"Community created successfully\",\n  \"data\": {\n    \"id\": \"cf397dd4-068b-4d01-bcbd-6d95208062a7\",\n    \"tournament_id\": \"024d4e88-1444-42c7-acea-2d66691e2caf\",\n    \"name\": \"Komunitas Nepak\",\n    \"created_at\": \"2026-04-26T09:45:35.107256Z\",\n    \"updated_at\": \"2026-04-26T09:45:35.107259Z\",\n    \"deleted_at\": null\n  }\n}"
             },
             {
               "name": "404 Not Found",
@@ -2930,7 +2852,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Community created successfully\",\n  \"data\": {\n    \"id\": \"f13254e1-2403-4b4b-9a3f-75654c665844\",\n    \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n    \"name\": \"Komunitas Nepak\",\n    \"created_at\": \"2026-04-25T16:39:53.167656Z\",\n    \"updated_at\": \"2026-04-25T16:39:53.167658Z\",\n    \"deleted_at\": null\n  },\n  \"name\": \"Komunitas Nepak (Updated)\"\n}"
+              "body": "{\n  \"message\": \"Community created successfully\",\n  \"data\": {\n    \"id\": \"cf397dd4-068b-4d01-bcbd-6d95208062a7\",\n    \"tournament_id\": \"024d4e88-1444-42c7-acea-2d66691e2caf\",\n    \"name\": \"Komunitas Nepak\",\n    \"created_at\": \"2026-04-26T09:45:35.107256Z\",\n    \"updated_at\": \"2026-04-26T09:45:35.107259Z\",\n    \"deleted_at\": null\n  },\n  \"name\": \"Komunitas Nepak (Updated)\"\n}"
             }
           ]
         },
@@ -3060,7 +2982,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Community created successfully\",\n  \"data\": {\n    \"id\": \"f13254e1-2403-4b4b-9a3f-75654c665844\",\n    \"tournament_id\": \"d37ccf5b-9474-498d-8539-d5339c7e7fe1\",\n    \"name\": \"Komunitas Nepak\",\n    \"created_at\": \"2026-04-25T16:39:53.167656Z\",\n    \"updated_at\": \"2026-04-25T16:39:53.167658Z\",\n    \"deleted_at\": null\n  }\n}"
+              "body": "{\n  \"message\": \"Community created successfully\",\n  \"data\": {\n    \"id\": \"cf397dd4-068b-4d01-bcbd-6d95208062a7\",\n    \"tournament_id\": \"024d4e88-1444-42c7-acea-2d66691e2caf\",\n    \"name\": \"Komunitas Nepak\",\n    \"created_at\": \"2026-04-26T09:45:35.107256Z\",\n    \"updated_at\": \"2026-04-26T09:45:35.107259Z\",\n    \"deleted_at\": null\n  }\n}"
             },
             {
               "name": "404 Not Found",
@@ -3121,18 +3043,16 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/players?tournament_id={{tournament_id}}&page=1&page_size=10",
+              "raw": "{{base_url}}/tournaments/{tournament_id}/players?page=1&page_size=10",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
+                "tournaments",
+                "{tournament_id}",
                 "players"
               ],
               "query": [
-                {
-                  "key": "tournament_id",
-                  "value": "{{tournament_id}}"
-                },
                 {
                   "key": "page",
                   "value": "1"
@@ -3160,18 +3080,16 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/players?tournament_id={{tournament_id}}&page=1&page_size=10",
+                  "raw": "{{base_url}}/tournaments/{tournament_id}/players?page=1&page_size=10",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
+                    "tournaments",
+                    "{tournament_id}",
                     "players"
                   ],
                   "query": [
-                    {
-                      "key": "tournament_id",
-                      "value": "{{tournament_id}}"
-                    },
                     {
                       "key": "page",
                       "value": "1"
@@ -3192,7 +3110,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Players retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"2f676d4d-d44c-4ac5-ac85-5196a40bf77b\",\n        \"tournament_id\": \"8ff59edf-be40-4212-a8b3-420f73e23fbe\",\n        \"community_id\": \"123b8a4f-b6d3-4b15-a112-dd54b81c683a\",\n        \"name\": \"John Doe\",\n        \"phone\": \"+1234567890\",\n        \"created_at\": \"2026-04-25T17:23:33.284535Z\",\n        \"updated_at\": \"2026-04-25T17:23:33.284536Z\",\n        \"deleted_at\": null,\n        \"registration\": {\n          \"registered\": true,\n          \"registered_at\": \"2026-04-26T08:30:00Z\"\n        }\n      }\n    ],\n    \"total\": 1,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
+              "body": "{\n  \"message\": \"Players retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"2a9c289f-1ed3-43e9-be69-6e49604bdc51\",\n        \"tournament_id\": \"024d4e88-1444-42c7-acea-2d66691e2caf\",\n        \"community_id\": \"6ae371eb-49d7-486c-aa46-5f14d274a9bb\",\n        \"name\": \"John Doe\",\n        \"phone\": \"+1234567890\",\n        \"registration\": {\n          \"registered\": false,\n          \"registered_at\": null\n        },\n        \"created_at\": \"2026-04-26T09:40:06.342384Z\",\n        \"updated_at\": \"2026-04-26T09:40:06.342386Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 1,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
             }
           ],
           "event": [
@@ -3234,18 +3152,16 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/players?tournament_id={{tournament_id}}&page=1&page_size=10&search=John",
+              "raw": "{{base_url}}/tournaments/{tournament_id}/players?page=1&page_size=10&search=John",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
+                "tournaments",
+                "{tournament_id}",
                 "players"
               ],
               "query": [
-                {
-                  "key": "tournament_id",
-                  "value": "{{tournament_id}}"
-                },
                 {
                   "key": "page",
                   "value": "1"
@@ -3277,18 +3193,16 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/players?tournament_id={{tournament_id}}&page=1&page_size=10&search=John",
+                  "raw": "{{base_url}}/tournaments/{tournament_id}/players?page=1&page_size=10&search=John",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
+                    "tournaments",
+                    "{tournament_id}",
                     "players"
                   ],
                   "query": [
-                    {
-                      "key": "tournament_id",
-                      "value": "{{tournament_id}}"
-                    },
                     {
                       "key": "page",
                       "value": "1"
@@ -3313,7 +3227,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Players retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"2f676d4d-d44c-4ac5-ac85-5196a40bf77b\",\n        \"tournament_id\": \"8ff59edf-be40-4212-a8b3-420f73e23fbe\",\n        \"community_id\": \"123b8a4f-b6d3-4b15-a112-dd54b81c683a\",\n        \"name\": \"John Doe\",\n        \"phone\": \"+1234567890\",\n        \"created_at\": \"2026-04-25T17:23:33.284535Z\",\n        \"updated_at\": \"2026-04-25T17:23:33.284536Z\",\n        \"deleted_at\": null,\n        \"registration\": {\n          \"registered\": true,\n          \"registered_at\": \"2026-04-26T08:30:00Z\"\n        }\n      }\n    ],\n    \"total\": 1,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
+              "body": "{\n  \"message\": \"Players retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"2a9c289f-1ed3-43e9-be69-6e49604bdc51\",\n        \"tournament_id\": \"024d4e88-1444-42c7-acea-2d66691e2caf\",\n        \"community_id\": \"6ae371eb-49d7-486c-aa46-5f14d274a9bb\",\n        \"name\": \"John Doe\",\n        \"phone\": \"+1234567890\",\n        \"registration\": {\n          \"registered\": false,\n          \"registered_at\": null\n        },\n        \"created_at\": \"2026-04-26T09:40:06.342384Z\",\n        \"updated_at\": \"2026-04-26T09:40:06.342386Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 1,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
             }
           ]
         },
@@ -3332,18 +3246,16 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/players?tournament_id={{tournament_id}}&page=1&page_size=10&include_deleted=true",
+              "raw": "{{base_url}}/tournaments/{tournament_id}/players?page=1&page_size=10&include_deleted=true",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
+                "tournaments",
+                "{tournament_id}",
                 "players"
               ],
               "query": [
-                {
-                  "key": "tournament_id",
-                  "value": "{{tournament_id}}"
-                },
                 {
                   "key": "page",
                   "value": "1"
@@ -3375,18 +3287,16 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/players?tournament_id={{tournament_id}}&page=1&page_size=10&include_deleted=true",
+                  "raw": "{{base_url}}/tournaments/{tournament_id}/players?page=1&page_size=10&include_deleted=true",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
+                    "tournaments",
+                    "{tournament_id}",
                     "players"
                   ],
                   "query": [
-                    {
-                      "key": "tournament_id",
-                      "value": "{{tournament_id}}"
-                    },
                     {
                       "key": "page",
                       "value": "1"
@@ -3411,7 +3321,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Players retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"2f676d4d-d44c-4ac5-ac85-5196a40bf77b\",\n        \"tournament_id\": \"8ff59edf-be40-4212-a8b3-420f73e23fbe\",\n        \"community_id\": \"123b8a4f-b6d3-4b15-a112-dd54b81c683a\",\n        \"name\": \"John Doe\",\n        \"phone\": \"+1234567890\",\n        \"created_at\": \"2026-04-25T17:23:33.284535Z\",\n        \"updated_at\": \"2026-04-25T17:23:33.284536Z\",\n        \"deleted_at\": null,\n        \"registration\": {\n          \"registered\": true,\n          \"registered_at\": \"2026-04-26T08:30:00Z\"\n        }\n      }\n    ],\n    \"total\": 1,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
+              "body": "{\n  \"message\": \"Players retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"2a9c289f-1ed3-43e9-be69-6e49604bdc51\",\n        \"tournament_id\": \"024d4e88-1444-42c7-acea-2d66691e2caf\",\n        \"community_id\": \"6ae371eb-49d7-486c-aa46-5f14d274a9bb\",\n        \"name\": \"John Doe\",\n        \"phone\": \"+1234567890\",\n        \"registration\": {\n          \"registered\": false,\n          \"registered_at\": null\n        },\n        \"created_at\": \"2026-04-26T09:40:06.342384Z\",\n        \"updated_at\": \"2026-04-26T09:40:06.342386Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 1,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
             }
           ]
         },
@@ -3481,7 +3391,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Player created successfully\",\n  \"data\": {\n    \"id\": \"2f676d4d-d44c-4ac5-ac85-5196a40bf77b\",\n    \"tournament_id\": \"8ff59edf-be40-4212-a8b3-420f73e23fbe\",\n    \"community_id\": \"123b8a4f-b6d3-4b15-a112-dd54b81c683a\",\n    \"name\": \"John Doe\",\n    \"phone\": \"+1234567890\",\n    \"created_at\": \"2026-04-25T17:23:33.284535Z\",\n    \"updated_at\": \"2026-04-25T17:23:33.284536Z\",\n    \"deleted_at\": null,\n    \"registration\": {\n      \"registered\": true,\n      \"registered_at\": \"2026-04-26T08:30:00Z\"\n    }\n  }\n}"
+              "body": "{\n  \"message\": \"Player created successfully\",\n  \"data\": {\n    \"id\": \"2a9c289f-1ed3-43e9-be69-6e49604bdc51\",\n    \"tournament_id\": \"024d4e88-1444-42c7-acea-2d66691e2caf\",\n    \"community_id\": \"6ae371eb-49d7-486c-aa46-5f14d274a9bb\",\n    \"name\": \"John Doe\",\n    \"phone\": \"+1234567890\",\n    \"registration\": {\n      \"registered\": false,\n      \"registered_at\": null\n    },\n    \"created_at\": \"2026-04-26T09:40:06.342384Z\",\n    \"updated_at\": \"2026-04-26T09:40:06.342386Z\",\n    \"deleted_at\": null\n  }\n}"
             },
             {
               "name": "400 Bad Request",
@@ -3607,7 +3517,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Player created successfully\",\n  \"data\": {\n    \"id\": \"2f676d4d-d44c-4ac5-ac85-5196a40bf77b\",\n    \"tournament_id\": \"8ff59edf-be40-4212-a8b3-420f73e23fbe\",\n    \"community_id\": \"123b8a4f-b6d3-4b15-a112-dd54b81c683a\",\n    \"name\": \"John Doe\",\n    \"phone\": \"+1234567890\",\n    \"created_at\": \"2026-04-25T17:23:33.284535Z\",\n    \"updated_at\": \"2026-04-25T17:23:33.284536Z\",\n    \"deleted_at\": null,\n    \"registration\": {\n      \"registered\": true,\n      \"registered_at\": \"2026-04-26T08:30:00Z\"\n    }\n  }\n}"
+              "body": "{\n  \"message\": \"Player created successfully\",\n  \"data\": {\n    \"id\": \"2a9c289f-1ed3-43e9-be69-6e49604bdc51\",\n    \"tournament_id\": \"024d4e88-1444-42c7-acea-2d66691e2caf\",\n    \"community_id\": \"6ae371eb-49d7-486c-aa46-5f14d274a9bb\",\n    \"name\": \"John Doe\",\n    \"phone\": \"+1234567890\",\n    \"registration\": {\n      \"registered\": false,\n      \"registered_at\": null\n    },\n    \"created_at\": \"2026-04-26T09:40:06.342384Z\",\n    \"updated_at\": \"2026-04-26T09:40:06.342386Z\",\n    \"deleted_at\": null\n  }\n}"
             },
             {
               "name": "404 Not Found",
@@ -3715,7 +3625,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Player created successfully\",\n  \"data\": {\n    \"id\": \"2f676d4d-d44c-4ac5-ac85-5196a40bf77b\",\n    \"tournament_id\": \"8ff59edf-be40-4212-a8b3-420f73e23fbe\",\n    \"community_id\": \"123b8a4f-b6d3-4b15-a112-dd54b81c683a\",\n    \"name\": \"John Doe\",\n    \"phone\": \"+1234567890\",\n    \"created_at\": \"2026-04-25T17:23:33.284535Z\",\n    \"updated_at\": \"2026-04-25T17:23:33.284536Z\",\n    \"deleted_at\": null,\n    \"registration\": {\n      \"registered\": true,\n      \"registered_at\": \"2026-04-26T08:30:00Z\"\n    }\n  },\n  \"community_id\": \"{{community_id}}\",\n  \"name\": \"John Doe (Updated)\",\n  \"phone\": \"+9876543210\"\n}"
+              "body": "{\n  \"message\": \"Player created successfully\",\n  \"data\": {\n    \"id\": \"2a9c289f-1ed3-43e9-be69-6e49604bdc51\",\n    \"tournament_id\": \"024d4e88-1444-42c7-acea-2d66691e2caf\",\n    \"community_id\": \"6ae371eb-49d7-486c-aa46-5f14d274a9bb\",\n    \"name\": \"John Doe\",\n    \"phone\": \"+1234567890\",\n    \"registration\": {\n      \"registered\": false,\n      \"registered_at\": null\n    },\n    \"created_at\": \"2026-04-26T09:40:06.342384Z\",\n    \"updated_at\": \"2026-04-26T09:40:06.342386Z\",\n    \"deleted_at\": null\n  },\n  \"community_id\": \"{{community_id}}\",\n  \"name\": \"John Doe (Updated)\",\n  \"phone\": \"+9876543210\"\n}"
             }
           ]
         },
@@ -3845,7 +3755,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Player created successfully\",\n  \"data\": {\n    \"id\": \"2f676d4d-d44c-4ac5-ac85-5196a40bf77b\",\n    \"tournament_id\": \"8ff59edf-be40-4212-a8b3-420f73e23fbe\",\n    \"community_id\": \"123b8a4f-b6d3-4b15-a112-dd54b81c683a\",\n    \"name\": \"John Doe\",\n    \"phone\": \"+1234567890\",\n    \"created_at\": \"2026-04-25T17:23:33.284535Z\",\n    \"updated_at\": \"2026-04-25T17:23:33.284536Z\",\n    \"deleted_at\": null,\n    \"registration\": {\n      \"registered\": true,\n      \"registered_at\": \"2026-04-26T08:30:00Z\"\n    }\n  }\n}"
+              "body": "{\n  \"message\": \"Player created successfully\",\n  \"data\": {\n    \"id\": \"2a9c289f-1ed3-43e9-be69-6e49604bdc51\",\n    \"tournament_id\": \"024d4e88-1444-42c7-acea-2d66691e2caf\",\n    \"community_id\": \"6ae371eb-49d7-486c-aa46-5f14d274a9bb\",\n    \"name\": \"John Doe\",\n    \"phone\": \"+1234567890\",\n    \"registration\": {\n      \"registered\": false,\n      \"registered_at\": null\n    },\n    \"created_at\": \"2026-04-26T09:40:06.342384Z\",\n    \"updated_at\": \"2026-04-26T09:40:06.342386Z\",\n    \"deleted_at\": null\n  }\n}"
             }
           ]
         }
@@ -3869,18 +3779,16 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/player_pairs?tournament_id={{tournament_id}}&page=1&page_size=10",
+              "raw": "{{base_url}}/tournaments/{tournament_id}/player_pairs?page=1&page_size=10",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
+                "tournaments",
+                "{tournament_id}",
                 "player_pairs"
               ],
               "query": [
-                {
-                  "key": "tournament_id",
-                  "value": "{{tournament_id}}"
-                },
                 {
                   "key": "page",
                   "value": "1"
@@ -3908,18 +3816,16 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/player_pairs?tournament_id={{tournament_id}}&page=1&page_size=10",
+                  "raw": "{{base_url}}/tournaments/{tournament_id}/player_pairs?page=1&page_size=10",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
+                    "tournaments",
+                    "{tournament_id}",
                     "player_pairs"
                   ],
                   "query": [
-                    {
-                      "key": "tournament_id",
-                      "value": "{{tournament_id}}"
-                    },
                     {
                       "key": "page",
                       "value": "1"
@@ -3940,7 +3846,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Player pairs retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"22d5da70-1b99-475e-ba1a-dc67ead51e80\",\n        \"tournament_id\": \"8ff59edf-be40-4212-a8b3-420f73e23fbe\",\n        \"player1\": {\n          \"id\": \"40516255-2268-454b-9a2d-6a3e2873bf9d\",\n          \"name\": \"Budi Santoso (Updated)\",\n          \"registration\": {\n            \"registered\": true,\n            \"registered_at\": \"2026-04-26T08:30:00Z\"\n          }\n        },\n        \"player2\": {\n          \"id\": \"2f676d4d-d44c-4ac5-ac85-5196a40bf77b\",\n          \"name\": \"John Doe\",\n          \"registration\": {\n            \"registered\": true,\n            \"registered_at\": \"2026-04-26T08:30:00Z\"\n          }\n        },\n        \"status\": \"active\",\n        \"notes\": null,\n        \"created_at\": \"2026-04-26T03:31:10.006558Z\",\n        \"updated_at\": \"2026-04-26T03:31:10.006560Z\",\n        \"deleted_at\": null\n      },\n      {\n        \"id\": \"4f6275a1-d333-42e6-91e6-ee3edc9c4472\",\n        \"tournament_id\": \"8ff59edf-be40-4212-a8b3-420f73e23fbe\",\n        \"player1\": {\n          \"id\": \"40516255-2268-454b-9a2d-6a3e2873bf9d\",\n          \"name\": \"Budi Santoso (Updated)\",\n          \"registration\": {\n            \"registered\": true,\n            \"registered_at\": \"2026-04-26T08:30:00Z\"\n          }\n        },\n        \"player2\": {\n          \"id\": \"2f676d4d-d44c-4ac5-ac85-5196a40bf77b\",\n          \"name\": \"John Doe\",\n          \"registration\": {\n            \"registered\": true,\n            \"registered_at\": \"2026-04-26T08:30:00Z\"\n          }\n        },\n        \"status\": \"active\",\n        \"notes\": null,\n        \"created_at\": \"2026-04-26T03:30:30.926561Z\",\n        \"updated_at\": \"2026-04-26T03:30:30.926564Z\",\n        \"deleted_at\": null\n      },\n      {\n        \"id\": \"1b4e4fb6-f983-444f-8147-b5a81eedad03\",\n        \"tournament_id\": \"8ff59edf-be40-4212-a8b3-420f73e23fbe\",\n        \"player1\": {\n          \"id\": \"40516255-2268-454b-9a2d-6a3e2873bf9d\",\n          \"name\": \"Budi Santoso (Updated)\",\n          \"registration\": {\n            \"registered\": true,\n            \"registered_at\": \"2026-04-26T08:30:00Z\"\n          }\n        },\n        \"player2\": {\n          \"id\": \"2f676d4d-d44c-4ac5-ac85-5196a40bf77b\",\n          \"name\": \"John Doe\",\n          \"registration\": {\n            \"registered\": true,\n            \"registered_at\": \"2026-04-26T08:30:00Z\"\n          }\n        },\n        \"status\": \"active\",\n        \"notes\": null,\n        \"created_at\": \"2026-04-26T02:37:11.069232Z\",\n        \"updated_at\": \"2026-04-26T02:37:11.069236Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 3,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
+              "body": "{\n  \"message\": \"Player pairs retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"4626be43-df9e-4b83-bb49-a7336b9fccaa\",\n        \"tournament_id\": \"024d4e88-1444-42c7-acea-2d66691e2caf\",\n        \"player1\": {\n          \"id\": \"7e5bc7db-e157-4b45-9549-aab4031fe55e\",\n          \"name\": \"Test Player 2\",\n          \"registration\": {\n            \"registered\": false,\n            \"registered_at\": null\n          }\n        },\n        \"player2\": {\n          \"id\": \"2a9c289f-1ed3-43e9-be69-6e49604bdc51\",\n          \"name\": \"John Doe\",\n          \"registration\": {\n            \"registered\": false,\n            \"registered_at\": null\n          }\n        },\n        \"status\": \"active\",\n        \"notes\": null,\n        \"created_at\": \"2026-04-26T09:46:07.625983Z\",\n        \"updated_at\": \"2026-04-26T09:46:07.625985Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 1,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
             }
           ],
           "event": [
@@ -3982,18 +3888,16 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/player_pairs?tournament_id={{tournament_id}}&page=1&page_size=10&search=test",
+              "raw": "{{base_url}}/tournaments/{tournament_id}/player_pairs?page=1&page_size=10&search=test",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
+                "tournaments",
+                "{tournament_id}",
                 "player_pairs"
               ],
               "query": [
-                {
-                  "key": "tournament_id",
-                  "value": "{{tournament_id}}"
-                },
                 {
                   "key": "page",
                   "value": "1"
@@ -4025,18 +3929,16 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/player_pairs?tournament_id={{tournament_id}}&page=1&page_size=10&search=test",
+                  "raw": "{{base_url}}/tournaments/{tournament_id}/player_pairs?page=1&page_size=10&search=test",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
+                    "tournaments",
+                    "{tournament_id}",
                     "player_pairs"
                   ],
                   "query": [
-                    {
-                      "key": "tournament_id",
-                      "value": "{{tournament_id}}"
-                    },
                     {
                       "key": "page",
                       "value": "1"
@@ -4061,7 +3963,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Player pairs retrieved successfully\",\n  \"data\": {\n    \"items\": [],\n    \"total\": 0,\n    \"page\": 1,\n    \"page_size\": 10\n  }\n}"
+              "body": "{\n  \"message\": \"Player pairs retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"4626be43-df9e-4b83-bb49-a7336b9fccaa\",\n        \"tournament_id\": \"024d4e88-1444-42c7-acea-2d66691e2caf\",\n        \"player1\": {\n          \"id\": \"7e5bc7db-e157-4b45-9549-aab4031fe55e\",\n          \"name\": \"Test Player 2\",\n          \"registration\": {\n            \"registered\": false,\n            \"registered_at\": null\n          }\n        },\n        \"player2\": {\n          \"id\": \"2a9c289f-1ed3-43e9-be69-6e49604bdc51\",\n          \"name\": \"John Doe\",\n          \"registration\": {\n            \"registered\": false,\n            \"registered_at\": null\n          }\n        },\n        \"status\": \"active\",\n        \"notes\": null,\n        \"created_at\": \"2026-04-26T09:46:07.625983Z\",\n        \"updated_at\": \"2026-04-26T09:46:07.625985Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 1,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
             }
           ]
         },
@@ -4080,18 +3982,16 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/player_pairs?tournament_id={{tournament_id}}&page=1&page_size=10&include_deleted=true",
+              "raw": "{{base_url}}/tournaments/{tournament_id}/player_pairs?page=1&page_size=10&include_deleted=true",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
+                "tournaments",
+                "{tournament_id}",
                 "player_pairs"
               ],
               "query": [
-                {
-                  "key": "tournament_id",
-                  "value": "{{tournament_id}}"
-                },
                 {
                   "key": "page",
                   "value": "1"
@@ -4123,18 +4023,16 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/player_pairs?tournament_id={{tournament_id}}&page=1&page_size=10&include_deleted=true",
+                  "raw": "{{base_url}}/tournaments/{tournament_id}/player_pairs?page=1&page_size=10&include_deleted=true",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
+                    "tournaments",
+                    "{tournament_id}",
                     "player_pairs"
                   ],
                   "query": [
-                    {
-                      "key": "tournament_id",
-                      "value": "{{tournament_id}}"
-                    },
                     {
                       "key": "page",
                       "value": "1"
@@ -4159,7 +4057,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Player pairs retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"22d5da70-1b99-475e-ba1a-dc67ead51e80\",\n        \"tournament_id\": \"8ff59edf-be40-4212-a8b3-420f73e23fbe\",\n        \"player1\": {\n          \"id\": \"40516255-2268-454b-9a2d-6a3e2873bf9d\",\n          \"name\": \"Budi Santoso (Updated)\",\n          \"registration\": {\n            \"registered\": true,\n            \"registered_at\": \"2026-04-26T08:30:00Z\"\n          }\n        },\n        \"player2\": {\n          \"id\": \"2f676d4d-d44c-4ac5-ac85-5196a40bf77b\",\n          \"name\": \"John Doe\",\n          \"registration\": {\n            \"registered\": true,\n            \"registered_at\": \"2026-04-26T08:30:00Z\"\n          }\n        },\n        \"status\": \"active\",\n        \"notes\": null,\n        \"created_at\": \"2026-04-26T03:31:10.006558Z\",\n        \"updated_at\": \"2026-04-26T03:31:10.006560Z\",\n        \"deleted_at\": null\n      },\n      {\n        \"id\": \"4f6275a1-d333-42e6-91e6-ee3edc9c4472\",\n        \"tournament_id\": \"8ff59edf-be40-4212-a8b3-420f73e23fbe\",\n        \"player1\": {\n          \"id\": \"40516255-2268-454b-9a2d-6a3e2873bf9d\",\n          \"name\": \"Budi Santoso (Updated)\",\n          \"registration\": {\n            \"registered\": true,\n            \"registered_at\": \"2026-04-26T08:30:00Z\"\n          }\n        },\n        \"player2\": {\n          \"id\": \"2f676d4d-d44c-4ac5-ac85-5196a40bf77b\",\n          \"name\": \"John Doe\",\n          \"registration\": {\n            \"registered\": true,\n            \"registered_at\": \"2026-04-26T08:30:00Z\"\n          }\n        },\n        \"status\": \"active\",\n        \"notes\": null,\n        \"created_at\": \"2026-04-26T03:30:30.926561Z\",\n        \"updated_at\": \"2026-04-26T03:30:30.926564Z\",\n        \"deleted_at\": null\n      },\n      {\n        \"id\": \"1b4e4fb6-f983-444f-8147-b5a81eedad03\",\n        \"tournament_id\": \"8ff59edf-be40-4212-a8b3-420f73e23fbe\",\n        \"player1\": {\n          \"id\": \"40516255-2268-454b-9a2d-6a3e2873bf9d\",\n          \"name\": \"Budi Santoso (Updated)\",\n          \"registration\": {\n            \"registered\": true,\n            \"registered_at\": \"2026-04-26T08:30:00Z\"\n          }\n        },\n        \"player2\": {\n          \"id\": \"2f676d4d-d44c-4ac5-ac85-5196a40bf77b\",\n          \"name\": \"John Doe\",\n          \"registration\": {\n            \"registered\": true,\n            \"registered_at\": \"2026-04-26T08:30:00Z\"\n          }\n        },\n        \"status\": \"active\",\n        \"notes\": null,\n        \"created_at\": \"2026-04-26T02:37:11.069232Z\",\n        \"updated_at\": \"2026-04-26T02:37:11.069236Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 3,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
+              "body": "{\n  \"message\": \"Player pairs retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"4626be43-df9e-4b83-bb49-a7336b9fccaa\",\n        \"tournament_id\": \"024d4e88-1444-42c7-acea-2d66691e2caf\",\n        \"player1\": {\n          \"id\": \"7e5bc7db-e157-4b45-9549-aab4031fe55e\",\n          \"name\": \"Test Player 2\",\n          \"registration\": {\n            \"registered\": false,\n            \"registered_at\": null\n          }\n        },\n        \"player2\": {\n          \"id\": \"2a9c289f-1ed3-43e9-be69-6e49604bdc51\",\n          \"name\": \"John Doe\",\n          \"registration\": {\n            \"registered\": false,\n            \"registered_at\": null\n          }\n        },\n        \"status\": \"active\",\n        \"notes\": null,\n        \"created_at\": \"2026-04-26T09:46:07.625983Z\",\n        \"updated_at\": \"2026-04-26T09:46:07.625985Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 1,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
             }
           ]
         },
@@ -4229,7 +4127,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Player pair created successfully\",\n  \"data\": {\n    \"id\": \"22d5da70-1b99-475e-ba1a-dc67ead51e80\",\n    \"tournament_id\": \"8ff59edf-be40-4212-a8b3-420f73e23fbe\",\n    \"player1\": {\n      \"id\": \"40516255-2268-454b-9a2d-6a3e2873bf9d\",\n      \"name\": \"Budi Santoso (Updated)\",\n      \"registration\": {\n        \"registered\": true,\n        \"registered_at\": \"2026-04-26T08:30:00Z\"\n      }\n    },\n    \"player2\": {\n      \"id\": \"2f676d4d-d44c-4ac5-ac85-5196a40bf77b\",\n      \"name\": \"John Doe\",\n      \"registration\": {\n        \"registered\": true,\n        \"registered_at\": \"2026-04-26T08:30:00Z\"\n      }\n    },\n    \"status\": \"active\",\n    \"notes\": null,\n    \"created_at\": \"2026-04-26T03:31:10.006558Z\",\n    \"updated_at\": \"2026-04-26T03:31:10.006560Z\",\n    \"deleted_at\": null\n  }\n}"
+              "body": "{\n  \"message\": \"Player pair created successfully\",\n  \"data\": {\n    \"id\": \"4626be43-df9e-4b83-bb49-a7336b9fccaa\",\n    \"tournament_id\": \"024d4e88-1444-42c7-acea-2d66691e2caf\",\n    \"player1\": {\n      \"id\": \"7e5bc7db-e157-4b45-9549-aab4031fe55e\",\n      \"name\": \"Test Player 2\",\n      \"registration\": {\n        \"registered\": false,\n        \"registered_at\": null\n      }\n    },\n    \"player2\": {\n      \"id\": \"2a9c289f-1ed3-43e9-be69-6e49604bdc51\",\n      \"name\": \"John Doe\",\n      \"registration\": {\n        \"registered\": false,\n        \"registered_at\": null\n      }\n    },\n    \"status\": \"active\",\n    \"notes\": null,\n    \"created_at\": \"2026-04-26T09:46:07.625983Z\",\n    \"updated_at\": \"2026-04-26T09:46:07.625985Z\",\n    \"deleted_at\": null\n  }\n}"
             },
             {
               "name": "400 Bad Request",
@@ -4355,7 +4253,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Player pair created successfully\",\n  \"data\": {\n    \"id\": \"22d5da70-1b99-475e-ba1a-dc67ead51e80\",\n    \"tournament_id\": \"8ff59edf-be40-4212-a8b3-420f73e23fbe\",\n    \"player1\": {\n      \"id\": \"40516255-2268-454b-9a2d-6a3e2873bf9d\",\n      \"name\": \"Budi Santoso (Updated)\",\n      \"registration\": {\n        \"registered\": true,\n        \"registered_at\": \"2026-04-26T08:30:00Z\"\n      }\n    },\n    \"player2\": {\n      \"id\": \"2f676d4d-d44c-4ac5-ac85-5196a40bf77b\",\n      \"name\": \"John Doe\",\n      \"registration\": {\n        \"registered\": true,\n        \"registered_at\": \"2026-04-26T08:30:00Z\"\n      }\n    },\n    \"status\": \"active\",\n    \"notes\": null,\n    \"created_at\": \"2026-04-26T03:31:10.006558Z\",\n    \"updated_at\": \"2026-04-26T03:31:10.006560Z\",\n    \"deleted_at\": null\n  }\n}"
+              "body": "{\n  \"message\": \"Player pair created successfully\",\n  \"data\": {\n    \"id\": \"4626be43-df9e-4b83-bb49-a7336b9fccaa\",\n    \"tournament_id\": \"024d4e88-1444-42c7-acea-2d66691e2caf\",\n    \"player1\": {\n      \"id\": \"7e5bc7db-e157-4b45-9549-aab4031fe55e\",\n      \"name\": \"Test Player 2\",\n      \"registration\": {\n        \"registered\": false,\n        \"registered_at\": null\n      }\n    },\n    \"player2\": {\n      \"id\": \"2a9c289f-1ed3-43e9-be69-6e49604bdc51\",\n      \"name\": \"John Doe\",\n      \"registration\": {\n        \"registered\": false,\n        \"registered_at\": null\n      }\n    },\n    \"status\": \"active\",\n    \"notes\": null,\n    \"created_at\": \"2026-04-26T09:46:07.625983Z\",\n    \"updated_at\": \"2026-04-26T09:46:07.625985Z\",\n    \"deleted_at\": null\n  }\n}"
             },
             {
               "name": "404 Not Found",
@@ -4463,7 +4361,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Player pair created successfully\",\n  \"data\": {\n    \"id\": \"22d5da70-1b99-475e-ba1a-dc67ead51e80\",\n    \"tournament_id\": \"8ff59edf-be40-4212-a8b3-420f73e23fbe\",\n    \"player1\": {\n      \"id\": \"40516255-2268-454b-9a2d-6a3e2873bf9d\",\n      \"name\": \"Budi Santoso (Updated)\",\n      \"registration\": {\n        \"registered\": true,\n        \"registered_at\": \"2026-04-26T08:30:00Z\"\n      }\n    },\n    \"player2\": {\n      \"id\": \"2f676d4d-d44c-4ac5-ac85-5196a40bf77b\",\n      \"name\": \"John Doe\",\n      \"registration\": {\n        \"registered\": true,\n        \"registered_at\": \"2026-04-26T08:30:00Z\"\n      }\n    },\n    \"status\": \"active\",\n    \"notes\": null,\n    \"created_at\": \"2026-04-26T03:31:10.006558Z\",\n    \"updated_at\": \"2026-04-26T03:31:10.006560Z\",\n    \"deleted_at\": null\n  },\n  \"player1_id\": \"{{player1_id}}\",\n  \"player2_id\": \"{{player2_id}}\",\n  \"status\": \"inactive\"\n}"
+              "body": "{\n  \"message\": \"Player pair created successfully\",\n  \"data\": {\n    \"id\": \"4626be43-df9e-4b83-bb49-a7336b9fccaa\",\n    \"tournament_id\": \"024d4e88-1444-42c7-acea-2d66691e2caf\",\n    \"player1\": {\n      \"id\": \"7e5bc7db-e157-4b45-9549-aab4031fe55e\",\n      \"name\": \"Test Player 2\",\n      \"registration\": {\n        \"registered\": false,\n        \"registered_at\": null\n      }\n    },\n    \"player2\": {\n      \"id\": \"2a9c289f-1ed3-43e9-be69-6e49604bdc51\",\n      \"name\": \"John Doe\",\n      \"registration\": {\n        \"registered\": false,\n        \"registered_at\": null\n      }\n    },\n    \"status\": \"active\",\n    \"notes\": null,\n    \"created_at\": \"2026-04-26T09:46:07.625983Z\",\n    \"updated_at\": \"2026-04-26T09:46:07.625985Z\",\n    \"deleted_at\": null\n  },\n  \"player1_id\": \"{{player1_id}}\",\n  \"player2_id\": \"{{player2_id}}\",\n  \"status\": \"inactive\"\n}"
             }
           ]
         },
@@ -4593,7 +4491,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Player pair created successfully\",\n  \"data\": {\n    \"id\": \"22d5da70-1b99-475e-ba1a-dc67ead51e80\",\n    \"tournament_id\": \"8ff59edf-be40-4212-a8b3-420f73e23fbe\",\n    \"player1\": {\n      \"id\": \"40516255-2268-454b-9a2d-6a3e2873bf9d\",\n      \"name\": \"Budi Santoso (Updated)\",\n      \"registration\": {\n        \"registered\": true,\n        \"registered_at\": \"2026-04-26T08:30:00Z\"\n      }\n    },\n    \"player2\": {\n      \"id\": \"2f676d4d-d44c-4ac5-ac85-5196a40bf77b\",\n      \"name\": \"John Doe\",\n      \"registration\": {\n        \"registered\": true,\n        \"registered_at\": \"2026-04-26T08:30:00Z\"\n      }\n    },\n    \"status\": \"active\",\n    \"notes\": null,\n    \"created_at\": \"2026-04-26T03:31:10.006558Z\",\n    \"updated_at\": \"2026-04-26T03:31:10.006560Z\",\n    \"deleted_at\": null\n  }\n}"
+              "body": "{\n  \"message\": \"Player pair created successfully\",\n  \"data\": {\n    \"id\": \"4626be43-df9e-4b83-bb49-a7336b9fccaa\",\n    \"tournament_id\": \"024d4e88-1444-42c7-acea-2d66691e2caf\",\n    \"player1\": {\n      \"id\": \"7e5bc7db-e157-4b45-9549-aab4031fe55e\",\n      \"name\": \"Test Player 2\",\n      \"registration\": {\n        \"registered\": false,\n        \"registered_at\": null\n      }\n    },\n    \"player2\": {\n      \"id\": \"2a9c289f-1ed3-43e9-be69-6e49604bdc51\",\n      \"name\": \"John Doe\",\n      \"registration\": {\n        \"registered\": false,\n        \"registered_at\": null\n      }\n    },\n    \"status\": \"active\",\n    \"notes\": null,\n    \"created_at\": \"2026-04-26T09:46:07.625983Z\",\n    \"updated_at\": \"2026-04-26T09:46:07.625985Z\",\n    \"deleted_at\": null\n  }\n}"
             }
           ]
         }
