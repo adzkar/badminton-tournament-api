@@ -1,6 +1,8 @@
 pub mod entities;
 pub mod sea_community_repository;
 pub mod sea_court_repository;
+pub mod sea_group_member_repository;
+pub mod sea_group_repository;
 pub mod sea_player_pair_repository;
 pub mod sea_player_registration_repository;
 pub mod sea_player_repository;
