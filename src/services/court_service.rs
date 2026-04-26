@@ -34,15 +34,16 @@ impl CourtService {
                 if has_access {
                     Some(tid)
                 } else {
-                    None
+                    // Admin doesn't have access to this tournament - return empty
+                    return Ok(vec![]);
                 }
             } else {
                 // If no tournament_id specified, we can't filter - return empty for non-superadmin
-                None
+                return Ok(vec![]);
             }
         } else {
             // Non-superadmin without user_id sees no courts
-            None
+            return Ok(vec![]);
         };
 
         let params = CourtListParams {

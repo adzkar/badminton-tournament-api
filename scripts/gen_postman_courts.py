@@ -174,13 +174,13 @@ def run_smoke_test():
     print("\nStep 5: Superadmin creates courts")
     print("-" * 40)
     
-    court_a_body = {"tournament_id": tournament1_id, "name": "Court A1"}
-    status, response, _ = make_request("POST", "/courts", court_a_body, superadmin_token)
+    court_a_body = {"name": "Court A1"}
+    status, response, _ = make_request("POST", f"/tournaments/{tournament1_id}/courts", court_a_body, superadmin_token)
     print(f"Create court in Tournament A: {status}")
     court_a_id = json.loads(response)["data"]["id"] if status == 200 else None
     
-    court_b_body = {"tournament_id": tournament2_id, "name": "Court B1"}
-    status, response, _ = make_request("POST", "/courts", court_b_body, superadmin_token)
+    court_b_body = {"name": "Court B1"}
+    status, response, _ = make_request("POST", f"/tournaments/{tournament2_id}/courts", court_b_body, superadmin_token)
     print(f"Create court in Tournament B: {status}")
     court_b_id = json.loads(response)["data"]["id"] if status == 200 else None
     
@@ -192,9 +192,16 @@ def run_smoke_test():
     print("\nStep 6: LIST courts - RBAC test")
     print("-" * 40)
     
-    # Superadmin should see all courts
-    status, response, _ = make_request("GET", "/courts", None, superadmin_token)
-    print(f"Superadmin list all courts: {status}")
+    # Superadmin should see all courts in Tournament A
+    status, response, _ = make_request("GET", f"/tournaments/{tournament1_id}/courts", None, superadmin_token)
+    print(f"Superadmin list courts in Tournament A: {status}")
+    if status == 200:
+        courts = json.loads(response)["data"]["items"]
+        print(f"  Total courts visible: {len(courts)}")
+    
+    # Superadmin should see all courts in Tournament B
+    status, response, _ = make_request("GET", f"/tournaments/{tournament2_id}/courts", None, superadmin_token)
+    print(f"Superadmin list courts in Tournament B: {status}")
     if status == 200:
         courts = json.loads(response)["data"]["items"]
         print(f"  Total courts visible: {len(courts)}")
@@ -206,14 +213,6 @@ def run_smoke_test():
         courts = json.loads(response)["data"]["items"]
         print(f"  Courts visible: {len(courts)}")
     
-    # Test without tournament_id - should only see courts from assigned tournaments
-    status, response, _ = make_request("GET", "/courts", None, admin_token)
-    print(f"Admin list all courts (no filter): {status}")
-    if status == 200:
-        courts = json.loads(response)["data"]["items"]
-        print(f"  Courts visible: {len(courts)} (should be only from Tournament A)")
-        for court in courts:
-            print(f"    - {court['name']} (tournament: {court['tournament_id']})")
     
     status, response, _ = make_request("GET", f"/tournaments/{tournament2_id}/courts", None, admin_token)
     print(f"Admin list courts in Tournament B (not assigned): {status}")
@@ -226,31 +225,31 @@ def run_smoke_test():
     print("-" * 40)
     
     # Superadmin can get any court
-    status, _, _ = make_request("GET", f"/courts/{court_a_id}", None, superadmin_token)
+    status, _, _ = make_request("GET", f"/tournaments/{tournament1_id}/courts/{court_a_id}", None, superadmin_token)
     print(f"Superadmin get Court A: {status} (should be 200)")
     
-    status, _, _ = make_request("GET", f"/courts/{court_b_id}", None, superadmin_token)
+    status, _, _ = make_request("GET", f"/tournaments/{tournament2_id}/courts/{court_b_id}", None, superadmin_token)
     print(f"Superadmin get Court B: {status} (should be 200)")
     
     # Admin can only get court from assigned tournament
-    status, _, _ = make_request("GET", f"/courts/{court_a_id}", None, admin_token)
+    status, _, _ = make_request("GET", f"/tournaments/{tournament1_id}/courts/{court_a_id}", None, admin_token)
     print(f"Admin get Court A (assigned): {status} (should be 200)")
     
-    status, _, _ = make_request("GET", f"/courts/{court_b_id}", None, admin_token)
-    print(f"Admin get Court B (not assigned): {status} (should be 403)")
+    status, _, _ = make_request("GET", f"/tournaments/{tournament2_id}/courts/{court_b_id}", None, admin_token)
+    print(f"Admin get Court B (not assigned): {status} (should be 404)")
     
     # Step 8: Test CREATE court
     print("\nStep 8: CREATE court - RBAC test")
     print("-" * 40)
     
     # Admin can create in assigned tournament
-    new_court_a = {"tournament_id": tournament1_id, "name": "Court A2"}
-    status, _, _ = make_request("POST", "/courts", new_court_a, admin_token)
+    new_court_a = {"name": "Court A2"}
+    status, _, _ = make_request("POST", f"/tournaments/{tournament1_id}/courts", new_court_a, admin_token)
     print(f"Admin create court in Tournament A: {status} (should be 200)")
     
     # Admin cannot create in unassigned tournament
-    new_court_b = {"tournament_id": tournament2_id, "name": "Court B2"}
-    status, _, _ = make_request("POST", "/courts", new_court_b, admin_token)
+    new_court_b = {"name": "Court B2"}
+    status, _, _ = make_request("POST", f"/tournaments/{tournament2_id}/courts", new_court_b, admin_token)
     print(f"Admin create court in Tournament B: {status} (should be 403)")
     
     # Step 9: Test UPDATE court
@@ -259,36 +258,36 @@ def run_smoke_test():
     
     # Admin can update court in assigned tournament
     update_body = {"name": "Court A1 Updated"}
-    status, _, _ = make_request("PUT", f"/courts/{court_a_id}", update_body, admin_token)
+    status, _, _ = make_request("PUT", f"/tournaments/{tournament1_id}/courts/{court_a_id}", update_body, admin_token)
     print(f"Admin update Court A: {status} (should be 200)")
     
     # Admin cannot update court in unassigned tournament
-    status, _, _ = make_request("PUT", f"/courts/{court_b_id}", update_body, admin_token)
-    print(f"Admin update Court B: {status} (should be 403)")
+    status, _, _ = make_request("PUT", f"/tournaments/{tournament2_id}/courts/{court_b_id}", update_body, admin_token)
+    print(f"Admin update Court B: {status} (should be 404)")
     
     # Step 10: Test DELETE court
     print("\nStep 10: DELETE court - RBAC test")
     print("-" * 40)
     
     # Admin can delete court in assigned tournament
-    status, _, _ = make_request("DELETE", f"/courts/{court_a_id}", None, admin_token)
+    status, _, _ = make_request("DELETE", f"/tournaments/{tournament1_id}/courts/{court_a_id}", None, admin_token)
     print(f"Admin delete Court A: {status} (should be 200)")
     
     # Admin cannot delete court in unassigned tournament
-    status, _, _ = make_request("DELETE", f"/courts/{court_b_id}", None, admin_token)
-    print(f"Admin delete Court B: {status} (should be 403)")
+    status, _, _ = make_request("DELETE", f"/tournaments/{tournament2_id}/courts/{court_b_id}", None, admin_token)
+    print(f"Admin delete Court B: {status} (should be 404)")
     
     # Step 11: Test RESTORE court
     print("\nStep 11: RESTORE court - RBAC test")
     print("-" * 40)
     
     # Admin can restore court in assigned tournament
-    status, _, _ = make_request("POST", f"/courts/{court_a_id}/restore", None, admin_token)
+    status, _, _ = make_request("POST", f"/tournaments/{tournament1_id}/courts/{court_a_id}/restore", None, admin_token)
     print(f"Admin restore Court A: {status} (should be 200)")
     
     # Admin cannot restore court in unassigned tournament
-    status, _, _ = make_request("POST", f"/courts/{court_b_id}/restore", None, admin_token)
-    print(f"Admin restore Court B: {status} (should be 403)")
+    status, _, _ = make_request("POST", f"/tournaments/{tournament2_id}/courts/{court_b_id}/restore", None, admin_token)
+    print(f"Admin restore Court B: {status} (should be 404)")
     
     print("\n" + "="*60)
     print("SMOKE TEST COMPLETE")
