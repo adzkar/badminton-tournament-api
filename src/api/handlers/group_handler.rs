@@ -29,7 +29,7 @@ pub async fn list_groups(
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
     let groups = group_service
-        .list(
+        .list_with_enrichment(
             params.page,
             params.page_size,
             tournament_id,
@@ -43,14 +43,29 @@ pub async fn list_groups(
         .await?;
 
     // Convert to DTOs with member enrichment
-    // TODO: Add member enrichment logic
     let group_dtos: Vec<GroupDto> = groups
         .into_iter()
-        .map(|g| GroupDto {
+        .map(|(g, members)| GroupDto {
             id: g.id,
             tournament_id: g.tournament_id,
             name: g.name,
-            members: vec![], // TODO: Enrich with member data
+            members: members
+                .into_iter()
+                .map(|m| crate::api::dto::group_dto::GroupMemberDto {
+                    id: m.id,
+                    pair_id: m.pair_id,
+                    player1: crate::api::dto::group_dto::PlayerInfo {
+                        id: m.player1.id,
+                        name: m.player1.name,
+                        community: m.player1_community,
+                    },
+                    player2: crate::api::dto::group_dto::PlayerInfo {
+                        id: m.player2.id,
+                        name: m.player2.name,
+                        community: m.player2_community,
+                    },
+                })
+                .collect(),
             created_at: g.created_at,
             updated_at: g.updated_at,
             deleted_at: g.deleted_at,
@@ -87,17 +102,32 @@ pub async fn get_group(
     // Check if user is superadmin
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
-    let group = group_service
-        .find_by_id(id, Some(user_id), is_superadmin)
+    let (group, members) = group_service
+        .find_by_id_with_enrichment(id, Some(user_id), is_superadmin)
         .await?;
 
     // Convert to DTO with member enrichment
-    // TODO: Add member enrichment logic
     let group_dto = GroupDto {
         id: group.id,
         tournament_id: group.tournament_id,
         name: group.name,
-        members: vec![], // TODO: Enrich with member data
+        members: members
+            .into_iter()
+            .map(|m| crate::api::dto::group_dto::GroupMemberDto {
+                id: m.id,
+                pair_id: m.pair_id,
+                player1: crate::api::dto::group_dto::PlayerInfo {
+                    id: m.player1.id,
+                    name: m.player1.name,
+                    community: m.player1_community,
+                },
+                player2: crate::api::dto::group_dto::PlayerInfo {
+                    id: m.player2.id,
+                    name: m.player2.name,
+                    community: m.player2_community,
+                },
+            })
+            .collect(),
         created_at: group.created_at,
         updated_at: group.updated_at,
         deleted_at: group.deleted_at,
@@ -126,8 +156,8 @@ pub async fn create_group(
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
     // TODO: Validate that all pair_ids belong to this tournament
-    let group = group_service
-        .create(
+    let (group, members) = group_service
+        .create_with_enrichment(
             tournament_id,
             dto.name,
             dto.pair_ids,
@@ -137,12 +167,27 @@ pub async fn create_group(
         .await?;
 
     // Convert to DTO with member enrichment
-    // TODO: Add member enrichment logic
     let group_dto = GroupDto {
         id: group.id,
         tournament_id: group.tournament_id,
         name: group.name,
-        members: vec![], // TODO: Enrich with member data
+        members: members
+            .into_iter()
+            .map(|m| crate::api::dto::group_dto::GroupMemberDto {
+                id: m.id,
+                pair_id: m.pair_id,
+                player1: crate::api::dto::group_dto::PlayerInfo {
+                    id: m.player1.id,
+                    name: m.player1.name,
+                    community: m.player1_community,
+                },
+                player2: crate::api::dto::group_dto::PlayerInfo {
+                    id: m.player2.id,
+                    name: m.player2.name,
+                    community: m.player2_community,
+                },
+            })
+            .collect(),
         created_at: group.created_at,
         updated_at: group.updated_at,
         deleted_at: group.deleted_at,
@@ -174,17 +219,32 @@ pub async fn update_group(
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
     // TODO: Validate that all pair_ids belong to this tournament
-    let group = group_service
-        .update(id, dto.name, dto.pair_ids, Some(user_id), is_superadmin)
+    let (group, members) = group_service
+        .update_with_enrichment(id, dto.name, dto.pair_ids, Some(user_id), is_superadmin)
         .await?;
 
     // Convert to DTO with member enrichment
-    // TODO: Add member enrichment logic
     let group_dto = GroupDto {
         id: group.id,
         tournament_id: group.tournament_id,
         name: group.name,
-        members: vec![], // TODO: Enrich with member data
+        members: members
+            .into_iter()
+            .map(|m| crate::api::dto::group_dto::GroupMemberDto {
+                id: m.id,
+                pair_id: m.pair_id,
+                player1: crate::api::dto::group_dto::PlayerInfo {
+                    id: m.player1.id,
+                    name: m.player1.name,
+                    community: m.player1_community,
+                },
+                player2: crate::api::dto::group_dto::PlayerInfo {
+                    id: m.player2.id,
+                    name: m.player2.name,
+                    community: m.player2_community,
+                },
+            })
+            .collect(),
         created_at: group.created_at,
         updated_at: group.updated_at,
         deleted_at: group.deleted_at,
@@ -242,17 +302,32 @@ pub async fn restore_group(
     // Check if user is superadmin
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
-    let group = group_service
-        .restore(id, Some(user_id), is_superadmin)
+    let (group, members) = group_service
+        .restore_with_enrichment(id, Some(user_id), is_superadmin)
         .await?;
 
     // Convert to DTO with member enrichment
-    // TODO: Add member enrichment logic
     let group_dto = GroupDto {
         id: group.id,
         tournament_id: group.tournament_id,
         name: group.name,
-        members: vec![], // TODO: Enrich with member data
+        members: members
+            .into_iter()
+            .map(|m| crate::api::dto::group_dto::GroupMemberDto {
+                id: m.id,
+                pair_id: m.pair_id,
+                player1: crate::api::dto::group_dto::PlayerInfo {
+                    id: m.player1.id,
+                    name: m.player1.name,
+                    community: m.player1_community,
+                },
+                player2: crate::api::dto::group_dto::PlayerInfo {
+                    id: m.player2.id,
+                    name: m.player2.name,
+                    community: m.player2_community,
+                },
+            })
+            .collect(),
         created_at: group.created_at,
         updated_at: group.updated_at,
         deleted_at: group.deleted_at,
