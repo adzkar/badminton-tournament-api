@@ -174,11 +174,26 @@ pub fn court_routes(court_service: Arc<CourtService>, auth_service: Arc<AuthServ
             "/tournaments/{tournament_id}/courts",
             get(court_handler::list_courts),
         )
-        .route("/courts", post(court_handler::create_court))
-        .route("/courts/{id}", get(court_handler::get_court))
-        .route("/courts/{id}", put(court_handler::update_court))
-        .route("/courts/{id}", delete(court_handler::delete_court))
-        .route("/courts/{id}/restore", post(court_handler::restore_court))
+        .route(
+            "/tournaments/{tournament_id}/courts",
+            post(court_handler::create_court),
+        )
+        .route(
+            "/tournaments/{tournament_id}/courts/{id}",
+            get(court_handler::get_court),
+        )
+        .route(
+            "/tournaments/{tournament_id}/courts/{id}",
+            put(court_handler::update_court),
+        )
+        .route(
+            "/tournaments/{tournament_id}/courts/{id}",
+            delete(court_handler::delete_court),
+        )
+        .route(
+            "/tournaments/{tournament_id}/courts/{id}/restore",
+            post(court_handler::restore_court),
+        )
         .route_layer(axum::middleware::from_fn(require_admin_or_superadmin))
         .route_layer(axum::middleware::from_fn_with_state(
             auth_service,

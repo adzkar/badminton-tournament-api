@@ -25,7 +25,6 @@ pub struct CourtDto {
 
 #[derive(Deserialize)]
 pub struct CreateCourtDto {
-    pub tournament_id: Uuid,
     pub name: String,
 }
 

@@ -81,17 +81,23 @@ impl CourtService {
     pub async fn find_by_id(
         &self,
         id: uuid::Uuid,
+        tournament_id: uuid::Uuid,
         user_id: Option<uuid::Uuid>,
         is_superadmin: bool,
     ) -> Result<CourtDto, AppError> {
         let court = self.court_repo.find_by_id(id).await?;
+
+        // Verify the court belongs to the specified tournament
+        if court.tournament_id != tournament_id {
+            return Err(AppError::CourtNotFound(id));
+        }
 
         // RBAC check: non-superadmins must have tournament access
         if !is_superadmin {
             if let Some(uid) = user_id {
                 let has_access = self
                     .court_repo
-                    .check_tournament_access(uid, court.tournament_id)
+                    .check_tournament_access(uid, tournament_id)
                     .await?;
                 if !has_access {
                     return Err(AppError::Forbidden);
@@ -111,6 +117,7 @@ impl CourtService {
 
     pub async fn create(
         &self,
+        tournament_id: uuid::Uuid,
         dto: CreateCourtDto,
         user_id: Option<uuid::Uuid>,
         is_superadmin: bool,
@@ -120,7 +127,7 @@ impl CourtService {
             if let Some(uid) = user_id {
                 let has_access = self
                     .court_repo
-                    .check_tournament_access(uid, dto.tournament_id)
+                    .check_tournament_access(uid, tournament_id)
                     .await?;
                 if !has_access {
                     return Err(AppError::Forbidden);
@@ -130,7 +137,7 @@ impl CourtService {
             }
         }
 
-        let court = self.court_repo.create(dto.tournament_id, dto.name).await?;
+        let court = self.court_repo.create(tournament_id, dto.name).await?;
 
         Ok(CourtDto {
             id: court.id,
@@ -143,6 +150,7 @@ impl CourtService {
     pub async fn update(
         &self,
         id: uuid::Uuid,
+        tournament_id: uuid::Uuid,
         dto: UpdateCourtDto,
         user_id: Option<uuid::Uuid>,
         is_superadmin: bool,
@@ -150,12 +158,17 @@ impl CourtService {
         // First, find the court to get its tournament_id
         let existing_court = self.court_repo.find_by_id(id).await?;
 
+        // Verify the court belongs to the specified tournament
+        if existing_court.tournament_id != tournament_id {
+            return Err(AppError::CourtNotFound(id));
+        }
+
         // RBAC check: non-superadmins must have tournament access
         if !is_superadmin {
             if let Some(uid) = user_id {
                 let has_access = self
                     .court_repo
-                    .check_tournament_access(uid, existing_court.tournament_id)
+                    .check_tournament_access(uid, tournament_id)
                     .await?;
                 if !has_access {
                     return Err(AppError::Forbidden);
@@ -178,18 +191,24 @@ impl CourtService {
     pub async fn delete(
         &self,
         id: uuid::Uuid,
+        tournament_id: uuid::Uuid,
         user_id: Option<uuid::Uuid>,
         is_superadmin: bool,
     ) -> Result<(), AppError> {
         // First, find the court to get its tournament_id
         let existing_court = self.court_repo.find_by_id(id).await?;
 
+        // Verify the court belongs to the specified tournament
+        if existing_court.tournament_id != tournament_id {
+            return Err(AppError::CourtNotFound(id));
+        }
+
         // RBAC check: non-superadmins must have tournament access
         if !is_superadmin {
             if let Some(uid) = user_id {
                 let has_access = self
                     .court_repo
-                    .check_tournament_access(uid, existing_court.tournament_id)
+                    .check_tournament_access(uid, tournament_id)
                     .await?;
                 if !has_access {
                     return Err(AppError::Forbidden);
@@ -205,18 +224,24 @@ impl CourtService {
     pub async fn restore(
         &self,
         id: uuid::Uuid,
+        tournament_id: uuid::Uuid,
         user_id: Option<uuid::Uuid>,
         is_superadmin: bool,
     ) -> Result<CourtDto, AppError> {
         // First, find the court to get its tournament_id (restore works on deleted courts too)
         let existing_court = self.court_repo.find_by_id_including_deleted(id).await?;
 
+        // Verify the court belongs to the specified tournament
+        if existing_court.tournament_id != tournament_id {
+            return Err(AppError::CourtNotFound(id));
+        }
+
         // RBAC check: non-superadmins must have tournament access
         if !is_superadmin {
             if let Some(uid) = user_id {
                 let has_access = self
                     .court_repo
-                    .check_tournament_access(uid, existing_court.tournament_id)
+                    .check_tournament_access(uid, tournament_id)
                     .await?;
                 if !has_access {
                     return Err(AppError::Forbidden);
