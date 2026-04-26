@@ -19,6 +19,32 @@
 
 ---
 
+## Response Shape Reference
+
+Every member object returned by any endpoint follows this structure:
+
+```json
+{
+  "id": "uuid",
+  "pair_id": "uuid",
+  "player1": {
+    "id": "uuid",
+    "name": "Andi Firmansyah",
+    "community": "Kiniminton"
+  },
+  "player2": {
+    "id": "uuid",
+    "name": "Budi Santoso",
+    "community": "SKB"
+  }
+}
+```
+
+Resolved via: `group_members` → `player_pairs` → `players` (×2) → `communities` (×2).  
+All lookups are by indexed PK/FK — one query per endpoint, no N+1.
+
+---
+
 ## Endpoints
 
 ---
@@ -46,8 +72,34 @@ List all active groups with their members for a tournament.
         "tournament_id": "uuid",
         "name": "A",
         "members": [
-          { "id": "uuid", "pair_id": "uuid" },
-          { "id": "uuid", "pair_id": "uuid" }
+          {
+            "id": "uuid",
+            "pair_id": "uuid",
+            "player1": {
+              "id": "uuid",
+              "name": "Andi Firmansyah",
+              "community": "Kiniminton"
+            },
+            "player2": {
+              "id": "uuid",
+              "name": "Budi Santoso",
+              "community": "SKB"
+            }
+          },
+          {
+            "id": "uuid",
+            "pair_id": "uuid",
+            "player1": {
+              "id": "uuid",
+              "name": "Candra Wijaya",
+              "community": "RMC"
+            },
+            "player2": {
+              "id": "uuid",
+              "name": "Doni Herlambang",
+              "community": "RMC"
+            }
+          }
         ],
         "created_at": "2026-04-26T10:00:00Z",
         "deleted_at": null
@@ -76,10 +128,34 @@ Fetch a single group with its members.
     "tournament_id": "uuid",
     "name": "A",
     "members": [
-      { "id": "uuid", "pair_id": "uuid" },
-      { "id": "uuid", "pair_id": "uuid" },
-      { "id": "uuid", "pair_id": "uuid" },
-      { "id": "uuid", "pair_id": "uuid" }
+      {
+        "id": "uuid",
+        "pair_id": "uuid",
+        "player1": {
+          "id": "uuid",
+          "name": "Andi Firmansyah",
+          "community": "Kiniminton"
+        },
+        "player2": {
+          "id": "uuid",
+          "name": "Budi Santoso",
+          "community": "SKB"
+        }
+      },
+      {
+        "id": "uuid",
+        "pair_id": "uuid",
+        "player1": {
+          "id": "uuid",
+          "name": "Candra Wijaya",
+          "community": "RMC"
+        },
+        "player2": {
+          "id": "uuid",
+          "name": "Doni Herlambang",
+          "community": "RMC"
+        }
+      }
     ],
     "created_at": "2026-04-26T10:00:00Z",
     "deleted_at": null
@@ -108,7 +184,12 @@ If member insertion fails for any reason, the group row is also rolled back — 
 ```json
 {
   "name": "A",
-  "pair_ids": ["uuid-pair-1", "uuid-pair-2", "uuid-pair-3", "uuid-pair-4"]
+  "pair_ids": [
+    "uuid-pair-1",
+    "uuid-pair-2",
+    "uuid-pair-3",
+    "uuid-pair-4"
+  ]
 }
 ```
 
@@ -127,10 +208,34 @@ If member insertion fails for any reason, the group row is also rolled back — 
     "tournament_id": "uuid",
     "name": "A",
     "members": [
-      { "id": "uuid", "pair_id": "uuid-pair-1" },
-      { "id": "uuid", "pair_id": "uuid-pair-2" },
-      { "id": "uuid", "pair_id": "uuid-pair-3" },
-      { "id": "uuid", "pair_id": "uuid-pair-4" }
+      {
+        "id": "uuid",
+        "pair_id": "uuid-pair-1",
+        "player1": {
+          "id": "uuid",
+          "name": "Andi Firmansyah",
+          "community": "Kiniminton"
+        },
+        "player2": {
+          "id": "uuid",
+          "name": "Budi Santoso",
+          "community": "SKB"
+        }
+      },
+      {
+        "id": "uuid",
+        "pair_id": "uuid-pair-2",
+        "player1": {
+          "id": "uuid",
+          "name": "Candra Wijaya",
+          "community": "RMC"
+        },
+        "player2": {
+          "id": "uuid",
+          "name": "Doni Herlambang",
+          "community": "RMC"
+        }
+      }
     ],
     "created_at": "2026-04-26T10:00:00Z",
     "deleted_at": null
@@ -181,7 +286,11 @@ When `pair_ids` is provided, the entire member list is **replaced atomically** (
 ```json
 {
   "name": "B",
-  "pair_ids": ["uuid-pair-1", "uuid-pair-2", "uuid-pair-5"]
+  "pair_ids": [
+    "uuid-pair-1",
+    "uuid-pair-2",
+    "uuid-pair-5"
+  ]
 }
 ```
 
@@ -200,9 +309,34 @@ When `pair_ids` is provided, the entire member list is **replaced atomically** (
     "tournament_id": "uuid",
     "name": "B",
     "members": [
-      { "id": "uuid", "pair_id": "uuid-pair-1" },
-      { "id": "uuid", "pair_id": "uuid-pair-2" },
-      { "id": "uuid", "pair_id": "uuid-pair-5" }
+      {
+        "id": "uuid",
+        "pair_id": "uuid-pair-1",
+        "player1": {
+          "id": "uuid",
+          "name": "Andi Firmansyah",
+          "community": "Kiniminton"
+        },
+        "player2": {
+          "id": "uuid",
+          "name": "Budi Santoso",
+          "community": "SKB"
+        }
+      },
+      {
+        "id": "uuid",
+        "pair_id": "uuid-pair-5",
+        "player1": {
+          "id": "uuid",
+          "name": "Eko Prasetyo",
+          "community": "Kiniminton"
+        },
+        "player2": {
+          "id": "uuid",
+          "name": "Fajar Nugroho",
+          "community": "RMC"
+        }
+      }
     ],
     "created_at": "2026-04-26T10:00:00Z",
     "deleted_at": null
@@ -301,6 +435,9 @@ Providing `pair_ids` sends the authoritative list, not a diff. The service hard-
 
 **Soft delete preserves members**  
 `groups` is soft-deleted; `group_members` is hard-delete-only per schema policy. On soft delete the member rows are intentionally left in place, so a restore brings the group back with its original membership intact.
+
+**Join chain for member enrichment**  
+`group_members` → `player_pairs` → `players` (×2) → `communities` (×2) = 5 joins per member row. All traversals are on indexed PK/FK columns. Executed as a single query — not per-member — so there is no N+1 risk. Acceptable for tournament-scale data.
 
 **Pair ownership validation**  
 Before inserting, the service must confirm all `pair_ids` belong to the same `tournament_id` as the group. This prevents cross-tournament pollution.
