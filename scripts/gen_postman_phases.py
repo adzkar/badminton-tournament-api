@@ -303,10 +303,10 @@ list_req_default = build_pm_request("GET", "/tournaments/{{tournament_id}}/phase
 list_req_search = build_pm_request("GET", "/tournaments/{{tournament_id}}/phases", query_params={"page": "1", "page_size": "10", "search": "group"})
 create_req = build_pm_request("POST", "/tournaments/{{tournament_id}}/phases", CREATE_BODY_SUCCESS)
 create_bad_req = build_pm_request("POST", "/tournaments/{{tournament_id}}/phases", CREATE_BODY_BAD_REQUEST)
-get_req = build_pm_request("GET", "/tournaments/{{tournament_id}}/phases/{{{phase_id}}}")
-update_req = build_pm_request("PUT", "/tournaments/{{tournament_id}}/phases/{{{phase_id}}}", UPDATE_BODY)
-delete_req = build_pm_request("DELETE", "/tournaments/{{tournament_id}}/phases/{{{phase_id}}}")
-restore_req = build_pm_request("POST", "/tournaments/{{tournament_id}}/phases/{{{phase_id}}}/restore")
+get_req = build_pm_request("GET", "/tournaments/{{tournament_id}}/phases/{{phase_id}}")
+update_req = build_pm_request("PUT", "/tournaments/{{tournament_id}}/phases/{{phase_id}}", UPDATE_BODY)
+delete_req = build_pm_request("DELETE", "/tournaments/{{tournament_id}}/phases/{{phase_id}}")
+restore_req = build_pm_request("POST", "/tournaments/{{tournament_id}}/phases/{{phase_id}}/restore")
 
 # Load or create collection and get/add folder
 collection, out_file = load_or_create_collection()
