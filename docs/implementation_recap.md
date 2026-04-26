@@ -499,25 +499,29 @@ POST   /prize-ranks/:id/restore
 **Documentation Gaps:**
 
 - `api_endpoints.md` needs updating once missing modules are implemented
-- No documentation for match management business logic (covered in generate-bracket.md workflow)
+- No documentation for match management business logic
+- No documentation for financial ledger workflows
+- No documentation for prize distribution workflows
 
 ---
 
 ## 🛠 Workflow Status
 
-| Workflow             | Status      | Notes                                |
-| -------------------- | ----------- | ------------------------------------ |
-| add-resource.md      | ✅ Complete | Works for implemented modules        |
-| generate-api-doc.md  | ✅ Complete | Works for implemented modules        |
-| git-commit.md        | ✅ Complete | Git conventions                      |
-| handle-warnings.md   | ✅ Complete | Rust warning handling                |
-| review.md            | ✅ Complete | Code review guide                    |
-| update-api-docs.md   | ✅ Complete | API doc updates                      |
-| generate-bracket.md  | ✅ Complete | Bracket generation workflow          |
-| manage-financials.md | ✅ Complete | Financial ledger management workflow |
-| distribute-prizes.md | ✅ Complete | Prize distribution workflow          |
+| Workflow            | Status      | Notes                         |
+| ------------------- | ----------- | ----------------------------- |
+| add-resource.md     | ✅ Complete | Works for implemented modules |
+| generate-api-doc.md | ✅ Complete | Works for implemented modules |
+| git-commit.md       | ✅ Complete | Git conventions               |
+| handle-warnings.md  | ✅ Complete | Rust warning handling         |
+| review.md           | ✅ Complete | Code review guide             |
+| update-api-docs.md  | ✅ Complete | API doc updates               |
 
-**Workflow Gaps:** None
+**Workflow Gaps:**
+
+- No workflow for bracket generation
+- No workflow for match scheduling
+- No workflow for financial period locking
+- No workflow for prize calculation
 
 ---
 
