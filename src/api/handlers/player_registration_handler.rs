@@ -10,7 +10,7 @@ use crate::api::dto::player_registration_dto::{
     RegisterPlayerDto, RegistrationDto, RegistrationStatusDto, RegistrationSummaryDto,
     TournamentPlayerDetailDto, TournamentPlayerDto, TournamentPlayersQueryParams,
 };
-use crate::api::dto::response_dto::SuccessResponse;
+use crate::api::dto::response_dto::{ListResponse, SuccessResponse};
 use crate::domain::models::player_registration::RegisteredBy;
 use crate::domain::repositories::community_repository::CommunityRepository;
 use crate::domain::repositories::player_repository::{PlayerListParams, PlayerRepository};
@@ -59,7 +59,7 @@ pub async fn list_tournament_players(
     Extension(claims): Extension<Claims>,
     Path(tournament_id): Path<Uuid>,
     Query(params): Query<TournamentPlayersQueryParams>,
-) -> Result<Json<SuccessResponse<Vec<TournamentPlayerDto>>>, AppError> {
+) -> Result<Json<SuccessResponse<ListResponse<TournamentPlayerDto>>>, AppError> {
     // Extract user_id from claims
     let user_id = uuid::Uuid::parse_str(&claims.sub)
         .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
@@ -87,10 +87,16 @@ pub async fn list_tournament_players(
         .list(PlayerListParams {
             page: params.page,
             page_size: params.page_size,
-            search: None,
-            include_deleted: false,
+            search: params.search.clone(),
+            include_deleted: params.include_deleted,
             tournament_id: Some(tournament_id),
         })
+        .await?;
+
+    // Get total count for pagination
+    let total = state
+        .player_repo
+        .count(params.search.as_deref(), Some(tournament_id))
         .await?;
 
     // Get registration status for each player
@@ -127,9 +133,16 @@ pub async fn list_tournament_players(
         });
     }
 
+    let response = ListResponse::new(
+        players_with_registration,
+        total as i64,
+        params.page as i64,
+        params.page_size as i64,
+    );
+
     Ok(Json(SuccessResponse::new(
         "Players retrieved successfully",
-        players_with_registration,
+        response,
     )))
 }
 

@@ -1,9 +1,7 @@
 use std::sync::Arc;
 
 use crate::domain::models::player_registration::{PlayerRegistration, RegisteredBy};
-use crate::domain::repositories::player_registration_repository::{
-    PlayerRegistrationListParams, PlayerRegistrationRepository,
-};
+use crate::domain::repositories::player_registration_repository::PlayerRegistrationRepository;
 use crate::domain::repositories::player_repository::PlayerRepository;
 use crate::error::AppError;
 
@@ -21,29 +19,6 @@ impl PlayerRegistrationService {
             registration_repo,
             player_repo,
         }
-    }
-
-    pub async fn list(
-        &self,
-        tournament_id: uuid::Uuid,
-        page: u64,
-        page_size: u64,
-    ) -> Result<Vec<PlayerRegistration>, AppError> {
-        let params = PlayerRegistrationListParams {
-            page,
-            page_size,
-            tournament_id,
-        };
-
-        self.registration_repo.list(params).await
-    }
-
-    pub async fn count(&self, tournament_id: uuid::Uuid) -> Result<u64, AppError> {
-        self.registration_repo.count(tournament_id).await
-    }
-
-    pub async fn find_by_id(&self, id: uuid::Uuid) -> Result<PlayerRegistration, AppError> {
-        self.registration_repo.find_by_id(id).await
     }
 
     pub async fn find_by_tournament_and_player(

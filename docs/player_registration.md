@@ -44,26 +44,31 @@ Returns all players in the tournament with their registration status.
 
 ```json
 {
-  "data": [
-    {
-      "id": "uuid",
-      "name": "John Doe",
-      "community": "Jakarta Badminton Club",
-      "registration": {
-        "registered": true,
-        "registered_at": "2025-04-26T08:30:00Z"
+  "data": {
+    "items": [
+      {
+        "id": "uuid",
+        "name": "John Doe",
+        "community": "Jakarta Badminton Club",
+        "registration": {
+          "registered": true,
+          "registered_at": "2025-04-26T08:30:00Z"
+        }
+      },
+      {
+        "id": "uuid",
+        "name": "Jane Smith",
+        "community": null,
+        "registration": {
+          "registered": false,
+          "registered_at": null
+        }
       }
-    },
-    {
-      "id": "uuid",
-      "name": "Jane Smith",
-      "community": null,
-      "registration": {
-        "registered": false,
-        "registered_at": null
-      }
-    }
-  ]
+    ],
+    "total": 64,
+    "page": 1,
+    "limit": 10
+  }
 }
 ```
 

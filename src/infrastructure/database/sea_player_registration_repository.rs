@@ -1,16 +1,14 @@
 use async_trait::async_trait;
 use chrono::Utc;
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, Order, PaginatorTrait,
-    QueryFilter, QueryOrder, Set,
+    ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, PaginatorTrait, QueryFilter,
+    Set,
 };
 use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::domain::models::player_registration::{PlayerRegistration, RegisteredBy};
-use crate::domain::repositories::player_registration_repository::{
-    PlayerRegistrationListParams, PlayerRegistrationRepository,
-};
+use crate::domain::repositories::player_registration_repository::PlayerRegistrationRepository;
 use crate::error::AppError;
 use crate::infrastructure::database::entities::player_registration;
 
@@ -38,25 +36,6 @@ impl SeaPlayerRegistrationRepository {
 
 #[async_trait]
 impl PlayerRegistrationRepository for SeaPlayerRegistrationRepository {
-    async fn list(
-        &self,
-        params: PlayerRegistrationListParams,
-    ) -> Result<Vec<PlayerRegistration>, AppError> {
-        let page = params.page.max(1);
-        let page_size = params.page_size.clamp(1, 100);
-        let offset = (page - 1) * page_size;
-
-        let results = player_registration::Entity::find()
-            .filter(player_registration::Column::TournamentId.eq(params.tournament_id))
-            .order_by(player_registration::Column::RegisteredAt, Order::Desc)
-            .paginate(self.db.as_ref(), page_size)
-            .fetch_page(offset as u64)
-            .await
-            .map_err(AppError::from_db_err)?;
-
-        Ok(results.into_iter().map(Self::to_domain).collect())
-    }
-
     async fn count(&self, tournament_id: Uuid) -> Result<u64, AppError> {
         let count = player_registration::Entity::find()
             .filter(player_registration::Column::TournamentId.eq(tournament_id))
@@ -64,16 +43,6 @@ impl PlayerRegistrationRepository for SeaPlayerRegistrationRepository {
             .await
             .map_err(AppError::from_db_err)?;
         Ok(count)
-    }
-
-    async fn find_by_id(&self, id: Uuid) -> Result<PlayerRegistration, AppError> {
-        let result = player_registration::Entity::find_by_id(id)
-            .one(self.db.as_ref())
-            .await
-            .map_err(AppError::from_db_err)?
-            .ok_or(crate::error::AppError::PlayerRegistrationNotFound(id))?;
-
-        Ok(Self::to_domain(result))
     }
 
     async fn find_by_tournament_and_player(
