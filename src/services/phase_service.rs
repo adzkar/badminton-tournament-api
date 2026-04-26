@@ -202,9 +202,7 @@ impl PhaseService {
             }
         }
 
-        self.phase_repo
-            .update(id, phase_type, name, sequence)
-            .await
+        self.phase_repo.update(id, phase_type, name, sequence).await
     }
 
     pub async fn delete(
@@ -240,15 +238,15 @@ impl PhaseService {
         user_id: Option<Uuid>,
         is_superadmin: bool,
     ) -> Result<Phase, AppError> {
-        // First, find the phase to get its tournament_id (restore works on deleted phases too)
-        let existing_phase = self.phase_repo.find_by_id(id).await?;
+        // First, restore the phase (repository handles finding deleted records)
+        let phase = self.phase_repo.restore(id).await?;
 
         // RBAC check: non-superadmins must have tournament access
         if !is_superadmin {
             if let Some(uid) = user_id {
                 let has_access = self
                     .phase_repo
-                    .check_tournament_access(uid, existing_phase.tournament_id)
+                    .check_tournament_access(uid, phase.tournament_id)
                     .await?;
                 if !has_access {
                     return Err(AppError::Forbidden);
@@ -258,6 +256,6 @@ impl PhaseService {
             }
         }
 
-        self.phase_repo.restore(id).await
+        Ok(phase)
     }
 }
