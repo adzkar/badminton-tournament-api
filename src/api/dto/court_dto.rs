@@ -13,8 +13,6 @@ pub struct CourtQueryParams {
     pub search: Option<String>,
     #[serde(default)]
     pub include_deleted: bool,
-    #[serde(default)]
-    pub tournament_id: Option<Uuid>,
 }
 
 #[derive(Serialize)]
