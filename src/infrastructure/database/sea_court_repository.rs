@@ -12,6 +12,7 @@ use crate::domain::models::court::Court;
 use crate::domain::repositories::court_repository::{CourtListParams, CourtRepository};
 use crate::error::AppError;
 use crate::infrastructure::database::entities::{courts, tournament_admins, tournaments};
+use crate::infrastructure::database::tournament_access::check_tournament_access;
 use sea_orm::JoinType;
 
 pub struct SeaCourtRepository {
@@ -239,12 +240,6 @@ impl CourtRepository for SeaCourtRepository {
         user_id: Uuid,
         tournament_id: Uuid,
     ) -> Result<bool, AppError> {
-        let count = tournament_admins::Entity::find()
-            .filter(tournament_admins::Column::UserId.eq(user_id))
-            .filter(tournament_admins::Column::TournamentId.eq(tournament_id))
-            .count(self.db.as_ref())
-            .await
-            .map_err(AppError::from_db_err)?;
-        Ok(count > 0)
+        check_tournament_access(&self.db, user_id, tournament_id).await
     }
 }
