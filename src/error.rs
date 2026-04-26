@@ -219,3 +219,27 @@ where
         Ok(JsonExtractor(value))
     }
 }
+
+pub struct OptionalJsonExtractor<T>(pub T);
+
+impl<T, S> axum::extract::FromRequest<S> for OptionalJsonExtractor<T>
+where
+    T: DeserializeOwned + Default,
+    S: Send + Sync,
+{
+    type Rejection = AppError;
+
+    async fn from_request(req: axum::extract::Request, state: &S) -> Result<Self, Self::Rejection> {
+        match Json::<T>::from_request(req, state).await {
+            Ok(Json(value)) => Ok(OptionalJsonExtractor(value)),
+            Err(rejection) => {
+                // If the body is empty (EOF error), use default value
+                if rejection.body_text().contains("EOF while parsing") {
+                    Ok(OptionalJsonExtractor(T::default()))
+                } else {
+                    Err(AppError::BadRequest(rejection.body_text()))
+                }
+            }
+        }
+    }
+}

@@ -1,5 +1,6 @@
 use axum::{
-    extract::{Extension, Path, Query, State},
+    extract::{Extension, FromRequestParts, Path, Query, State},
+    http::request::Parts,
     Json,
 };
 use std::sync::Arc;
@@ -14,9 +15,33 @@ use crate::domain::models::player_registration::RegisteredBy;
 use crate::domain::repositories::community_repository::CommunityRepository;
 use crate::domain::repositories::player_repository::{PlayerListParams, PlayerRepository};
 use crate::domain::repositories::tournament_repository::TournamentRepository;
-use crate::error::{AppError, JsonExtractor};
+use crate::error::{AppError, OptionalJsonExtractor};
 use crate::services::auth_service::Claims;
 use crate::services::player_registration_service::PlayerRegistrationService;
+
+// Custom extractor for optional Claims
+pub struct OptionalClaims(Option<Claims>);
+
+impl<S> FromRequestParts<S> for OptionalClaims
+where
+    S: Send + Sync,
+{
+    type Rejection = AppError;
+
+    fn from_request_parts(
+        parts: &mut Parts,
+        state: &S,
+    ) -> impl std::future::Future<Output = Result<Self, Self::Rejection>> + Send {
+        async move {
+            Ok(Self(
+                Extension::<Claims>::from_request_parts(parts, state)
+                    .await
+                    .ok()
+                    .map(|e| e.0),
+            ))
+        }
+    }
+}
 
 #[derive(Clone)]
 pub struct PlayerRegistrationState {
@@ -167,21 +192,25 @@ pub async fn get_tournament_player(
 }
 
 /// POST /tournaments/:tournament_id/players/:player_id/register
-/// Protected — requires valid Bearer token.
-/// Creates a registration for the player. registered_by is based on token role.
+/// Public (no auth required) — accessible via QR code.
+/// Creates a registration for the player. registered_by is based on token role if present, otherwise defaults to Player.
 pub async fn register_player(
     State(state): State<PlayerRegistrationState>,
-    Extension(claims): Extension<Claims>,
+    OptionalClaims(claims): OptionalClaims,
     Path(params): Path<(Uuid, Uuid)>,
-    JsonExtractor(dto): JsonExtractor<RegisterPlayerDto>,
+    OptionalJsonExtractor(dto): OptionalJsonExtractor<RegisterPlayerDto>,
 ) -> Result<Json<SuccessResponse<RegistrationDto>>, AppError> {
     let (tournament_id, player_id) = params;
 
-    // Determine registered_by based on role
-    let registered_by = if claims.roles.iter().any(|r| r == "superadmin") {
-        RegisteredBy::Superadmin
-    } else if claims.roles.iter().any(|r| r == "admin") {
-        RegisteredBy::Admin
+    // Determine registered_by based on role if authenticated, otherwise default to Player
+    let registered_by = if let Some(claims) = claims {
+        if claims.roles.iter().any(|r| r == "superadmin") {
+            RegisteredBy::Superadmin
+        } else if claims.roles.iter().any(|r| r == "admin") {
+            RegisteredBy::Admin
+        } else {
+            RegisteredBy::Player
+        }
     } else {
         RegisteredBy::Player
     };

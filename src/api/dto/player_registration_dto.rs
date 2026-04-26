@@ -9,7 +9,7 @@ pub struct RegistrationStatusDto {
     pub registered_at: Option<DateTime<Utc>>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Default)]
 pub struct RegisterPlayerDto {
     #[serde(default)]
     pub device_info: Option<String>,
