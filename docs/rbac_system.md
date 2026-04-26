@@ -158,14 +158,23 @@ The system implements a role hierarchy where higher roles inherit lower role per
 
 ### Contextual Tournament Access
 
-The system implements resource-level permissions for tournament management through the `tournament_admins` junction table:
+The system implements resource-level permissions for tournament management through the `tournament_admins` junction table. This contextual access control applies to:
+
+- **Tournaments** - Full CRUD access
+- **Communities** - Full CRUD access
+- **Courts** - Full CRUD access
+- **Players** - Full CRUD access
+- **Player Pairs** - Full CRUD access
 
 **Implementation:**
 
+A shared `check_tournament_access()` utility function in `src/infrastructure/database/tournament_access.rs` queries the `tournament_admins` table to verify if a user has admin access to a specific tournament.
+
 1. **JWT Claims Extraction**: The handler extracts `user_id` and `roles` from JWT claims
 2. **Superadmin Check**: If user has `superadmin` role, they bypass contextual filtering
-3. **Admin Filtering**: Non-superadmin users are filtered to only show tournaments where they have an entry in `tournament_admins`
-4. **Repository Layer**: The `TournamentRepository.list()` method accepts `user_id` and `is_superadmin` parameters for contextual filtering
+3. **Admin Filtering**: Non-superadmin users are filtered to only show resources from tournaments they are assigned to
+4. **Repository Layer**: Each repository implements `check_tournament_access()` method that calls the shared utility
+5. **Service Layer**: Services call the repository's `check_tournament_access()` method before allowing operations
 
 **Example flow:**
 

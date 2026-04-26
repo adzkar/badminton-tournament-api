@@ -44,12 +44,15 @@ Run the following command to generate the SeaORM entity from the live schema. Do
 ```bash
 sea-orm-cli generate entity \
   --database-url postgres://postgres:password@localhost:5432/todos_db \
-  --output-dir src/infrastructure/database/entities
+  --output-dir src/infrastructure/database/entities \
+  --date-time-crate chrono
 ```
 
 _Note: Do not generate Serde traits for the database entities. Serialization is handled exclusively by API DTOs._
 
 Register the new entity module in `src/infrastructure/database/entities/mod.rs` if it is not already present.
+
+> **Note:** The `src/infrastructure/database/entities/` directory is gitignored because it is auto-generated from the live database. Any developer can re-run the `sea-orm-cli generate entity` command against the database to regenerate these files.
 
 ---
 

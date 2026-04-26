@@ -288,12 +288,13 @@ sea-orm-cli migrate status
 ```bash
 sea-orm-cli generate entity \
   -u postgres://tournament_user:tournament_pass@localhost:5432/tournament_db \
-  -o src/entities \
-  --with-serde both \
+  -o src/infrastructure/database/entities \
   --date-time-crate chrono
 ```
 
-This populates `src/entities/` with `users.rs`, `roles.rs`, `user_roles.rs`, and a `prelude.rs`. **Do not manually edit these files.** If the schema changes, re-run this command.
+This populates `src/infrastructure/database/entities/` with entity files. **Do not manually edit these files.** If the schema changes, re-run this command.
+
+> **Note:** The `src/infrastructure/database/entities/` directory is gitignored because it is auto-generated from the live database. Any developer can re-run the `sea-orm-cli generate entity` command against the database to regenerate these files.
 
 ---
 
