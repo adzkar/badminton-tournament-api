@@ -38,7 +38,6 @@ pub struct PlayerPairDto {
 
 #[derive(Deserialize)]
 pub struct CreatePlayerPairDto {
-    pub tournament_id: Uuid,
     pub player1_id: Uuid,
     pub player2_id: Uuid,
     pub status: String,

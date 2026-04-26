@@ -248,12 +248,24 @@ pub fn player_routes(player_service: Arc<PlayerService>, auth_service: Arc<AuthS
             "/tournaments/{tournament_id}/players",
             get(player_handler::list_players),
         )
-        .route("/players", post(player_handler::create_player))
-        .route("/players/{id}", get(player_handler::get_player))
-        .route("/players/{id}", put(player_handler::update_player))
-        .route("/players/{id}", delete(player_handler::delete_player))
         .route(
-            "/players/{id}/restore",
+            "/tournaments/{tournament_id}/players",
+            post(player_handler::create_player),
+        )
+        .route(
+            "/tournaments/{tournament_id}/players/{id}",
+            get(player_handler::get_player),
+        )
+        .route(
+            "/tournaments/{tournament_id}/players/{id}",
+            put(player_handler::update_player),
+        )
+        .route(
+            "/tournaments/{tournament_id}/players/{id}",
+            delete(player_handler::delete_player),
+        )
+        .route(
+            "/tournaments/{tournament_id}/players/{id}/restore",
             post(player_handler::restore_player),
         )
         .route_layer(axum::middleware::from_fn(require_admin_or_superadmin))
@@ -281,11 +293,26 @@ pub fn player_pair_routes(
             "/tournaments/{tournament_id}/player_pairs",
             get(list_player_pairs),
         )
-        .route("/player_pairs", post(create_player_pair))
-        .route("/player_pairs/{id}", get(get_player_pair))
-        .route("/player_pairs/{id}", put(update_player_pair))
-        .route("/player_pairs/{id}", delete(delete_player_pair))
-        .route("/player_pairs/{id}/restore", post(restore_player_pair))
+        .route(
+            "/tournaments/{tournament_id}/player_pairs",
+            post(create_player_pair),
+        )
+        .route(
+            "/tournaments/{tournament_id}/player_pairs/{id}",
+            get(get_player_pair),
+        )
+        .route(
+            "/tournaments/{tournament_id}/player_pairs/{id}",
+            put(update_player_pair),
+        )
+        .route(
+            "/tournaments/{tournament_id}/player_pairs/{id}",
+            delete(delete_player_pair),
+        )
+        .route(
+            "/tournaments/{tournament_id}/player_pairs/{id}/restore",
+            post(restore_player_pair),
+        )
         .route_layer(axum::middleware::from_fn(require_admin_or_superadmin))
         .route_layer(axum::middleware::from_fn_with_state(
             auth_service,
@@ -303,11 +330,11 @@ pub fn player_registration_routes(
     // Public routes (no auth required)
     let public_routes = Router::new()
         .route(
-            "/tournaments/{tournament_id}/players/{player_id}",
+            "/tournaments/{tournament_id}/player-registrations/{player_id}",
             get(get_tournament_player),
         )
         .route(
-            "/tournaments/{tournament_id}/players/{player_id}/register",
+            "/tournaments/{tournament_id}/player-registrations/{player_id}/register",
             post(register_player),
         )
         .with_state(state.clone());
@@ -319,11 +346,11 @@ pub fn player_registration_routes(
             get(list_tournament_players),
         )
         .route(
-            "/tournaments/{tournament_id}/players/{player_id}/register",
+            "/tournaments/{tournament_id}/player-registrations/{player_id}/register",
             delete(delete_registration),
         )
         .route(
-            "/tournaments/{tournament_id}/registrations/summary",
+            "/tournaments/{tournament_id}/player-registrations/summary",
             get(get_registration_summary),
         )
         .route_layer(axum::middleware::from_fn(require_admin_or_superadmin))

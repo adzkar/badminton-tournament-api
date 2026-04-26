@@ -159,6 +159,7 @@ impl PlayerService {
 
     pub async fn create(
         &self,
+        tournament_id: uuid::Uuid,
         dto: CreatePlayerDto,
         user_id: Option<uuid::Uuid>,
         is_superadmin: bool,
@@ -168,7 +169,7 @@ impl PlayerService {
             if let Some(uid) = user_id {
                 let has_access = self
                     .player_repo
-                    .check_tournament_access(uid, dto.tournament_id)
+                    .check_tournament_access(uid, tournament_id)
                     .await?;
                 if !has_access {
                     return Err(AppError::Forbidden);
@@ -181,7 +182,7 @@ impl PlayerService {
         // Validate that the community belongs to the same tournament
         let community = self.community_repo.find_by_id(dto.community_id).await?;
 
-        if community.tournament_id != dto.tournament_id {
+        if community.tournament_id != tournament_id {
             return Err(AppError::BadRequest(
                 "Community does not belong to the specified tournament".to_string(),
             ));
@@ -189,7 +190,7 @@ impl PlayerService {
 
         let player = self
             .player_repo
-            .create(dto.tournament_id, dto.community_id, dto.name, dto.phone)
+            .create(tournament_id, dto.community_id, dto.name, dto.phone)
             .await?;
 
         let registration = self

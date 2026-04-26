@@ -101,13 +101,13 @@ pub async fn list_player_pairs(
     )))
 }
 
-/// GET /player_pairs/:id
+/// GET /tournaments/{tournament_id}/player_pairs/:id
 /// Protected — requires valid Bearer token.
 /// Returns a single player pair by ID.
 pub async fn get_player_pair(
     State(state): State<PlayerPairState>,
     Extension(claims): Extension<Claims>,
-    Path(id): Path<String>,
+    Path((_tournament_id, id)): Path<(Uuid, String)>,
 ) -> Result<Json<SuccessResponse<PlayerPairDto>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
@@ -130,12 +130,13 @@ pub async fn get_player_pair(
     )))
 }
 
-/// POST /player_pairs
+/// POST /tournaments/{tournament_id}/player_pairs
 /// Protected — requires valid Bearer token.
 /// Creates a new player pair.
 pub async fn create_player_pair(
     State(state): State<PlayerPairState>,
     Extension(claims): Extension<Claims>,
+    Path(tournament_id): Path<Uuid>,
     JsonExtractor(dto): JsonExtractor<CreatePlayerPairDto>,
 ) -> Result<Json<SuccessResponse<PlayerPairDto>>, AppError> {
     // Extract user_id from claims
@@ -148,7 +149,7 @@ pub async fn create_player_pair(
     let player_pair_with_players = state
         .player_pair_service
         .create(
-            dto.tournament_id,
+            tournament_id,
             dto.player1_id,
             dto.player2_id,
             dto.status,
@@ -164,13 +165,13 @@ pub async fn create_player_pair(
     )))
 }
 
-/// PUT /player_pairs/:id
+/// PUT /tournaments/{tournament_id}/player_pairs/:id
 /// Protected — requires valid Bearer token.
 /// Updates a player pair.
 pub async fn update_player_pair(
     State(state): State<PlayerPairState>,
     Extension(claims): Extension<Claims>,
-    Path(id): Path<Uuid>,
+    Path((_tournament_id, id)): Path<(Uuid, Uuid)>,
     JsonExtractor(dto): JsonExtractor<UpdatePlayerPairDto>,
 ) -> Result<Json<SuccessResponse<PlayerPairDto>>, AppError> {
     // Extract user_id from claims
@@ -199,14 +200,14 @@ pub async fn update_player_pair(
     )))
 }
 
-/// DELETE /player_pairs/:id
+/// DELETE /tournaments/{tournament_id}/player_pairs/:id
 /// Protected — requires valid Bearer token.
 /// RBAC: Only superadmin or admin with tournament access can delete.
 /// Soft deletes a player pair.
 pub async fn delete_player_pair(
     State(state): State<PlayerPairState>,
     Extension(claims): Extension<Claims>,
-    Path(id): Path<String>,
+    Path((_tournament_id, id)): Path<(Uuid, String)>,
 ) -> Result<Json<SuccessResponse<serde_json::Value>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
@@ -226,13 +227,13 @@ pub async fn delete_player_pair(
     )))
 }
 
-/// POST /player_pairs/:id/restore
+/// POST /tournaments/{tournament_id}/player_pairs/:id/restore
 /// Protected — requires valid Bearer token.
 /// Restores a soft-deleted player pair.
 pub async fn restore_player_pair(
     State(state): State<PlayerPairState>,
     Extension(claims): Extension<Claims>,
-    Path(id): Path<String>,
+    Path((_tournament_id, id)): Path<(Uuid, String)>,
 ) -> Result<Json<SuccessResponse<PlayerPairDto>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
