@@ -33,8 +33,6 @@ pub struct PlayerRegistration {
     pub tournament_id: Uuid,
     pub player_id: Uuid,
     pub registered_at: DateTime<Utc>,
-    // TODO: Field is used in infrastructure layer mapping (sea_player_registration_repository.rs) and passed through service layer
-    #[allow(dead_code)]
     pub registered_by: RegisteredBy,
     // TODO: Field is used in infrastructure layer mapping (sea_player_registration_repository.rs) and passed through service layer
     #[allow(dead_code)]

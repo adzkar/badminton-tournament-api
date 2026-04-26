@@ -20,6 +20,7 @@ pub struct RegistrationDto {
     pub player_id: Uuid,
     pub tournament_id: Uuid,
     pub registered_at: DateTime<Utc>,
+    pub registered_by: String,
 }
 
 #[derive(Serialize)]
