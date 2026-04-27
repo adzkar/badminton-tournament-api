@@ -15,6 +15,7 @@ mod m20260426_095034_create_groups_table;
 mod m20260426_095058_create_group_members_table;
 mod m20260426_152852_create_transaction_types_table;
 mod m20260426_160536_create_phases_table;
+mod m20260427_094743_create_rounds_table;
 
 pub struct Migrator;
 
@@ -37,6 +38,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20260426_095058_create_group_members_table::Migration),
             Box::new(m20260426_152852_create_transaction_types_table::Migration),
             Box::new(m20260426_160536_create_phases_table::Migration),
+            Box::new(m20260427_094743_create_rounds_table::Migration),
         ]
     }
 }
