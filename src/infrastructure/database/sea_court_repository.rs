@@ -86,7 +86,7 @@ impl CourtRepository for SeaCourtRepository {
         let results = query
             .order_by(courts::Column::Id, Order::Desc)
             .paginate(self.db.as_ref(), page_size)
-            .fetch_page(offset as u64)
+            .fetch_page(offset)
             .await
             .map_err(AppError::from_db_err)?;
 

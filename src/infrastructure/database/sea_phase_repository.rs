@@ -56,7 +56,7 @@ impl PhaseRepository for SeaPhaseRepository {
             .order_by(phase::Column::Sequence, Order::Asc)
             .order_by(phase::Column::CreatedAt, Order::Desc)
             .paginate(self.db.as_ref(), page_size)
-            .fetch_page(offset as u64)
+            .fetch_page(offset)
             .await
             .map_err(AppError::from_db_err)?;
 
@@ -65,7 +65,7 @@ impl PhaseRepository for SeaPhaseRepository {
             .map(|m| Phase {
                 id: m.id,
                 tournament_id: m.tournament_id,
-                phase_type: PhaseType::from_str(&m.r#type).unwrap_or_else(|_| PhaseType::Group),
+                phase_type: PhaseType::from_str(&m.r#type).unwrap_or(PhaseType::Group),
                 name: m.name,
                 sequence: m.sequence,
                 created_at: m.created_at.to_utc(),
@@ -119,7 +119,7 @@ impl PhaseRepository for SeaPhaseRepository {
         Ok(Phase {
             id: result.id,
             tournament_id: result.tournament_id,
-            phase_type: PhaseType::from_str(&result.r#type).unwrap_or_else(|_| PhaseType::Group),
+            phase_type: PhaseType::from_str(&result.r#type).unwrap_or(PhaseType::Group),
             name: result.name,
             sequence: result.sequence,
             created_at: result.created_at.to_utc(),
@@ -154,7 +154,7 @@ impl PhaseRepository for SeaPhaseRepository {
         Ok(Phase {
             id: result.id,
             tournament_id: result.tournament_id,
-            phase_type: PhaseType::from_str(&result.r#type).unwrap_or_else(|_| PhaseType::Group),
+            phase_type: PhaseType::from_str(&result.r#type).unwrap_or(PhaseType::Group),
             name: result.name,
             sequence: result.sequence,
             created_at: result.created_at.to_utc(),
@@ -198,7 +198,7 @@ impl PhaseRepository for SeaPhaseRepository {
         Ok(Phase {
             id: result.id,
             tournament_id: result.tournament_id,
-            phase_type: PhaseType::from_str(&result.r#type).unwrap_or_else(|_| PhaseType::Group),
+            phase_type: PhaseType::from_str(&result.r#type).unwrap_or(PhaseType::Group),
             name: result.name,
             sequence: result.sequence,
             created_at: result.created_at.to_utc(),
@@ -251,7 +251,7 @@ impl PhaseRepository for SeaPhaseRepository {
         Ok(Phase {
             id: result.id,
             tournament_id: result.tournament_id,
-            phase_type: PhaseType::from_str(&result.r#type).unwrap_or_else(|_| PhaseType::Group),
+            phase_type: PhaseType::from_str(&result.r#type).unwrap_or(PhaseType::Group),
             name: result.name,
             sequence: result.sequence,
             created_at: result.created_at.to_utc(),
