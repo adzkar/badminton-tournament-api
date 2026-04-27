@@ -50,7 +50,7 @@ impl RoundRepository for SeaRoundRepository {
             .order_by(round::Column::Sequence, Order::Asc)
             .order_by(round::Column::CreatedAt, Order::Desc)
             .paginate(self.db.as_ref(), page_size)
-            .fetch_page(offset as u64)
+            .fetch_page(offset)
             .await
             .map_err(AppError::from_db_err)?;
 
@@ -116,12 +116,7 @@ impl RoundRepository for SeaRoundRepository {
         })
     }
 
-    async fn create(
-        &self,
-        phase_id: Uuid,
-        name: String,
-        sequence: i16,
-    ) -> Result<Round, AppError> {
+    async fn create(&self, phase_id: Uuid, name: String, sequence: i16) -> Result<Round, AppError> {
         let new_round = round::ActiveModel {
             id: Set(Uuid::new_v4()),
             phase_id: Set(phase_id),

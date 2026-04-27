@@ -63,7 +63,7 @@ impl TransactionTypeRepository for SeaTransactionTypeRepository {
             .one(self.db.as_ref())
             .await
             .map_err(AppError::from_db_err)?
-            .ok_or_else(|| AppError::TransactionTypeNotFound(id))?;
+            .ok_or(AppError::TransactionTypeNotFound(id))?;
 
         Ok(TransactionType {
             id: result.id,
