@@ -28,18 +28,13 @@ where
 {
     type Rejection = AppError;
 
-    fn from_request_parts(
-        parts: &mut Parts,
-        state: &S,
-    ) -> impl std::future::Future<Output = Result<Self, Self::Rejection>> + Send {
-        async move {
-            Ok(Self(
-                Extension::<Claims>::from_request_parts(parts, state)
-                    .await
-                    .ok()
-                    .map(|e| e.0),
-            ))
-        }
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
+        Ok(Self(
+            Extension::<Claims>::from_request_parts(parts, state)
+                .await
+                .ok()
+                .map(|e| e.0),
+        ))
     }
 }
 
