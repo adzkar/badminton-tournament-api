@@ -70,7 +70,7 @@ cargo run --bin migration
 ### 5. Generate Sea-ORM Entities
 
 ```bash
-sea-orm-cli generate entity -o src/entities
+sea-orm-cli generate entity -o src/infrastructure/database/entities
 ```
 
 ### 6. Start the API Server
@@ -156,7 +156,13 @@ sea-orm-cli migrate generate create_new_table
 Run migrations:
 
 ```bash
-cargo run --bin migration
+cargo run -p migration
+```
+
+Regenerate entities after schema changes:
+
+```bash
+sea-orm-cli generate entity -o src/infrastructure/database/entities
 ```
 
 ## Configuration
@@ -168,6 +174,7 @@ cargo run --bin migration
 | `POSTGRES_USER`     | PostgreSQL username          | Required |
 | `POSTGRES_PASSWORD` | PostgreSQL password          | Required |
 | `POSTGRES_DB`       | PostgreSQL database name     | Required |
+| `DATABASE_URL`      | PostgreSQL connection string | Required |
 | `JWT_SECRET`        | Secret for JWT token signing | Required |
 
 ### Docker Configuration
