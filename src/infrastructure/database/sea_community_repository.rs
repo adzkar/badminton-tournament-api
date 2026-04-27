@@ -65,7 +65,7 @@ impl CommunityRepository for SeaCommunityRepository {
         let results = query
             .order_by(communities::Column::CreatedAt, Order::Desc)
             .paginate(self.db.as_ref(), page_size)
-            .fetch_page(offset as u64)
+            .fetch_page(offset)
             .await
             .map_err(AppError::from_db_err)?;
 

@@ -34,7 +34,7 @@ impl TournamentRepository for SeaTournamentRepository {
 
         let mut query = tournaments::Entity::find();
 
-        // Apply contextual filtering: non-superadmins only see their assigned tournaments
+        // Apply contextual filtering: non-superadmin only see their assigned tournaments
         if !params.is_superadmin {
             if let Some(user_id) = params.user_id {
                 query = query
@@ -66,7 +66,7 @@ impl TournamentRepository for SeaTournamentRepository {
         let results = query
             .order_by(tournaments::Column::CreatedAt, Order::Desc)
             .paginate(self.db.as_ref(), page_size)
-            .fetch_page(offset as u64)
+            .fetch_page(offset)
             .await
             .map_err(AppError::from_db_err)?;
 
