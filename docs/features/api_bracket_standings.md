@@ -37,7 +37,7 @@ Pagination query params for list endpoints: `?page=1&limit=20` (both optional, s
 - Group standings (`wins`, `pf`, `pa`, `pd`, `position`) are never written by the frontend — they are always computed and written server-side after a group match completes.
 - Second-place rankings are computed server-side after all group standings are finalized.
 - Matches cannot be deleted. Ever.
-- Bracket advancement (seeding the winner into the next match) is always done server-side.
+- Knockout bracket advancement (seeding the winner into the next match) is always done server-side. Group-to-knockout transition is manual via `/seed` after admin reviews standings.
 - Knockout brackets must be fully pre-wired before any match is played. All match shells are created upfront (**Final first, then backwards**), with `next_match_id` forming a linked chain. Pairs are seeded in separately after group stage completes.
 - When both pair slots of a knockout match become filled via bracket advancement, the server automatically transitions that match's `status` to `pending` (ready to schedule).
 
@@ -120,7 +120,8 @@ List matches with rich filtering. Primary endpoint for both schedule views and b
         "next_match_id": "...",
         "scheduled_at": "2026-03-15T09:00:00Z",
         "started_at": "2026-03-15T09:05:00Z",
-        "completed_at": "2026-03-15T09:42:00Z"
+        "completed_at": "2026-03-15T09:42:00Z",
+        "shuttles_used": 3
       }
     ],
     "total": 24,
@@ -147,7 +148,9 @@ Fetch a single match by ID. Same shape as the list item above.
 
 Create a match shell (used during bracket generation). Requires admin access.
 
-**Creation order matters:** Always create from the Final backwards — the Final first (getting its UUID), then the Semifinals referencing that UUID, then Quarterfinals, and so on. This is required because `next_match_id` is a forward reference and the target match must already exist.
+**For standard bracket setup, use `POST /brackets/generate` instead — it handles ordering and wiring atomically. Use this endpoint only for adding individual matches to an existing bracket (e.g., a third-place playoff).**
+
+If creating manually, the order matters: Always create from the Final backwards — the Final first (getting its UUID), then the Semifinals referencing that UUID, then Quarterfinals, and so on. This is required because `next_match_id` is a forward reference and the target match must already exist.
 
 **Request:**
 
@@ -159,17 +162,18 @@ Create a match shell (used during bracket generation). Requires admin access.
   "pair_a_id": null,
   "pair_b_id": null,
   "points_to_win": 21,
-  "scheduled_at": null
+  "scheduled_at": null,
+  "shuttles_used": null
 }
 ```
 
 **`next_match_id` and `next_match_slot` rules:**
 
-| Phase | `next_match_id` | `next_match_slot` |
-|---|---|---|
-| `group` | **always `null`** — group advancement is via standings, not bracket wiring | **always `null`** |
-| `knockout` / `playoff` (non-Final) | **required** — UUID of the next match in the bracket | **required** — `"pair_a"` or `"pair_b"` |
-| Final (`next_match_id = null`) | `null` — winner writes to `prize_ranks` instead | `null` |
+| Phase                              | `next_match_id`                                                            | `next_match_slot`                       |
+| ---------------------------------- | -------------------------------------------------------------------------- | --------------------------------------- |
+| `group`                            | **always `null`** — group advancement is via standings, not bracket wiring | **always `null`**                       |
+| `knockout` / `playoff` (non-Final) | **required** — UUID of the next match in the bracket                       | **required** — `"pair_a"` or `"pair_b"` |
+| Final (`next_match_id = null`)     | `null` — winner writes to `prize_ranks` instead                            | `null`                                  |
 
 The service rejects a group match with a non-null `next_match_id`, and rejects a non-final knockout match with a null `next_match_id`.
 
@@ -189,9 +193,12 @@ Update scheduling or court assignment. For pre-match logistics only.
 {
   "court_id": "...",
   "scheduled_at": "2026-03-15T09:00:00Z",
-  "points_to_win": 21
+  "points_to_win": 21,
+  "shuttles_used": 3
 }
 ```
+
+**Conflict detection:** If the requested `court_id` and `scheduled_at` conflict with an existing `ongoing` or `scheduled` match on the same court, the service rejects with `409 Conflict` and returns details of the conflicting match.
 
 **Response `200`:** Returns updated match.
 
@@ -236,10 +243,11 @@ Mark the match as `completed` and trigger bracket advancement.
 
 ```json
 {
-  "winner_id": "...",
-  "loser_id": "..."
+  "winner_id": "..."
 }
 ```
+
+**Constraint:** Both `pair_a_id` and `pair_b_id` must be non-null. The service rejects walkover on unseeded matches with error `MATCH_NOT_FULLY_SEEDED`. The server derives `loser_id` as the non-winning pair.
 
 **Server-side effects:**
 
@@ -248,8 +256,8 @@ Mark the match as `completed` and trigger bracket advancement.
   - Recomputes and updates `group_standings` for both pairs (wins, losses, pf, pa, pd).
   - Checks if all matches in this group are now `completed` or `walkover`.
   - If **not all done**: stops here — standings are partially updated.
-  - If **all done**: applies tiebreakers (wins → pd → pf → head-to-head), writes final `position` (1 = winner, 2 = runner-up) to standings.
-  - If **all groups are done**: computes and writes `second_place_rankings` across all groups.
+  - If **all done**: applies tiebreakers in order: wins → pd → pf. Head-to-head is applied only when exactly two pairs are tied on all prior criteria (requires fetching their direct match result). If all tiebreakers are equal, positions are assigned arbitrarily by `pair_id` lexicographic order and the affected standings rows are flagged with `tiebreak_method: "arbitrary"` for frontend warning. Final `position` (1 = winner, 2 = runner-up) is written to standings.
+  - If **all groups are done**: computes and writes `second_place_rankings` across all groups. The number of advancing runner-ups is read from the knockout phase's `second_place_slots` column (must be set during bracket generation).
   - ⚠️ No bracket wiring happens — group advancement is handled manually via `/seed` after the admin reviews standings.
 - **If `phase.type != "group"` (knockout/playoff):**
   - Writes `winner_id` into the `next_match_id` slot (`pair_a_id` or `pair_b_id`) of the next match.
@@ -272,6 +280,8 @@ Mark the match as `walkover`. Follows same bracket progression as `complete`.
   "walkover_reason": "Pair B did not show up at scheduled time"
 }
 ```
+
+**Constraint:** Both `pair_a_id` and `pair_b_id` must be non-null. The service rejects walkover on unseeded matches with error `MATCH_NOT_FULLY_SEEDED`. The server derives `loser_id` as the non-winning pair.
 
 `walkover_reason` is **required**.
 
@@ -324,7 +334,8 @@ Returns standings for all pairs in a group, sorted by rank (wins → pd → pf).
         "pf": 6,
         "pa": 2,
         "pd": 4,
-        "position": 1
+        "position": 1,
+        "tiebreak_method": null
       },
       {
         "pair_id": "...",
@@ -352,7 +363,8 @@ Returns standings for all pairs in a group, sorted by rank (wins → pd → pf).
         "pf": 5,
         "pa": 3,
         "pd": 2,
-        "position": 2
+        "position": 2,
+        "tiebreak_method": null
       }
     ],
     "total": 4,
@@ -362,7 +374,58 @@ Returns standings for all pairs in a group, sorted by rank (wins → pd → pf).
 }
 ```
 
-> `position` is `null` until all group matches are complete.
+> `position` is `null` until all group matches are complete. `tiebreak_method` is `null` unless positions were assigned arbitrarily.
+
+---
+
+### `POST /brackets/generate`
+
+Generate an entire knockout bracket atomically. Creates all rounds and match shells in the correct order, wires all `next_match_id` chains, and either commits the entire bracket or rolls back completely on any failure. This is the recommended path for standard bracket setup.
+
+**Request:**
+
+```json
+{
+  "phase_id": "...",
+  "format": "single_elimination",
+  "rounds": [
+    { "name": "Round of 16", "sequence": 1, "match_count": 8 },
+    { "name": "Quarterfinal", "sequence": 2, "match_count": 4 },
+    { "name": "Semifinal", "sequence": 3, "match_count": 2 },
+    { "name": "Final", "sequence": 4, "match_count": 1 }
+  ],
+  "points_to_win": 21,
+  "second_place_slots": 2
+}
+```
+
+**`second_place_slots` (required):** Number of runner-ups from the group stage that advance directly to the knockout phase. The service uses this to determine how many second-place teams get `direct_knockout` vs `playoff` vs `eliminated` in the rankings computation.
+
+**Response `201`:**
+
+```json
+{
+  "message": "Bracket generated successfully",
+  "data": {
+    "phase_id": "...",
+    "rounds_created": 4,
+    "matches_created": 15,
+    "rounds": [
+      {
+        "id": "...",
+        "name": "Round of 16",
+        "sequence": 1,
+        "matches": [
+          { "id": "...", "next_match_id": "...", "next_match_slot": "pair_a" },
+          { "id": "...", "next_match_id": "...", "next_match_slot": "pair_b" },
+          ...
+        ]
+      },
+      ...
+    ]
+  }
+}
+```
 
 ---
 
@@ -447,16 +510,17 @@ Returns all runner-ups ranked against each other across groups.
 
 ## Route Summary
 
-| Method  | Path                          | Description                      |
-| ------- | ----------------------------- | -------------------------------- |
-| `GET`   | `/matches`                    | List matches (filterable)        |
-| `GET`   | `/matches/:match_id`          | Get single match                 |
-| `POST`  | `/matches`                    | Create match shell               |
-| `PATCH` | `/matches/:match_id`          | Update scheduling / court        |
-| `POST`  | `/matches/:match_id/seed`     | Seed pair(s) into bracket slots  |
-| `POST`  | `/matches/:match_id/start`    | Start match                      |
-| `POST`  | `/matches/:match_id/complete` | Complete match + advance bracket |
-| `POST`  | `/matches/:match_id/walkover` | Walkover match + advance bracket |
-| `GET`   | `/groups/:group_id/standings` | Standings for one group          |
-| `GET`   | `/groups/standings`           | Standings for all groups         |
-| `GET`   | `/second-place-rankings`      | All runner-up rankings           |
+| Method  | Path                          | Description                          |
+| ------- | ----------------------------- | ------------------------------------ |
+| `GET`   | `/matches`                    | List matches (filterable)            |
+| `GET`   | `/matches/:match_id`          | Get single match                     |
+| `POST`  | `/matches`                    | Create match shell (edge cases only) |
+| `POST`  | `/brackets/generate`          | Generate knockout bracket atomically |
+| `PATCH` | `/matches/:match_id`          | Update scheduling / court            |
+| `POST`  | `/matches/:match_id/seed`     | Seed pair(s) into bracket slots      |
+| `POST`  | `/matches/:match_id/start`    | Start match                          |
+| `POST`  | `/matches/:match_id/complete` | Complete match + advance bracket     |
+| `POST`  | `/matches/:match_id/walkover` | Walkover match + advance bracket     |
+| `GET`   | `/groups/:group_id/standings` | Standings for one group              |
+| `GET`   | `/groups/standings`           | Standings for all groups             |
+| `GET`   | `/second-place-rankings`      | All runner-up rankings               |
