@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use uuid::Uuid;
 
-use crate::domain::models::phase::Phase;
+use crate::domain::models::phase::{Phase, PhaseType};
 use crate::domain::repositories::phase_repository::{PhaseListParams, PhaseRepository};
 use crate::error::AppError;
 
@@ -107,7 +107,7 @@ impl PhaseService {
     pub async fn create(
         &self,
         tournament_id: Uuid,
-        phase_type: String,
+        phase_type: PhaseType,
         name: String,
         sequence: i16,
         user_id: Option<Uuid>,
@@ -128,14 +128,6 @@ impl PhaseService {
             }
         }
 
-        // Validate phase_type
-        let valid_types = vec!["group", "playoff", "knockout"];
-        if !valid_types.contains(&phase_type.as_str()) {
-            return Err(AppError::BadRequest(
-                "Invalid phase_type. Must be one of: group, playoff, knockout".to_string(),
-            ));
-        }
-
         // Validate name
         if name.is_empty() || name.len() > 100 {
             return Err(AppError::PhaseEmptyRequiredField("name"));
@@ -154,7 +146,7 @@ impl PhaseService {
     pub async fn update(
         &self,
         id: Uuid,
-        phase_type: Option<String>,
+        phase_type: Option<PhaseType>,
         name: Option<String>,
         sequence: Option<i16>,
         user_id: Option<Uuid>,
@@ -175,16 +167,6 @@ impl PhaseService {
                 }
             } else {
                 return Err(AppError::Forbidden);
-            }
-        }
-
-        // Validate phase_type if provided
-        if let Some(ref phase_type) = phase_type {
-            let valid_types = vec!["group", "playoff", "knockout"];
-            if !valid_types.contains(&phase_type.as_str()) {
-                return Err(AppError::BadRequest(
-                    "Invalid phase_type. Must be one of: group, playoff, knockout".to_string(),
-                ));
             }
         }
 

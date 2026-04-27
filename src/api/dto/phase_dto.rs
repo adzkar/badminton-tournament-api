@@ -3,6 +3,8 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use crate::domain::models::phase::PhaseType;
+
 #[derive(Deserialize)]
 pub struct PhaseQueryParams {
     #[serde(default = "default_page")]
@@ -16,7 +18,7 @@ pub struct PhaseQueryParams {
 pub struct PhaseDto {
     pub id: Uuid,
     pub tournament_id: Uuid,
-    pub phase_type: String,
+    pub phase_type: PhaseType,
     pub name: String,
     pub sequence: i16,
     pub created_at: DateTime<Utc>,
@@ -26,14 +28,14 @@ pub struct PhaseDto {
 
 #[derive(Deserialize)]
 pub struct CreatePhaseDto {
-    pub phase_type: String,
+    pub phase_type: PhaseType,
     pub name: String,
     pub sequence: i16,
 }
 
 #[derive(Deserialize)]
 pub struct UpdatePhaseDto {
-    pub phase_type: Option<String>,
+    pub phase_type: Option<PhaseType>,
     pub name: Option<String>,
     pub sequence: Option<i16>,
 }

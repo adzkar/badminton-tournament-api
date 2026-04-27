@@ -1,4 +1,4 @@
-use crate::domain::models::phase::Phase;
+use crate::domain::models::phase::{Phase, PhaseType};
 use crate::error::AppError;
 use async_trait::async_trait;
 use uuid::Uuid;
@@ -25,14 +25,14 @@ pub trait PhaseRepository: Send + Sync {
     async fn create(
         &self,
         tournament_id: Uuid,
-        phase_type: String,
+        phase_type: PhaseType,
         name: String,
         sequence: i16,
     ) -> Result<Phase, AppError>;
     async fn update(
         &self,
         id: Uuid,
-        phase_type: Option<String>,
+        phase_type: Option<PhaseType>,
         name: Option<String>,
         sequence: Option<i16>,
     ) -> Result<Phase, AppError>;

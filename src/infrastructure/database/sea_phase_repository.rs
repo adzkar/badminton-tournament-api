@@ -4,10 +4,11 @@ use sea_orm::{
     ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, IntoActiveModel, Order,
     PaginatorTrait, QueryFilter, QueryOrder, Set,
 };
+use std::str::FromStr;
 use std::sync::Arc;
 use uuid::Uuid;
 
-use crate::domain::models::phase::Phase;
+use crate::domain::models::phase::{Phase, PhaseType};
 use crate::domain::repositories::phase_repository::{PhaseListParams, PhaseRepository};
 use crate::error::AppError;
 use crate::infrastructure::database::entities::phase;
@@ -64,7 +65,7 @@ impl PhaseRepository for SeaPhaseRepository {
             .map(|m| Phase {
                 id: m.id,
                 tournament_id: m.tournament_id,
-                phase_type: m.r#type,
+                phase_type: PhaseType::from_str(&m.r#type).unwrap_or_else(|_| PhaseType::Group),
                 name: m.name,
                 sequence: m.sequence,
                 created_at: m.created_at.to_utc(),
@@ -118,7 +119,7 @@ impl PhaseRepository for SeaPhaseRepository {
         Ok(Phase {
             id: result.id,
             tournament_id: result.tournament_id,
-            phase_type: result.r#type,
+            phase_type: PhaseType::from_str(&result.r#type).unwrap_or_else(|_| PhaseType::Group),
             name: result.name,
             sequence: result.sequence,
             created_at: result.created_at.to_utc(),
@@ -130,14 +131,14 @@ impl PhaseRepository for SeaPhaseRepository {
     async fn create(
         &self,
         tournament_id: Uuid,
-        phase_type: String,
+        phase_type: PhaseType,
         name: String,
         sequence: i16,
     ) -> Result<Phase, AppError> {
         let new_phase = phase::ActiveModel {
             id: Set(Uuid::new_v4()),
             tournament_id: Set(tournament_id),
-            r#type: Set(phase_type),
+            r#type: Set(phase_type.as_str().to_string()),
             name: Set(name),
             sequence: Set(sequence),
             created_at: Set(Utc::now().into()),
@@ -153,7 +154,7 @@ impl PhaseRepository for SeaPhaseRepository {
         Ok(Phase {
             id: result.id,
             tournament_id: result.tournament_id,
-            phase_type: result.r#type,
+            phase_type: PhaseType::from_str(&result.r#type).unwrap_or_else(|_| PhaseType::Group),
             name: result.name,
             sequence: result.sequence,
             created_at: result.created_at.to_utc(),
@@ -165,7 +166,7 @@ impl PhaseRepository for SeaPhaseRepository {
     async fn update(
         &self,
         id: Uuid,
-        phase_type: Option<String>,
+        phase_type: Option<PhaseType>,
         name: Option<String>,
         sequence: Option<i16>,
     ) -> Result<Phase, AppError> {
@@ -179,7 +180,7 @@ impl PhaseRepository for SeaPhaseRepository {
         let mut phase_active: phase::ActiveModel = phase_entity.into_active_model();
 
         if let Some(phase_type) = phase_type {
-            phase_active.r#type = Set(phase_type);
+            phase_active.r#type = Set(phase_type.as_str().to_string());
         }
         if let Some(name) = name {
             phase_active.name = Set(name);
@@ -197,7 +198,7 @@ impl PhaseRepository for SeaPhaseRepository {
         Ok(Phase {
             id: result.id,
             tournament_id: result.tournament_id,
-            phase_type: result.r#type,
+            phase_type: PhaseType::from_str(&result.r#type).unwrap_or_else(|_| PhaseType::Group),
             name: result.name,
             sequence: result.sequence,
             created_at: result.created_at.to_utc(),
@@ -250,7 +251,7 @@ impl PhaseRepository for SeaPhaseRepository {
         Ok(Phase {
             id: result.id,
             tournament_id: result.tournament_id,
-            phase_type: result.r#type,
+            phase_type: PhaseType::from_str(&result.r#type).unwrap_or_else(|_| PhaseType::Group),
             name: result.name,
             sequence: result.sequence,
             created_at: result.created_at.to_utc(),
