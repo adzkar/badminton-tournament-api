@@ -43,6 +43,102 @@ Pagination query params for list endpoints: `?page=1&limit=20` (both optional, s
 
 ---
 
+## Performance Considerations
+
+The `GET /matches` endpoint returns deeply nested data (phase → round → court → pairs → players → communities), which requires careful implementation to avoid performance issues.
+
+### Eager Loading with Joins
+
+**Critical:** The service layer MUST use SeaORM's `join_left` with `select_always` to load all relations in a single query. Without eager loading, each GET /matches request could trigger 200+ N+1 queries instead of 1.
+
+**Implementation requirement:**
+
+```rust
+// Correct: Single query with eager loading
+Match::find()
+    .find_also_related(Phase)
+    .find_also_related(Round)
+    .find_also_related(Court)
+    // ... load all relations in one query
+```
+
+### Selective Loading with `?include=` Parameter
+
+Frontends can request only the data they need using the `?include=` query parameter. This reduces payload size and join complexity for views that don't need full nesting.
+
+**Query params:**
+
+```
+GET /matches?include=phase,round,court,status,scheduled_at
+GET /matches?include=full  // All fields (default for bracket views)
+```
+
+**Important:** Excluded fields are returned as `null`, not omitted. This ensures consistent response structure for frontend type safety.
+
+**Example response with selective loading:**
+
+```json
+{
+  "id": "...",
+  "phase": { "id": "...", "type": "group", "name": "Group Stage" },
+  "round": { "id": "...", "name": "Round 1" },
+  "court": { "id": "...", "name": "Gor Masgun - Lapang 1" },
+  "pair_a": null, // Not requested
+  "pair_b": null, // Not requested
+  "status": "pending",
+  "scheduled_at": "2026-03-15T09:00:00Z"
+}
+```
+
+### Database Indexes
+
+The following indexes are required for acceptable query performance:
+
+**On `matches` table:**
+
+- `(phase_id, status, scheduled_at)` — For filtering by phase and status
+- `(court_id, scheduled_at)` — For scheduling conflict detection
+- `(pair_a_id)` — For filtering matches involving a specific pair
+- `(pair_b_id)` — For filtering matches involving a specific pair
+- `(player_a_id, player_b_id)` — Denormalized indexes (see below)
+
+**On `pairs` table:**
+
+- `(player1_id)` — For finding pairs by player
+- `(player2_id)` — For finding pairs by player
+
+**On `players` table:**
+
+- `(community_id)` — For filtering matches by community
+
+### Denormalized Indexes for Common Filters
+
+To avoid joining through pairs/players for the most common filters, the `matches` table includes denormalized columns:
+
+| Column           | Type | Purpose                                   |
+| ---------------- | ---- | ----------------------------------------- |
+| `player_a_id`    | UUID | Direct reference to pair_a's player1_id   |
+| `player_a2_id`   | UUID | Direct reference to pair_a's player2_id   |
+| `player_b_id`    | UUID | Direct reference to pair_b's player1_id   |
+| `player_b2_id`   | UUID | Direct reference to pair_b's player2_id   |
+| `community_a_id` | UUID | Direct reference to pair_a's community_id |
+| `community_b_id` | UUID | Direct reference to pair_b's community_id |
+
+These columns are populated:
+
+- When a match is created (if pairs are known)
+- When a match is seeded via `/seed`
+- Updated automatically if a pair's composition changes (rare)
+
+**Indexes on denormalized columns:**
+
+- `(player_a_id), (player_a2_id), (player_b_id), (player_b2_id)` — For `player_id` filter
+- `(community_a_id), (community_b_id)` — For `community_id` filter
+
+This allows filtering by `player_id` or `community_id` without joining through `pairs` → `players`, reducing query complexity from 5+ joins to 1-2 joins.
+
+---
+
 ## 1. Matches
 
 ### `GET /matches`
@@ -51,16 +147,17 @@ List matches with rich filtering. Primary endpoint for both schedule views and b
 
 **Query params:**
 
-| Param          | Type         | Description                                        |
-| -------------- | ------------ | -------------------------------------------------- |
-| `phase_id`     | UUID         | Filter by phase                                    |
-| `round_id`     | UUID         | Filter by round                                    |
-| `status`       | string       | `pending`, `ongoing`, `completed`, `walkover`      |
-| `court_id`     | UUID         | Filter by court                                    |
-| `pair_id`      | UUID         | All matches involving this pair (either slot)      |
-| `player_id`    | UUID         | All matches involving this player (either slot)    |
-| `community_id` | UUID         | All matches involving this community (either slot) |
-| `date`         | `YYYY-MM-DD` | Filter by scheduled date                           |
+| Param          | Type         | Description                                                                                                   |
+| -------------- | ------------ | ------------------------------------------------------------------------------------------------------------- |
+| `phase_id`     | UUID         | Filter by phase                                                                                               |
+| `round_id`     | UUID         | Filter by round                                                                                               |
+| `status`       | string       | `pending`, `ongoing`, `completed`, `walkover`                                                                 |
+| `court_id`     | UUID         | Filter by court                                                                                               |
+| `pair_id`      | UUID         | All matches involving this pair (either slot)                                                                 |
+| `player_id`    | UUID         | All matches involving this player (either slot)                                                               |
+| `community_id` | UUID         | All matches involving this community (either slot)                                                            |
+| `date`         | `YYYY-MM-DD` | Filter by scheduled date                                                                                      |
+| `include`      | string       | Comma-separated fields to include (excluded fields return `null`). Use `full` for all fields. Default: `full` |
 
 **Response `200`:**
 

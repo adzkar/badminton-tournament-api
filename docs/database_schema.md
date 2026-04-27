@@ -348,26 +348,33 @@ A round within a phase. E.g. the knockout phase has Round of 32, Quarterfinals, 
 
 One row per match. Self-referential via `next_match_id` to wire the bracket. **No delete ever** — not soft, not hard. Score corrections are made via UPDATE directly on this table. `points_to_win` is the only scoring config in the schema and lives here since it can vary per match.
 
-| Column            | Type        | Constraints                             | Notes                                                                    |
-| ----------------- | ----------- | --------------------------------------- | ------------------------------------------------------------------------ |
-| `id`              | UUID        | PK                                      |                                                                          |
-| `tournament_id`   | UUID        | FK → `tournaments.id` ON DELETE CASCADE |                                                                          |
-| `round_id`        | UUID        | FK → `rounds.id`                        |                                                                          |
-| `pair_a_id`       | UUID        | FK → `player_pairs.id` NULL             | NULL until bracket is seeded                                             |
-| `pair_b_id`       | UUID        | FK → `player_pairs.id` NULL             | NULL until bracket is seeded                                             |
-| `winner_id`       | UUID        | FK → `player_pairs.id` NULL             | NULL until match is completed                                            |
-| `loser_id`        | UUID        | FK → `player_pairs.id` NULL             | NULL until match is completed                                            |
-| `next_match_id`   | UUID        | FK → `matches.id` NULL                  | Where the winner advances to. NULL for the Final                         |
-| `next_match_slot` | VARCHAR(10) | NULL                                    | `pair_a` or `pair_b` — slot to fill in the next match                    |
-| `court_id`        | UUID        | FK → `courts.id` NULL                   | Assigned court                                                           |
-| `points_to_win`   | SMALLINT    | NULL                                    | Points needed to win a set e.g. 21, 30, 42. NULL = decided at match time |
-| `scheduled_at`    | TIMESTAMPTZ | NULL                                    |                                                                          |
-| `started_at`      | TIMESTAMPTZ | NULL                                    |                                                                          |
-| `completed_at`    | TIMESTAMPTZ | NULL                                    |                                                                          |
-| `status`          | VARCHAR(20) | NOT NULL, DEFAULT 'pending'             | `pending`, `ongoing`, `completed`, `walkover`                            |
-| `walkover_reason` | TEXT        | NULL                                    | Populated only when `status = 'walkover'`. e.g. "Pair B did not show up" |
-| `created_at`      | TIMESTAMPTZ | NOT NULL, DEFAULT now()                 |                                                                          |
-| `updated_at`      | TIMESTAMPTZ | NOT NULL, DEFAULT now()                 |                                                                          |
+| Column            | Type        | Constraints                             | Notes                                                                         |
+| ----------------- | ----------- | --------------------------------------- | ----------------------------------------------------------------------------- |
+| `id`              | UUID        | PK                                      |                                                                               |
+| `tournament_id`   | UUID        | FK → `tournaments.id` ON DELETE CASCADE |                                                                               |
+| `round_id`        | UUID        | FK → `rounds.id`                        |                                                                               |
+| `pair_a_id`       | UUID        | FK → `player_pairs.id` NULL             | NULL until bracket is seeded                                                  |
+| `pair_b_id`       | UUID        | FK → `player_pairs.id` NULL             | NULL until bracket is seeded                                                  |
+| `winner_id`       | UUID        | FK → `player_pairs.id` NULL             | NULL until match is completed                                                 |
+| `loser_id`        | UUID        | FK → `player_pairs.id` NULL             | NULL until match is completed                                                 |
+| `next_match_id`   | UUID        | FK → `matches.id` NULL                  | Where the winner advances to. NULL for the Final                              |
+| `next_match_slot` | VARCHAR(10) | NULL                                    | `pair_a` or `pair_b` — slot to fill in the next match                         |
+| `court_id`        | UUID        | FK → `courts.id` NULL                   | Assigned court                                                                |
+| `points_to_win`   | SMALLINT    | NULL                                    | Points needed to win a set e.g. 21, 30, 42. NULL = decided at match time      |
+| `shuttles_used`   | SMALLINT    | NULL                                    | Number of shuttlecocks used in this match                                     |
+| `scheduled_at`    | TIMESTAMPTZ | NULL                                    |                                                                               |
+| `started_at`      | TIMESTAMPTZ | NULL                                    |                                                                               |
+| `completed_at`    | TIMESTAMPTZ | NULL                                    |                                                                               |
+| `status`          | VARCHAR(20) | NOT NULL, DEFAULT 'pending'             | `pending`, `ongoing`, `completed`, `walkover`                                 |
+| `walkover_reason` | TEXT        | NULL                                    | Populated only when `status = 'walkover'`. e.g. "Pair B did not show up"      |
+| `player_a_id`     | UUID        | NULL                                    | **Denormalized:** Direct reference to pair_a's player1_id (for performance)   |
+| `player_a2_id`    | UUID        | NULL                                    | **Denormalized:** Direct reference to pair_a's player2_id (for performance)   |
+| `player_b_id`     | UUID        | NULL                                    | **Denormalized:** Direct reference to pair_b's player1_id (for performance)   |
+| `player_b2_id`    | UUID        | NULL                                    | **Denormalized:** Direct reference to pair_b's player2_id (for performance)   |
+| `community_a_id`  | UUID        | NULL                                    | **Denormalized:** Direct reference to pair_a's community_id (for performance) |
+| `community_b_id`  | UUID        | NULL                                    | **Denormalized:** Direct reference to pair_b's community_id (for performance) |
+| `created_at`      | TIMESTAMPTZ | NOT NULL, DEFAULT now()                 |                                                                               |
+| `updated_at`      | TIMESTAMPTZ | NOT NULL, DEFAULT now()                 |                                                                               |
 
 **How bracket progression works:**
 
