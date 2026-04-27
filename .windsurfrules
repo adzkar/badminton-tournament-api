@@ -1,0 +1,7 @@
+# Pathing and Terminal Execution Rules
+
+When executing commands in the terminal or modifying files, you MUST adhere to the following pathing rules:
+
+1. **Strictly Relative Paths:** Never use absolute paths (e.g., `/Users/name/project/src/app.js`). You must always use relative paths starting from the project root (e.g., `./src/app.js` or `src/app.js`).
+2. **Assume Project Root:** Assume your terminal session is already located at the root directory of the current project workspace. 
+3. **Directory Changes:** Do not run `cd` commands unless absolutely necessary to navigate into a specific nested sub-project (like a separate backend/frontend folder). If you do change directories, ensure subsequent commands use paths relative to that new directory.
