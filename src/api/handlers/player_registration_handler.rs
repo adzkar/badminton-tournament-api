@@ -219,7 +219,7 @@ pub async fn register_player(
     // Determine registered_by based on role if authenticated, otherwise default to Player
     let registered_by = if let Some(claims) = claims {
         if claims.roles.iter().any(|r| r == "superadmin") {
-            RegisteredBy::Superadmin
+            RegisteredBy::SuperAdmin
         } else if claims.roles.iter().any(|r| r == "admin") {
             RegisteredBy::Admin
         } else {
