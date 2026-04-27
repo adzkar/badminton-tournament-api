@@ -30,8 +30,8 @@ FOLDER_NAME = ENTITY_PLURAL  # e.g., "users", "auth", "root"
 USE_AUTH = True
 LOGIN_PATH = "/auth/login"
 LOGIN_PAYLOAD = {
-    "email": "admin@example.com",
-    "password": "password123"
+    "email": "superadmin@test.com",
+    "password": "superadmin123"
 }
 
 # --- Request Payloads for Smoke Test ---
@@ -98,7 +98,9 @@ if USE_AUTH:
         exit(1)
 
     # Adjust this key based on your actual login response structure (e.g., auth_res["data"]["token"])
-    token = auth_res.get("token") or auth_res.get("access_token")
+    token = None
+    if isinstance(auth_res, dict):
+        token = auth_res.get("data", {}).get("token")
     if not token:
         print("❌ Could not extract token from login response!")
         exit(1)
@@ -115,6 +117,7 @@ if status_200 != 200 or not tournaments_list or not tournaments_list.get("data",
     # Use fallback data for Postman collection
     example_single = {"data": {"id": "00000000-0000-0000-0000-000000000000", "phase_id": "00000000-0000-0000-0000-000000000000", "name": "Round 1", "sequence": 1}}
     example_list = {"data": {"items": [], "total": 0, "page": 1, "page_size": 10}}
+    example_list_search = example_list
     example_400 = {"error": "Bad Request"}
 else:
     tournament_id = tournaments_list["data"]["items"][0]["id"]
@@ -127,6 +130,7 @@ else:
         print("⚠️  Skipping rounds smoke tests - requires existing phase data")
         example_single = {"data": {"id": "00000000-0000-0000-0000-000000000000", "phase_id": "00000000-0000-0000-0000-000000000000", "name": "Round 1", "sequence": 1}}
         example_list = {"data": {"items": [], "total": 0, "page": 1, "page_size": 10}}
+        example_list_search = example_list
         example_400 = {"error": "Bad Request"}
     else:
         phase_id = phases_list["data"]["items"][0]["id"]
