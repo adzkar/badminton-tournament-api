@@ -8,14 +8,16 @@ This document provides a comprehensive recap of the implementation status, mappi
 
 | Schema Module            | Tables | API Routes Implemented | Status      | Gap  |
 | ------------------------ | ------ | ---------------------- | ----------- | ---- |
-| Users & Roles            | 4      | 4                      | ✅ Complete  | None |
-| Tournaments              | 1      | 1                      | ✅ Complete  | None |
-| Communities & Players    | 4      | 4                      | ✅ Complete  | None |
+| Users & Roles            | 4      | 4                      | ✅ Complete | None |
+| Tournaments              | 1      | 1                      | ✅ Complete | None |
+| Communities & Players    | 4      | 4                      | ✅ Complete | None |
 | Groups & Standings       | 4      | 2                      | ⚠️ Partial  | 50%  |
-| Courts                   | 1      | 1                      | ✅ Complete  | None |
+| Courts                   | 1      | 1                      | ✅ Complete | None |
 | Phases, Rounds & Matches | 4      | 2                      | ⚠️ Partial  | 50%  |
 | Financial Ledger         | 3      | 1                      | ⚠️ Partial  | 67%  |
-| Prizes                   | 1      | 0                      | ❌ Missing   | 100% |## **Overall Progress: 15/22 entities implemented (68.2%)**
+| Prizes                   | 1      | 0                      | ❌ Missing  | 100% |
+
+## **Overall Progress: 15/22 entities implemented (68.2%)**
 
 ## 🎯 Presentation Progress
 
