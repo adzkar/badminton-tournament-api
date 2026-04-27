@@ -92,7 +92,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         group_member_repo,
         player_pair_repo.clone(),
     ));
-    let phase_service = Arc::new(PhaseService::new(phase_repo));
+    let phase_service = Arc::new(PhaseService::new(phase_repo.clone()));
     let round_service = Arc::new(RoundService::new(round_repo, phase_repo));
 
     // 5. Router
