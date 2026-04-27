@@ -88,6 +88,15 @@
 - `DELETE /tournaments/{tournament_id}/phases/{id}` - Soft delete phase (authenticated, admin and superadmin)
 - `POST /tournaments/{tournament_id}/phases/{id}/restore` - Restore deleted phase (authenticated, admin and superadmin)
 
+## Rounds
+
+- `GET /phases/{phase_id}/rounds` - List rounds (authenticated, admin and superadmin)
+- `POST /phases/{phase_id}/rounds` - Create round (authenticated, admin and superadmin)
+- `GET /phases/{phase_id}/rounds/{id}` - Get round by ID (authenticated, admin and superadmin)
+- `PUT /phases/{phase_id}/rounds/{id}` - Update round (authenticated, admin and superadmin)
+- `DELETE /phases/{phase_id}/rounds/{id}` - Soft delete round (authenticated, admin and superadmin)
+- `POST /phases/{phase_id}/rounds/{id}/restore` - Restore deleted round (authenticated, admin and superadmin)
+
 ## Player Registration
 
 - `GET /tournaments/{tournament_id}/player-registrations/{player_id}` - Get tournament player (public)

@@ -90,6 +90,12 @@ The system defines three roles with different access levels:
 | `/tournaments/{tournament_id}/phases/{id}`                               | PUT    | ✓          | ✓     | ✗      |
 | `/tournaments/{tournament_id}/phases/{id}`                               | DELETE | ✓          | ✓     | ✗      |
 | `/tournaments/{tournament_id}/phases/{id}/restore`                       | POST   | ✓          | ✓     | ✗      |
+| `/phases/{phase_id}/rounds`                                              | GET    | ✓          | ✓     | ✗      |
+| `/phases/{phase_id}/rounds/{id}`                                         | GET    | ✓          | ✓     | ✗      |
+| `/phases/{phase_id}/rounds`                                              | POST   | ✓          | ✓     | ✗      |
+| `/phases/{phase_id}/rounds/{id}`                                         | PUT    | ✓          | ✓     | ✗      |
+| `/phases/{phase_id}/rounds/{id}`                                         | DELETE | ✓          | ✓     | ✗      |
+| `/phases/{phase_id}/rounds/{id}/restore`                                 | POST   | ✓          | ✓     | ✗      |
 
 ## Implementation Details
 
