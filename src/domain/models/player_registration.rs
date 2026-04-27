@@ -5,7 +5,7 @@ use uuid::Uuid;
 pub enum RegisteredBy {
     Player,
     Admin,
-    Superadmin,
+    SuperAdmin,
 }
 
 impl RegisteredBy {
@@ -13,7 +13,7 @@ impl RegisteredBy {
         match self {
             RegisteredBy::Player => "self",
             RegisteredBy::Admin => "admin",
-            RegisteredBy::Superadmin => "superadmin",
+            RegisteredBy::SuperAdmin => "superadmin",
         }
     }
 
@@ -21,7 +21,7 @@ impl RegisteredBy {
         match s.to_lowercase().as_str() {
             "self" => Ok(RegisteredBy::Player),
             "admin" => Ok(RegisteredBy::Admin),
-            "superadmin" => Ok(RegisteredBy::Superadmin),
+            "superadmin" => Ok(RegisteredBy::SuperAdmin),
             _ => Err(format!("Invalid registered_by value: {}", s)),
         }
     }
