@@ -9,6 +9,7 @@ pub use super::player_pairs::Entity as PlayerPairs;
 pub use super::player_registration::Entity as PlayerRegistration;
 pub use super::players::Entity as Players;
 pub use super::roles::Entity as Roles;
+pub use super::round::Entity as Round;
 pub use super::tournament_admins::Entity as TournamentAdmins;
 pub use super::tournaments::Entity as Tournaments;
 pub use super::transaction_type::Entity as TransactionType;

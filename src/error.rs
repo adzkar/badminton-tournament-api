@@ -115,6 +115,16 @@ pub enum AppError {
     #[error("Phase already deleted: {0}")]
     PhaseAlreadyDeleted(uuid::Uuid),
 
+    // Round domain errors
+    #[error("Round not found: {0}")]
+    RoundNotFound(uuid::Uuid),
+
+    #[error("Round empty required field: {0}")]
+    RoundEmptyRequiredField(&'static str),
+
+    #[error("Round already deleted: {0}")]
+    RoundAlreadyDeleted(uuid::Uuid),
+
     // TransactionType domain errors
     #[error("Transaction type not found: {0}")]
     TransactionTypeNotFound(i16),
@@ -222,6 +232,9 @@ impl IntoResponse for AppError {
             AppError::PhaseNotFound(_) => StatusCode::NOT_FOUND,
             AppError::PhaseEmptyRequiredField(_) => StatusCode::BAD_REQUEST,
             AppError::PhaseAlreadyDeleted(_) => StatusCode::CONFLICT,
+            AppError::RoundNotFound(_) => StatusCode::NOT_FOUND,
+            AppError::RoundEmptyRequiredField(_) => StatusCode::BAD_REQUEST,
+            AppError::RoundAlreadyDeleted(_) => StatusCode::CONFLICT,
             AppError::TransactionTypeNotFound(_) => StatusCode::NOT_FOUND,
             AppError::Database(_) => StatusCode::INTERNAL_SERVER_ERROR,
             AppError::PasswordHash => StatusCode::INTERNAL_SERVER_ERROR,

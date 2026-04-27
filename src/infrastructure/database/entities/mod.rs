@@ -11,6 +11,7 @@ pub mod player_pairs;
 pub mod player_registration;
 pub mod players;
 pub mod roles;
+pub mod round;
 pub mod tournament_admins;
 pub mod tournaments;
 pub mod transaction_type;
