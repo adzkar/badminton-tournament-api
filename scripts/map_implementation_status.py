@@ -76,10 +76,13 @@ TABLE_TO_ENTITY = {
     "GroupStandings": "group_standing",
     "SecondPlaceRankings": "second_place_ranking",
     "Phases": "phase",
+    "Phase": "phase",  # Handle singular
     "Rounds": "round",
+    "Round": "round",  # Handle singular
     "Matches": "match",
     "MatchSets": "match_set",
     "TransactionTypes": "transaction_type",
+    "TransactionType": "transaction_type",  # Handle singular
     "LedgerPeriods": "ledger_period",
     "Transactions": "transaction",
     "PrizeRanks": "prize_rank",
@@ -215,7 +218,56 @@ def group_entities_by_module(entities: Dict[str, EntityStatus]) -> Dict[str, Lis
                     module_entities[module_name].append(parent_entity)
             else:
                 # Convert module entity (e.g., "users") to detected entity (e.g., "user")
-                detected_entity = module_entity[:-1] if module_entity.endswith('s') else module_entity
+                # Handle special cases first
+                if module_entity == "player_registrations":
+                    detected_entity = "player_registration"
+                elif module_entity == "transaction_types":
+                    detected_entity = "transaction_type"
+                elif module_entity == "second_place_rankings":
+                    detected_entity = "second_place_ranking"
+                elif module_entity == "group_standings":
+                    detected_entity = "group_standing"
+                elif module_entity == "group_members":
+                    detected_entity = "group_member"
+                elif module_entity == "player_pairs":
+                    detected_entity = "player_pair"
+                elif module_entity == "tournament_admins":
+                    detected_entity = "tournament_admin"
+                elif module_entity == "user_roles":
+                    detected_entity = "user_role"
+                elif module_entity == "communities":
+                    detected_entity = "community"
+                elif module_entity == "players":
+                    detected_entity = "player"
+                elif module_entity == "courts":
+                    detected_entity = "court"
+                elif module_entity == "groups":
+                    detected_entity = "group"
+                elif module_entity == "phases":
+                    detected_entity = "phase"
+                elif module_entity == "rounds":
+                    detected_entity = "round"
+                elif module_entity == "matches":
+                    detected_entity = "match"
+                elif module_entity == "match_sets":
+                    detected_entity = "match_set"
+                elif module_entity == "ledger_periods":
+                    detected_entity = "ledger_period"
+                elif module_entity == "transactions":
+                    detected_entity = "transaction"
+                elif module_entity == "prize_ranks":
+                    detected_entity = "prize_rank"
+                elif module_entity == "users":
+                    detected_entity = "user"
+                elif module_entity == "roles":
+                    detected_entity = "role"
+                elif module_entity == "tournaments":
+                    detected_entity = "tournament"
+                elif module_entity.endswith('s'):
+                    detected_entity = module_entity[:-1]
+                else:
+                    detected_entity = module_entity
+                
                 if detected_entity in entities:
                     module_entities[module_name].append(detected_entity)
     
