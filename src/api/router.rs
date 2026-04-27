@@ -7,6 +7,7 @@ use super::handlers::player_handler;
 use super::handlers::player_pair_handler::{PlayerPairState, *};
 use super::handlers::player_registration_handler::{PlayerRegistrationState, *};
 use super::handlers::role_handler;
+use super::handlers::round_handler;
 use super::handlers::tournament_handler;
 use super::handlers::transaction_type_handler;
 use super::handlers::user_handler;
@@ -22,6 +23,7 @@ use crate::services::group_service::GroupService;
 use crate::services::phase_service::PhaseService;
 use crate::services::player_pair_service::PlayerPairService;
 use crate::services::player_service::PlayerService;
+use crate::services::round_service::RoundService;
 use crate::services::tournament_service::TournamentService;
 use axum::{
     routing::{delete, get, post, put},
@@ -301,6 +303,40 @@ pub fn phase_routes(phase_service: Arc<PhaseService>, auth_service: Arc<AuthServ
             auth_middleware,
         ))
         .with_state(phase_service);
+
+    routes
+}
+
+pub fn round_routes(round_service: Arc<RoundService>, auth_service: Arc<AuthService>) -> Router {
+    // All round routes - admin and superadmin can access
+    let routes = Router::new()
+        .route("/phases/{phase_id}/rounds", get(round_handler::list_rounds))
+        .route(
+            "/phases/{phase_id}/rounds",
+            post(round_handler::create_round),
+        )
+        .route(
+            "/phases/{phase_id}/rounds/{id}",
+            get(round_handler::get_round),
+        )
+        .route(
+            "/phases/{phase_id}/rounds/{id}",
+            put(round_handler::update_round),
+        )
+        .route(
+            "/phases/{phase_id}/rounds/{id}",
+            delete(round_handler::delete_round),
+        )
+        .route(
+            "/phases/{phase_id}/rounds/{id}/restore",
+            post(round_handler::restore_round),
+        )
+        .route_layer(axum::middleware::from_fn(require_admin_or_superadmin))
+        .route_layer(axum::middleware::from_fn_with_state(
+            auth_service,
+            auth_middleware,
+        ))
+        .with_state(round_service);
 
     routes
 }

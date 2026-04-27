@@ -20,6 +20,7 @@ use infrastructure::database::sea_player_pair_repository::SeaPlayerPairRepositor
 use infrastructure::database::sea_player_registration_repository::SeaPlayerRegistrationRepository;
 use infrastructure::database::sea_player_repository::SeaPlayerRepository;
 use infrastructure::database::sea_role_repository::SeaRoleRepository;
+use infrastructure::database::sea_round_repository::SeaRoundRepository;
 use infrastructure::database::sea_tournament_repository::SeaTournamentRepository;
 use infrastructure::database::sea_transaction_type_repository::SeaTransactionTypeRepository;
 use infrastructure::database::sea_user_repository::SeaUserRepository;
@@ -31,6 +32,7 @@ use services::phase_service::PhaseService;
 use services::player_pair_service::PlayerPairService;
 use services::player_registration_service::PlayerRegistrationService;
 use services::player_service::PlayerService;
+use services::round_service::RoundService;
 use services::tournament_service::TournamentService;
 
 #[tokio::main]
@@ -70,6 +72,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let group_repo = Arc::new(SeaGroupRepository::new(db_arc.clone()));
     let group_member_repo = Arc::new(SeaGroupMemberRepository::new(db_arc.clone()));
     let phase_repo = Arc::new(SeaPhaseRepository::new(db_arc.clone()));
+    let round_repo = Arc::new(SeaRoundRepository::new(db_arc.clone()));
     let auth_service = Arc::new(AuthService::new(user_repo.clone(), config.jwt_secret));
     let tournament_service = Arc::new(TournamentService::new(tournament_repo.clone()));
     let community_service = Arc::new(CommunityService::new(community_repo.clone()));
@@ -90,6 +93,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         player_pair_repo.clone(),
     ));
     let phase_service = Arc::new(PhaseService::new(phase_repo));
+    let round_service = Arc::new(RoundService::new(round_repo, phase_repo));
 
     // 5. Router
     let player_registration_state =
@@ -119,6 +123,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .merge(router::court_routes(court_service, auth_service.clone()))
         .merge(router::group_routes(group_service, auth_service.clone()))
         .merge(router::phase_routes(phase_service, auth_service.clone()))
+        .merge(router::round_routes(round_service, auth_service.clone()))
         .merge(router::player_routes(
             player_service.clone(),
             auth_service.clone(),
