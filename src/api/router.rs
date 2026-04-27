@@ -60,7 +60,7 @@ pub fn user_routes(
     auth_service: Arc<AuthService>,
 ) -> Router {
     // All user routes - superadmin only
-    let protected_routes = Router::new()
+    Router::new()
         .route("/users", post(user_handler::create_user))
         .route("/users", get(user_handler::list_users))
         .route("/users/{id}", get(user_handler::get_user))
@@ -72,32 +72,28 @@ pub fn user_routes(
             auth_service,
             auth_middleware,
         ))
-        .with_state(user_repository);
-
-    protected_routes
+        .with_state(user_repository)
 }
 
 pub fn role_routes(
     role_repository: Arc<dyn RoleRepository>,
     auth_service: Arc<AuthService>,
 ) -> Router {
-    let protected_routes = Router::new()
+    Router::new()
         .route("/roles", get(role_handler::list_roles))
         .route_layer(axum::middleware::from_fn(require_superadmin))
         .route_layer(axum::middleware::from_fn_with_state(
             auth_service,
             auth_middleware,
         ))
-        .with_state(role_repository);
-
-    protected_routes
+        .with_state(role_repository)
 }
 
 pub fn transaction_type_routes(
     transaction_type_repository: Arc<dyn TransactionTypeRepository>,
     auth_service: Arc<AuthService>,
 ) -> Router {
-    let protected_routes = Router::new()
+    Router::new()
         .route(
             "/transaction-types",
             get(transaction_type_handler::list_transaction_types),
@@ -111,9 +107,7 @@ pub fn transaction_type_routes(
             auth_service,
             auth_middleware,
         ))
-        .with_state(transaction_type_repository);
-
-    protected_routes
+        .with_state(transaction_type_repository)
 }
 
 pub fn tournament_routes(
@@ -161,7 +155,7 @@ pub fn community_routes(
     auth_service: Arc<AuthService>,
 ) -> Router {
     // All community routes - admin and superadmin can access
-    let routes = Router::new()
+    Router::new()
         .route(
             "/tournaments/{tournament_id}/communities",
             get(community_handler::list_communities),
@@ -191,14 +185,12 @@ pub fn community_routes(
             auth_service,
             auth_middleware,
         ))
-        .with_state(community_service);
-
-    routes
+        .with_state(community_service)
 }
 
 pub fn court_routes(court_service: Arc<CourtService>, auth_service: Arc<AuthService>) -> Router {
     // All court routes - admin and superadmin can access
-    let routes = Router::new()
+    Router::new()
         .route(
             "/tournaments/{tournament_id}/courts",
             get(court_handler::list_courts),
@@ -228,14 +220,12 @@ pub fn court_routes(court_service: Arc<CourtService>, auth_service: Arc<AuthServ
             auth_service,
             auth_middleware,
         ))
-        .with_state(court_service);
-
-    routes
+        .with_state(court_service)
 }
 
 pub fn group_routes(group_service: Arc<GroupService>, auth_service: Arc<AuthService>) -> Router {
     // All group routes - admin and superadmin can access
-    let routes = Router::new()
+    Router::new()
         .route(
             "/tournaments/{tournament_id}/groups",
             get(group_handler::list_groups),
@@ -265,14 +255,12 @@ pub fn group_routes(group_service: Arc<GroupService>, auth_service: Arc<AuthServ
             auth_service,
             auth_middleware,
         ))
-        .with_state(group_service);
-
-    routes
+        .with_state(group_service)
 }
 
 pub fn phase_routes(phase_service: Arc<PhaseService>, auth_service: Arc<AuthService>) -> Router {
     // All phase routes - admin and superadmin can access
-    let routes = Router::new()
+    Router::new()
         .route(
             "/tournaments/{tournament_id}/phases",
             get(phase_handler::list_phases),
@@ -302,14 +290,12 @@ pub fn phase_routes(phase_service: Arc<PhaseService>, auth_service: Arc<AuthServ
             auth_service,
             auth_middleware,
         ))
-        .with_state(phase_service);
-
-    routes
+        .with_state(phase_service)
 }
 
 pub fn round_routes(round_service: Arc<RoundService>, auth_service: Arc<AuthService>) -> Router {
     // All round routes - admin and superadmin can access
-    let routes = Router::new()
+    Router::new()
         .route("/phases/{phase_id}/rounds", get(round_handler::list_rounds))
         .route(
             "/phases/{phase_id}/rounds",
@@ -336,14 +322,12 @@ pub fn round_routes(round_service: Arc<RoundService>, auth_service: Arc<AuthServ
             auth_service,
             auth_middleware,
         ))
-        .with_state(round_service);
-
-    routes
+        .with_state(round_service)
 }
 
 pub fn player_routes(player_service: Arc<PlayerService>, auth_service: Arc<AuthService>) -> Router {
     // All player routes - admin and superadmin can access
-    let routes = Router::new()
+    Router::new()
         .route(
             "/tournaments/{tournament_id}/players",
             get(player_handler::list_players),
@@ -373,9 +357,7 @@ pub fn player_routes(player_service: Arc<PlayerService>, auth_service: Arc<AuthS
             auth_service,
             auth_middleware,
         ))
-        .with_state(player_service);
-
-    routes
+        .with_state(player_service)
 }
 
 pub fn player_pair_routes(
@@ -388,7 +370,7 @@ pub fn player_pair_routes(
         player_pair_service,
     };
 
-    let routes = Router::new()
+    Router::new()
         .route(
             "/tournaments/{tournament_id}/player_pairs",
             get(list_player_pairs),
@@ -418,9 +400,7 @@ pub fn player_pair_routes(
             auth_service,
             auth_middleware,
         ))
-        .with_state(state);
-
-    routes
+        .with_state(state)
 }
 
 pub fn player_registration_routes(
