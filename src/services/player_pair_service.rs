@@ -6,6 +6,36 @@ use crate::domain::repositories::player_pair_repository::{
     PlayerPairListParams, PlayerPairRepository,
 };
 use crate::error::AppError;
+use uuid::Uuid;
+
+#[derive(Debug, Clone)]
+pub struct CreatePlayerPairParams {
+    pub tournament_id: Uuid,
+    pub player1_id: Uuid,
+    pub player2_id: Uuid,
+    pub status: PlayerPairStatus,
+    pub notes: Option<String>,
+    pub user_id: Option<Uuid>,
+    pub is_superadmin: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct UpdatePlayerPairParams {
+    pub id: Uuid,
+    pub player1_id: Option<Uuid>,
+    pub player2_id: Option<Uuid>,
+    pub status: Option<PlayerPairStatus>,
+    pub notes: Option<String>,
+    pub user_id: Option<Uuid>,
+    pub is_superadmin: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct RestorePlayerPairParams {
+    pub id: Uuid,
+    pub user_id: Option<Uuid>,
+    pub is_superadmin: bool,
+}
 
 pub struct PlayerPairService {
     player_pair_repo: Arc<dyn PlayerPairRepository>,
@@ -88,20 +118,14 @@ impl PlayerPairService {
 
     pub async fn create(
         &self,
-        tournament_id: uuid::Uuid,
-        player1_id: uuid::Uuid,
-        player2_id: uuid::Uuid,
-        status: PlayerPairStatus,
-        notes: Option<String>,
-        user_id: Option<uuid::Uuid>,
-        is_superadmin: bool,
+        params: CreatePlayerPairParams,
     ) -> Result<PlayerPairWithPlayers, AppError> {
         // RBAC check: non-superadmin must have tournament access
-        if !is_superadmin {
-            if let Some(uid) = user_id {
+        if !params.is_superadmin {
+            if let Some(uid) = params.user_id {
                 let has_access = self
                     .player_pair_repo
-                    .check_tournament_access(uid, tournament_id)
+                    .check_tournament_access(uid, params.tournament_id)
                     .await?;
                 if !has_access {
                     return Err(AppError::Forbidden);
@@ -112,26 +136,29 @@ impl PlayerPairService {
         }
 
         self.player_pair_repo
-            .create(tournament_id, player1_id, player2_id, status, notes)
+            .create(
+                params.tournament_id,
+                params.player1_id,
+                params.player2_id,
+                params.status,
+                params.notes,
+            )
             .await
     }
 
     pub async fn update(
         &self,
-        id: uuid::Uuid,
-        player1_id: Option<uuid::Uuid>,
-        player2_id: Option<uuid::Uuid>,
-        status: Option<PlayerPairStatus>,
-        notes: Option<String>,
-        user_id: Option<uuid::Uuid>,
-        is_superadmin: bool,
+        params: UpdatePlayerPairParams,
     ) -> Result<PlayerPairWithPlayers, AppError> {
         // First, find the player pair to get its tournament_id
-        let player_pair = self.player_pair_repo.find_by_id_with_players(id).await?;
+        let player_pair = self
+            .player_pair_repo
+            .find_by_id_with_players(params.id)
+            .await?;
 
         // RBAC check: non-superadmin must have tournament access
-        if !is_superadmin {
-            if let Some(uid) = user_id {
+        if !params.is_superadmin {
+            if let Some(uid) = params.user_id {
                 let has_access = self
                     .player_pair_repo
                     .check_tournament_access(uid, player_pair.tournament_id)
@@ -145,7 +172,13 @@ impl PlayerPairService {
         }
 
         self.player_pair_repo
-            .update(id, player1_id, player2_id, status, notes)
+            .update(
+                params.id,
+                params.player1_id,
+                params.player2_id,
+                params.status,
+                params.notes,
+            )
             .await
     }
 
@@ -164,19 +197,17 @@ impl PlayerPairService {
 
     pub async fn restore(
         &self,
-        id: uuid::Uuid,
-        user_id: Option<uuid::Uuid>,
-        is_superadmin: bool,
+        params: RestorePlayerPairParams,
     ) -> Result<PlayerPairWithPlayers, AppError> {
         // First, find the player pair to get its tournament_id (restore works on deleted player pairs too)
         let player_pair = self
             .player_pair_repo
-            .find_by_id_with_players_including_deleted(id)
+            .find_by_id_with_players_including_deleted(params.id)
             .await?;
 
         // RBAC check: non-superadmin must have tournament access
-        if !is_superadmin {
-            if let Some(uid) = user_id {
+        if !params.is_superadmin {
+            if let Some(uid) = params.user_id {
                 let has_access = self
                     .player_pair_repo
                     .check_tournament_access(uid, player_pair.tournament_id)
@@ -189,6 +220,6 @@ impl PlayerPairService {
             }
         }
 
-        self.player_pair_repo.restore(id).await
+        self.player_pair_repo.restore(params.id).await
     }
 }

@@ -14,7 +14,9 @@ use crate::api::dto::response_dto::{ListResponse, SuccessResponse};
 use crate::domain::models::player_pair::PlayerPairWithPlayers;
 use crate::error::{AppError, JsonExtractor};
 use crate::services::auth_service::Claims;
-use crate::services::player_pair_service::PlayerPairService;
+use crate::services::player_pair_service::{
+    CreatePlayerPairParams, PlayerPairService, RestorePlayerPairParams, UpdatePlayerPairParams,
+};
 
 #[derive(Clone)]
 pub struct PlayerPairState {
@@ -150,15 +152,15 @@ pub async fn create_player_pair(
 
     let player_pair_with_players = state
         .player_pair_service
-        .create(
+        .create(CreatePlayerPairParams {
             tournament_id,
-            dto.player1_id,
-            dto.player2_id,
-            dto.status,
-            dto.notes,
-            Some(user_id),
+            player1_id: dto.player1_id,
+            player2_id: dto.player2_id,
+            status: dto.status,
+            notes: dto.notes,
+            user_id: Some(user_id),
             is_superadmin,
-        )
+        })
         .await?;
 
     Ok(Json(SuccessResponse::new(
@@ -185,15 +187,15 @@ pub async fn update_player_pair(
 
     let player_pair_with_players = state
         .player_pair_service
-        .update(
+        .update(UpdatePlayerPairParams {
             id,
-            dto.player1_id,
-            dto.player2_id,
-            dto.status,
-            dto.notes,
-            Some(user_id),
+            player1_id: dto.player1_id,
+            player2_id: dto.player2_id,
+            status: dto.status,
+            notes: dto.notes,
+            user_id: Some(user_id),
             is_superadmin,
-        )
+        })
         .await?;
 
     Ok(Json(SuccessResponse::new(
@@ -249,7 +251,11 @@ pub async fn restore_player_pair(
 
     let player_pair_with_players = state
         .player_pair_service
-        .restore(id, Some(user_id), is_superadmin)
+        .restore(RestorePlayerPairParams {
+            id,
+            user_id: Some(user_id),
+            is_superadmin,
+        })
         .await?;
 
     Ok(Json(SuccessResponse::new(
