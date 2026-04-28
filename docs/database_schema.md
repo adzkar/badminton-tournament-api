@@ -246,19 +246,20 @@ Which player_pairs belong to which group. Hard delete — reassigning a player_p
 
 Computed standings per pair within their group. Updated after each group stage match completes. No delete — standings are either present or reset via UPDATE. PF, PA, and PD are **set-based** (sets won/lost), not point-based.
 
-| Column           | Type        | Constraints                        | Notes                                                                                      |
-| ---------------- | ----------- | ---------------------------------- | ------------------------------------------------------------------------------------------ |
-| `id`             | UUID        | PK                                 |                                                                                            |
-| `group_id`       | UUID        | FK → `groups.id` ON DELETE CASCADE |                                                                                            |
-| `pair_id`        | UUID        | FK → `player_pairs.id`             |                                                                                            |
-| `matches_played` | SMALLINT    | NOT NULL, DEFAULT 0                |                                                                                            |
-| `wins`           | SMALLINT    | NOT NULL, DEFAULT 0                |                                                                                            |
-| `losses`         | SMALLINT    | NOT NULL, DEFAULT 0                |                                                                                            |
-| `pf`             | SMALLINT    | NOT NULL, DEFAULT 0                | Points For — total sets won across all group matches                                       |
-| `pa`             | SMALLINT    | NOT NULL, DEFAULT 0                | Points Against — total sets lost across all group matches                                  |
-| `pd`             | SMALLINT    | NOT NULL, DEFAULT 0                | Point Differential — `pf - pa`, stored for sort performance, kept in sync by service layer |
-| `position`       | SMALLINT    | NULL                               | 1 = group winner, 2 = runner-up. NULL until group stage complete                           |
-| `updated_at`     | TIMESTAMPTZ | NOT NULL, DEFAULT now()            |                                                                                            |
+| Column            | Type        | Constraints                        | Notes                                                                                                                    |
+| ----------------- | ----------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `id`              | UUID        | PK                                 |                                                                                                                          |
+| `group_id`        | UUID        | FK → `groups.id` ON DELETE CASCADE |                                                                                                                          |
+| `pair_id`         | UUID        | FK → `player_pairs.id`             |                                                                                                                          |
+| `matches_played`  | SMALLINT    | NOT NULL, DEFAULT 0                |                                                                                                                          |
+| `wins`            | SMALLINT    | NOT NULL, DEFAULT 0                |                                                                                                                          |
+| `losses`          | SMALLINT    | NOT NULL, DEFAULT 0                |                                                                                                                          |
+| `pf`              | SMALLINT    | NOT NULL, DEFAULT 0                | Points For — total sets won across all group matches                                                                     |
+| `pa`              | SMALLINT    | NOT NULL, DEFAULT 0                | Points Against — total sets lost across all group matches                                                                |
+| `pd`              | SMALLINT    | NOT NULL, DEFAULT 0                | Point Differential — `pf - pa`, stored for sort performance, kept in sync by service layer                               |
+| `position`        | SMALLINT    | NULL                               | 1 = group winner, 2 = runner-up. NULL until group stage complete                                                         |
+| `tiebreak_method` | VARCHAR(20) | NULL                               | NULL = normal ranking. `"arbitrary"` = positions assigned by `pair_id` lexicographic sort when all tiebreakers are equal |
+| `updated_at`      | TIMESTAMPTZ | NOT NULL, DEFAULT now()            |                                                                                                                          |
 
 **PF / PA / PD example:**
 
@@ -315,14 +316,15 @@ This is the core of the bracket system. The tournament format is determined enti
 
 Defines the high-level stages of a tournament. Only phases that actually apply are created.
 
-| Column          | Type         | Constraints                             | Notes                                                   |
-| --------------- | ------------ | --------------------------------------- | ------------------------------------------------------- |
-| `id`            | UUID         | PK                                      |                                                         |
-| `tournament_id` | UUID         | FK → `tournaments.id` ON DELETE CASCADE |                                                         |
-| `type`          | VARCHAR(20)  | NOT NULL                                | `group`, `playoff`, `knockout`                          |
-| `name`          | VARCHAR(100) | NOT NULL                                | e.g. "Group Stage", "Playoff Round", "Top 32"           |
-| `sequence`      | SMALLINT     | NOT NULL                                | Ordering: group=1, playoff=2 (if exists), knockout=last |
-| `deleted_at`    | TIMESTAMPTZ  | NULL                                    | Soft delete                                             |
+| Column               | Type         | Constraints                             | Notes                                                                                                                           |
+| -------------------- | ------------ | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                 | UUID         | PK                                      |                                                                                                                                 |
+| `tournament_id`      | UUID         | FK → `tournaments.id` ON DELETE CASCADE |                                                                                                                                 |
+| `type`               | VARCHAR(20)  | NOT NULL                                | `group`, `playoff`, `knockout`                                                                                                  |
+| `name`               | VARCHAR(100) | NOT NULL                                | e.g. "Group Stage", "Playoff Round", "Top 32"                                                                                   |
+| `sequence`           | SMALLINT     | NOT NULL                                | Ordering: group=1, playoff=2 (if exists), knockout=last                                                                         |
+| `second_place_slots` | SMALLINT     | NULL                                    | Only set on knockout phases. Number of runner-ups that advance directly to knockout. Drives `second_place_rankings` computation |
+| `deleted_at`         | TIMESTAMPTZ  | NULL                                    | Soft delete                                                                                                                     |
 
 **Format examples:**
 
