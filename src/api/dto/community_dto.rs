@@ -16,6 +16,12 @@ pub struct CommunityQueryParams {
 }
 
 #[derive(Serialize)]
+pub struct CommunitySummaryDto {
+    pub id: Uuid,
+    pub name: String,
+}
+
+#[derive(Serialize)]
 pub struct CommunityDto {
     pub id: Uuid,
     pub tournament_id: Uuid,

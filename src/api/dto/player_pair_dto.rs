@@ -1,4 +1,5 @@
 use super::common_dto::{default_page, default_page_size};
+use super::community_dto::CommunitySummaryDto;
 use super::player_registration_dto::RegistrationStatusDto;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -16,6 +17,7 @@ pub struct PlayerSummaryDto {
     pub id: String,
     pub name: String,
     pub registration: RegistrationStatusDto,
+    pub community: CommunitySummaryDto,
 }
 
 #[derive(Deserialize)]

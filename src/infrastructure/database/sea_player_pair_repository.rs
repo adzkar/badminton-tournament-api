@@ -14,7 +14,7 @@ use crate::domain::repositories::player_pair_repository::{
     PlayerPairListParams, PlayerPairRepository,
 };
 use crate::error::AppError;
-use crate::infrastructure::database::entities::{player_pairs, players};
+use crate::infrastructure::database::entities::{communities, player_pairs, players};
 use crate::infrastructure::database::tournament_access::check_tournament_access;
 
 pub struct SeaPlayerPairRepository {
@@ -30,6 +30,8 @@ impl SeaPlayerPairRepository {
         player_pair: player_pairs::Model,
         player1: players::Model,
         player2: players::Model,
+        player1_community: communities::Model,
+        player2_community: communities::Model,
     ) -> PlayerPairWithPlayers {
         PlayerPairWithPlayers {
             id: player_pair.id,
@@ -38,6 +40,10 @@ impl SeaPlayerPairRepository {
             player1_name: player1.name,
             player2_id: player_pair.player2_id,
             player2_name: player2.name,
+            player1_community_id: player1.community_id,
+            player1_community_name: player1_community.name,
+            player2_community_id: player2.community_id,
+            player2_community_name: player2_community.name,
             status: match player_pair.status.as_str() {
                 "active" => PlayerPairStatus::Active,
                 "disqualified" => PlayerPairStatus::Disqualified,
@@ -137,17 +143,42 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
             .map(|p| (p.id, p))
             .collect::<std::collections::HashMap<_, _>>();
 
+        // Collect community IDs and fetch in batch
+        let community_ids: Vec<Uuid> = players_map
+            .values()
+            .map(|p| p.community_id)
+            .collect::<std::collections::HashSet<_>>()
+            .into_iter()
+            .collect();
+
+        let communities_map = communities::Entity::find()
+            .filter(communities::Column::Id.is_in(community_ids))
+            .filter(communities::Column::DeletedAt.is_null())
+            .all(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .into_iter()
+            .map(|c| (c.id, c))
+            .collect::<std::collections::HashMap<_, _>>();
+
         let mut player_pairs_with_players = Vec::new();
         for player_pair in results {
             if let (Some(player1), Some(player2)) = (
                 players_map.get(&player_pair.player1_id),
                 players_map.get(&player_pair.player2_id),
             ) {
-                player_pairs_with_players.push(Self::to_domain_with_players(
-                    player_pair,
-                    player1.clone(),
-                    player2.clone(),
-                ));
+                if let (Some(player1_community), Some(player2_community)) = (
+                    communities_map.get(&player1.community_id),
+                    communities_map.get(&player2.community_id),
+                ) {
+                    player_pairs_with_players.push(Self::to_domain_with_players(
+                        player_pair,
+                        player1.clone(),
+                        player2.clone(),
+                        player1_community.clone(),
+                        player2_community.clone(),
+                    ));
+                }
             }
         }
 
@@ -245,7 +276,31 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
                 player_pair.player2_id,
             ))?;
 
-        Ok(Self::to_domain_with_players(player_pair, player1, player2))
+        let player1_community = communities::Entity::find_by_id(player1.community_id)
+            .filter(communities::Column::DeletedAt.is_null())
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(crate::error::AppError::CommunityNotFound(
+                player1.community_id,
+            ))?;
+
+        let player2_community = communities::Entity::find_by_id(player2.community_id)
+            .filter(communities::Column::DeletedAt.is_null())
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(crate::error::AppError::CommunityNotFound(
+                player2.community_id,
+            ))?;
+
+        Ok(Self::to_domain_with_players(
+            player_pair,
+            player1,
+            player2,
+            player1_community,
+            player2_community,
+        ))
     }
 
     async fn find_by_id_with_players_with_access(
@@ -297,7 +352,31 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
                 player_pair.player2_id,
             ))?;
 
-        Ok(Self::to_domain_with_players(player_pair, player1, player2))
+        let player1_community = communities::Entity::find_by_id(player1.community_id)
+            .filter(communities::Column::DeletedAt.is_null())
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(crate::error::AppError::CommunityNotFound(
+                player1.community_id,
+            ))?;
+
+        let player2_community = communities::Entity::find_by_id(player2.community_id)
+            .filter(communities::Column::DeletedAt.is_null())
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(crate::error::AppError::CommunityNotFound(
+                player2.community_id,
+            ))?;
+
+        Ok(Self::to_domain_with_players(
+            player_pair,
+            player1,
+            player2,
+            player1_community,
+            player2_community,
+        ))
     }
 
     async fn find_by_id_with_players_including_deleted(
@@ -328,7 +407,31 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
                 player_pair.player2_id,
             ))?;
 
-        Ok(Self::to_domain_with_players(player_pair, player1, player2))
+        let player1_community = communities::Entity::find_by_id(player1.community_id)
+            .filter(communities::Column::DeletedAt.is_null())
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(crate::error::AppError::CommunityNotFound(
+                player1.community_id,
+            ))?;
+
+        let player2_community = communities::Entity::find_by_id(player2.community_id)
+            .filter(communities::Column::DeletedAt.is_null())
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(crate::error::AppError::CommunityNotFound(
+                player2.community_id,
+            ))?;
+
+        Ok(Self::to_domain_with_players(
+            player_pair,
+            player1,
+            player2,
+            player1_community,
+            player2_community,
+        ))
     }
 
     async fn create(

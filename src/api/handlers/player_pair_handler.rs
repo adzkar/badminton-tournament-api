@@ -5,6 +5,7 @@ use axum::{
 use std::sync::Arc;
 use uuid::Uuid;
 
+use crate::api::dto::community_dto::CommunitySummaryDto;
 use crate::api::dto::player_pair_dto::{
     CreatePlayerPairDto, PlayerPairDto, PlayerPairQueryParams, PlayerSummaryDto,
     UpdatePlayerPairDto,
@@ -37,11 +38,19 @@ fn to_dto(player_pair: PlayerPairWithPlayers) -> PlayerPairDto {
             id: player_pair.player1_id.to_string(),
             name: player_pair.player1_name,
             registration: default_registration.clone(),
+            community: CommunitySummaryDto {
+                id: player_pair.player1_community_id,
+                name: player_pair.player1_community_name,
+            },
         },
         player2: PlayerSummaryDto {
             id: player_pair.player2_id.to_string(),
             name: player_pair.player2_name,
             registration: default_registration,
+            community: CommunitySummaryDto {
+                id: player_pair.player2_community_id,
+                name: player_pair.player2_community_name,
+            },
         },
         status: player_pair.status,
         notes: player_pair.notes,
