@@ -378,27 +378,27 @@ pub fn player_pair_routes(
 
     Router::new()
         .route(
-            "/tournaments/{tournament_id}/player_pairs",
+            "/tournaments/{tournament_id}/player-pairs",
             get(list_player_pairs),
         )
         .route(
-            "/tournaments/{tournament_id}/player_pairs",
+            "/tournaments/{tournament_id}/player-pairs",
             post(create_player_pair),
         )
         .route(
-            "/tournaments/{tournament_id}/player_pairs/{id}",
+            "/tournaments/{tournament_id}/player-pairs/{id}",
             get(get_player_pair),
         )
         .route(
-            "/tournaments/{tournament_id}/player_pairs/{id}",
+            "/tournaments/{tournament_id}/player-pairs/{id}",
             put(update_player_pair),
         )
         .route(
-            "/tournaments/{tournament_id}/player_pairs/{id}",
+            "/tournaments/{tournament_id}/player-pairs/{id}",
             delete(delete_player_pair),
         )
         .route(
-            "/tournaments/{tournament_id}/player_pairs/{id}/restore",
+            "/tournaments/{tournament_id}/player-pairs/{id}/restore",
             post(restore_player_pair),
         )
         .route_layer(axum::middleware::from_fn(require_admin_or_superadmin))
