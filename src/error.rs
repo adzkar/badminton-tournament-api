@@ -125,6 +125,10 @@ pub enum AppError {
     #[error("Round already deleted: {0}")]
     RoundAlreadyDeleted(uuid::Uuid),
 
+    // Match domain errors
+    #[error("Match not found: {0}")]
+    MatchNotFound(uuid::Uuid),
+
     // TransactionType domain errors
     #[error("Transaction type not found: {0}")]
     TransactionTypeNotFound(i16),
@@ -235,6 +239,7 @@ impl IntoResponse for AppError {
             AppError::RoundNotFound(_) => StatusCode::NOT_FOUND,
             AppError::RoundEmptyRequiredField(_) => StatusCode::BAD_REQUEST,
             AppError::RoundAlreadyDeleted(_) => StatusCode::CONFLICT,
+            AppError::MatchNotFound(_) => StatusCode::NOT_FOUND,
             AppError::TransactionTypeNotFound(_) => StatusCode::NOT_FOUND,
             AppError::Database(_) => StatusCode::INTERNAL_SERVER_ERROR,
             AppError::PasswordHash => StatusCode::INTERNAL_SERVER_ERROR,

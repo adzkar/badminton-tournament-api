@@ -5,9 +5,9 @@ mod m20260424_031314_create_users_table;
 mod m20260424_031334_create_user_roles_table;
 mod m20260425_095819_create_tournaments_table;
 mod m20260425_115216_add_test_users;
-mod m20260425_200000_create_tournament_admins_table;
 mod m20260425_153930_create_communities_table;
 mod m20260425_171045_create_players_table;
+mod m20260425_200000_create_tournament_admins_table;
 mod m20260426_022336_create_player_pairs_table;
 mod m20260426_035135_create_courts_table;
 mod m20260426_070052_create_player_registrations_table;
@@ -16,6 +16,10 @@ mod m20260426_095058_create_group_members_table;
 mod m20260426_152852_create_transaction_types_table;
 mod m20260426_160536_create_phases_table;
 mod m20260427_094743_create_rounds_table;
+mod m20260428_120000_add_second_place_slots_to_phases;
+mod m20260428_120100_create_matches_table;
+mod m20260428_120200_create_group_standings_table;
+mod m20260428_120300_create_second_place_rankings_table;
 
 pub struct Migrator;
 
@@ -39,6 +43,10 @@ impl MigratorTrait for Migrator {
             Box::new(m20260426_152852_create_transaction_types_table::Migration),
             Box::new(m20260426_160536_create_phases_table::Migration),
             Box::new(m20260427_094743_create_rounds_table::Migration),
+            Box::new(m20260428_120000_add_second_place_slots_to_phases::Migration),
+            Box::new(m20260428_120100_create_matches_table::Migration),
+            Box::new(m20260428_120200_create_group_standings_table::Migration),
+            Box::new(m20260428_120300_create_second_place_rankings_table::Migration),
         ]
     }
 }
