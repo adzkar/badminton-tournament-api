@@ -70,8 +70,19 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
         }
 
         // Apply contextual filtering for non-superadmin users
-        if !params.is_superadmin && params.user_id.is_none() {
-            query = query.filter(player_pairs::Column::TournamentId.eq(uuid::Uuid::nil()));
+        if !params.is_superadmin {
+            if let Some(user_id) = params.user_id {
+                // Filter to only show player pairs from tournaments where user is admin
+                query = query.filter(Expr::cust(format!(
+                    "player_pairs.tournament_id IN (
+                        SELECT tournament_id FROM tournament_admins WHERE user_id = '{}'
+                    )",
+                    user_id
+                )));
+            } else {
+                // Non-superadmin without user_id sees no player pairs
+                query = query.filter(player_pairs::Column::TournamentId.eq(uuid::Uuid::nil()));
+            }
         }
 
         // Apply soft delete filter
@@ -159,9 +170,19 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
         }
 
         // Apply contextual filtering for non-superadmin users
-        if !is_superadmin && user_id.is_none() {
-            // Non-superadmin without user_id sees no player pairs
-            query = query.filter(player_pairs::Column::TournamentId.eq(uuid::Uuid::nil()));
+        if !is_superadmin {
+            if let Some(user_id) = user_id {
+                // Filter to only show player pairs from tournaments where user is admin
+                query = query.filter(Expr::cust(format!(
+                    "player_pairs.tournament_id IN (
+                        SELECT tournament_id FROM tournament_admins WHERE user_id = '{}'
+                    )",
+                    user_id
+                )));
+            } else {
+                // Non-superadmin without user_id sees no player pairs
+                query = query.filter(player_pairs::Column::TournamentId.eq(uuid::Uuid::nil()));
+            }
         }
 
         // Apply soft delete filter (consistent with list default behavior)
@@ -201,6 +222,58 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
     async fn find_by_id_with_players(&self, id: Uuid) -> Result<PlayerPairWithPlayers, AppError> {
         let player_pair = player_pairs::Entity::find_by_id(id)
             .filter(player_pairs::Column::DeletedAt.is_null())
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(crate::error::AppError::PlayerPairNotFound(id))?;
+
+        let player1 = players::Entity::find_by_id(player_pair.player1_id)
+            .filter(players::Column::DeletedAt.is_null())
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(crate::error::AppError::PlayerNotFound(
+                player_pair.player1_id,
+            ))?;
+
+        let player2 = players::Entity::find_by_id(player_pair.player2_id)
+            .filter(players::Column::DeletedAt.is_null())
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(crate::error::AppError::PlayerNotFound(
+                player_pair.player2_id,
+            ))?;
+
+        Ok(Self::to_domain_with_players(player_pair, player1, player2))
+    }
+
+    async fn find_by_id_with_players_with_access(
+        &self,
+        id: Uuid,
+        user_id: Option<Uuid>,
+        is_superadmin: bool,
+    ) -> Result<PlayerPairWithPlayers, AppError> {
+        let mut query =
+            player_pairs::Entity::find_by_id(id).filter(player_pairs::Column::DeletedAt.is_null());
+
+        // Apply contextual filtering for non-superadmin users
+        if !is_superadmin {
+            if let Some(user_id) = user_id {
+                // Filter to only show player pairs from tournaments where user is admin
+                query = query.filter(Expr::cust(format!(
+                    "player_pairs.tournament_id IN (
+                        SELECT tournament_id FROM tournament_admins WHERE user_id = '{}'
+                    )",
+                    user_id
+                )));
+            } else {
+                // Non-superadmin without user_id sees no player pairs
+                return Err(AppError::Forbidden);
+            }
+        }
+
+        let player_pair = query
             .one(self.db.as_ref())
             .await
             .map_err(AppError::from_db_err)?
