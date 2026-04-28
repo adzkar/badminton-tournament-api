@@ -2,12 +2,15 @@ use super::handlers::auth_handler;
 use super::handlers::community_handler;
 use super::handlers::court_handler;
 use super::handlers::group_handler;
+use super::handlers::group_standing_handler;
+use super::handlers::match_handler;
 use super::handlers::phase_handler;
 use super::handlers::player_handler;
 use super::handlers::player_pair_handler::{PlayerPairState, *};
 use super::handlers::player_registration_handler::{PlayerRegistrationState, *};
 use super::handlers::role_handler;
 use super::handlers::round_handler;
+use super::handlers::second_place_ranking_handler;
 use super::handlers::tournament_handler;
 use super::handlers::transaction_type_handler;
 use super::handlers::user_handler;
@@ -20,10 +23,13 @@ use crate::services::auth_service::AuthService;
 use crate::services::community_service::CommunityService;
 use crate::services::court_service::CourtService;
 use crate::services::group_service::GroupService;
+use crate::services::group_standing_service::GroupStandingService;
+use crate::services::match_service::MatchService;
 use crate::services::phase_service::PhaseService;
 use crate::services::player_pair_service::PlayerPairService;
 use crate::services::player_service::PlayerService;
 use crate::services::round_service::RoundService;
+use crate::services::second_place_ranking_service::SecondPlaceRankingService;
 use crate::services::tournament_service::TournamentService;
 use axum::{
     routing::{delete, get, post, put},
@@ -441,4 +447,91 @@ pub fn player_registration_routes(
         .with_state(state);
 
     public_routes.merge(protected_routes)
+}
+
+pub fn match_routes(match_service: Arc<MatchService>, auth_service: Arc<AuthService>) -> Router {
+    // All match routes - admin and superadmin can access
+    Router::new()
+        .route(
+            "/tournaments/{tournament_id}/matches",
+            get(match_handler::list_matches),
+        )
+        .route(
+            "/tournaments/{tournament_id}/matches",
+            post(match_handler::create_match),
+        )
+        .route(
+            "/tournaments/{tournament_id}/matches/{id}",
+            get(match_handler::get_match),
+        )
+        .route(
+            "/tournaments/{tournament_id}/matches/{id}",
+            axum::routing::patch(match_handler::update_match),
+        )
+        .route(
+            "/tournaments/{tournament_id}/matches/{id}/seed",
+            post(match_handler::seed_match),
+        )
+        .route(
+            "/tournaments/{tournament_id}/matches/{id}/start",
+            post(match_handler::start_match),
+        )
+        .route(
+            "/tournaments/{tournament_id}/matches/{id}/complete",
+            post(match_handler::complete_match),
+        )
+        .route(
+            "/tournaments/{tournament_id}/matches/{id}/walkover",
+            post(match_handler::walkover_match),
+        )
+        .route_layer(axum::middleware::from_fn(require_admin_or_superadmin))
+        .route_layer(axum::middleware::from_fn_with_state(
+            auth_service,
+            auth_middleware,
+        ))
+        .with_state(match_service)
+}
+
+pub fn group_standing_routes(
+    standing_service: Arc<GroupStandingService>,
+    auth_service: Arc<AuthService>,
+) -> Router {
+    // All group standing routes - admin and superadmin can access
+    Router::new()
+        .route(
+            "/tournaments/{tournament_id}/groups/{group_id}/standings",
+            get(group_standing_handler::get_group_standings),
+        )
+        .route(
+            "/tournaments/{tournament_id}/groups/{group_id}/standings/compute",
+            post(group_standing_handler::compute_group_standings),
+        )
+        .route_layer(axum::middleware::from_fn(require_admin_or_superadmin))
+        .route_layer(axum::middleware::from_fn_with_state(
+            auth_service,
+            auth_middleware,
+        ))
+        .with_state(standing_service)
+}
+
+pub fn second_place_ranking_routes(
+    ranking_service: Arc<SecondPlaceRankingService>,
+    auth_service: Arc<AuthService>,
+) -> Router {
+    // All second place ranking routes - admin and superadmin can access
+    Router::new()
+        .route(
+            "/tournaments/{tournament_id}/second-place-rankings",
+            get(second_place_ranking_handler::get_second_place_rankings),
+        )
+        .route(
+            "/tournaments/{tournament_id}/second-place-rankings/compute",
+            post(second_place_ranking_handler::compute_second_place_rankings),
+        )
+        .route_layer(axum::middleware::from_fn(require_admin_or_superadmin))
+        .route_layer(axum::middleware::from_fn_with_state(
+            auth_service,
+            auth_middleware,
+        ))
+        .with_state(ranking_service)
 }

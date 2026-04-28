@@ -15,12 +15,15 @@ use infrastructure::database::sea_community_repository::SeaCommunityRepository;
 use infrastructure::database::sea_court_repository::SeaCourtRepository;
 use infrastructure::database::sea_group_member_repository::SeaGroupMemberRepository;
 use infrastructure::database::sea_group_repository::SeaGroupRepository;
+use infrastructure::database::sea_group_standing_repository::SeaGroupStandingRepository;
+use infrastructure::database::sea_match_repository::SeaMatchRepository;
 use infrastructure::database::sea_phase_repository::SeaPhaseRepository;
 use infrastructure::database::sea_player_pair_repository::SeaPlayerPairRepository;
 use infrastructure::database::sea_player_registration_repository::SeaPlayerRegistrationRepository;
 use infrastructure::database::sea_player_repository::SeaPlayerRepository;
 use infrastructure::database::sea_role_repository::SeaRoleRepository;
 use infrastructure::database::sea_round_repository::SeaRoundRepository;
+use infrastructure::database::sea_second_place_ranking_repository::SeaSecondPlaceRankingRepository;
 use infrastructure::database::sea_tournament_repository::SeaTournamentRepository;
 use infrastructure::database::sea_transaction_type_repository::SeaTransactionTypeRepository;
 use infrastructure::database::sea_user_repository::SeaUserRepository;
@@ -28,11 +31,14 @@ use services::auth_service::AuthService;
 use services::community_service::CommunityService;
 use services::court_service::CourtService;
 use services::group_service::GroupService;
+use services::group_standing_service::GroupStandingService;
+use services::match_service::MatchService;
 use services::phase_service::PhaseService;
 use services::player_pair_service::PlayerPairService;
 use services::player_registration_service::PlayerRegistrationService;
 use services::player_service::PlayerService;
 use services::round_service::RoundService;
+use services::second_place_ranking_service::SecondPlaceRankingService;
 use services::tournament_service::TournamentService;
 
 #[tokio::main]
@@ -71,8 +77,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let player_registration_repo = Arc::new(SeaPlayerRegistrationRepository::new(db_arc.clone()));
     let group_repo = Arc::new(SeaGroupRepository::new(db_arc.clone()));
     let group_member_repo = Arc::new(SeaGroupMemberRepository::new(db_arc.clone()));
+    let group_standing_repo = Arc::new(SeaGroupStandingRepository::new(db_arc.clone()));
+    let match_repo = Arc::new(SeaMatchRepository::new(db_arc.clone()));
     let phase_repo = Arc::new(SeaPhaseRepository::new(db_arc.clone()));
     let round_repo = Arc::new(SeaRoundRepository::new(db_arc.clone()));
+    let second_place_ranking_repo = Arc::new(SeaSecondPlaceRankingRepository::new(db_arc.clone()));
     let auth_service = Arc::new(AuthService::new(user_repo.clone(), config.jwt_secret));
     let tournament_service = Arc::new(TournamentService::new(tournament_repo.clone()));
     let community_service = Arc::new(CommunityService::new(community_repo.clone()));
@@ -94,6 +103,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     ));
     let phase_service = Arc::new(PhaseService::new(phase_repo.clone()));
     let round_service = Arc::new(RoundService::new(round_repo, phase_repo));
+    let match_service = Arc::new(MatchService::new(match_repo));
+    let group_standing_service = Arc::new(GroupStandingService::new(group_standing_repo));
+    let second_place_ranking_service =
+        Arc::new(SecondPlaceRankingService::new(second_place_ranking_repo));
 
     // 5. Router
     let player_registration_state =
@@ -134,6 +147,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         ))
         .merge(router::player_registration_routes(
             player_registration_state,
+            auth_service.clone(),
+        ))
+        .merge(router::match_routes(match_service, auth_service.clone()))
+        .merge(router::group_standing_routes(
+            group_standing_service,
+            auth_service.clone(),
+        ))
+        .merge(router::second_place_ranking_routes(
+            second_place_ranking_service,
             auth_service,
         ))
         .layer(CorsLayer::permissive().allow_origin(Any))
