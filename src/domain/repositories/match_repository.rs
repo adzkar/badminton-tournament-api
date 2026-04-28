@@ -1,0 +1,87 @@
+use crate::domain::models::match_model::{Match, MatchStatus, NextMatchSlot};
+use crate::error::AppError;
+use async_trait::async_trait;
+use chrono::{DateTime, Utc};
+use uuid::Uuid;
+
+#[derive(Clone)]
+pub struct MatchListParams {
+    pub page: u64,
+    pub page_size: u64,
+    pub tournament_id: Uuid,
+    pub phase_id: Option<Uuid>,
+    pub round_id: Option<Uuid>,
+    pub status: Option<MatchStatus>,
+    pub court_id: Option<Uuid>,
+    pub pair_id: Option<Uuid>,
+    pub player_id: Option<Uuid>,
+    pub community_id: Option<Uuid>,
+    pub date: Option<chrono::NaiveDate>,
+}
+
+#[derive(Clone)]
+pub struct CreateMatchParams {
+    pub round_id: Uuid,
+    pub next_match_id: Option<Uuid>,
+    pub next_match_slot: Option<NextMatchSlot>,
+    pub pair_a_id: Option<Uuid>,
+    pub pair_b_id: Option<Uuid>,
+    pub points_to_win: Option<i16>,
+    pub scheduled_at: Option<DateTime<Utc>>,
+    pub shuttles_used: Option<i16>,
+}
+
+#[derive(Clone)]
+pub struct UpdateMatchParams {
+    pub court_id: Option<Uuid>,
+    pub scheduled_at: Option<DateTime<Utc>>,
+    pub points_to_win: Option<i16>,
+    pub shuttles_used: Option<i16>,
+}
+
+#[derive(Clone)]
+pub struct SeedMatchParams {
+    pub pair_a_id: Option<Uuid>,
+    pub pair_b_id: Option<Uuid>,
+}
+
+#[derive(Clone)]
+pub struct CompleteMatchParams {
+    pub winner_id: Uuid,
+}
+
+#[derive(Clone)]
+pub struct WalkoverMatchParams {
+    pub winner_id: Uuid,
+    pub walkover_reason: String,
+}
+
+#[async_trait]
+pub trait MatchRepository: Send + Sync {
+    async fn list(&self, params: MatchListParams) -> Result<Vec<Match>, AppError>;
+    async fn count(&self, params: MatchListParams) -> Result<u64, AppError>;
+    async fn find_by_id(&self, id: Uuid) -> Result<Match, AppError>;
+    async fn create(
+        &self,
+        tournament_id: Uuid,
+        params: CreateMatchParams,
+    ) -> Result<Match, AppError>;
+    async fn update(&self, id: Uuid, params: UpdateMatchParams) -> Result<Match, AppError>;
+    async fn seed(&self, id: Uuid, params: SeedMatchParams) -> Result<Match, AppError>;
+    async fn start(&self, id: Uuid) -> Result<Match, AppError>;
+    async fn complete(&self, id: Uuid, params: CompleteMatchParams) -> Result<Match, AppError>;
+    async fn walkover(&self, id: Uuid, params: WalkoverMatchParams) -> Result<Match, AppError>;
+    async fn advance_winner(
+        &self,
+        match_id: Uuid,
+        winner_id: Uuid,
+    ) -> Result<Option<Match>, AppError>;
+    async fn check_tournament_access(
+        &self,
+        user_id: Uuid,
+        tournament_id: Uuid,
+    ) -> Result<bool, AppError>;
+    async fn find_phase_by_round_id(&self, round_id: Uuid) -> Result<Uuid, AppError>;
+    async fn find_phase_type_by_id(&self, phase_id: Uuid) -> Result<String, AppError>;
+    async fn update_denormalized_fields(&self, match_id: Uuid) -> Result<(), AppError>;
+}
