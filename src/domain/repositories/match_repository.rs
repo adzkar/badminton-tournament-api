@@ -92,5 +92,6 @@ pub trait MatchRepository: Send + Sync {
         phase_id: Uuid,
         rounds: Vec<(String, i16, i16)>, // (name, sequence, match_count)
         points_to_win: i16,
+        second_place_slots: i16,
     ) -> Result<Vec<(Uuid, String, i16, Vec<(Uuid, Option<Uuid>, Option<String>)>)>, AppError>; // (round_id, name, sequence, matches)
 }

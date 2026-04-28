@@ -35,6 +35,7 @@ pub trait PhaseRepository: Send + Sync {
         phase_type: Option<PhaseType>,
         name: Option<String>,
         sequence: Option<i16>,
+        second_place_slots: Option<i16>,
     ) -> Result<Phase, AppError>;
     async fn delete(&self, id: Uuid) -> Result<(), AppError>;
     async fn restore(&self, id: Uuid) -> Result<Phase, AppError>;
