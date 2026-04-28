@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Badminton Tournament API",
-    "description": "Auto-generated dynamically from live smoke tests.\nGenerated: 2026-04-28T11:16:30.150096Z",
+    "description": "Auto-generated dynamically from live smoke tests.\nGenerated: 2026-04-28T17:42:06.707253Z",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -3915,856 +3915,6 @@
                 }
               ],
               "body": "{\n  \"message\": \"Player created successfully\",\n  \"data\": {\n    \"id\": \"b5f0c909-3f35-4948-a103-4d4e6dd1d5d9\",\n    \"tournament_id\": \"098b09a3-5d7e-4825-a2e6-d82d0e96d9f4\",\n    \"community_id\": \"66e59d84-ae45-4d11-a5fe-a9ac373732ad\",\n    \"name\": \"John Doe\",\n    \"phone\": \"+1234567890\",\n    \"registration\": {\n      \"registered\": false,\n      \"registered_at\": null\n    },\n    \"created_at\": \"2026-04-26T15:16:16.049693Z\",\n    \"updated_at\": \"2026-04-26T15:16:16.049694Z\",\n    \"deleted_at\": null\n  }\n}"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "name": "player_pairs",
-      "item": [
-        {
-          "name": "List Player_pairs (Default)",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{token}}"
-              }
-            ],
-            "url": {
-              "raw": "{{base_url}}/tournaments/{{tournament_id}}/player_pairs?page=1&page_size=10",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "tournaments",
-                "{{tournament_id}}",
-                "player_pairs"
-              ],
-              "query": [
-                {
-                  "key": "page",
-                  "value": "1"
-                },
-                {
-                  "key": "page_size",
-                  "value": "10"
-                }
-              ]
-            }
-          },
-          "response": [
-            {
-              "name": "200 OK \u2014 Default",
-              "originalRequest": {
-                "method": "GET",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  },
-                  {
-                    "key": "Authorization",
-                    "value": "Bearer {{token}}"
-                  }
-                ],
-                "url": {
-                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/player_pairs?page=1&page_size=10",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "tournaments",
-                    "{{tournament_id}}",
-                    "player_pairs"
-                  ],
-                  "query": [
-                    {
-                      "key": "page",
-                      "value": "1"
-                    },
-                    {
-                      "key": "page_size",
-                      "value": "10"
-                    }
-                  ]
-                }
-              },
-              "status": "OK",
-              "code": 200,
-              "_postman_previewlanguage": "json",
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"message\": \"Player pairs retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"1e297dbb-59a3-445f-b70f-c9645d71f5bc\",\n        \"tournament_id\": \"235ba755-b585-4857-9b58-0eab750b2cda\",\n        \"player1\": {\n          \"id\": \"e41eab7f-458b-4ba2-9ff1-e79a902de51a\",\n          \"name\": \"Test Player 2\",\n          \"registration\": {\n            \"registered\": false,\n            \"registered_at\": null\n          }\n        },\n        \"player2\": {\n          \"id\": \"f5492169-2af0-491f-aa6b-f2095d20f8f5\",\n          \"name\": \"John Doe\",\n          \"registration\": {\n            \"registered\": false,\n            \"registered_at\": null\n          }\n        },\n        \"status\": \"active\",\n        \"notes\": null,\n        \"created_at\": \"2026-04-26T15:06:51.906286Z\",\n        \"updated_at\": \"2026-04-26T15:06:51.906289Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 1,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
-            }
-          ],
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "// Automatically extract and set player_pair_id from successful response",
-                  "if (pm.response.code === 200 || pm.response.code === 201) {",
-                  "    try {",
-                  "        var jsonData = pm.response.json();",
-                  "var id = jsonData.data.items[0].id;",
-                  "        if (id) {",
-                  "            pm.collectionVariables.set('player_pair_id', id);",
-                  "            console.log('player_pair_id set successfully: ' + id);",
-                  "        }",
-                  "    } catch(e) {",
-                  "        console.log('Error extracting id: ' + e);",
-                  "    }",
-                  "}"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "List Player_pairs (With Search)",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{token}}"
-              }
-            ],
-            "url": {
-              "raw": "{{base_url}}/tournaments/{{tournament_id}}/player_pairs?page=1&page_size=10&search=test",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "tournaments",
-                "{{tournament_id}}",
-                "player_pairs"
-              ],
-              "query": [
-                {
-                  "key": "page",
-                  "value": "1"
-                },
-                {
-                  "key": "page_size",
-                  "value": "10"
-                },
-                {
-                  "key": "search",
-                  "value": "test"
-                }
-              ]
-            }
-          },
-          "response": [
-            {
-              "name": "200 OK",
-              "originalRequest": {
-                "method": "GET",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  },
-                  {
-                    "key": "Authorization",
-                    "value": "Bearer {{token}}"
-                  }
-                ],
-                "url": {
-                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/player_pairs?page=1&page_size=10&search=test",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "tournaments",
-                    "{{tournament_id}}",
-                    "player_pairs"
-                  ],
-                  "query": [
-                    {
-                      "key": "page",
-                      "value": "1"
-                    },
-                    {
-                      "key": "page_size",
-                      "value": "10"
-                    },
-                    {
-                      "key": "search",
-                      "value": "test"
-                    }
-                  ]
-                }
-              },
-              "status": "OK",
-              "code": 200,
-              "_postman_previewlanguage": "json",
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"message\": \"Player pairs retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"1e297dbb-59a3-445f-b70f-c9645d71f5bc\",\n        \"tournament_id\": \"235ba755-b585-4857-9b58-0eab750b2cda\",\n        \"player1\": {\n          \"id\": \"e41eab7f-458b-4ba2-9ff1-e79a902de51a\",\n          \"name\": \"Test Player 2\",\n          \"registration\": {\n            \"registered\": false,\n            \"registered_at\": null\n          }\n        },\n        \"player2\": {\n          \"id\": \"f5492169-2af0-491f-aa6b-f2095d20f8f5\",\n          \"name\": \"John Doe\",\n          \"registration\": {\n            \"registered\": false,\n            \"registered_at\": null\n          }\n        },\n        \"status\": \"active\",\n        \"notes\": null,\n        \"created_at\": \"2026-04-26T15:06:51.906286Z\",\n        \"updated_at\": \"2026-04-26T15:06:51.906289Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 1,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
-            }
-          ]
-        },
-        {
-          "name": "List Player_pairs (Include Deleted)",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{token}}"
-              }
-            ],
-            "url": {
-              "raw": "{{base_url}}/tournaments/{{tournament_id}}/player_pairs?page=1&page_size=10&include_deleted=true",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "tournaments",
-                "{{tournament_id}}",
-                "player_pairs"
-              ],
-              "query": [
-                {
-                  "key": "page",
-                  "value": "1"
-                },
-                {
-                  "key": "page_size",
-                  "value": "10"
-                },
-                {
-                  "key": "include_deleted",
-                  "value": "true"
-                }
-              ]
-            }
-          },
-          "response": [
-            {
-              "name": "200 OK \u2014 Include Deleted",
-              "originalRequest": {
-                "method": "GET",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  },
-                  {
-                    "key": "Authorization",
-                    "value": "Bearer {{token}}"
-                  }
-                ],
-                "url": {
-                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/player_pairs?page=1&page_size=10&include_deleted=true",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "tournaments",
-                    "{{tournament_id}}",
-                    "player_pairs"
-                  ],
-                  "query": [
-                    {
-                      "key": "page",
-                      "value": "1"
-                    },
-                    {
-                      "key": "page_size",
-                      "value": "10"
-                    },
-                    {
-                      "key": "include_deleted",
-                      "value": "true"
-                    }
-                  ]
-                }
-              },
-              "status": "OK",
-              "code": 200,
-              "_postman_previewlanguage": "json",
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"message\": \"Player pairs retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"1e297dbb-59a3-445f-b70f-c9645d71f5bc\",\n        \"tournament_id\": \"235ba755-b585-4857-9b58-0eab750b2cda\",\n        \"player1\": {\n          \"id\": \"e41eab7f-458b-4ba2-9ff1-e79a902de51a\",\n          \"name\": \"Test Player 2\",\n          \"registration\": {\n            \"registered\": false,\n            \"registered_at\": null\n          }\n        },\n        \"player2\": {\n          \"id\": \"f5492169-2af0-491f-aa6b-f2095d20f8f5\",\n          \"name\": \"John Doe\",\n          \"registration\": {\n            \"registered\": false,\n            \"registered_at\": null\n          }\n        },\n        \"status\": \"active\",\n        \"notes\": null,\n        \"created_at\": \"2026-04-26T15:06:51.906286Z\",\n        \"updated_at\": \"2026-04-26T15:06:51.906289Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 1,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
-            }
-          ]
-        },
-        {
-          "name": "List Player_pairs (With Community Filter)",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{token}}"
-              }
-            ],
-            "url": {
-              "raw": "{{base_url}}/tournaments/{{tournament_id}}/player_pairs?page=1&page_size=10&community_id={{community_id}}",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "tournaments",
-                "{{tournament_id}}",
-                "player_pairs"
-              ],
-              "query": [
-                {
-                  "key": "page",
-                  "value": "1"
-                },
-                {
-                  "key": "page_size",
-                  "value": "10"
-                },
-                {
-                  "key": "community_id",
-                  "value": "{{community_id}}"
-                }
-              ]
-            }
-          },
-          "response": [
-            {
-              "name": "200 OK \u2014 With Community Filter",
-              "originalRequest": {
-                "method": "GET",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  },
-                  {
-                    "key": "Authorization",
-                    "value": "Bearer {{token}}"
-                  }
-                ],
-                "url": {
-                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/player_pairs?page=1&page_size=10&community_id={{community_id}}",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "tournaments",
-                    "{{tournament_id}}",
-                    "player_pairs"
-                  ],
-                  "query": [
-                    {
-                      "key": "page",
-                      "value": "1"
-                    },
-                    {
-                      "key": "page_size",
-                      "value": "10"
-                    },
-                    {
-                      "key": "community_id",
-                      "value": "{{community_id}}"
-                    }
-                  ]
-                }
-              },
-              "status": "OK",
-              "code": 200,
-              "_postman_previewlanguage": "json",
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"message\": \"Player pairs retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"1e297dbb-59a3-445f-b70f-c9645d71f5bc\",\n        \"tournament_id\": \"235ba755-b585-4857-9b58-0eab750b2cda\",\n        \"player1\": {\n          \"id\": \"e41eab7f-458b-4ba2-9ff1-e79a902de51a\",\n          \"name\": \"Test Player 2\",\n          \"registration\": {\n            \"registered\": false,\n            \"registered_at\": null\n          }\n        },\n        \"player2\": {\n          \"id\": \"f5492169-2af0-491f-aa6b-f2095d20f8f5\",\n          \"name\": \"John Doe\",\n          \"registration\": {\n            \"registered\": false,\n            \"registered_at\": null\n          }\n        },\n        \"status\": \"active\",\n        \"notes\": null,\n        \"created_at\": \"2026-04-26T15:06:51.906286Z\",\n        \"updated_at\": \"2026-04-26T15:06:51.906289Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 1,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
-            }
-          ]
-        },
-        {
-          "name": "Create Player_pair",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{token}}"
-              }
-            ],
-            "url": {
-              "raw": "{{base_url}}/tournaments/{{tournament_id}}/player_pairs",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "tournaments",
-                "{{tournament_id}}",
-                "player_pairs"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"player1_id\": \"{{player1_id}}\",\n  \"player2_id\": \"{{player2_id}}\",\n  \"status\": \"active\"\n}"
-            }
-          },
-          "response": [
-            {
-              "name": "201 Created",
-              "originalRequest": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  },
-                  {
-                    "key": "Authorization",
-                    "value": "Bearer {{token}}"
-                  }
-                ],
-                "url": {
-                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/player_pairs",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "tournaments",
-                    "{{tournament_id}}",
-                    "player_pairs"
-                  ]
-                },
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"player1_id\": \"{{player1_id}}\",\n  \"player2_id\": \"{{player2_id}}\",\n  \"status\": \"active\"\n}"
-                }
-              },
-              "status": "Created",
-              "code": 201,
-              "_postman_previewlanguage": "json",
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"message\": \"Player pair created successfully\",\n  \"data\": {\n    \"id\": \"1e297dbb-59a3-445f-b70f-c9645d71f5bc\",\n    \"tournament_id\": \"235ba755-b585-4857-9b58-0eab750b2cda\",\n    \"player1\": {\n      \"id\": \"e41eab7f-458b-4ba2-9ff1-e79a902de51a\",\n      \"name\": \"Test Player 2\",\n      \"registration\": {\n        \"registered\": false,\n        \"registered_at\": null\n      }\n    },\n    \"player2\": {\n      \"id\": \"f5492169-2af0-491f-aa6b-f2095d20f8f5\",\n      \"name\": \"John Doe\",\n      \"registration\": {\n        \"registered\": false,\n        \"registered_at\": null\n      }\n    },\n    \"status\": \"active\",\n    \"notes\": null,\n    \"created_at\": \"2026-04-26T15:06:51.906286Z\",\n    \"updated_at\": \"2026-04-26T15:06:51.906289Z\",\n    \"deleted_at\": null\n  }\n}"
-            },
-            {
-              "name": "400 Bad Request",
-              "originalRequest": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  },
-                  {
-                    "key": "Authorization",
-                    "value": "Bearer {{token}}"
-                  }
-                ],
-                "url": {
-                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/player_pairs",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "tournaments",
-                    "{{tournament_id}}",
-                    "player_pairs"
-                  ]
-                }
-              },
-              "status": "Bad Request",
-              "code": 400,
-              "_postman_previewlanguage": "json",
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"message\": \"Invalid request: Failed to parse the request body as JSON: EOF while parsing a value at line 1 column 0\",\n  \"error\": {}\n}"
-            }
-          ],
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "// Automatically extract and set player_pair_id from successful response",
-                  "if (pm.response.code === 200 || pm.response.code === 201) {",
-                  "    try {",
-                  "        var jsonData = pm.response.json();",
-                  "var id = jsonData.data.id;",
-                  "        if (id) {",
-                  "            pm.collectionVariables.set('player_pair_id', id);",
-                  "            console.log('player_pair_id set successfully: ' + id);",
-                  "        }",
-                  "    } catch(e) {",
-                  "        console.log('Error extracting id: ' + e);",
-                  "    }",
-                  "}"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Get Player_pair by ID",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{token}}"
-              }
-            ],
-            "url": {
-              "raw": "{{base_url}}/tournaments/{{tournament_id}}/player_pairs/{{player_pair_id}}",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "tournaments",
-                "{{tournament_id}}",
-                "player_pairs",
-                "{{player_pair_id}}"
-              ]
-            }
-          },
-          "response": [
-            {
-              "name": "200 OK",
-              "originalRequest": {
-                "method": "GET",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  },
-                  {
-                    "key": "Authorization",
-                    "value": "Bearer {{token}}"
-                  }
-                ],
-                "url": {
-                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/player_pairs/{{player_pair_id}}",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "tournaments",
-                    "{{tournament_id}}",
-                    "player_pairs",
-                    "{{player_pair_id}}"
-                  ]
-                }
-              },
-              "status": "OK",
-              "code": 200,
-              "_postman_previewlanguage": "json",
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"message\": \"Player pair created successfully\",\n  \"data\": {\n    \"id\": \"1e297dbb-59a3-445f-b70f-c9645d71f5bc\",\n    \"tournament_id\": \"235ba755-b585-4857-9b58-0eab750b2cda\",\n    \"player1\": {\n      \"id\": \"e41eab7f-458b-4ba2-9ff1-e79a902de51a\",\n      \"name\": \"Test Player 2\",\n      \"registration\": {\n        \"registered\": false,\n        \"registered_at\": null\n      }\n    },\n    \"player2\": {\n      \"id\": \"f5492169-2af0-491f-aa6b-f2095d20f8f5\",\n      \"name\": \"John Doe\",\n      \"registration\": {\n        \"registered\": false,\n        \"registered_at\": null\n      }\n    },\n    \"status\": \"active\",\n    \"notes\": null,\n    \"created_at\": \"2026-04-26T15:06:51.906286Z\",\n    \"updated_at\": \"2026-04-26T15:06:51.906289Z\",\n    \"deleted_at\": null\n  }\n}"
-            },
-            {
-              "name": "404 Not Found",
-              "originalRequest": {
-                "method": "GET",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  },
-                  {
-                    "key": "Authorization",
-                    "value": "Bearer {{token}}"
-                  }
-                ],
-                "url": {
-                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/player_pairs/{{player_pair_id}}",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "tournaments",
-                    "{{tournament_id}}",
-                    "player_pairs",
-                    "{{player_pair_id}}"
-                  ]
-                }
-              },
-              "status": "Not Found",
-              "code": 404,
-              "_postman_previewlanguage": "json",
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"error\": \"player_pair with id 999999 not found\"\n}"
-            }
-          ]
-        },
-        {
-          "name": "Update Player_pair",
-          "request": {
-            "method": "PUT",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{token}}"
-              }
-            ],
-            "url": {
-              "raw": "{{base_url}}/tournaments/{{tournament_id}}/player_pairs/{{player_pair_id}}",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "tournaments",
-                "{{tournament_id}}",
-                "player_pairs",
-                "{{player_pair_id}}"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"player1_id\": \"{{player1_id}}\",\n  \"player2_id\": \"{{player2_id}}\",\n  \"status\": \"inactive\"\n}"
-            }
-          },
-          "response": [
-            {
-              "name": "200 OK",
-              "originalRequest": {
-                "method": "PUT",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  },
-                  {
-                    "key": "Authorization",
-                    "value": "Bearer {{token}}"
-                  }
-                ],
-                "url": {
-                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/player_pairs/{{player_pair_id}}",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "tournaments",
-                    "{{tournament_id}}",
-                    "player_pairs",
-                    "{{player_pair_id}}"
-                  ]
-                },
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"player1_id\": \"{{player1_id}}\",\n  \"player2_id\": \"{{player2_id}}\",\n  \"status\": \"inactive\"\n}"
-                }
-              },
-              "status": "OK",
-              "code": 200,
-              "_postman_previewlanguage": "json",
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"message\": \"Player pair created successfully\",\n  \"data\": {\n    \"id\": \"1e297dbb-59a3-445f-b70f-c9645d71f5bc\",\n    \"tournament_id\": \"235ba755-b585-4857-9b58-0eab750b2cda\",\n    \"player1\": {\n      \"id\": \"e41eab7f-458b-4ba2-9ff1-e79a902de51a\",\n      \"name\": \"Test Player 2\",\n      \"registration\": {\n        \"registered\": false,\n        \"registered_at\": null\n      }\n    },\n    \"player2\": {\n      \"id\": \"f5492169-2af0-491f-aa6b-f2095d20f8f5\",\n      \"name\": \"John Doe\",\n      \"registration\": {\n        \"registered\": false,\n        \"registered_at\": null\n      }\n    },\n    \"status\": \"active\",\n    \"notes\": null,\n    \"created_at\": \"2026-04-26T15:06:51.906286Z\",\n    \"updated_at\": \"2026-04-26T15:06:51.906289Z\",\n    \"deleted_at\": null\n  },\n  \"player1_id\": \"{{player1_id}}\",\n  \"player2_id\": \"{{player2_id}}\",\n  \"status\": \"inactive\"\n}"
-            }
-          ]
-        },
-        {
-          "name": "Delete Player_pair",
-          "request": {
-            "method": "DELETE",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{token}}"
-              }
-            ],
-            "url": {
-              "raw": "{{base_url}}/tournaments/{{tournament_id}}/player_pairs/{{player_pair_id}}",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "tournaments",
-                "{{tournament_id}}",
-                "player_pairs",
-                "{{player_pair_id}}"
-              ]
-            }
-          },
-          "response": [
-            {
-              "name": "204 No Content",
-              "originalRequest": {
-                "method": "DELETE",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  },
-                  {
-                    "key": "Authorization",
-                    "value": "Bearer {{token}}"
-                  }
-                ],
-                "url": {
-                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/player_pairs/{{player_pair_id}}",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "tournaments",
-                    "{{tournament_id}}",
-                    "player_pairs",
-                    "{{player_pair_id}}"
-                  ]
-                }
-              },
-              "status": "No Content",
-              "code": 204,
-              "_postman_previewlanguage": "json",
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": ""
-            }
-          ]
-        },
-        {
-          "name": "Restore Player_pair",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{token}}"
-              }
-            ],
-            "url": {
-              "raw": "{{base_url}}/tournaments/{{tournament_id}}/player_pairs/{{player_pair_id}}/restore",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "tournaments",
-                "{{tournament_id}}",
-                "player_pairs",
-                "{{player_pair_id}}",
-                "restore"
-              ]
-            }
-          },
-          "response": [
-            {
-              "name": "200 OK",
-              "originalRequest": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  },
-                  {
-                    "key": "Authorization",
-                    "value": "Bearer {{token}}"
-                  }
-                ],
-                "url": {
-                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/player_pairs/{{player_pair_id}}/restore",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "tournaments",
-                    "{{tournament_id}}",
-                    "player_pairs",
-                    "{{player_pair_id}}",
-                    "restore"
-                  ]
-                }
-              },
-              "status": "OK",
-              "code": 200,
-              "_postman_previewlanguage": "json",
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"message\": \"Player pair created successfully\",\n  \"data\": {\n    \"id\": \"1e297dbb-59a3-445f-b70f-c9645d71f5bc\",\n    \"tournament_id\": \"235ba755-b585-4857-9b58-0eab750b2cda\",\n    \"player1\": {\n      \"id\": \"e41eab7f-458b-4ba2-9ff1-e79a902de51a\",\n      \"name\": \"Test Player 2\",\n      \"registration\": {\n        \"registered\": false,\n        \"registered_at\": null\n      }\n    },\n    \"player2\": {\n      \"id\": \"f5492169-2af0-491f-aa6b-f2095d20f8f5\",\n      \"name\": \"John Doe\",\n      \"registration\": {\n        \"registered\": false,\n        \"registered_at\": null\n      }\n    },\n    \"status\": \"active\",\n    \"notes\": null,\n    \"created_at\": \"2026-04-26T15:06:51.906286Z\",\n    \"updated_at\": \"2026-04-26T15:06:51.906289Z\",\n    \"deleted_at\": null\n  }\n}"
             }
           ]
         }
@@ -9119,6 +8269,762 @@
                 }
               ],
               "body": "{\n  \"error\": \"Validation failed\",\n  \"message\": \"Missing required fields: phase_id, rounds\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "player-pairs",
+      "item": [
+        {
+          "name": "List Player-pairs (Default)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/tournaments/{{tournament_id}}/player-pairs?page=1&page_size=10",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tournaments",
+                "{{tournament_id}}",
+                "player-pairs"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "page_size",
+                  "value": "10"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK \u2014 Default",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/player-pairs?page=1&page_size=10",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tournaments",
+                    "{{tournament_id}}",
+                    "player-pairs"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "page_size",
+                      "value": "10"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Player pairs retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"bff94335-8739-4e8b-ae9e-a7a4228ad114\",\n        \"tournament_id\": \"ab8d241e-4bf3-4161-8a83-b4272e8873cf\",\n        \"player1\": {\n          \"id\": \"cd8b1c2e-f04b-4733-b5a0-a8f647e36f68\",\n          \"name\": \"Test Player 2\",\n          \"registration\": {\n            \"registered\": false,\n            \"registered_at\": null\n          },\n          \"community\": {\n            \"id\": \"3fde69ce-b142-45be-b3ce-abb7706f7d17\",\n            \"name\": \"Test Community for Player Pairs\"\n          }\n        },\n        \"player2\": {\n          \"id\": \"be85b7de-fa15-4db5-b475-bc15da70754c\",\n          \"name\": \"Test Player 1\",\n          \"registration\": {\n            \"registered\": false,\n            \"registered_at\": null\n          },\n          \"community\": {\n            \"id\": \"3fde69ce-b142-45be-b3ce-abb7706f7d17\",\n            \"name\": \"Test Community for Player Pairs\"\n          }\n        },\n        \"status\": \"active\",\n        \"notes\": null,\n        \"created_at\": \"2026-04-28T17:42:06.598983Z\",\n        \"updated_at\": \"2026-04-28T17:42:06.598985Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 1,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Automatically extract and set player_pair_id from successful response",
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "    try {",
+                  "        var jsonData = pm.response.json();",
+                  "var id = jsonData.data.items[0].id;",
+                  "        if (id) {",
+                  "            pm.collectionVariables.set('player_pair_id', id);",
+                  "            console.log('player_pair_id set successfully: ' + id);",
+                  "        }",
+                  "    } catch(e) {",
+                  "        console.log('Error extracting id: ' + e);",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List Player-pairs (With Search)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/tournaments/{{tournament_id}}/player-pairs?page=1&page_size=10&search=test",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tournaments",
+                "{{tournament_id}}",
+                "player-pairs"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "page_size",
+                  "value": "10"
+                },
+                {
+                  "key": "search",
+                  "value": "test"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/player-pairs?page=1&page_size=10&search=test",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tournaments",
+                    "{{tournament_id}}",
+                    "player-pairs"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "page_size",
+                      "value": "10"
+                    },
+                    {
+                      "key": "search",
+                      "value": "test"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Player pairs retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"bff94335-8739-4e8b-ae9e-a7a4228ad114\",\n        \"tournament_id\": \"ab8d241e-4bf3-4161-8a83-b4272e8873cf\",\n        \"player1\": {\n          \"id\": \"cd8b1c2e-f04b-4733-b5a0-a8f647e36f68\",\n          \"name\": \"Test Player 2\",\n          \"registration\": {\n            \"registered\": false,\n            \"registered_at\": null\n          },\n          \"community\": {\n            \"id\": \"3fde69ce-b142-45be-b3ce-abb7706f7d17\",\n            \"name\": \"Test Community for Player Pairs\"\n          }\n        },\n        \"player2\": {\n          \"id\": \"be85b7de-fa15-4db5-b475-bc15da70754c\",\n          \"name\": \"Test Player 1\",\n          \"registration\": {\n            \"registered\": false,\n            \"registered_at\": null\n          },\n          \"community\": {\n            \"id\": \"3fde69ce-b142-45be-b3ce-abb7706f7d17\",\n            \"name\": \"Test Community for Player Pairs\"\n          }\n        },\n        \"status\": \"active\",\n        \"notes\": null,\n        \"created_at\": \"2026-04-28T17:42:06.598983Z\",\n        \"updated_at\": \"2026-04-28T17:42:06.598985Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 1,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "List Player-pairs (Include Deleted)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/tournaments/{{tournament_id}}/player-pairs?page=1&page_size=10&include_deleted=true",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tournaments",
+                "{{tournament_id}}",
+                "player-pairs"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "page_size",
+                  "value": "10"
+                },
+                {
+                  "key": "include_deleted",
+                  "value": "true"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK \u2014 Include Deleted",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/player-pairs?page=1&page_size=10&include_deleted=true",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tournaments",
+                    "{{tournament_id}}",
+                    "player-pairs"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "page_size",
+                      "value": "10"
+                    },
+                    {
+                      "key": "include_deleted",
+                      "value": "true"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Player pairs retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"bff94335-8739-4e8b-ae9e-a7a4228ad114\",\n        \"tournament_id\": \"ab8d241e-4bf3-4161-8a83-b4272e8873cf\",\n        \"player1\": {\n          \"id\": \"cd8b1c2e-f04b-4733-b5a0-a8f647e36f68\",\n          \"name\": \"Test Player 2\",\n          \"registration\": {\n            \"registered\": false,\n            \"registered_at\": null\n          },\n          \"community\": {\n            \"id\": \"3fde69ce-b142-45be-b3ce-abb7706f7d17\",\n            \"name\": \"Test Community for Player Pairs\"\n          }\n        },\n        \"player2\": {\n          \"id\": \"be85b7de-fa15-4db5-b475-bc15da70754c\",\n          \"name\": \"Test Player 1\",\n          \"registration\": {\n            \"registered\": false,\n            \"registered_at\": null\n          },\n          \"community\": {\n            \"id\": \"3fde69ce-b142-45be-b3ce-abb7706f7d17\",\n            \"name\": \"Test Community for Player Pairs\"\n          }\n        },\n        \"status\": \"active\",\n        \"notes\": null,\n        \"created_at\": \"2026-04-28T17:42:06.598983Z\",\n        \"updated_at\": \"2026-04-28T17:42:06.598985Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 1,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Create Player_pair",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/tournaments/{{tournament_id}}/player-pairs",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tournaments",
+                "{{tournament_id}}",
+                "player-pairs"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"player1_id\": \"{{player1_id}}\",\n  \"player2_id\": \"{{player2_id}}\",\n  \"status\": \"active\"\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "201 Created",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/player-pairs",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tournaments",
+                    "{{tournament_id}}",
+                    "player-pairs"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"player1_id\": \"{{player1_id}}\",\n  \"player2_id\": \"{{player2_id}}\",\n  \"status\": \"active\"\n}"
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Player pair created successfully\",\n  \"data\": {\n    \"id\": \"bff94335-8739-4e8b-ae9e-a7a4228ad114\",\n    \"tournament_id\": \"ab8d241e-4bf3-4161-8a83-b4272e8873cf\",\n    \"player1\": {\n      \"id\": \"cd8b1c2e-f04b-4733-b5a0-a8f647e36f68\",\n      \"name\": \"Test Player 2\",\n      \"registration\": {\n        \"registered\": false,\n        \"registered_at\": null\n      },\n      \"community\": {\n        \"id\": \"3fde69ce-b142-45be-b3ce-abb7706f7d17\",\n        \"name\": \"Test Community for Player Pairs\"\n      }\n    },\n    \"player2\": {\n      \"id\": \"be85b7de-fa15-4db5-b475-bc15da70754c\",\n      \"name\": \"Test Player 1\",\n      \"registration\": {\n        \"registered\": false,\n        \"registered_at\": null\n      },\n      \"community\": {\n        \"id\": \"3fde69ce-b142-45be-b3ce-abb7706f7d17\",\n        \"name\": \"Test Community for Player Pairs\"\n      }\n    },\n    \"status\": \"active\",\n    \"notes\": null,\n    \"created_at\": \"2026-04-28T17:42:06.598983Z\",\n    \"updated_at\": \"2026-04-28T17:42:06.598985Z\",\n    \"deleted_at\": null\n  }\n}"
+            },
+            {
+              "name": "400 Bad Request",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/player-pairs",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tournaments",
+                    "{{tournament_id}}",
+                    "player-pairs"
+                  ]
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Invalid request: Failed to parse the request body as JSON: EOF while parsing a value at line 1 column 0\",\n  \"error\": {}\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Automatically extract and set player_pair_id from successful response",
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "    try {",
+                  "        var jsonData = pm.response.json();",
+                  "var id = jsonData.data.id;",
+                  "        if (id) {",
+                  "            pm.collectionVariables.set('player_pair_id', id);",
+                  "            console.log('player_pair_id set successfully: ' + id);",
+                  "        }",
+                  "    } catch(e) {",
+                  "        console.log('Error extracting id: ' + e);",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Player_pair by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/tournaments/{{tournament_id}}/player-pairs/{{player_pair_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tournaments",
+                "{{tournament_id}}",
+                "player-pairs",
+                "{{player_pair_id}}"
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/player-pairs/{{player_pair_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tournaments",
+                    "{{tournament_id}}",
+                    "player-pairs",
+                    "{{player_pair_id}}"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Player pair created successfully\",\n  \"data\": {\n    \"id\": \"bff94335-8739-4e8b-ae9e-a7a4228ad114\",\n    \"tournament_id\": \"ab8d241e-4bf3-4161-8a83-b4272e8873cf\",\n    \"player1\": {\n      \"id\": \"cd8b1c2e-f04b-4733-b5a0-a8f647e36f68\",\n      \"name\": \"Test Player 2\",\n      \"registration\": {\n        \"registered\": false,\n        \"registered_at\": null\n      },\n      \"community\": {\n        \"id\": \"3fde69ce-b142-45be-b3ce-abb7706f7d17\",\n        \"name\": \"Test Community for Player Pairs\"\n      }\n    },\n    \"player2\": {\n      \"id\": \"be85b7de-fa15-4db5-b475-bc15da70754c\",\n      \"name\": \"Test Player 1\",\n      \"registration\": {\n        \"registered\": false,\n        \"registered_at\": null\n      },\n      \"community\": {\n        \"id\": \"3fde69ce-b142-45be-b3ce-abb7706f7d17\",\n        \"name\": \"Test Community for Player Pairs\"\n      }\n    },\n    \"status\": \"active\",\n    \"notes\": null,\n    \"created_at\": \"2026-04-28T17:42:06.598983Z\",\n    \"updated_at\": \"2026-04-28T17:42:06.598985Z\",\n    \"deleted_at\": null\n  }\n}"
+            },
+            {
+              "name": "404 Not Found",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/player-pairs/{{player_pair_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tournaments",
+                    "{{tournament_id}}",
+                    "player-pairs",
+                    "{{player_pair_id}}"
+                  ]
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": \"player_pair with id 999999 not found\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Update Player_pair",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/tournaments/{{tournament_id}}/player-pairs/{{player_pair_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tournaments",
+                "{{tournament_id}}",
+                "player-pairs",
+                "{{player_pair_id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"player1_id\": \"{{player1_id}}\",\n  \"player2_id\": \"{{player2_id}}\",\n  \"status\": \"inactive\"\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/player-pairs/{{player_pair_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tournaments",
+                    "{{tournament_id}}",
+                    "player-pairs",
+                    "{{player_pair_id}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"player1_id\": \"{{player1_id}}\",\n  \"player2_id\": \"{{player2_id}}\",\n  \"status\": \"inactive\"\n}"
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Player pair created successfully\",\n  \"data\": {\n    \"id\": \"bff94335-8739-4e8b-ae9e-a7a4228ad114\",\n    \"tournament_id\": \"ab8d241e-4bf3-4161-8a83-b4272e8873cf\",\n    \"player1\": {\n      \"id\": \"cd8b1c2e-f04b-4733-b5a0-a8f647e36f68\",\n      \"name\": \"Test Player 2\",\n      \"registration\": {\n        \"registered\": false,\n        \"registered_at\": null\n      },\n      \"community\": {\n        \"id\": \"3fde69ce-b142-45be-b3ce-abb7706f7d17\",\n        \"name\": \"Test Community for Player Pairs\"\n      }\n    },\n    \"player2\": {\n      \"id\": \"be85b7de-fa15-4db5-b475-bc15da70754c\",\n      \"name\": \"Test Player 1\",\n      \"registration\": {\n        \"registered\": false,\n        \"registered_at\": null\n      },\n      \"community\": {\n        \"id\": \"3fde69ce-b142-45be-b3ce-abb7706f7d17\",\n        \"name\": \"Test Community for Player Pairs\"\n      }\n    },\n    \"status\": \"active\",\n    \"notes\": null,\n    \"created_at\": \"2026-04-28T17:42:06.598983Z\",\n    \"updated_at\": \"2026-04-28T17:42:06.598985Z\",\n    \"deleted_at\": null\n  },\n  \"player1_id\": \"{{player1_id}}\",\n  \"player2_id\": \"{{player2_id}}\",\n  \"status\": \"inactive\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Delete Player_pair",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/tournaments/{{tournament_id}}/player-pairs/{{player_pair_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tournaments",
+                "{{tournament_id}}",
+                "player-pairs",
+                "{{player_pair_id}}"
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "204 No Content",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/player-pairs/{{player_pair_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tournaments",
+                    "{{tournament_id}}",
+                    "player-pairs",
+                    "{{player_pair_id}}"
+                  ]
+                }
+              },
+              "status": "No Content",
+              "code": 204,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": ""
+            }
+          ]
+        },
+        {
+          "name": "Restore Player_pair",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/tournaments/{{tournament_id}}/player-pairs/{{player_pair_id}}/restore",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tournaments",
+                "{{tournament_id}}",
+                "player-pairs",
+                "{{player_pair_id}}",
+                "restore"
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/player-pairs/{{player_pair_id}}/restore",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tournaments",
+                    "{{tournament_id}}",
+                    "player-pairs",
+                    "{{player_pair_id}}",
+                    "restore"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Player pair created successfully\",\n  \"data\": {\n    \"id\": \"bff94335-8739-4e8b-ae9e-a7a4228ad114\",\n    \"tournament_id\": \"ab8d241e-4bf3-4161-8a83-b4272e8873cf\",\n    \"player1\": {\n      \"id\": \"cd8b1c2e-f04b-4733-b5a0-a8f647e36f68\",\n      \"name\": \"Test Player 2\",\n      \"registration\": {\n        \"registered\": false,\n        \"registered_at\": null\n      },\n      \"community\": {\n        \"id\": \"3fde69ce-b142-45be-b3ce-abb7706f7d17\",\n        \"name\": \"Test Community for Player Pairs\"\n      }\n    },\n    \"player2\": {\n      \"id\": \"be85b7de-fa15-4db5-b475-bc15da70754c\",\n      \"name\": \"Test Player 1\",\n      \"registration\": {\n        \"registered\": false,\n        \"registered_at\": null\n      },\n      \"community\": {\n        \"id\": \"3fde69ce-b142-45be-b3ce-abb7706f7d17\",\n        \"name\": \"Test Community for Player Pairs\"\n      }\n    },\n    \"status\": \"active\",\n    \"notes\": null,\n    \"created_at\": \"2026-04-28T17:42:06.598983Z\",\n    \"updated_at\": \"2026-04-28T17:42:06.598985Z\",\n    \"deleted_at\": null\n  }\n}"
             }
           ]
         }
