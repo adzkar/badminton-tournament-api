@@ -507,8 +507,8 @@ pub fn group_standing_routes(
             get(group_standing_handler::get_group_standings),
         )
         .route(
-            "/tournaments/{tournament_id}/groups/{group_id}/standings/compute",
-            post(group_standing_handler::compute_group_standings),
+            "/tournaments/{tournament_id}/groups/standings",
+            get(group_standing_handler::get_all_group_standings),
         )
         .route_layer(axum::middleware::from_fn(require_admin_or_superadmin))
         .route_layer(axum::middleware::from_fn_with_state(
@@ -527,10 +527,6 @@ pub fn second_place_ranking_routes(
         .route(
             "/tournaments/{tournament_id}/second-place-rankings",
             get(second_place_ranking_handler::get_second_place_rankings),
-        )
-        .route(
-            "/tournaments/{tournament_id}/second-place-rankings/compute",
-            post(second_place_ranking_handler::compute_second_place_rankings),
         )
         .route_layer(axum::middleware::from_fn(require_admin_or_superadmin))
         .route_layer(axum::middleware::from_fn_with_state(

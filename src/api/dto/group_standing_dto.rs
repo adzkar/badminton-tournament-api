@@ -17,3 +17,10 @@ pub struct GroupStandingDto {
     pub tiebreak_method: Option<String>,
     pub updated_at: DateTime<Utc>,
 }
+
+#[derive(Serialize)]
+pub struct AllGroupStandingsDto {
+    pub group_id: Uuid,
+    pub group_name: String,
+    pub standings: Vec<GroupStandingDto>,
+}
