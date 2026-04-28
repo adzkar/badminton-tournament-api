@@ -88,9 +88,6 @@ pub struct WalkoverMatchDto {
 #[derive(Deserialize)]
 pub struct GenerateBracketDto {
     pub phase_id: Uuid,
-    // TODO: Format field will be used for bracket generation logic in future implementation
-    #[allow(dead_code)]
-    pub format: String,
     pub rounds: Vec<BracketRoundDto>,
     pub points_to_win: i16,
     pub second_place_slots: i16,
