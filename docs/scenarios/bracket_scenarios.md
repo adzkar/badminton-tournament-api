@@ -36,7 +36,6 @@ This document describes various tournament structures and how the Bracket & Stan
 POST /brackets/generate
 {
   "phase_id": "...",
-  "format": "single_elimination",
   "rounds": [
     { "name": "Round of 32", "sequence": 1, "match_count": 16 },
     { "name": "Round of 16", "sequence": 2, "match_count": 8 },
@@ -95,7 +94,6 @@ POST /brackets/generate
 POST /brackets/generate
 {
   "phase_id": "...",
-  "format": "single_elimination",
   "rounds": [
     { "name": "Round of 16", "sequence": 1, "match_count": 8 },
     { "name": "Quarterfinal", "sequence": 2, "match_count": 4 },
@@ -113,7 +111,6 @@ POST /brackets/generate
 POST /brackets/generate
 {
   "phase_id": "...",
-  "format": "single_elimination",
   "rounds": [
     { "name": "Playoff", "sequence": 1, "match_count": 4 }
   ],
@@ -161,7 +158,6 @@ POST /brackets/generate
 POST /brackets/generate
 {
   "phase_id": "...",
-  "format": "single_elimination",
   "rounds": [
     { "name": "Round of 32", "sequence": 1, "match_count": 16 },
     { "name": "Round of 16", "sequence": 2, "match_count": 8 },
@@ -209,7 +205,6 @@ POST /brackets/generate
 POST /brackets/generate
 {
   "phase_id": "...",
-  "format": "single_elimination",
   "rounds": [
     { "name": "Round of 32", "sequence": 1, "match_count": 16 },
     { "name": "Round of 16", "sequence": 2, "match_count": 8 },

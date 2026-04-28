@@ -484,7 +484,6 @@ Generate an entire knockout bracket atomically. Creates all rounds and match she
 ```json
 {
   "phase_id": "...",
-  "format": "single_elimination",
   "rounds": [
     { "name": "Round of 16", "sequence": 1, "match_count": 8 },
     { "name": "Quarterfinal", "sequence": 2, "match_count": 4 },
