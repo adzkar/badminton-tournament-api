@@ -822,7 +822,7 @@ impl MatchRepository for SeaMatchRepository {
         Ok(phase.r#type)
     }
 
-    async fn update_denormalized_fields(&self, match_id: Uuid) -> Result<(), AppError> {
+    async fn update_denormalized_fields(&self, _match_id: Uuid) -> Result<(), AppError> {
         // TODO: Implement denormalized field updates by joining with player_pairs and players
         // This requires player_pairs and players entities to be available
         Ok(())
@@ -844,7 +844,7 @@ impl MatchRepository for SeaMatchRepository {
 
         // Create rounds and matches in a transaction
         let mut created_rounds = Vec::new();
-        let mut match_map: std::collections::HashMap<Uuid, (Uuid, Option<String>)> =
+        let _match_map: std::collections::HashMap<Uuid, (Uuid, Option<String>)> =
             std::collections::HashMap::new(); // match_id -> (next_match_id, next_match_slot)
 
         // First pass: create all rounds
@@ -1007,7 +1007,7 @@ impl MatchRepository for SeaMatchRepository {
 
             if round_idx < sorted_rounds.len() - 1 {
                 // This is not the final round, so matches advance to the next round
-                let next_round_sequence = round_sequence + 1;
+                let _next_round_sequence = round_sequence + 1;
 
                 // Collect all the updates first to avoid borrowing issues
                 let mut round_updates = Vec::new();

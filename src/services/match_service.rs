@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use uuid::Uuid;
 
-use crate::domain::models::match_model::{Match, MatchStatus, NextMatchSlot};
+use crate::domain::models::match_model::{Match, MatchStatus};
 use crate::domain::repositories::match_repository::{
     CompleteMatchParams, CreateMatchParams, MatchListParams, MatchRepository, SeedMatchParams,
     UpdateMatchParams, WalkoverMatchParams,
@@ -114,7 +114,7 @@ impl MatchService {
         }
 
         // Validate that round belongs to the tournament
-        let phase_id = self
+        let _phase_id = self
             .match_repo
             .find_phase_by_round_id(params.round_id)
             .await?;
@@ -189,10 +189,10 @@ impl MatchService {
         }
 
         // Validate that pairs belong to the tournament
-        if let Some(pair_id) = params.pair_a_id {
+        if let Some(_pair_id) = params.pair_a_id {
             // TODO: Validate pair belongs to tournament
         }
-        if let Some(pair_id) = params.pair_b_id {
+        if let Some(_pair_id) = params.pair_b_id {
             // TODO: Validate pair belongs to tournament
         }
 

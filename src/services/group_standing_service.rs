@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use uuid::Uuid;
 
-use crate::domain::models::group_standing::{GroupStanding, TiebreakMethod};
+use crate::domain::models::group_standing::GroupStanding;
 use crate::domain::repositories::group_standing_repository::GroupStandingRepository;
 use crate::error::AppError;
 
@@ -17,8 +17,8 @@ impl GroupStandingService {
     pub async fn list_by_group(
         &self,
         group_id: Uuid,
-        user_id: Option<Uuid>,
-        is_superadmin: bool,
+        _user_id: Option<Uuid>,
+        _is_superadmin: bool,
     ) -> Result<Vec<GroupStanding>, AppError> {
         // TODO: Add RBAC check for tournament access
         self.standing_repo.list_by_group(group_id).await
@@ -27,8 +27,8 @@ impl GroupStandingService {
     pub async fn compute_group_standings(
         &self,
         group_id: Uuid,
-        user_id: Option<Uuid>,
-        is_superadmin: bool,
+        _user_id: Option<Uuid>,
+        _is_superadmin: bool,
     ) -> Result<Vec<GroupStanding>, AppError> {
         // TODO: Add RBAC check for tournament access
 
@@ -50,11 +50,13 @@ impl GroupStandingService {
         self.standing_repo.list_by_group(group_id).await
     }
 
+    // TODO: Method will be used for resetting group standings in future implementations
+    #[allow(dead_code)]
     pub async fn reset_group(
         &self,
         group_id: Uuid,
-        user_id: Option<Uuid>,
-        is_superadmin: bool,
+        _user_id: Option<Uuid>,
+        _is_superadmin: bool,
     ) -> Result<(), AppError> {
         // TODO: Add RBAC check for tournament access
         self.standing_repo.reset_group(group_id).await

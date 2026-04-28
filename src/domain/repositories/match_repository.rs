@@ -83,6 +83,8 @@ pub trait MatchRepository: Send + Sync {
     ) -> Result<bool, AppError>;
     async fn find_phase_by_round_id(&self, round_id: Uuid) -> Result<Uuid, AppError>;
     async fn find_phase_by_id(&self, phase_id: Uuid) -> Result<(Uuid, String, Uuid), AppError>; // (phase_id, phase_type, tournament_id)
+                                                                                                // TODO: Method will be used for phase type validation in future implementations
+    #[allow(dead_code)]
     async fn find_phase_type_by_id(&self, phase_id: Uuid) -> Result<String, AppError>;
     async fn update_denormalized_fields(&self, match_id: Uuid) -> Result<(), AppError>;
     async fn generate_bracket(

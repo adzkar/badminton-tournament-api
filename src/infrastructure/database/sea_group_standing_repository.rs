@@ -11,9 +11,7 @@ use uuid::Uuid;
 use crate::domain::models::group_standing::{GroupStanding, TiebreakMethod};
 use crate::domain::repositories::group_standing_repository::GroupStandingRepository;
 use crate::error::AppError;
-use crate::infrastructure::database::entities::{
-    group_standing, phase, r#match as match_entity, round,
-};
+use crate::infrastructure::database::entities::group_standing;
 
 pub struct SeaGroupStandingRepository {
     db: Arc<DatabaseConnection>,
@@ -285,7 +283,7 @@ impl GroupStandingRepository for SeaGroupStandingRepository {
         Ok(())
     }
 
-    async fn check_all_group_matches_complete(&self, group_id: Uuid) -> Result<bool, AppError> {
+    async fn check_all_group_matches_complete(&self, _group_id: Uuid) -> Result<bool, AppError> {
         // Find all matches in this group's phase that are in group stage
         // This requires joining through groups -> matches
         // For now, we'll assume the service layer handles this logic

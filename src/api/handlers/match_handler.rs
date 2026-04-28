@@ -7,8 +7,8 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::api::dto::match_dto::{
-    BracketRoundDto, CompleteMatchDto, CreateMatchDto, GenerateBracketDto, MatchDto,
-    MatchQueryParams, SeedMatchDto, UpdateMatchDto, WalkoverMatchDto,
+    CompleteMatchDto, CreateMatchDto, GenerateBracketDto, MatchDto, MatchQueryParams, SeedMatchDto,
+    UpdateMatchDto, WalkoverMatchDto,
 };
 use crate::api::dto::response_dto::{ListResponse, SuccessResponse};
 use crate::domain::models::match_model::{MatchStatus, NextMatchSlot};

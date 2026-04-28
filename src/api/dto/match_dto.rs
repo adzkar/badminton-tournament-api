@@ -3,8 +3,6 @@ use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::domain::models::match_model::{MatchStatus, NextMatchSlot};
-
 #[derive(Deserialize)]
 pub struct MatchQueryParams {
     #[serde(default = "default_page")]
@@ -90,9 +88,13 @@ pub struct WalkoverMatchDto {
 #[derive(Deserialize)]
 pub struct GenerateBracketDto {
     pub phase_id: Uuid,
+    // TODO: Format field will be used for bracket generation logic in future implementation
+    #[allow(dead_code)]
     pub format: String,
     pub rounds: Vec<BracketRoundDto>,
     pub points_to_win: i16,
+    // TODO: Second place slots will be used for second-place ranking system in future implementation
+    #[allow(dead_code)]
     pub second_place_slots: i16,
 }
 
