@@ -1,0 +1,820 @@
+use async_trait::async_trait;
+use chrono::Utc;
+use sea_orm::{
+    ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, IntoActiveModel, Order,
+    PaginatorTrait, QueryFilter, QueryOrder, QuerySelect, QueryTrait, Set,
+};
+use std::str::FromStr;
+use std::sync::Arc;
+use uuid::Uuid;
+
+use crate::domain::models::match_model::{Match, MatchStatus, NextMatchSlot};
+use crate::domain::repositories::match_repository::{
+    CompleteMatchParams, CreateMatchParams, MatchListParams, MatchRepository, SeedMatchParams,
+    UpdateMatchParams, WalkoverMatchParams,
+};
+use crate::error::AppError;
+use crate::infrastructure::database::entities::{phase, r#match as match_entity, round};
+use crate::infrastructure::database::tournament_access::check_tournament_access;
+
+pub struct SeaMatchRepository {
+    db: Arc<DatabaseConnection>,
+}
+
+impl SeaMatchRepository {
+    pub fn new(db: Arc<DatabaseConnection>) -> Self {
+        Self { db }
+    }
+}
+
+#[async_trait]
+impl MatchRepository for SeaMatchRepository {
+    async fn list(&self, params: MatchListParams) -> Result<Vec<Match>, AppError> {
+        let page = params.page.max(1);
+        let page_size = params.page_size.clamp(1, 100);
+        let offset = (page - 1) * page_size;
+
+        let mut query = match_entity::Entity::find();
+
+        // Filter by tournament_id
+        query = query.filter(match_entity::Column::TournamentId.eq(params.tournament_id));
+
+        // Apply filters
+        if let Some(phase_id) = params.phase_id {
+            // Need to join with round to get phase_id
+            query = query.filter(
+                match_entity::Column::RoundId.in_subquery(
+                    round::Entity::find()
+                        .filter(round::Column::PhaseId.eq(phase_id))
+                        .select_only()
+                        .column(round::Column::Id)
+                        .into_query(),
+                ),
+            );
+        }
+
+        if let Some(round_id) = params.round_id {
+            query = query.filter(match_entity::Column::RoundId.eq(round_id));
+        }
+
+        if let Some(status) = params.status {
+            query = query.filter(match_entity::Column::Status.eq(status.as_str()));
+        }
+
+        if let Some(court_id) = params.court_id {
+            query = query.filter(match_entity::Column::CourtId.eq(court_id));
+        }
+
+        if let Some(pair_id) = params.pair_id {
+            query = query.filter(
+                match_entity::Column::PairAId
+                    .eq(pair_id)
+                    .or(match_entity::Column::PairBId.eq(pair_id)),
+            );
+        }
+
+        if let Some(player_id) = params.player_id {
+            query = query.filter(
+                match_entity::Column::PlayerAId
+                    .eq(player_id)
+                    .or(match_entity::Column::PlayerA2Id.eq(player_id))
+                    .or(match_entity::Column::PlayerBId.eq(player_id))
+                    .or(match_entity::Column::PlayerB2Id.eq(player_id)),
+            );
+        }
+
+        if let Some(community_id) = params.community_id {
+            query = query.filter(
+                match_entity::Column::CommunityAId
+                    .eq(community_id)
+                    .or(match_entity::Column::CommunityBId.eq(community_id)),
+            );
+        }
+
+        if let Some(date) = params.date {
+            let start_of_day = date.and_hms_opt(0, 0, 0).unwrap();
+            let end_of_day = date.and_hms_opt(23, 59, 59).unwrap();
+            query = query.filter(
+                match_entity::Column::ScheduledAt
+                    .gte(start_of_day)
+                    .and(match_entity::Column::ScheduledAt.lte(end_of_day)),
+            );
+        }
+
+        // Apply pagination
+        let results = query
+            .order_by(match_entity::Column::ScheduledAt, Order::Asc)
+            .order_by(match_entity::Column::CreatedAt, Order::Desc)
+            .paginate(self.db.as_ref(), page_size)
+            .fetch_page(offset)
+            .await
+            .map_err(AppError::from_db_err)?;
+
+        Ok(results
+            .into_iter()
+            .map(|m| Match {
+                id: m.id,
+                tournament_id: m.tournament_id,
+                round_id: m.round_id,
+                pair_a_id: m.pair_a_id,
+                pair_b_id: m.pair_b_id,
+                winner_id: m.winner_id,
+                loser_id: m.loser_id,
+                next_match_id: m.next_match_id,
+                next_match_slot: m
+                    .next_match_slot
+                    .and_then(|s| NextMatchSlot::from_str(&s).ok()),
+                court_id: m.court_id,
+                points_to_win: m.points_to_win,
+                shuttles_used: m.shuttles_used,
+                scheduled_at: m.scheduled_at.map(|dt| dt.to_utc()),
+                started_at: m.started_at.map(|dt| dt.to_utc()),
+                completed_at: m.completed_at.map(|dt| dt.to_utc()),
+                status: MatchStatus::from_str(&m.status).unwrap_or(MatchStatus::Pending),
+                walkover_reason: m.walkover_reason,
+                player_a_id: m.player_a_id,
+                player_a2_id: m.player_a2_id,
+                player_b_id: m.player_b_id,
+                player_b2_id: m.player_b2_id,
+                community_a_id: m.community_a_id,
+                community_b_id: m.community_b_id,
+                created_at: m.created_at.to_utc(),
+                updated_at: m.updated_at.to_utc(),
+            })
+            .collect())
+    }
+
+    async fn count(&self, params: MatchListParams) -> Result<u64, AppError> {
+        let mut query = match_entity::Entity::find();
+
+        // Filter by tournament_id
+        query = query.filter(match_entity::Column::TournamentId.eq(params.tournament_id));
+
+        // Apply same filters as list
+        if let Some(phase_id) = params.phase_id {
+            query = query.filter(
+                match_entity::Column::RoundId.in_subquery(
+                    round::Entity::find()
+                        .filter(round::Column::PhaseId.eq(phase_id))
+                        .select_only()
+                        .column(round::Column::Id)
+                        .into_query(),
+                ),
+            );
+        }
+
+        if let Some(round_id) = params.round_id {
+            query = query.filter(match_entity::Column::RoundId.eq(round_id));
+        }
+
+        if let Some(status) = params.status {
+            query = query.filter(match_entity::Column::Status.eq(status.as_str()));
+        }
+
+        if let Some(court_id) = params.court_id {
+            query = query.filter(match_entity::Column::CourtId.eq(court_id));
+        }
+
+        if let Some(pair_id) = params.pair_id {
+            query = query.filter(
+                match_entity::Column::PairAId
+                    .eq(pair_id)
+                    .or(match_entity::Column::PairBId.eq(pair_id)),
+            );
+        }
+
+        if let Some(player_id) = params.player_id {
+            query = query.filter(
+                match_entity::Column::PlayerAId
+                    .eq(player_id)
+                    .or(match_entity::Column::PlayerA2Id.eq(player_id))
+                    .or(match_entity::Column::PlayerBId.eq(player_id))
+                    .or(match_entity::Column::PlayerB2Id.eq(player_id)),
+            );
+        }
+
+        if let Some(community_id) = params.community_id {
+            query = query.filter(
+                match_entity::Column::CommunityAId
+                    .eq(community_id)
+                    .or(match_entity::Column::CommunityBId.eq(community_id)),
+            );
+        }
+
+        if let Some(date) = params.date {
+            let start_of_day = date.and_hms_opt(0, 0, 0).unwrap();
+            let end_of_day = date.and_hms_opt(23, 59, 59).unwrap();
+            query = query.filter(
+                match_entity::Column::ScheduledAt
+                    .gte(start_of_day)
+                    .and(match_entity::Column::ScheduledAt.lte(end_of_day)),
+            );
+        }
+
+        let count = query
+            .count(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
+        Ok(count)
+    }
+
+    async fn find_by_id(&self, id: Uuid) -> Result<Match, AppError> {
+        let result = match_entity::Entity::find_by_id(id)
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(crate::error::AppError::MatchNotFound(id))?;
+
+        Ok(Match {
+            id: result.id,
+            tournament_id: result.tournament_id,
+            round_id: result.round_id,
+            pair_a_id: result.pair_a_id,
+            pair_b_id: result.pair_b_id,
+            winner_id: result.winner_id,
+            loser_id: result.loser_id,
+            next_match_id: result.next_match_id,
+            next_match_slot: result
+                .next_match_slot
+                .and_then(|s| NextMatchSlot::from_str(&s).ok()),
+            court_id: result.court_id,
+            points_to_win: result.points_to_win,
+            shuttles_used: result.shuttles_used,
+            scheduled_at: result.scheduled_at.map(|dt| dt.to_utc()),
+            started_at: result.started_at.map(|dt| dt.to_utc()),
+            completed_at: result.completed_at.map(|dt| dt.to_utc()),
+            status: MatchStatus::from_str(&result.status).unwrap_or(MatchStatus::Pending),
+            walkover_reason: result.walkover_reason,
+            player_a_id: result.player_a_id,
+            player_a2_id: result.player_a2_id,
+            player_b_id: result.player_b_id,
+            player_b2_id: result.player_b2_id,
+            community_a_id: result.community_a_id,
+            community_b_id: result.community_b_id,
+            created_at: result.created_at.to_utc(),
+            updated_at: result.updated_at.to_utc(),
+        })
+    }
+
+    async fn create(
+        &self,
+        tournament_id: Uuid,
+        params: CreateMatchParams,
+    ) -> Result<Match, AppError> {
+        let new_match = match_entity::ActiveModel {
+            id: Set(Uuid::new_v4()),
+            tournament_id: Set(tournament_id),
+            round_id: Set(params.round_id),
+            pair_a_id: Set(params.pair_a_id),
+            pair_b_id: Set(params.pair_b_id),
+            winner_id: Set(None),
+            loser_id: Set(None),
+            next_match_id: Set(params.next_match_id),
+            next_match_slot: Set(params.next_match_slot.map(|s| s.as_str().to_string())),
+            court_id: Set(None),
+            points_to_win: Set(params.points_to_win),
+            shuttles_used: Set(params.shuttles_used),
+            scheduled_at: Set(params.scheduled_at.map(|dt| dt.into())),
+            started_at: Set(None),
+            completed_at: Set(None),
+            status: Set("pending".to_string()),
+            walkover_reason: Set(None),
+            player_a_id: Set(None),
+            player_a2_id: Set(None),
+            player_b_id: Set(None),
+            player_b2_id: Set(None),
+            community_a_id: Set(None),
+            community_b_id: Set(None),
+            created_at: Set(Utc::now().into()),
+            updated_at: Set(Utc::now().into()),
+        };
+
+        let result = new_match
+            .insert(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
+
+        Ok(Match {
+            id: result.id,
+            tournament_id: result.tournament_id,
+            round_id: result.round_id,
+            pair_a_id: result.pair_a_id,
+            pair_b_id: result.pair_b_id,
+            winner_id: result.winner_id,
+            loser_id: result.loser_id,
+            next_match_id: result.next_match_id,
+            next_match_slot: result
+                .next_match_slot
+                .and_then(|s| NextMatchSlot::from_str(&s).ok()),
+            court_id: result.court_id,
+            points_to_win: result.points_to_win,
+            shuttles_used: result.shuttles_used,
+            scheduled_at: result.scheduled_at.map(|dt| dt.to_utc()),
+            started_at: result.started_at.map(|dt| dt.to_utc()),
+            completed_at: result.completed_at.map(|dt| dt.to_utc()),
+            status: MatchStatus::from_str(&result.status).unwrap_or(MatchStatus::Pending),
+            walkover_reason: result.walkover_reason,
+            player_a_id: result.player_a_id,
+            player_a2_id: result.player_a2_id,
+            player_b_id: result.player_b_id,
+            player_b2_id: result.player_b2_id,
+            community_a_id: result.community_a_id,
+            community_b_id: result.community_b_id,
+            created_at: result.created_at.to_utc(),
+            updated_at: result.updated_at.to_utc(),
+        })
+    }
+
+    async fn update(&self, id: Uuid, params: UpdateMatchParams) -> Result<Match, AppError> {
+        let match_entity = match_entity::Entity::find_by_id(id)
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(AppError::MatchNotFound(id))?;
+
+        let mut match_active: match_entity::ActiveModel = match_entity.into_active_model();
+
+        if let Some(court_id) = params.court_id {
+            match_active.court_id = Set(Some(court_id));
+        }
+        if let Some(scheduled_at) = params.scheduled_at {
+            match_active.scheduled_at = Set(Some(scheduled_at.into()));
+        }
+        if let Some(points_to_win) = params.points_to_win {
+            match_active.points_to_win = Set(Some(points_to_win));
+        }
+        if let Some(shuttles_used) = params.shuttles_used {
+            match_active.shuttles_used = Set(Some(shuttles_used));
+        }
+        match_active.updated_at = Set(Utc::now().into());
+
+        let result = match_active
+            .update(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
+
+        Ok(Match {
+            id: result.id,
+            tournament_id: result.tournament_id,
+            round_id: result.round_id,
+            pair_a_id: result.pair_a_id,
+            pair_b_id: result.pair_b_id,
+            winner_id: result.winner_id,
+            loser_id: result.loser_id,
+            next_match_id: result.next_match_id,
+            next_match_slot: result
+                .next_match_slot
+                .and_then(|s| NextMatchSlot::from_str(&s).ok()),
+            court_id: result.court_id,
+            points_to_win: result.points_to_win,
+            shuttles_used: result.shuttles_used,
+            scheduled_at: result.scheduled_at.map(|dt| dt.to_utc()),
+            started_at: result.started_at.map(|dt| dt.to_utc()),
+            completed_at: result.completed_at.map(|dt| dt.to_utc()),
+            status: MatchStatus::from_str(&result.status).unwrap_or(MatchStatus::Pending),
+            walkover_reason: result.walkover_reason,
+            player_a_id: result.player_a_id,
+            player_a2_id: result.player_a2_id,
+            player_b_id: result.player_b_id,
+            player_b2_id: result.player_b2_id,
+            community_a_id: result.community_a_id,
+            community_b_id: result.community_b_id,
+            created_at: result.created_at.to_utc(),
+            updated_at: result.updated_at.to_utc(),
+        })
+    }
+
+    async fn seed(&self, id: Uuid, params: SeedMatchParams) -> Result<Match, AppError> {
+        let match_entity = match_entity::Entity::find_by_id(id)
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(AppError::MatchNotFound(id))?;
+
+        let mut match_active: match_entity::ActiveModel = match_entity.into_active_model();
+
+        if let Some(pair_a_id) = params.pair_a_id {
+            match_active.pair_a_id = Set(Some(pair_a_id));
+        }
+        if let Some(pair_b_id) = params.pair_b_id {
+            match_active.pair_b_id = Set(Some(pair_b_id));
+        }
+        match_active.updated_at = Set(Utc::now().into());
+
+        let result = match_active
+            .update(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
+
+        // Update denormalized fields
+        self.update_denormalized_fields(id).await?;
+
+        // Check if both slots are now filled, transition to pending
+        if result.pair_a_id.is_some() && result.pair_b_id.is_some() {
+            let mut match_active: match_entity::ActiveModel = result.into_active_model();
+            match_active.status = Set("pending".to_string());
+            let result = match_active
+                .update(self.db.as_ref())
+                .await
+                .map_err(AppError::from_db_err)?;
+
+            return Ok(Match {
+                id: result.id,
+                tournament_id: result.tournament_id,
+                round_id: result.round_id,
+                pair_a_id: result.pair_a_id,
+                pair_b_id: result.pair_b_id,
+                winner_id: result.winner_id,
+                loser_id: result.loser_id,
+                next_match_id: result.next_match_id,
+                next_match_slot: result
+                    .next_match_slot
+                    .and_then(|s| NextMatchSlot::from_str(&s).ok()),
+                court_id: result.court_id,
+                points_to_win: result.points_to_win,
+                shuttles_used: result.shuttles_used,
+                scheduled_at: result.scheduled_at.map(|dt| dt.to_utc()),
+                started_at: result.started_at.map(|dt| dt.to_utc()),
+                completed_at: result.completed_at.map(|dt| dt.to_utc()),
+                status: MatchStatus::from_str(&result.status).unwrap_or(MatchStatus::Pending),
+                walkover_reason: result.walkover_reason,
+                player_a_id: result.player_a_id,
+                player_a2_id: result.player_a2_id,
+                player_b_id: result.player_b_id,
+                player_b2_id: result.player_b2_id,
+                community_a_id: result.community_a_id,
+                community_b_id: result.community_b_id,
+                created_at: result.created_at.to_utc(),
+                updated_at: result.updated_at.to_utc(),
+            });
+        }
+
+        Ok(Match {
+            id: result.id,
+            tournament_id: result.tournament_id,
+            round_id: result.round_id,
+            pair_a_id: result.pair_a_id,
+            pair_b_id: result.pair_b_id,
+            winner_id: result.winner_id,
+            loser_id: result.loser_id,
+            next_match_id: result.next_match_id,
+            next_match_slot: result
+                .next_match_slot
+                .and_then(|s| NextMatchSlot::from_str(&s).ok()),
+            court_id: result.court_id,
+            points_to_win: result.points_to_win,
+            shuttles_used: result.shuttles_used,
+            scheduled_at: result.scheduled_at.map(|dt| dt.to_utc()),
+            started_at: result.started_at.map(|dt| dt.to_utc()),
+            completed_at: result.completed_at.map(|dt| dt.to_utc()),
+            status: MatchStatus::from_str(&result.status).unwrap_or(MatchStatus::Pending),
+            walkover_reason: result.walkover_reason,
+            player_a_id: result.player_a_id,
+            player_a2_id: result.player_a2_id,
+            player_b_id: result.player_b_id,
+            player_b2_id: result.player_b2_id,
+            community_a_id: result.community_a_id,
+            community_b_id: result.community_b_id,
+            created_at: result.created_at.to_utc(),
+            updated_at: result.updated_at.to_utc(),
+        })
+    }
+
+    async fn start(&self, id: Uuid) -> Result<Match, AppError> {
+        let match_entity = match_entity::Entity::find_by_id(id)
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(AppError::MatchNotFound(id))?;
+
+        let mut match_active: match_entity::ActiveModel = match_entity.into_active_model();
+        match_active.status = Set("ongoing".to_string());
+        match_active.started_at = Set(Some(Utc::now().into()));
+        match_active.updated_at = Set(Utc::now().into());
+
+        let result = match_active
+            .update(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
+
+        Ok(Match {
+            id: result.id,
+            tournament_id: result.tournament_id,
+            round_id: result.round_id,
+            pair_a_id: result.pair_a_id,
+            pair_b_id: result.pair_b_id,
+            winner_id: result.winner_id,
+            loser_id: result.loser_id,
+            next_match_id: result.next_match_id,
+            next_match_slot: result
+                .next_match_slot
+                .and_then(|s| NextMatchSlot::from_str(&s).ok()),
+            court_id: result.court_id,
+            points_to_win: result.points_to_win,
+            shuttles_used: result.shuttles_used,
+            scheduled_at: result.scheduled_at.map(|dt| dt.to_utc()),
+            started_at: result.started_at.map(|dt| dt.to_utc()),
+            completed_at: result.completed_at.map(|dt| dt.to_utc()),
+            status: MatchStatus::from_str(&result.status).unwrap_or(MatchStatus::Pending),
+            walkover_reason: result.walkover_reason,
+            player_a_id: result.player_a_id,
+            player_a2_id: result.player_a2_id,
+            player_b_id: result.player_b_id,
+            player_b2_id: result.player_b2_id,
+            community_a_id: result.community_a_id,
+            community_b_id: result.community_b_id,
+            created_at: result.created_at.to_utc(),
+            updated_at: result.updated_at.to_utc(),
+        })
+    }
+
+    async fn complete(&self, id: Uuid, params: CompleteMatchParams) -> Result<Match, AppError> {
+        let match_entity = match_entity::Entity::find_by_id(id)
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(AppError::MatchNotFound(id))?;
+
+        // Validate that both pairs are set
+        if match_entity.pair_a_id.is_none() || match_entity.pair_b_id.is_none() {
+            return Err(AppError::BadRequest("Match not fully seeded".to_string()));
+        }
+
+        // Determine loser
+        let loser_id = if match_entity.pair_a_id == Some(params.winner_id) {
+            match_entity.pair_b_id
+        } else if match_entity.pair_b_id == Some(params.winner_id) {
+            match_entity.pair_a_id
+        } else {
+            return Err(AppError::BadRequest(
+                "Winner must be one of the pairs in this match".to_string(),
+            ));
+        };
+
+        let mut match_active: match_entity::ActiveModel = match_entity.into_active_model();
+        match_active.winner_id = Set(Some(params.winner_id));
+        match_active.loser_id = Set(loser_id);
+        match_active.completed_at = Set(Some(Utc::now().into()));
+        match_active.status = Set("completed".to_string());
+        match_active.updated_at = Set(Utc::now().into());
+
+        let result = match_active
+            .update(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
+
+        // Advance winner to next match
+        self.advance_winner(id, params.winner_id).await?;
+
+        Ok(Match {
+            id: result.id,
+            tournament_id: result.tournament_id,
+            round_id: result.round_id,
+            pair_a_id: result.pair_a_id,
+            pair_b_id: result.pair_b_id,
+            winner_id: result.winner_id,
+            loser_id: result.loser_id,
+            next_match_id: result.next_match_id,
+            next_match_slot: result
+                .next_match_slot
+                .and_then(|s| NextMatchSlot::from_str(&s).ok()),
+            court_id: result.court_id,
+            points_to_win: result.points_to_win,
+            shuttles_used: result.shuttles_used,
+            scheduled_at: result.scheduled_at.map(|dt| dt.to_utc()),
+            started_at: result.started_at.map(|dt| dt.to_utc()),
+            completed_at: result.completed_at.map(|dt| dt.to_utc()),
+            status: MatchStatus::from_str(&result.status).unwrap_or(MatchStatus::Pending),
+            walkover_reason: result.walkover_reason,
+            player_a_id: result.player_a_id,
+            player_a2_id: result.player_a2_id,
+            player_b_id: result.player_b_id,
+            player_b2_id: result.player_b2_id,
+            community_a_id: result.community_a_id,
+            community_b_id: result.community_b_id,
+            created_at: result.created_at.to_utc(),
+            updated_at: result.updated_at.to_utc(),
+        })
+    }
+
+    async fn walkover(&self, id: Uuid, params: WalkoverMatchParams) -> Result<Match, AppError> {
+        let match_entity = match_entity::Entity::find_by_id(id)
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(AppError::MatchNotFound(id))?;
+
+        // Validate that both pairs are set
+        if match_entity.pair_a_id.is_none() || match_entity.pair_b_id.is_none() {
+            return Err(AppError::BadRequest("Match not fully seeded".to_string()));
+        }
+
+        // Determine loser
+        let loser_id = if match_entity.pair_a_id == Some(params.winner_id) {
+            match_entity.pair_b_id
+        } else if match_entity.pair_b_id == Some(params.winner_id) {
+            match_entity.pair_a_id
+        } else {
+            return Err(AppError::BadRequest(
+                "Winner must be one of the pairs in this match".to_string(),
+            ));
+        };
+
+        let mut match_active: match_entity::ActiveModel = match_entity.into_active_model();
+        match_active.winner_id = Set(Some(params.winner_id));
+        match_active.loser_id = Set(loser_id);
+        match_active.completed_at = Set(Some(Utc::now().into()));
+        match_active.status = Set("walkover".to_string());
+        match_active.walkover_reason = Set(Some(params.walkover_reason));
+        match_active.updated_at = Set(Utc::now().into());
+
+        let result = match_active
+            .update(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
+
+        // Advance winner to next match
+        self.advance_winner(id, params.winner_id).await?;
+
+        Ok(Match {
+            id: result.id,
+            tournament_id: result.tournament_id,
+            round_id: result.round_id,
+            pair_a_id: result.pair_a_id,
+            pair_b_id: result.pair_b_id,
+            winner_id: result.winner_id,
+            loser_id: result.loser_id,
+            next_match_id: result.next_match_id,
+            next_match_slot: result
+                .next_match_slot
+                .and_then(|s| NextMatchSlot::from_str(&s).ok()),
+            court_id: result.court_id,
+            points_to_win: result.points_to_win,
+            shuttles_used: result.shuttles_used,
+            scheduled_at: result.scheduled_at.map(|dt| dt.to_utc()),
+            started_at: result.started_at.map(|dt| dt.to_utc()),
+            completed_at: result.completed_at.map(|dt| dt.to_utc()),
+            status: MatchStatus::from_str(&result.status).unwrap_or(MatchStatus::Pending),
+            walkover_reason: result.walkover_reason,
+            player_a_id: result.player_a_id,
+            player_a2_id: result.player_a2_id,
+            player_b_id: result.player_b_id,
+            player_b2_id: result.player_b2_id,
+            community_a_id: result.community_a_id,
+            community_b_id: result.community_b_id,
+            created_at: result.created_at.to_utc(),
+            updated_at: result.updated_at.to_utc(),
+        })
+    }
+
+    async fn advance_winner(
+        &self,
+        match_id: Uuid,
+        winner_id: Uuid,
+    ) -> Result<Option<Match>, AppError> {
+        let match_entity = match_entity::Entity::find_by_id(match_id)
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(AppError::MatchNotFound(match_id))?;
+
+        // If no next match, this is the Final - write to prize_ranks instead
+        let next_match_id = match match_entity.next_match_id {
+            Some(id) => id,
+            None => return Ok(None), // TODO: Write to prize_ranks
+        };
+
+        let next_match_slot = match_entity
+            .next_match_slot
+            .and_then(|s| NextMatchSlot::from_str(&s).ok())
+            .ok_or_else(|| AppError::BadRequest("Invalid next_match_slot".to_string()))?;
+
+        // Update the next match
+        let next_match = match_entity::Entity::find_by_id(next_match_id)
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(AppError::MatchNotFound(next_match_id))?;
+
+        let mut next_match_active: match_entity::ActiveModel = next_match.into_active_model();
+
+        match next_match_slot {
+            NextMatchSlot::PairA => next_match_active.pair_a_id = Set(Some(winner_id)),
+            NextMatchSlot::PairB => next_match_active.pair_b_id = Set(Some(winner_id)),
+        }
+
+        next_match_active.updated_at = Set(Utc::now().into());
+
+        let result = next_match_active
+            .update(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
+
+        // Update denormalized fields for next match
+        self.update_denormalized_fields(next_match_id).await?;
+
+        // Check if both slots are now filled, transition to pending
+        if result.pair_a_id.is_some() && result.pair_b_id.is_some() {
+            let mut match_active: match_entity::ActiveModel = result.into_active_model();
+            match_active.status = Set("pending".to_string());
+            let result = match_active
+                .update(self.db.as_ref())
+                .await
+                .map_err(AppError::from_db_err)?;
+
+            return Ok(Some(Match {
+                id: result.id,
+                tournament_id: result.tournament_id,
+                round_id: result.round_id,
+                pair_a_id: result.pair_a_id,
+                pair_b_id: result.pair_b_id,
+                winner_id: result.winner_id,
+                loser_id: result.loser_id,
+                next_match_id: result.next_match_id,
+                next_match_slot: result
+                    .next_match_slot
+                    .and_then(|s| NextMatchSlot::from_str(&s).ok()),
+                court_id: result.court_id,
+                points_to_win: result.points_to_win,
+                shuttles_used: result.shuttles_used,
+                scheduled_at: result.scheduled_at.map(|dt| dt.to_utc()),
+                started_at: result.started_at.map(|dt| dt.to_utc()),
+                completed_at: result.completed_at.map(|dt| dt.to_utc()),
+                status: MatchStatus::from_str(&result.status).unwrap_or(MatchStatus::Pending),
+                walkover_reason: result.walkover_reason,
+                player_a_id: result.player_a_id,
+                player_a2_id: result.player_a2_id,
+                player_b_id: result.player_b_id,
+                player_b2_id: result.player_b2_id,
+                community_a_id: result.community_a_id,
+                community_b_id: result.community_b_id,
+                created_at: result.created_at.to_utc(),
+                updated_at: result.updated_at.to_utc(),
+            }));
+        }
+
+        Ok(Some(Match {
+            id: result.id,
+            tournament_id: result.tournament_id,
+            round_id: result.round_id,
+            pair_a_id: result.pair_a_id,
+            pair_b_id: result.pair_b_id,
+            winner_id: result.winner_id,
+            loser_id: result.loser_id,
+            next_match_id: result.next_match_id,
+            next_match_slot: result
+                .next_match_slot
+                .and_then(|s| NextMatchSlot::from_str(&s).ok()),
+            court_id: result.court_id,
+            points_to_win: result.points_to_win,
+            shuttles_used: result.shuttles_used,
+            scheduled_at: result.scheduled_at.map(|dt| dt.to_utc()),
+            started_at: result.started_at.map(|dt| dt.to_utc()),
+            completed_at: result.completed_at.map(|dt| dt.to_utc()),
+            status: MatchStatus::from_str(&result.status).unwrap_or(MatchStatus::Pending),
+            walkover_reason: result.walkover_reason,
+            player_a_id: result.player_a_id,
+            player_a2_id: result.player_a2_id,
+            player_b_id: result.player_b_id,
+            player_b2_id: result.player_b2_id,
+            community_a_id: result.community_a_id,
+            community_b_id: result.community_b_id,
+            created_at: result.created_at.to_utc(),
+            updated_at: result.updated_at.to_utc(),
+        }))
+    }
+
+    async fn check_tournament_access(
+        &self,
+        user_id: Uuid,
+        tournament_id: Uuid,
+    ) -> Result<bool, AppError> {
+        check_tournament_access(self.db.as_ref(), user_id, tournament_id).await
+    }
+
+    async fn find_phase_by_round_id(&self, round_id: Uuid) -> Result<Uuid, AppError> {
+        let round = round::Entity::find_by_id(round_id)
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(AppError::RoundNotFound(round_id))?;
+
+        Ok(round.phase_id)
+    }
+
+    async fn find_phase_type_by_id(&self, phase_id: Uuid) -> Result<String, AppError> {
+        let phase = phase::Entity::find_by_id(phase_id)
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(AppError::PhaseNotFound(phase_id))?;
+
+        Ok(phase.r#type)
+    }
+
+    async fn update_denormalized_fields(&self, match_id: Uuid) -> Result<(), AppError> {
+        // TODO: Implement denormalized field updates by joining with player_pairs and players
+        // This requires player_pairs and players entities to be available
+        Ok(())
+    }
+}
