@@ -103,24 +103,10 @@ impl PlayerPairService {
         user_id: Option<uuid::Uuid>,
         is_superadmin: bool,
     ) -> Result<PlayerPairWithPlayers, AppError> {
-        let player_pair = self.player_pair_repo.find_by_id_with_players(id).await?;
-
-        // RBAC check: non-superadmin must have tournament access
-        if !is_superadmin {
-            if let Some(uid) = user_id {
-                let has_access = self
-                    .player_pair_repo
-                    .check_tournament_access(uid, player_pair.tournament_id)
-                    .await?;
-                if !has_access {
-                    return Err(AppError::Forbidden);
-                }
-            } else {
-                return Err(AppError::Forbidden);
-            }
-        }
-
-        Ok(player_pair)
+        // Use the new method that includes tournament access validation at database level
+        self.player_pair_repo
+            .find_by_id_with_players_with_access(id, user_id, is_superadmin)
+            .await
     }
 
     pub async fn create(
