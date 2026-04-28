@@ -173,6 +173,7 @@ impl PhaseRepository for SeaPhaseRepository {
         phase_type: Option<PhaseType>,
         name: Option<String>,
         sequence: Option<i16>,
+        second_place_slots: Option<i16>,
     ) -> Result<Phase, AppError> {
         let phase_entity = phase::Entity::find_by_id(id)
             .filter(phase::Column::DeletedAt.is_null())
@@ -191,6 +192,9 @@ impl PhaseRepository for SeaPhaseRepository {
         }
         if let Some(sequence) = sequence {
             phase_active.sequence = Set(sequence);
+        }
+        if let Some(second_place_slots) = second_place_slots {
+            phase_active.second_place_slots = Set(Some(second_place_slots));
         }
         phase_active.updated_at = Set(Utc::now().into());
 

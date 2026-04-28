@@ -833,6 +833,7 @@ impl MatchRepository for SeaMatchRepository {
         phase_id: Uuid,
         rounds: Vec<(String, i16, i16)>, // (name, sequence, match_count)
         points_to_win: i16,
+        second_place_slots: i16,
     ) -> Result<Vec<(Uuid, String, i16, Vec<(Uuid, Option<Uuid>, Option<String>)>)>, AppError> {
         use sea_orm::TransactionTrait;
 
@@ -1035,19 +1036,30 @@ impl MatchRepository for SeaMatchRepository {
             updated_result.push((round_id, round_name, round_sequence, updated_round_matches));
         }
 
-        // Get the tournament_id from the phase
-        let phase = phase::Entity::find_by_id(phase_id)
+        // Get the tournament_id from the phase and update second_place_slots
+        let phase_entity = phase::Entity::find_by_id(phase_id)
             .one(&txn)
             .await
             .map_err(AppError::from_db_err)?
             .ok_or(AppError::PhaseNotFound(phase_id))?;
+
+        // Store tournament_id before moving phase_entity
+        let tournament_id = phase_entity.tournament_id;
+
+        // Update the phase with second_place_slots
+        let mut phase_active: phase::ActiveModel = phase_entity.into_active_model();
+        phase_active.second_place_slots = Set(Some(second_place_slots));
+        phase_active
+            .update(&txn)
+            .await
+            .map_err(AppError::from_db_err)?;
 
         // Update all matches with the correct tournament_id
         for (_, _, _, round_matches) in &updated_result {
             for (match_id, _, _) in round_matches {
                 match_entity::ActiveModel {
                     id: Set(*match_id),
-                    tournament_id: Set(phase.tournament_id),
+                    tournament_id: Set(tournament_id),
                     ..Default::default()
                 }
                 .update(&txn)
