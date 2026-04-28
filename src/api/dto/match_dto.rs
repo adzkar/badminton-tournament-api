@@ -86,3 +86,42 @@ pub struct WalkoverMatchDto {
     pub winner_id: Uuid,
     pub walkover_reason: String,
 }
+
+#[derive(Deserialize)]
+pub struct GenerateBracketDto {
+    pub phase_id: Uuid,
+    pub format: String,
+    pub rounds: Vec<BracketRoundDto>,
+    pub points_to_win: i16,
+    pub second_place_slots: i16,
+}
+
+#[derive(Deserialize)]
+pub struct BracketRoundDto {
+    pub name: String,
+    pub sequence: i16,
+    pub match_count: i16,
+}
+
+#[derive(Serialize)]
+pub struct GeneratedBracketDto {
+    pub phase_id: Uuid,
+    pub rounds_created: i16,
+    pub matches_created: i16,
+    pub rounds: Vec<GeneratedRoundDto>,
+}
+
+#[derive(Serialize)]
+pub struct GeneratedRoundDto {
+    pub id: Uuid,
+    pub name: String,
+    pub sequence: i16,
+    pub matches: Vec<GeneratedMatchDto>,
+}
+
+#[derive(Serialize)]
+pub struct GeneratedMatchDto {
+    pub id: Uuid,
+    pub next_match_id: Option<Uuid>,
+    pub next_match_slot: Option<String>,
+}
