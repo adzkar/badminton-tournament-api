@@ -112,7 +112,7 @@ pub async fn list_player_pairs(
 pub async fn get_player_pair(
     State(state): State<PlayerPairState>,
     Extension(claims): Extension<Claims>,
-    Path((_tournament_id, id)): Path<(Uuid, String)>,
+    Path((tournament_id, id)): Path<(Uuid, String)>,
 ) -> Result<Json<SuccessResponse<PlayerPairDto>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
@@ -128,6 +128,13 @@ pub async fn get_player_pair(
         .player_pair_service
         .find_by_id_with_players(id, Some(user_id), is_superadmin)
         .await?;
+
+    // Validate that the tournament_id from URL matches the player pair's tournament_id
+    if player_pair.tournament_id != tournament_id {
+        return Err(AppError::BadRequest(
+            "Player pair does not belong to the specified tournament".to_string(),
+        ));
+    }
 
     Ok(Json(SuccessResponse::new(
         "Player pair retrieved successfully",
