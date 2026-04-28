@@ -9,12 +9,12 @@ use crate::api::dto::player_dto::{CreatePlayerDto, PlayerDto, PlayerQueryParams,
 use crate::api::dto::response_dto::{ListResponse, SuccessResponse};
 use crate::error::{AppError, JsonExtractor};
 use crate::services::auth_service::Claims;
-use crate::services::player_service::PlayerService;
+use crate::services::player_service::{PlayerListContext, PlayerService};
 
 /// GET /tournaments/{tournament_id}/players
 /// Protected — requires valid Bearer token.
 /// Returns a paginated list of players for a specific tournament.
-/// Contextual filtering: superadmins see all players, admins only see players from their assigned tournaments.
+/// Contextual filtering: superadmin see all players, admins only see players from their assigned tournaments.
 pub async fn list_players(
     State(player_service): State<Arc<PlayerService>>,
     Extension(claims): Extension<Claims>,
@@ -28,21 +28,19 @@ pub async fn list_players(
     // Check if user is superadmin
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
-    let players = player_service
-        .list(
-            params.page,
-            params.page_size,
-            params.search.clone(),
-            params.include_deleted,
-            params.community_id,
-            Some(tournament_id),
-            Some(user_id),
-            is_superadmin,
-        )
-        .await?;
-    let total = player_service
-        .count(params.search, params.community_id, Some(tournament_id))
-        .await?;
+    let ctx = PlayerListContext {
+        page: params.page,
+        page_size: params.page_size,
+        search: params.search.clone(),
+        include_deleted: params.include_deleted,
+        community_id: params.community_id,
+        tournament_id: Some(tournament_id),
+        user_id: Some(user_id),
+        is_superadmin,
+    };
+
+    let players = player_service.list(ctx.clone()).await?;
+    let total = player_service.count(ctx).await?;
 
     let response = ListResponse::new(
         players,

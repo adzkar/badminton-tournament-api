@@ -7,6 +7,18 @@ use crate::domain::repositories::player_registration_repository::PlayerRegistrat
 use crate::domain::repositories::player_repository::{PlayerListParams, PlayerRepository};
 use crate::error::AppError;
 
+#[derive(Clone)]
+pub struct PlayerListContext {
+    pub page: u64,
+    pub page_size: u64,
+    pub search: Option<String>,
+    pub include_deleted: bool,
+    pub community_id: Option<uuid::Uuid>,
+    pub tournament_id: Option<uuid::Uuid>,
+    pub user_id: Option<uuid::Uuid>,
+    pub is_superadmin: bool,
+}
+
 pub struct PlayerService {
     player_repo: Arc<dyn PlayerRepository>,
     community_repo: Arc<dyn CommunityRepository>,
@@ -47,46 +59,37 @@ impl PlayerService {
         }
     }
 
-    pub async fn list(
-        &self,
-        page: u64,
-        page_size: u64,
-        search: Option<String>,
-        include_deleted: bool,
-        community_id: Option<uuid::Uuid>,
-        tournament_id: Option<uuid::Uuid>,
-        user_id: Option<uuid::Uuid>,
-        is_superadmin: bool,
-    ) -> Result<Vec<PlayerDto>, AppError> {
-        // Apply contextual filtering: non-superadmins only see players from their assigned tournaments
-        let filtered_tournament_id = if is_superadmin {
-            tournament_id
-        } else if let Some(uid) = user_id {
-            // For non-superadmins, filter by their assigned tournaments
-            if let Some(tid) = tournament_id {
+    pub async fn list(&self, ctx: PlayerListContext) -> Result<Vec<PlayerDto>, AppError> {
+        // Apply contextual filtering: non-superadmin only see players from their assigned tournaments
+        let filtered_tournament_id = if ctx.is_superadmin {
+            ctx.tournament_id
+        } else if let Some(uid) = ctx.user_id {
+            // For non-superadmin, filter by their assigned tournaments
+            if let Some(tid) = ctx.tournament_id {
                 // Check if user has access to this specific tournament
                 let has_access = self.player_repo.check_tournament_access(uid, tid).await?;
                 if has_access {
                     Some(tid)
                 } else {
-                    None
+                    // Access denied - return empty result
+                    return Ok(Vec::new());
                 }
             } else {
                 // If no tournament_id specified, we can't filter - return empty for non-superadmin
-                None
+                return Ok(Vec::new());
             }
         } else {
             // Non-superadmin without user_id sees no players
-            None
+            return Ok(Vec::new());
         };
 
         let params = PlayerListParams {
-            page,
-            page_size,
-            search,
-            include_deleted,
+            page: ctx.page,
+            page_size: ctx.page_size,
+            search: ctx.search,
+            include_deleted: ctx.include_deleted,
             tournament_id: filtered_tournament_id,
-            community_id,
+            community_id: ctx.community_id,
         };
 
         let players = self.player_repo.list(params).await?;
@@ -109,14 +112,34 @@ impl PlayerService {
         Ok(result)
     }
 
-    pub async fn count(
-        &self,
-        search: Option<String>,
-        community_id: Option<uuid::Uuid>,
-        tournament_id: Option<uuid::Uuid>,
-    ) -> Result<u64, AppError> {
+    pub async fn count(&self, ctx: PlayerListContext) -> Result<u64, AppError> {
+        // Apply the same access control logic as list()
+        let filtered_tournament_id = if ctx.is_superadmin {
+            ctx.tournament_id
+        } else if let Some(uid) = ctx.user_id {
+            if let Some(tid) = ctx.tournament_id {
+                let has_access = self.player_repo.check_tournament_access(uid, tid).await?;
+                if has_access {
+                    Some(tid)
+                } else {
+                    // Access denied - return 0 count
+                    return Ok(0);
+                }
+            } else {
+                // If no tournament_id specified, return 0 for non-superadmin
+                return Ok(0);
+            }
+        } else {
+            // Non-superadmin without user_id returns 0
+            return Ok(0);
+        };
+
         self.player_repo
-            .count(search.as_deref(), community_id, tournament_id)
+            .count(
+                ctx.search.as_deref(),
+                ctx.community_id,
+                filtered_tournament_id,
+            )
             .await
     }
 
