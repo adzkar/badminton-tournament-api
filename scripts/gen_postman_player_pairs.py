@@ -19,7 +19,7 @@ BASE_URL = os.environ.get("BASE_URL", "http://localhost:3000")
 
 # Target Entity
 ENTITY = "player_pair"
-ENTITY_PLURAL = "player_pairs"
+ENTITY_PLURAL = "player-pairs"
 
 # Folder Structure: The folder name in Postman collection
 FOLDER_NAME = ENTITY_PLURAL
