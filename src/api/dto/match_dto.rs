@@ -93,8 +93,6 @@ pub struct GenerateBracketDto {
     pub format: String,
     pub rounds: Vec<BracketRoundDto>,
     pub points_to_win: i16,
-    // TODO: Second place slots will be used for second-place ranking system in future implementation
-    #[allow(dead_code)]
     pub second_place_slots: i16,
 }
 

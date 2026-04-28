@@ -38,4 +38,5 @@ pub struct UpdatePhaseDto {
     pub phase_type: Option<PhaseType>,
     pub name: Option<String>,
     pub sequence: Option<i16>,
+    pub second_place_slots: Option<i16>,
 }
