@@ -9,6 +9,27 @@ use crate::error::AppError;
 use uuid::Uuid;
 
 #[derive(Debug, Clone)]
+pub struct ListPlayerPairsParams {
+    pub page: u64,
+    pub page_size: u64,
+    pub search: Option<String>,
+    pub include_deleted: bool,
+    pub tournament_id: Option<Uuid>,
+    pub user_id: Option<Uuid>,
+    pub is_superadmin: bool,
+    pub community_id: Option<Uuid>,
+}
+
+#[derive(Debug, Clone)]
+pub struct CountPlayerPairsParams {
+    pub search: Option<String>,
+    pub tournament_id: Option<Uuid>,
+    pub user_id: Option<Uuid>,
+    pub is_superadmin: bool,
+    pub community_id: Option<Uuid>,
+}
+
+#[derive(Debug, Clone)]
 pub struct CreatePlayerPairParams {
     pub tournament_id: Uuid,
     pub player1_id: Uuid,
@@ -48,44 +69,30 @@ impl PlayerPairService {
 
     pub async fn list_with_players(
         &self,
-        page: u64,
-        page_size: u64,
-        search: Option<String>,
-        include_deleted: bool,
-        tournament_id: Option<uuid::Uuid>,
-        user_id: Option<uuid::Uuid>,
-        is_superadmin: bool,
-        community_id: Option<uuid::Uuid>,
+        params: ListPlayerPairsParams,
     ) -> Result<Vec<PlayerPairWithPlayers>, AppError> {
-        let params = PlayerPairListParams {
-            page,
-            page_size,
-            search,
-            include_deleted,
-            tournament_id,
-            user_id,
-            is_superadmin,
-            community_id,
+        let repo_params = PlayerPairListParams {
+            page: params.page,
+            page_size: params.page_size,
+            search: params.search,
+            include_deleted: params.include_deleted,
+            tournament_id: params.tournament_id,
+            user_id: params.user_id,
+            is_superadmin: params.is_superadmin,
+            community_id: params.community_id,
         };
 
-        self.player_pair_repo.list_with_players(params).await
+        self.player_pair_repo.list_with_players(repo_params).await
     }
 
-    pub async fn count(
-        &self,
-        search: Option<String>,
-        tournament_id: Option<uuid::Uuid>,
-        user_id: Option<uuid::Uuid>,
-        is_superadmin: bool,
-        community_id: Option<uuid::Uuid>,
-    ) -> Result<u64, AppError> {
+    pub async fn count(&self, params: CountPlayerPairsParams) -> Result<u64, AppError> {
         self.player_pair_repo
             .count(
-                search.as_deref(),
-                tournament_id,
-                user_id,
-                is_superadmin,
-                community_id,
+                params.search.as_deref(),
+                params.tournament_id,
+                params.user_id,
+                params.is_superadmin,
+                params.community_id,
             )
             .await
     }

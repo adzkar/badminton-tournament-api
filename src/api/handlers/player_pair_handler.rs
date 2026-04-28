@@ -15,7 +15,8 @@ use crate::domain::models::player_pair::PlayerPairWithPlayers;
 use crate::error::{AppError, JsonExtractor};
 use crate::services::auth_service::Claims;
 use crate::services::player_pair_service::{
-    CreatePlayerPairParams, PlayerPairService, RestorePlayerPairParams, UpdatePlayerPairParams,
+    CountPlayerPairsParams, CreatePlayerPairParams, ListPlayerPairsParams, PlayerPairService,
+    RestorePlayerPairParams, UpdatePlayerPairParams,
 };
 
 #[derive(Clone)]
@@ -69,26 +70,26 @@ pub async fn list_player_pairs(
 
     let player_pairs = state
         .player_pair_service
-        .list_with_players(
-            params.page,
-            params.page_size,
-            params.search.clone(),
-            params.include_deleted,
-            Some(tournament_id),
-            Some(user_id),
+        .list_with_players(ListPlayerPairsParams {
+            page: params.page,
+            page_size: params.page_size,
+            search: params.search.clone(),
+            include_deleted: params.include_deleted,
+            tournament_id: Some(tournament_id),
+            user_id: Some(user_id),
             is_superadmin,
-            params.community_id,
-        )
+            community_id: params.community_id,
+        })
         .await?;
     let total = state
         .player_pair_service
-        .count(
-            params.search,
-            Some(tournament_id),
-            Some(user_id),
+        .count(CountPlayerPairsParams {
+            search: params.search,
+            tournament_id: Some(tournament_id),
+            user_id: Some(user_id),
             is_superadmin,
-            params.community_id,
-        )
+            community_id: params.community_id,
+        })
         .await?;
 
     let player_pair_dtos: Vec<PlayerPairDto> = player_pairs.into_iter().map(to_dto).collect();
