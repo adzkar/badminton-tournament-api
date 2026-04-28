@@ -1,3 +1,4 @@
+use crate::api::dto::player_pair_dto::PlayerPairStatus;
 use crate::domain::models::player_pair::PlayerPairWithPlayers;
 use crate::error::AppError;
 use async_trait::async_trait;
@@ -39,7 +40,7 @@ pub trait PlayerPairRepository: Send + Sync {
         tournament_id: Uuid,
         player1_id: Uuid,
         player2_id: Uuid,
-        status: String,
+        status: PlayerPairStatus,
         notes: Option<String>,
     ) -> Result<PlayerPairWithPlayers, AppError>;
     async fn update(
@@ -47,7 +48,7 @@ pub trait PlayerPairRepository: Send + Sync {
         id: Uuid,
         player1_id: Option<Uuid>,
         player2_id: Option<Uuid>,
-        status: Option<String>,
+        status: Option<PlayerPairStatus>,
         notes: Option<String>,
     ) -> Result<PlayerPairWithPlayers, AppError>;
     async fn delete(&self, id: Uuid) -> Result<(), AppError>;

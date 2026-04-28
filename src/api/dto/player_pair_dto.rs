@@ -4,6 +4,13 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum PlayerPairStatus {
+    Active,
+    Disqualified,
+}
+
 #[derive(Serialize)]
 pub struct PlayerSummaryDto {
     pub id: String,
@@ -31,7 +38,7 @@ pub struct PlayerPairDto {
     pub tournament_id: Uuid,
     pub player1: PlayerSummaryDto,
     pub player2: PlayerSummaryDto,
-    pub status: String,
+    pub status: PlayerPairStatus,
     pub notes: Option<String>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
@@ -42,7 +49,7 @@ pub struct PlayerPairDto {
 pub struct CreatePlayerPairDto {
     pub player1_id: Uuid,
     pub player2_id: Uuid,
-    pub status: String,
+    pub status: PlayerPairStatus,
     pub notes: Option<String>,
 }
 
@@ -50,6 +57,6 @@ pub struct CreatePlayerPairDto {
 pub struct UpdatePlayerPairDto {
     pub player1_id: Option<Uuid>,
     pub player2_id: Option<Uuid>,
-    pub status: Option<String>,
+    pub status: Option<PlayerPairStatus>,
     pub notes: Option<String>,
 }

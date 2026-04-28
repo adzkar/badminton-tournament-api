@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use crate::api::dto::player_pair_dto::PlayerPairStatus;
 use crate::domain::models::player_pair::PlayerPairWithPlayers;
 use crate::domain::repositories::player_pair_repository::{
     PlayerPairListParams, PlayerPairRepository,
@@ -90,7 +91,7 @@ impl PlayerPairService {
         tournament_id: uuid::Uuid,
         player1_id: uuid::Uuid,
         player2_id: uuid::Uuid,
-        status: String,
+        status: PlayerPairStatus,
         notes: Option<String>,
         user_id: Option<uuid::Uuid>,
         is_superadmin: bool,
@@ -120,7 +121,7 @@ impl PlayerPairService {
         id: uuid::Uuid,
         player1_id: Option<uuid::Uuid>,
         player2_id: Option<uuid::Uuid>,
-        status: Option<String>,
+        status: Option<PlayerPairStatus>,
         notes: Option<String>,
         user_id: Option<uuid::Uuid>,
         is_superadmin: bool,

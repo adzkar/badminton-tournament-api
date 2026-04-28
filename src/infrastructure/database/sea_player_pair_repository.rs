@@ -8,6 +8,7 @@ use sea_orm::{
 use std::sync::Arc;
 use uuid::Uuid;
 
+use crate::api::dto::player_pair_dto::PlayerPairStatus;
 use crate::domain::models::player_pair::PlayerPairWithPlayers;
 use crate::domain::repositories::player_pair_repository::{
     PlayerPairListParams, PlayerPairRepository,
@@ -37,7 +38,11 @@ impl SeaPlayerPairRepository {
             player1_name: player1.name,
             player2_id: player_pair.player2_id,
             player2_name: player2.name,
-            status: player_pair.status,
+            status: match player_pair.status.as_str() {
+                "active" => PlayerPairStatus::Active,
+                "disqualified" => PlayerPairStatus::Disqualified,
+                _ => PlayerPairStatus::Active, // Default fallback
+            },
             notes: player_pair.notes,
             created_at: player_pair.created_at.to_utc(),
             updated_at: player_pair.updated_at.to_utc(),
@@ -258,7 +263,7 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
         tournament_id: Uuid,
         player1_id: Uuid,
         player2_id: Uuid,
-        status: String,
+        status: PlayerPairStatus,
         notes: Option<String>,
     ) -> Result<PlayerPairWithPlayers, AppError> {
         // Validate constraint: player1_id <> player2_id
@@ -268,7 +273,12 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
             ));
         }
 
-        if status.trim().is_empty() {
+        let status_str = match status {
+            PlayerPairStatus::Active => "active",
+            PlayerPairStatus::Disqualified => "disqualified",
+        };
+
+        if status_str.trim().is_empty() {
             return Err(AppError::PlayerPairEmptyRequiredField("status"));
         }
 
@@ -278,7 +288,7 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
             tournament_id: Set(tournament_id),
             player1_id: Set(player1_id),
             player2_id: Set(player2_id),
-            status: Set(status),
+            status: Set(status_str.to_string()),
             notes: Set(notes),
             created_at: Set(Utc::now().into()),
             updated_at: Set(Utc::now().into()),
@@ -299,7 +309,7 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
         id: Uuid,
         player1_id: Option<Uuid>,
         player2_id: Option<Uuid>,
-        status: Option<String>,
+        status: Option<PlayerPairStatus>,
         notes: Option<String>,
     ) -> Result<PlayerPairWithPlayers, AppError> {
         // Find the player pair first to check if it exists and is not deleted
@@ -339,10 +349,11 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
         }
 
         if let Some(status) = status {
-            if status.trim().is_empty() {
-                return Err(AppError::PlayerPairEmptyRequiredField("status"));
-            }
-            player_pair_active.status = Set(status);
+            let status_str = match status {
+                PlayerPairStatus::Active => "active",
+                PlayerPairStatus::Disqualified => "disqualified",
+            };
+            player_pair_active.status = Set(status_str.to_string());
         }
 
         if let Some(notes) = notes {
