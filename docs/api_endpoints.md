@@ -105,6 +105,27 @@
 - `DELETE /tournaments/{tournament_id}/player-registrations/{player_id}/register` - Delete registration (authenticated, admin and superadmin)
 - `GET /tournaments/{tournament_id}/player-registrations/summary` - Get registration summary (authenticated, admin and superadmin)
 
+## Matches
+
+- `GET /tournaments/{tournament_id}/matches` - List matches (authenticated, admin and superadmin)
+- `POST /tournaments/{tournament_id}/matches` - Create match (authenticated, admin and superadmin)
+- `GET /tournaments/{tournament_id}/matches/{id}` - Get match by ID (authenticated, admin and superadmin)
+- `PATCH /tournaments/{tournament_id}/matches/{id}` - Update match (authenticated, admin and superadmin)
+- `POST /tournaments/{tournament_id}/matches/{id}/seed` - Seed match (authenticated, admin and superadmin)
+- `POST /tournaments/{tournament_id}/matches/{id}/start` - Start match (authenticated, admin and superadmin)
+- `POST /tournaments/{tournament_id}/matches/{id}/complete` - Complete match (authenticated, admin and superadmin)
+- `POST /tournaments/{tournament_id}/matches/{id}/walkover` - Walkover match (authenticated, admin and superadmin)
+- `POST /tournaments/{tournament_id}/brackets/generate` - Generate bracket (authenticated, admin and superadmin)
+
+## Group Standings
+
+- `GET /tournaments/{tournament_id}/groups/{group_id}/standings` - Get group standings (authenticated, admin and superadmin)
+- `GET /tournaments/{tournament_id}/groups/standings` - Get all group standings (authenticated, admin and superadmin)
+
+## Second Place Rankings
+
+- `GET /tournaments/{tournament_id}/second-place-rankings` - Get second place rankings (authenticated, admin and superadmin)
+
 ## Health Check
 
 - `GET /` - API root message (public)

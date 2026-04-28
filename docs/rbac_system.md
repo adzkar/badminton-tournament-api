@@ -96,6 +96,18 @@ The system defines three roles with different access levels:
 | `/phases/{phase_id}/rounds/{id}`                                         | PUT    | ✓          | ✓     | ✗      |
 | `/phases/{phase_id}/rounds/{id}`                                         | DELETE | ✓          | ✓     | ✗      |
 | `/phases/{phase_id}/rounds/{id}/restore`                                 | POST   | ✓          | ✓     | ✗      |
+| `/tournaments/{tournament_id}/matches`                                   | GET    | ✓          | ✓     | ✗      |
+| `/tournaments/{tournament_id}/matches/{id}`                              | GET    | ✓          | ✓     | ✗      |
+| `/tournaments/{tournament_id}/matches`                                   | POST   | ✓          | ✓     | ✗      |
+| `/tournaments/{tournament_id}/matches/{id}`                              | PATCH  | ✓          | ✓     | ✗      |
+| `/tournaments/{tournament_id}/matches/{id}/seed`                         | POST   | ✓          | ✓     | ✗      |
+| `/tournaments/{tournament_id}/matches/{id}/start`                        | POST   | ✓          | ✓     | ✗      |
+| `/tournaments/{tournament_id}/matches/{id}/complete`                     | POST   | ✓          | ✓     | ✗      |
+| `/tournaments/{tournament_id}/matches/{id}/walkover`                     | POST   | ✓          | ✓     | ✗      |
+| `/tournaments/{tournament_id}/brackets/generate`                         | POST   | ✓          | ✓     | ✗      |
+| `/tournaments/{tournament_id}/groups/{group_id}/standings`               | GET    | ✓          | ✓     | ✗      |
+| `/tournaments/{tournament_id}/groups/standings`                          | GET    | ✓          | ✓     | ✗      |
+| `/tournaments/{tournament_id}/second-place-rankings`                     | GET    | ✓          | ✓     | ✗      |
 
 ## Implementation Details
 
