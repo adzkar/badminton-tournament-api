@@ -28,6 +28,8 @@ pub enum Relation {
     Courts,
     #[sea_orm(has_many = "super::groups::Entity")]
     Groups,
+    #[sea_orm(has_many = "super::r#match::Entity")]
+    Match,
     #[sea_orm(has_many = "super::phase::Entity")]
     Phase,
     #[sea_orm(has_many = "super::player_pairs::Entity")]
@@ -36,6 +38,8 @@ pub enum Relation {
     PlayerRegistration,
     #[sea_orm(has_many = "super::players::Entity")]
     Players,
+    #[sea_orm(has_many = "super::second_place_ranking::Entity")]
+    SecondPlaceRanking,
     #[sea_orm(has_many = "super::tournament_admins::Entity")]
     TournamentAdmins,
     #[sea_orm(
@@ -66,6 +70,12 @@ impl Related<super::groups::Entity> for Entity {
     }
 }
 
+impl Related<super::r#match::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Match.def()
+    }
+}
+
 impl Related<super::phase::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Phase.def()
@@ -87,6 +97,12 @@ impl Related<super::player_registration::Entity> for Entity {
 impl Related<super::players::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Players.def()
+    }
+}
+
+impl Related<super::second_place_ranking::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::SecondPlaceRanking.def()
     }
 }
 

@@ -17,6 +17,8 @@ pub struct Model {
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
 pub enum Relation {
+    #[sea_orm(has_many = "super::r#match::Entity")]
+    Match,
     #[sea_orm(
         belongs_to = "super::phase::Entity",
         from = "Column::PhaseId",
@@ -25,6 +27,12 @@ pub enum Relation {
         on_delete = "Cascade"
     )]
     Phase,
+}
+
+impl Related<super::r#match::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Match.def()
+    }
 }
 
 impl Related<super::phase::Entity> for Entity {

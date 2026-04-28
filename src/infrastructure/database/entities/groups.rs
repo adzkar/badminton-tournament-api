@@ -18,6 +18,10 @@ pub struct Model {
 pub enum Relation {
     #[sea_orm(has_many = "super::group_members::Entity")]
     GroupMembers,
+    #[sea_orm(has_many = "super::group_standing::Entity")]
+    GroupStanding,
+    #[sea_orm(has_many = "super::second_place_ranking::Entity")]
+    SecondPlaceRanking,
     #[sea_orm(
         belongs_to = "super::tournaments::Entity",
         from = "Column::TournamentId",
@@ -31,6 +35,18 @@ pub enum Relation {
 impl Related<super::group_members::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::GroupMembers.def()
+    }
+}
+
+impl Related<super::group_standing::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::GroupStanding.def()
+    }
+}
+
+impl Related<super::second_place_ranking::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::SecondPlaceRanking.def()
     }
 }
 
