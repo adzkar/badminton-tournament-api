@@ -538,6 +538,7 @@ pub async fn generate_bracket(
             payload.phase_id,
             rounds,
             payload.points_to_win,
+            payload.second_place_slots,
             Some(user_id),
             is_superadmin,
         )

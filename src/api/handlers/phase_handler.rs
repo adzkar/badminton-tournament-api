@@ -14,7 +14,7 @@ use crate::services::phase_service::PhaseService;
 /// GET /tournaments/{tournament_id}/phases
 /// Protected — requires valid Bearer token.
 /// Returns a paginated list of phases for a specific tournament.
-/// Contextual filtering: superadmins see all phases, admins only see phases from their assigned tournaments.
+/// Contextual filtering: superadmin see all phases, admins only see phases from their assigned tournaments.
 pub async fn list_phases(
     State(phase_service): State<Arc<PhaseService>>,
     Extension(claims): Extension<Claims>,
@@ -181,6 +181,7 @@ pub async fn update_phase(
             dto.phase_type,
             dto.name,
             dto.sequence,
+            dto.second_place_slots,
             Some(user_id),
             is_superadmin,
         )
