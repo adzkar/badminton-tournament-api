@@ -22,7 +22,7 @@ impl PhaseService {
         user_id: Option<Uuid>,
         is_superadmin: bool,
     ) -> Result<u64, AppError> {
-        // RBAC check: non-superadmins must have tournament access
+        // RBAC check: non-superadmin must have tournament access
         if !is_superadmin {
             if let Some(uid) = user_id {
                 let has_access = self
@@ -50,7 +50,7 @@ impl PhaseService {
     ) -> Result<Phase, AppError> {
         let phase = self.phase_repo.find_by_id(id).await?;
 
-        // RBAC check: non-superadmins must have tournament access
+        // RBAC check: non-superadmin must have tournament access
         if !is_superadmin {
             if let Some(uid) = user_id {
                 let has_access = self
@@ -78,7 +78,7 @@ impl PhaseService {
         user_id: Option<Uuid>,
         is_superadmin: bool,
     ) -> Result<Vec<Phase>, AppError> {
-        // RBAC check: non-superadmins must have tournament access
+        // RBAC check: non-superadmin must have tournament access
         if !is_superadmin {
             if let Some(uid) = user_id {
                 let has_access = self
@@ -113,7 +113,7 @@ impl PhaseService {
         user_id: Option<Uuid>,
         is_superadmin: bool,
     ) -> Result<Phase, AppError> {
-        // RBAC check: non-superadmins must have tournament access
+        // RBAC check: non-superadmin must have tournament access
         if !is_superadmin {
             if let Some(uid) = user_id {
                 let has_access = self
@@ -149,13 +149,14 @@ impl PhaseService {
         phase_type: Option<PhaseType>,
         name: Option<String>,
         sequence: Option<i16>,
+        second_place_slots: Option<i16>,
         user_id: Option<Uuid>,
         is_superadmin: bool,
     ) -> Result<Phase, AppError> {
         // First, find the phase to get its tournament_id
         let existing_phase = self.phase_repo.find_by_id(id).await?;
 
-        // RBAC check: non-superadmins must have tournament access
+        // RBAC check: non-superadmin must have tournament access
         if !is_superadmin {
             if let Some(uid) = user_id {
                 let has_access = self
@@ -184,7 +185,18 @@ impl PhaseService {
             }
         }
 
-        self.phase_repo.update(id, phase_type, name, sequence).await
+        // Validate second_place_slots if provided
+        if let Some(second_place_slots) = second_place_slots {
+            if second_place_slots < 0 {
+                return Err(AppError::BadRequest(
+                    "second_place_slots must be non-negative".to_string(),
+                ));
+            }
+        }
+
+        self.phase_repo
+            .update(id, phase_type, name, sequence, second_place_slots)
+            .await
     }
 
     pub async fn delete(
@@ -196,7 +208,7 @@ impl PhaseService {
         // First, find the phase to get its tournament_id
         let existing_phase = self.phase_repo.find_by_id(id).await?;
 
-        // RBAC check: non-superadmins must have tournament access
+        // RBAC check: non-superadmin must have tournament access
         if !is_superadmin {
             if let Some(uid) = user_id {
                 let has_access = self
@@ -223,7 +235,7 @@ impl PhaseService {
         // First, restore the phase (repository handles finding deleted records)
         let phase = self.phase_repo.restore(id).await?;
 
-        // RBAC check: non-superadmins must have tournament access
+        // RBAC check: non-superadmin must have tournament access
         if !is_superadmin {
             if let Some(uid) = user_id {
                 let has_access = self

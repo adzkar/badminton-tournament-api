@@ -23,7 +23,7 @@ impl MatchService {
         user_id: Option<Uuid>,
         is_superadmin: bool,
     ) -> Result<Vec<Match>, AppError> {
-        // RBAC check: non-superadmins must have tournament access
+        // RBAC check: non-superadmin must have tournament access
         if !is_superadmin {
             if let Some(uid) = user_id {
                 let has_access = self
@@ -47,7 +47,7 @@ impl MatchService {
         user_id: Option<Uuid>,
         is_superadmin: bool,
     ) -> Result<u64, AppError> {
-        // RBAC check: non-superadmins must have tournament access
+        // RBAC check: non-superadmin must have tournament access
         if !is_superadmin {
             if let Some(uid) = user_id {
                 let has_access = self
@@ -73,7 +73,7 @@ impl MatchService {
     ) -> Result<Match, AppError> {
         let match_ = self.match_repo.find_by_id(id).await?;
 
-        // RBAC check: non-superadmins must have tournament access
+        // RBAC check: non-superadmin must have tournament access
         if !is_superadmin {
             if let Some(uid) = user_id {
                 let has_access = self
@@ -132,7 +132,7 @@ impl MatchService {
     ) -> Result<Match, AppError> {
         let match_ = self.match_repo.find_by_id(id).await?;
 
-        // RBAC check: non-superadmins must have tournament access
+        // RBAC check: non-superadmin must have tournament access
         if !is_superadmin {
             if let Some(uid) = user_id {
                 let has_access = self
@@ -166,7 +166,7 @@ impl MatchService {
     ) -> Result<Match, AppError> {
         let match_ = self.match_repo.find_by_id(id).await?;
 
-        // RBAC check: non-superadmins must have tournament access
+        // RBAC check: non-superadmin must have tournament access
         if !is_superadmin {
             if let Some(uid) = user_id {
                 let has_access = self
@@ -207,7 +207,7 @@ impl MatchService {
     ) -> Result<Match, AppError> {
         let match_ = self.match_repo.find_by_id(id).await?;
 
-        // RBAC check: non-superadmins must have tournament access
+        // RBAC check: non-superadmin must have tournament access
         if !is_superadmin {
             if let Some(uid) = user_id {
                 let has_access = self
@@ -246,7 +246,7 @@ impl MatchService {
     ) -> Result<Match, AppError> {
         let match_ = self.match_repo.find_by_id(id).await?;
 
-        // RBAC check: non-superadmins must have tournament access
+        // RBAC check: non-superadmin must have tournament access
         if !is_superadmin {
             if let Some(uid) = user_id {
                 let has_access = self
@@ -280,7 +280,7 @@ impl MatchService {
     ) -> Result<Match, AppError> {
         let match_ = self.match_repo.find_by_id(id).await?;
 
-        // RBAC check: non-superadmins must have tournament access
+        // RBAC check: non-superadmin must have tournament access
         if !is_superadmin {
             if let Some(uid) = user_id {
                 let has_access = self
@@ -311,10 +311,11 @@ impl MatchService {
         phase_id: Uuid,
         rounds: Vec<(String, i16, i16)>, // (name, sequence, match_count)
         points_to_win: i16,
+        second_place_slots: i16,
         user_id: Option<Uuid>,
         is_superadmin: bool,
     ) -> Result<Vec<(Uuid, String, i16, Vec<(Uuid, Option<Uuid>, Option<String>)>)>, AppError> {
-        // RBAC check: non-superadmins must have tournament access
+        // RBAC check: non-superadmin must have tournament access
         if !is_superadmin {
             if let Some(uid) = user_id {
                 let has_access = self
@@ -345,8 +346,15 @@ impl MatchService {
             ));
         }
 
+        // Validate second_place_slots
+        if second_place_slots < 0 {
+            return Err(AppError::BadRequest(
+                "second_place_slots must be non-negative".to_string(),
+            ));
+        }
+
         self.match_repo
-            .generate_bracket(phase_id, rounds, points_to_win)
+            .generate_bracket(phase_id, rounds, points_to_win, second_place_slots)
             .await
     }
 }
