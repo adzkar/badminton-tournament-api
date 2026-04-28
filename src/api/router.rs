@@ -484,6 +484,10 @@ pub fn match_routes(match_service: Arc<MatchService>, auth_service: Arc<AuthServ
             "/tournaments/{tournament_id}/matches/{id}/walkover",
             post(match_handler::walkover_match),
         )
+        .route(
+            "/tournaments/{tournament_id}/brackets/generate",
+            post(match_handler::generate_bracket),
+        )
         .route_layer(axum::middleware::from_fn(require_admin_or_superadmin))
         .route_layer(axum::middleware::from_fn_with_state(
             auth_service,
