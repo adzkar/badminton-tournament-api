@@ -851,15 +851,27 @@ impl MatchRepository for SeaMatchRepository {
         // First pass: create all rounds
         for (name, sequence, _match_count) in &sorted_rounds {
             let round = round::ActiveModel {
+                id: Set(Uuid::new_v4()),
                 phase_id: Set(phase_id),
                 name: Set(name.clone()),
                 sequence: Set(*sequence),
-                ..Default::default()
+                created_at: Set(chrono::Utc::now().into()),
+                updated_at: Set(chrono::Utc::now().into()),
+                deleted_at: Set(None),
             };
 
             let round = round.insert(&txn).await.map_err(AppError::from_db_err)?;
             created_rounds.push((round.id, name.clone(), *sequence));
         }
+
+        // Get the tournament_id from the phase BEFORE creating matches
+        let phase_entity = phase::Entity::find_by_id(phase_id)
+            .one(&txn)
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(AppError::PhaseNotFound(phase_id))?;
+
+        let tournament_id = phase_entity.tournament_id;
 
         // Second pass: create matches and wire them up
         let mut result = Vec::new();
@@ -890,34 +902,28 @@ impl MatchRepository for SeaMatchRepository {
             let mut round_matches = Vec::new();
 
             for match_idx in 0..match_count {
-                let next_match_info: Option<(Uuid, Option<String>)> =
-                    if round_idx < sorted_rounds.len() - 1 {
-                        // This round advances to the next round in the sequence
-                        // For now, we'll create a placeholder and update it in the third pass
-                        Some((
-                            Uuid::new_v4(),
-                            if match_idx % 2 == 0 {
-                                Some("pair_a".to_string())
-                            } else {
-                                Some("pair_b".to_string())
-                            },
-                        ))
+                // Create matches without next_match_id first (to avoid FK constraint)
+                // We'll wire them up in a second pass
+                let next_match_slot = if round_idx < sorted_rounds.len() - 1 {
+                    if match_idx % 2 == 0 {
+                        Some("pair_a".to_string())
                     } else {
-                        // Final round - no advancement
-                        None
-                    };
+                        Some("pair_b".to_string())
+                    }
+                } else {
+                    None
+                };
 
                 let match_active = match_entity::ActiveModel {
-                    tournament_id: Set(Uuid::new_v4()), // Will be updated later
+                    id: Set(Uuid::new_v4()),
+                    tournament_id: Set(tournament_id), // Use correct tournament_id from phase
                     round_id: Set(*round_id),
                     pair_a_id: Set(None),
                     pair_b_id: Set(None),
                     winner_id: Set(None),
                     loser_id: Set(None),
-                    next_match_id: Set(next_match_info.as_ref().map(|(id, _)| *id)),
-                    next_match_slot: Set(next_match_info
-                        .as_ref()
-                        .and_then(|(_, slot)| slot.clone())),
+                    next_match_id: Set(None), // Will be set in second pass
+                    next_match_slot: Set(next_match_slot.clone()),
                     court_id: Set(None),
                     points_to_win: Set(Some(points_to_win)),
                     shuttles_used: Set(None),
@@ -932,7 +938,8 @@ impl MatchRepository for SeaMatchRepository {
                     player_b2_id: Set(None),
                     community_a_id: Set(None),
                     community_b_id: Set(None),
-                    ..Default::default()
+                    created_at: Set(chrono::Utc::now().into()),
+                    updated_at: Set(chrono::Utc::now().into()),
                 };
 
                 let created_match = match_active
@@ -941,8 +948,8 @@ impl MatchRepository for SeaMatchRepository {
                     .map_err(AppError::from_db_err)?;
                 round_matches.push((
                     created_match.id,
-                    next_match_info.as_ref().map(|(id, _)| *id),
-                    next_match_info.as_ref().and_then(|(_, slot)| slot.clone()),
+                    None, // next_match_id - will be set later
+                    next_match_slot,
                 ));
             }
 
@@ -956,13 +963,15 @@ impl MatchRepository for SeaMatchRepository {
 
         // Third pass: wire up the bracket properly
         // We need to connect matches from one round to the next
+        // Since sorted_rounds is descending (Final, Semifinal, Quarterfinal),
+        // we need to wire from later rounds to earlier rounds
         let mut bracket_wiring = Vec::new();
 
-        // First, collect all the wiring information
+        // Wire matches: round_idx advances to round_idx - 1 (since we're sorted descending)
         for (round_idx, (_, _, _, round_matches)) in result.iter().enumerate() {
-            if round_idx < result.len() - 1 {
-                // This is not the final round, so matches advance to the next round
-                let next_round = &result[round_idx + 1];
+            if round_idx > 0 {
+                // This round advances to the previous round (which is the next in sequence)
+                let next_round = &result[round_idx - 1];
 
                 for (match_idx, (match_id, _, _)) in round_matches.iter().enumerate() {
                     let target_match_idx = match_idx / 2;
@@ -984,7 +993,7 @@ impl MatchRepository for SeaMatchRepository {
             }
         }
 
-        // Then apply all the wiring updates
+        // Apply all the wiring updates
         for (match_id, next_match_id, next_match_slot) in &bracket_wiring {
             match_entity::ActiveModel {
                 id: Set(*match_id),
@@ -998,7 +1007,6 @@ impl MatchRepository for SeaMatchRepository {
         }
 
         // Update the result with the correct wiring information
-        // Create a new result vector to avoid borrowing issues
         let mut updated_result = Vec::new();
 
         for (round_idx, (round_id, round_name, round_sequence, round_matches)) in
@@ -1006,11 +1014,8 @@ impl MatchRepository for SeaMatchRepository {
         {
             let mut updated_round_matches = round_matches;
 
-            if round_idx < sorted_rounds.len() - 1 {
-                // This is not the final round, so matches advance to the next round
-                let _next_round_sequence = round_sequence + 1;
-
-                // Collect all the updates first to avoid borrowing issues
+            if round_idx > 0 {
+                // This round advances to the previous round
                 let mut round_updates = Vec::new();
 
                 for (match_idx, (match_id, _, _)) in updated_round_matches.iter().enumerate() {
@@ -1036,16 +1041,6 @@ impl MatchRepository for SeaMatchRepository {
             updated_result.push((round_id, round_name, round_sequence, updated_round_matches));
         }
 
-        // Get the tournament_id from the phase and update second_place_slots
-        let phase_entity = phase::Entity::find_by_id(phase_id)
-            .one(&txn)
-            .await
-            .map_err(AppError::from_db_err)?
-            .ok_or(AppError::PhaseNotFound(phase_id))?;
-
-        // Store tournament_id before moving phase_entity
-        let tournament_id = phase_entity.tournament_id;
-
         // Update the phase with second_place_slots
         let mut phase_active: phase::ActiveModel = phase_entity.into_active_model();
         phase_active.second_place_slots = Set(Some(second_place_slots));
@@ -1053,20 +1048,6 @@ impl MatchRepository for SeaMatchRepository {
             .update(&txn)
             .await
             .map_err(AppError::from_db_err)?;
-
-        // Update all matches with the correct tournament_id
-        for (_, _, _, round_matches) in &updated_result {
-            for (match_id, _, _) in round_matches {
-                match_entity::ActiveModel {
-                    id: Set(*match_id),
-                    tournament_id: Set(tournament_id),
-                    ..Default::default()
-                }
-                .update(&txn)
-                .await
-                .map_err(AppError::from_db_err)?;
-            }
-        }
 
         txn.commit().await.map_err(AppError::from_db_err)?;
 
