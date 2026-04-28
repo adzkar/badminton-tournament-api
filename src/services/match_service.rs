@@ -114,7 +114,10 @@ impl MatchService {
         }
 
         // Validate that round belongs to the tournament
-        let phase_id = self.match_repo.find_phase_by_round_id(params.round_id).await?;
+        let phase_id = self
+            .match_repo
+            .find_phase_by_round_id(params.round_id)
+            .await?;
         // TODO: Validate phase belongs to tournament
 
         self.match_repo.create(tournament_id, params).await
@@ -300,5 +303,50 @@ impl MatchService {
         }
 
         self.match_repo.walkover(id, params).await
+    }
+
+    pub async fn generate_bracket(
+        &self,
+        tournament_id: Uuid,
+        phase_id: Uuid,
+        rounds: Vec<(String, i16, i16)>, // (name, sequence, match_count)
+        points_to_win: i16,
+        user_id: Option<Uuid>,
+        is_superadmin: bool,
+    ) -> Result<Vec<(Uuid, String, i16, Vec<(Uuid, Option<Uuid>, Option<String>)>)>, AppError> {
+        // RBAC check: non-superadmins must have tournament access
+        if !is_superadmin {
+            if let Some(uid) = user_id {
+                let has_access = self
+                    .match_repo
+                    .check_tournament_access(uid, tournament_id)
+                    .await?;
+                if !has_access {
+                    return Err(AppError::Forbidden);
+                }
+            } else {
+                return Err(AppError::Forbidden);
+            }
+        }
+
+        // Validate phase and check it belongs to the tournament
+        let (_, phase_type, phase_tournament_id) =
+            self.match_repo.find_phase_by_id(phase_id).await?;
+        if phase_tournament_id != tournament_id {
+            return Err(AppError::BadRequest(
+                "Phase does not belong to the specified tournament".to_string(),
+            ));
+        }
+
+        // Validate phase type - should be knockout or playoff
+        if phase_type != "knockout" && phase_type != "playoff" {
+            return Err(AppError::BadRequest(
+                "Bracket generation is only available for knockout and playoff phases".to_string(),
+            ));
+        }
+
+        self.match_repo
+            .generate_bracket(phase_id, rounds, points_to_win)
+            .await
     }
 }
