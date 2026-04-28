@@ -43,6 +43,7 @@ pub struct Phase {
     pub phase_type: PhaseType,
     pub name: String,
     pub sequence: i16,
+    pub second_place_slots: Option<i16>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     pub deleted_at: Option<DateTime<Utc>>,

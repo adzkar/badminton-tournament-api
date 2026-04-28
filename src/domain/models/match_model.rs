@@ -1,0 +1,100 @@
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum MatchStatus {
+    Pending,
+    Ongoing,
+    Completed,
+    Walkover,
+}
+
+impl MatchStatus {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            MatchStatus::Pending => "pending",
+            MatchStatus::Ongoing => "ongoing",
+            MatchStatus::Completed => "completed",
+            MatchStatus::Walkover => "walkover",
+        }
+    }
+}
+
+impl std::str::FromStr for MatchStatus {
+    type Err = String;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s.to_lowercase().as_str() {
+            "pending" => Ok(MatchStatus::Pending),
+            "ongoing" => Ok(MatchStatus::Ongoing),
+            "completed" => Ok(MatchStatus::Completed),
+            "walkover" => Ok(MatchStatus::Walkover),
+            _ => Err(format!(
+                "Invalid match_status: {}. Must be one of: pending, ongoing, completed, walkover",
+                s
+            )),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum NextMatchSlot {
+    PairA,
+    PairB,
+}
+
+impl NextMatchSlot {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            NextMatchSlot::PairA => "pair_a",
+            NextMatchSlot::PairB => "pair_b",
+        }
+    }
+}
+
+impl std::str::FromStr for NextMatchSlot {
+    type Err = String;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s.to_lowercase().as_str() {
+            "pair_a" => Ok(NextMatchSlot::PairA),
+            "pair_b" => Ok(NextMatchSlot::PairB),
+            _ => Err(format!(
+                "Invalid next_match_slot: {}. Must be one of: pair_a, pair_b",
+                s
+            )),
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct Match {
+    pub id: Uuid,
+    pub tournament_id: Uuid,
+    pub round_id: Uuid,
+    pub pair_a_id: Option<Uuid>,
+    pub pair_b_id: Option<Uuid>,
+    pub winner_id: Option<Uuid>,
+    pub loser_id: Option<Uuid>,
+    pub next_match_id: Option<Uuid>,
+    pub next_match_slot: Option<NextMatchSlot>,
+    pub court_id: Option<Uuid>,
+    pub points_to_win: Option<i16>,
+    pub shuttles_used: Option<i16>,
+    pub scheduled_at: Option<DateTime<Utc>>,
+    pub started_at: Option<DateTime<Utc>>,
+    pub completed_at: Option<DateTime<Utc>>,
+    pub status: MatchStatus,
+    pub walkover_reason: Option<String>,
+    pub player_a_id: Option<Uuid>,
+    pub player_a2_id: Option<Uuid>,
+    pub player_b_id: Option<Uuid>,
+    pub player_b2_id: Option<Uuid>,
+    pub community_a_id: Option<Uuid>,
+    pub community_b_id: Option<Uuid>,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
