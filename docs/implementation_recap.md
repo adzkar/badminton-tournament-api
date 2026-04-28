@@ -163,12 +163,12 @@ DELETE /players/:id          (admin, superadmin, soft delete)
 POST   /players/:id/restore  (admin, superadmin)
 
 # Player Pairs
-GET    /player_pairs         (admin, superadmin)
-POST   /player_pairs         (admin, superadmin)
-GET    /player_pairs/:id     (admin, superadmin)
-PUT    /player_pairs/:id     (admin, superadmin)
-DELETE /player_pairs/:id     (admin, superadmin, soft delete)
-POST   /player_pairs/:id/restore (admin, superadmin)
+GET    /player-pairs         (admin, superadmin)
+POST   /player-pairs         (admin, superadmin)
+GET    /player-pairs/:id     (admin, superadmin)
+PUT    /player-pairs/:id     (admin, superadmin)
+DELETE /player-pairs/:id     (admin, superadmin, soft delete)
+POST   /player-pairs/:id/restore (admin, superadmin)
 
 # Player Registration (Public + Admin)
 GET    /tournaments/:tournament_id/players/:player_id (public)

@@ -72,12 +72,12 @@
 
 ## Player Pairs
 
-- `GET /tournaments/{tournament_id}/player_pairs` - List player pairs (authenticated, admin and superadmin)
-- `POST /tournaments/{tournament_id}/player_pairs` - Create player pair (authenticated, admin and superadmin)
-- `GET /tournaments/{tournament_id}/player_pairs/{id}` - Get player pair by ID (authenticated, admin and superadmin)
-- `PUT /tournaments/{tournament_id}/player_pairs/{id}` - Update player pair (authenticated, admin and superadmin)
-- `DELETE /tournaments/{tournament_id}/player_pairs/{id}` - Soft delete player pair (authenticated, admin and superadmin)
-- `POST /tournaments/{tournament_id}/player_pairs/{id}/restore` - Restore deleted player pair (authenticated, admin and superadmin)
+- `GET /tournaments/{tournament_id}/player-pairs` - List player pairs (authenticated, admin and superadmin)
+- `POST /tournaments/{tournament_id}/player-pairs` - Create player pair (authenticated, admin and superadmin)
+- `GET /tournaments/{tournament_id}/player-pairs/{id}` - Get player pair by ID (authenticated, admin and superadmin)
+- `PUT /tournaments/{tournament_id}/player-pairs/{id}` - Update player pair (authenticated, admin and superadmin)
+- `DELETE /tournaments/{tournament_id}/player-pairs/{id}` - Soft delete player pair (authenticated, admin and superadmin)
+- `POST /tournaments/{tournament_id}/player-pairs/{id}/restore` - Restore deleted player pair (authenticated, admin and superadmin)
 
 ## Phases
 

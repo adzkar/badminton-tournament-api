@@ -78,12 +78,12 @@ The system defines three roles with different access levels:
 | `/tournaments/{tournament_id}/players/{id}`                              | PUT    | ✓          | ✓     | ✗      |
 | `/tournaments/{tournament_id}/players/{id}`                              | DELETE | ✓          | ✓     | ✗      |
 | `/tournaments/{tournament_id}/players/{id}/restore`                      | POST   | ✓          | ✓     | ✗      |
-| `/tournaments/{tournament_id}/player_pairs`                              | GET    | ✓          | ✓     | ✗      |
-| `/tournaments/{tournament_id}/player_pairs/{id}`                         | GET    | ✓          | ✓     | ✗      |
-| `/tournaments/{tournament_id}/player_pairs`                              | POST   | ✓          | ✓     | ✗      |
-| `/tournaments/{tournament_id}/player_pairs/{id}`                         | PUT    | ✓          | ✓     | ✗      |
-| `/tournaments/{tournament_id}/player_pairs/{id}`                         | DELETE | ✓          | ✓     | ✗      |
-| `/tournaments/{tournament_id}/player_pairs/{id}/restore`                 | POST   | ✓          | ✓     | ✗      |
+| `/tournaments/{tournament_id}/player-pairs`                              | GET    | ✓          | ✓     | ✗      |
+| `/tournaments/{tournament_id}/player-pairs/{id}`                         | GET    | ✓          | ✓     | ✗      |
+| `/tournaments/{tournament_id}/player-pairs`                              | POST   | ✓          | ✓     | ✗      |
+| `/tournaments/{tournament_id}/player-pairs/{id}`                         | PUT    | ✓          | ✓     | ✗      |
+| `/tournaments/{tournament_id}/player-pairs/{id}`                         | DELETE | ✓          | ✓     | ✗      |
+| `/tournaments/{tournament_id}/player-pairs/{id}/restore`                 | POST   | ✓          | ✓     | ✗      |
 | `/tournaments/{tournament_id}/phases`                                    | GET    | ✓          | ✓     | ✗      |
 | `/tournaments/{tournament_id}/phases/{id}`                               | GET    | ✓          | ✓     | ✗      |
 | `/tournaments/{tournament_id}/phases`                                    | POST   | ✓          | ✓     | ✗      |
@@ -250,7 +250,7 @@ The authorization logic checks:
 2. **For user endpoints**: User must have `superadmin` role
 3. **For roles endpoint**: User must have `superadmin` role
 4. **For auth endpoints**: Any authenticated user can access
-5. **For player_pairs endpoints**:
+5. **For player-pairs endpoints**:
    - Superadmin: Full access to all player pairs
    - Admin: Contextual access to player pairs in assigned tournaments only
    - Delete operations: Superadmin or admin with tournament access (enforced at handler/service layer)

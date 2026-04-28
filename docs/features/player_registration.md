@@ -191,7 +191,7 @@ The two public endpoints (GET player detail + POST register) intentionally requi
 
 ## Integration with Existing Endpoints
 
-The existing global endpoints (`/players`, `/player_pairs`) will be updated to include registration status for admin management use cases. This is separate from the tournament-scoped public endpoints designed for QR-based self-registration.
+The existing global endpoints (`/players`, `/player-pairs`) will be updated to include registration status for admin management use cases. This is separate from the tournament-scoped public endpoints designed for QR-based self-registration.
 
 ### Updated Endpoints
 
@@ -206,13 +206,13 @@ The existing global endpoints (`/players`, `/player_pairs`) will be updated to i
 - Add `registration` field to `PlayerDto` response
 - Same query pattern as above
 
-**`GET /player_pairs`** (admin/superadmin only)
+**`GET /player-pairs`** (admin/superadmin only)
 
 - Add `registration` field to both `player1` and `player2` in `PlayerPairDto`
 - Query: Two LEFT JOINs or subquery approach
 - Performance impact: ~2-3ms per query
 
-**`GET /player_pairs/{id}`** (admin/superadmin only)
+**`GET /player-pairs/{id}`** (admin/superadmin only)
 
 - Add `registration` field to both players
 - Same query pattern as above
@@ -240,7 +240,7 @@ pub struct RegistrationStatusDto {
 
 | Purpose                  | Endpoints                    | RBAC                  | Use Case                                               |
 | ------------------------ | ---------------------------- | --------------------- | ------------------------------------------------------ |
-| Admin management         | `/players`, `/player_pairs`  | Admin/superadmin      | Global player/pair management with registration status |
+| Admin management         | `/players`, `/player-pairs`  | Admin/superadmin      | Global player/pair management with registration status |
 | Public self-registration | `/tournaments/:id/players/*` | Mixed (public for QR) | Player self-registration via QR code                   |
 
 The two endpoint families serve different use cases and are kept separate to maintain clear RBAC boundaries and URL patterns.
