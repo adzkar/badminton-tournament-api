@@ -7,8 +7,8 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::api::dto::match_dto::{
-    CompleteMatchDto, CreateMatchDto, MatchDto, MatchQueryParams, SeedMatchDto, UpdateMatchDto,
-    WalkoverMatchDto,
+    BracketRoundDto, CompleteMatchDto, CreateMatchDto, GenerateBracketDto, MatchDto,
+    MatchQueryParams, SeedMatchDto, UpdateMatchDto, WalkoverMatchDto,
 };
 use crate::api::dto::response_dto::{ListResponse, SuccessResponse};
 use crate::domain::models::match_model::{MatchStatus, NextMatchSlot};
@@ -510,4 +510,75 @@ pub async fn walkover_match(
         "Walkover recorded successfully",
         match_dto,
     )))
+}
+
+/// POST /tournaments/{tournament_id}/brackets/generate
+/// Protected — requires valid Bearer token with admin or superadmin role.
+/// Generates an entire knockout bracket atomically.
+pub async fn generate_bracket(
+    State(match_service): State<Arc<MatchService>>,
+    Extension(claims): Extension<Claims>,
+    Path(tournament_id): Path<Uuid>,
+    Json(payload): Json<GenerateBracketDto>,
+) -> Result<Json<crate::api::dto::match_dto::GeneratedBracketDto>, AppError> {
+    let user_id = uuid::Uuid::parse_str(&claims.sub)
+        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
+    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
+
+    // Convert DTO to service parameters
+    let rounds: Vec<(String, i16, i16)> = payload
+        .rounds
+        .into_iter()
+        .map(|r| (r.name, r.sequence, r.match_count))
+        .collect();
+
+    let bracket_data = match_service
+        .generate_bracket(
+            tournament_id,
+            payload.phase_id,
+            rounds,
+            payload.points_to_win,
+            Some(user_id),
+            is_superadmin,
+        )
+        .await?;
+
+    // Convert service result to DTO
+    let total_matches: i16 = bracket_data
+        .iter()
+        .map(|(_, _, _, matches)| matches.len() as i16)
+        .sum();
+    let rounds_created = bracket_data.len() as i16;
+
+    let generated_rounds: Vec<crate::api::dto::match_dto::GeneratedRoundDto> = bracket_data
+        .into_iter()
+        .map(|(round_id, name, sequence, matches)| {
+            let generated_matches: Vec<crate::api::dto::match_dto::GeneratedMatchDto> = matches
+                .into_iter()
+                .map(|(match_id, next_match_id, next_match_slot)| {
+                    crate::api::dto::match_dto::GeneratedMatchDto {
+                        id: match_id,
+                        next_match_id,
+                        next_match_slot,
+                    }
+                })
+                .collect();
+
+            crate::api::dto::match_dto::GeneratedRoundDto {
+                id: round_id,
+                name,
+                sequence,
+                matches: generated_matches,
+            }
+        })
+        .collect();
+
+    let result = crate::api::dto::match_dto::GeneratedBracketDto {
+        phase_id: payload.phase_id,
+        rounds_created,
+        matches_created: total_matches,
+        rounds: generated_rounds,
+    };
+
+    Ok(Json(result))
 }
