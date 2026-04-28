@@ -31,6 +31,12 @@ pub trait PlayerPairRepository: Send + Sync {
         community_id: Option<Uuid>,
     ) -> Result<u64, AppError>;
     async fn find_by_id_with_players(&self, id: Uuid) -> Result<PlayerPairWithPlayers, AppError>;
+    async fn find_by_id_with_players_with_access(
+        &self,
+        id: Uuid,
+        user_id: Option<Uuid>,
+        is_superadmin: bool,
+    ) -> Result<PlayerPairWithPlayers, AppError>;
     async fn find_by_id_with_players_including_deleted(
         &self,
         id: Uuid,
