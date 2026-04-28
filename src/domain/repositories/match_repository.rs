@@ -82,6 +82,13 @@ pub trait MatchRepository: Send + Sync {
         tournament_id: Uuid,
     ) -> Result<bool, AppError>;
     async fn find_phase_by_round_id(&self, round_id: Uuid) -> Result<Uuid, AppError>;
+    async fn find_phase_by_id(&self, phase_id: Uuid) -> Result<(Uuid, String, Uuid), AppError>; // (phase_id, phase_type, tournament_id)
     async fn find_phase_type_by_id(&self, phase_id: Uuid) -> Result<String, AppError>;
     async fn update_denormalized_fields(&self, match_id: Uuid) -> Result<(), AppError>;
+    async fn generate_bracket(
+        &self,
+        phase_id: Uuid,
+        rounds: Vec<(String, i16, i16)>, // (name, sequence, match_count)
+        points_to_win: i16,
+    ) -> Result<Vec<(Uuid, String, i16, Vec<(Uuid, Option<Uuid>, Option<String>)>)>, AppError>; // (round_id, name, sequence, matches)
 }
