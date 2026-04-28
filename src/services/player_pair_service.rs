@@ -9,7 +9,7 @@ use crate::error::AppError;
 use uuid::Uuid;
 
 #[derive(Debug, Clone)]
-pub struct ListPlayerPairsParams {
+pub struct ListPlayerPairsContext {
     pub page: u64,
     pub page_size: u64,
     pub search: Option<String>,
@@ -21,7 +21,7 @@ pub struct ListPlayerPairsParams {
 }
 
 #[derive(Debug, Clone)]
-pub struct CountPlayerPairsParams {
+pub struct CountPlayerPairsContext {
     pub search: Option<String>,
     pub tournament_id: Option<Uuid>,
     pub user_id: Option<Uuid>,
@@ -30,7 +30,7 @@ pub struct CountPlayerPairsParams {
 }
 
 #[derive(Debug, Clone)]
-pub struct CreatePlayerPairParams {
+pub struct CreatePlayerPairContext {
     pub tournament_id: Uuid,
     pub player1_id: Uuid,
     pub player2_id: Uuid,
@@ -41,7 +41,7 @@ pub struct CreatePlayerPairParams {
 }
 
 #[derive(Debug, Clone)]
-pub struct UpdatePlayerPairParams {
+pub struct UpdatePlayerPairContext {
     pub id: Uuid,
     pub player1_id: Option<Uuid>,
     pub player2_id: Option<Uuid>,
@@ -69,7 +69,7 @@ impl PlayerPairService {
 
     pub async fn list_with_players(
         &self,
-        params: ListPlayerPairsParams,
+        params: ListPlayerPairsContext,
     ) -> Result<Vec<PlayerPairWithPlayers>, AppError> {
         let repo_params = PlayerPairListParams {
             page: params.page,
@@ -85,7 +85,7 @@ impl PlayerPairService {
         self.player_pair_repo.list_with_players(repo_params).await
     }
 
-    pub async fn count(&self, params: CountPlayerPairsParams) -> Result<u64, AppError> {
+    pub async fn count(&self, params: CountPlayerPairsContext) -> Result<u64, AppError> {
         self.player_pair_repo
             .count(
                 params.search.as_deref(),
@@ -125,7 +125,7 @@ impl PlayerPairService {
 
     pub async fn create(
         &self,
-        params: CreatePlayerPairParams,
+        params: CreatePlayerPairContext,
     ) -> Result<PlayerPairWithPlayers, AppError> {
         // RBAC check: non-superadmin must have tournament access
         if !params.is_superadmin {
@@ -155,7 +155,7 @@ impl PlayerPairService {
 
     pub async fn update(
         &self,
-        params: UpdatePlayerPairParams,
+        params: UpdatePlayerPairContext,
     ) -> Result<PlayerPairWithPlayers, AppError> {
         // First, find the player pair to get its tournament_id
         let player_pair = self

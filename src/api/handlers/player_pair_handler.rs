@@ -15,8 +15,8 @@ use crate::domain::models::player_pair::PlayerPairWithPlayers;
 use crate::error::{AppError, JsonExtractor};
 use crate::services::auth_service::Claims;
 use crate::services::player_pair_service::{
-    CountPlayerPairsParams, CreatePlayerPairParams, ListPlayerPairsParams, PlayerPairService,
-    RestorePlayerPairParams, UpdatePlayerPairParams,
+    CountPlayerPairsContext, CreatePlayerPairContext, ListPlayerPairsContext, PlayerPairService,
+    RestorePlayerPairParams, UpdatePlayerPairContext,
 };
 
 #[derive(Clone)]
@@ -70,7 +70,7 @@ pub async fn list_player_pairs(
 
     let player_pairs = state
         .player_pair_service
-        .list_with_players(ListPlayerPairsParams {
+        .list_with_players(ListPlayerPairsContext {
             page: params.page,
             page_size: params.page_size,
             search: params.search.clone(),
@@ -83,7 +83,7 @@ pub async fn list_player_pairs(
         .await?;
     let total = state
         .player_pair_service
-        .count(CountPlayerPairsParams {
+        .count(CountPlayerPairsContext {
             search: params.search,
             tournament_id: Some(tournament_id),
             user_id: Some(user_id),
@@ -153,7 +153,7 @@ pub async fn create_player_pair(
 
     let player_pair_with_players = state
         .player_pair_service
-        .create(CreatePlayerPairParams {
+        .create(CreatePlayerPairContext {
             tournament_id,
             player1_id: dto.player1_id,
             player2_id: dto.player2_id,
@@ -188,7 +188,7 @@ pub async fn update_player_pair(
 
     let player_pair_with_players = state
         .player_pair_service
-        .update(UpdatePlayerPairParams {
+        .update(UpdatePlayerPairContext {
             id,
             player1_id: dto.player1_id,
             player2_id: dto.player2_id,
