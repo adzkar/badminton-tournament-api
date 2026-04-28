@@ -7,9 +7,6 @@ use uuid::Uuid;
 #[derive(Debug, Clone)]
 pub struct GroupMemberWithEnrichment {
     pub id: Uuid,
-    // TODO: Field is used in infrastructure layer mapping (sea_group_member_repository.rs)
-    #[allow(dead_code)]
-    pub group_id: Uuid,
     pub pair_id: Uuid,
     pub player1: Player,
     pub player2: Player,

@@ -70,7 +70,6 @@ impl GroupMemberRepository for SeaGroupMemberRepository {
 
             enriched_members.push(GroupMemberWithEnrichment {
                 id: member.id,
-                group_id: member.group_id,
                 pair_id: member.pair_id,
                 player1: Player {
                     id: player1.id,
