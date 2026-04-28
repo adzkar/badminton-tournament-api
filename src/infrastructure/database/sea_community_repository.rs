@@ -113,6 +113,21 @@ impl CommunityRepository for SeaCommunityRepository {
         Ok(Self::to_domain(result))
     }
 
+    async fn find_by_ids(&self, ids: Vec<Uuid>) -> Result<Vec<Community>, AppError> {
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        let results = communities::Entity::find()
+            .filter(communities::Column::Id.is_in(ids))
+            .filter(communities::Column::DeletedAt.is_null())
+            .all(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
+
+        Ok(results.into_iter().map(Self::to_domain).collect())
+    }
+
     async fn create(&self, tournament_id: Uuid, name: String) -> Result<Community, AppError> {
         if name.trim().is_empty() {
             return Err(AppError::CommunityEmptyRequiredField("name"));

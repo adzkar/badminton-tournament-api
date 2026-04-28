@@ -19,10 +19,16 @@ pub struct PlayerQueryParams {
 }
 
 #[derive(Serialize)]
+pub struct CommunityDto {
+    pub id: Uuid,
+    pub name: String,
+}
+
+#[derive(Serialize)]
 pub struct PlayerDto {
     pub id: Uuid,
     pub tournament_id: Uuid,
-    pub community_id: Uuid,
+    pub community: CommunityDto,
     pub name: String,
     pub phone: Option<String>,
     pub registration: RegistrationStatusDto,

@@ -1,6 +1,7 @@
+use std::collections::HashMap;
 use std::sync::Arc;
 
-use crate::api::dto::player_dto::{CreatePlayerDto, PlayerDto, UpdatePlayerDto};
+use crate::api::dto::player_dto::{CommunityDto, CreatePlayerDto, PlayerDto, UpdatePlayerDto};
 use crate::api::dto::player_registration_dto::RegistrationStatusDto;
 use crate::domain::repositories::community_repository::CommunityRepository;
 use crate::domain::repositories::player_registration_repository::PlayerRegistrationRepository;
@@ -59,6 +60,19 @@ impl PlayerService {
         }
     }
 
+    async fn get_community(&self, community_id: uuid::Uuid) -> CommunityDto {
+        match self.community_repo.find_by_id(community_id).await {
+            Ok(community) => CommunityDto {
+                id: community.id,
+                name: community.name,
+            },
+            Err(_) => CommunityDto {
+                id: community_id,
+                name: "Unknown".to_string(),
+            },
+        }
+    }
+
     pub async fn list(&self, ctx: PlayerListContext) -> Result<Vec<PlayerDto>, AppError> {
         // Apply contextual filtering: non-superadmin only see players from their assigned tournaments
         let filtered_tournament_id = if ctx.is_superadmin {
@@ -94,13 +108,29 @@ impl PlayerService {
 
         let players = self.player_repo.list(params).await?;
 
+        // Batch fetch all unique communities
+        let community_ids: Vec<uuid::Uuid> = players.iter().map(|p| p.community_id).collect();
+        let communities = self.community_repo.find_by_ids(community_ids).await?;
+        let community_map: HashMap<uuid::Uuid, crate::domain::models::community::Community> =
+            communities.into_iter().map(|c| (c.id, c)).collect();
+
         let mut result = Vec::new();
         for p in players {
             let registration = self.get_registration_status(p.id, p.tournament_id).await;
+            let community = community_map
+                .get(&p.community_id)
+                .map(|c| CommunityDto {
+                    id: c.id,
+                    name: c.name.clone(),
+                })
+                .unwrap_or_else(|| CommunityDto {
+                    id: p.community_id,
+                    name: "Unknown".to_string(),
+                });
             result.push(PlayerDto {
                 id: p.id,
                 tournament_id: p.tournament_id,
-                community_id: p.community_id,
+                community,
                 name: p.name,
                 phone: p.phone,
                 registration,
@@ -169,11 +199,12 @@ impl PlayerService {
         let registration = self
             .get_registration_status(player.id, player.tournament_id)
             .await;
+        let community = self.get_community(player.community_id).await;
 
         Ok(PlayerDto {
             id: player.id,
             tournament_id: player.tournament_id,
-            community_id: player.community_id,
+            community,
             name: player.name,
             phone: player.phone,
             registration,
@@ -222,11 +253,12 @@ impl PlayerService {
         let registration = self
             .get_registration_status(player.id, player.tournament_id)
             .await;
+        let community = self.get_community(player.community_id).await;
 
         Ok(PlayerDto {
             id: player.id,
             tournament_id: player.tournament_id,
-            community_id: player.community_id,
+            community,
             name: player.name,
             phone: player.phone,
             registration,
@@ -280,11 +312,12 @@ impl PlayerService {
         let registration = self
             .get_registration_status(player.id, player.tournament_id)
             .await;
+        let community = self.get_community(player.community_id).await;
 
         Ok(PlayerDto {
             id: player.id,
             tournament_id: player.tournament_id,
-            community_id: player.community_id,
+            community,
             name: player.name,
             phone: player.phone,
             registration,
@@ -350,11 +383,12 @@ impl PlayerService {
         let registration = self
             .get_registration_status(player.id, player.tournament_id)
             .await;
+        let community = self.get_community(player.community_id).await;
 
         Ok(PlayerDto {
             id: player.id,
             tournament_id: player.tournament_id,
-            community_id: player.community_id,
+            community,
             name: player.name,
             phone: player.phone,
             registration,
