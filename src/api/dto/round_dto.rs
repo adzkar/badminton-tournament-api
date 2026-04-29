@@ -13,9 +13,15 @@ pub struct RoundQueryParams {
 }
 
 #[derive(Serialize)]
+pub struct PhaseDto {
+    pub id: Uuid,
+    pub name: String,
+}
+
+#[derive(Serialize)]
 pub struct RoundDto {
     pub id: Uuid,
-    pub phase_id: Uuid,
+    pub phase: PhaseDto,
     pub name: String,
     pub sequence: i16,
     pub created_at: DateTime<Utc>,

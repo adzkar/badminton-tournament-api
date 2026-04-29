@@ -5,8 +5,10 @@ use axum::{
 use std::sync::Arc;
 use uuid::Uuid;
 
-use crate::api::dto::round_dto::{CreateRoundDto, RoundDto, RoundQueryParams, UpdateRoundDto};
 use crate::api::dto::response_dto::{ListResponse, SuccessResponse};
+use crate::api::dto::round_dto::{
+    CreateRoundDto, PhaseDto, RoundDto, RoundQueryParams, UpdateRoundDto,
+};
 use crate::error::{AppError, JsonExtractor};
 use crate::services::auth_service::Claims;
 use crate::services::round_service::RoundService;
@@ -30,7 +32,7 @@ pub async fn list_rounds(
 
     let search = params.search.clone();
     let rounds = round_service
-        .list(
+        .list_with_phase(
             params.page,
             params.page_size,
             phase_id,
@@ -49,7 +51,10 @@ pub async fn list_rounds(
         .into_iter()
         .map(|r| RoundDto {
             id: r.id,
-            phase_id: r.phase_id,
+            phase: PhaseDto {
+                id: r.phase_id,
+                name: r.phase_name,
+            },
             name: r.name,
             sequence: r.sequence,
             created_at: r.created_at,
@@ -89,13 +94,16 @@ pub async fn get_round(
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
     let round = round_service
-        .find_by_id(id, Some(user_id), is_superadmin)
+        .find_by_id_with_phase(id, Some(user_id), is_superadmin)
         .await?;
 
     // Convert to DTO
     let round_dto = RoundDto {
         id: round.id,
-        phase_id: round.phase_id,
+        phase: PhaseDto {
+            id: round.phase_id,
+            name: round.phase_name,
+        },
         name: round.name,
         sequence: round.sequence,
         created_at: round.created_at,
@@ -135,15 +143,23 @@ pub async fn create_round(
         )
         .await?;
 
+    // Get round with phase information for response
+    let round_with_phase = round_service
+        .find_by_id_with_phase(round.id, Some(user_id), is_superadmin)
+        .await?;
+
     // Convert to DTO
     let round_dto = RoundDto {
-        id: round.id,
-        phase_id: round.phase_id,
-        name: round.name,
-        sequence: round.sequence,
-        created_at: round.created_at,
-        updated_at: round.updated_at,
-        deleted_at: round.deleted_at,
+        id: round_with_phase.id,
+        phase: PhaseDto {
+            id: round_with_phase.phase_id,
+            name: round_with_phase.phase_name,
+        },
+        name: round_with_phase.name,
+        sequence: round_with_phase.sequence,
+        created_at: round_with_phase.created_at,
+        updated_at: round_with_phase.updated_at,
+        deleted_at: round_with_phase.deleted_at,
     };
 
     Ok(Json(SuccessResponse::new(
@@ -172,24 +188,26 @@ pub async fn update_round(
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
     let round = round_service
-        .update(
-            id,
-            dto.name,
-            dto.sequence,
-            Some(user_id),
-            is_superadmin,
-        )
+        .update(id, dto.name, dto.sequence, Some(user_id), is_superadmin)
+        .await?;
+
+    // Get round with phase information for response
+    let round_with_phase = round_service
+        .find_by_id_with_phase(round.id, Some(user_id), is_superadmin)
         .await?;
 
     // Convert to DTO
     let round_dto = RoundDto {
-        id: round.id,
-        phase_id: round.phase_id,
-        name: round.name,
-        sequence: round.sequence,
-        created_at: round.created_at,
-        updated_at: round.updated_at,
-        deleted_at: round.deleted_at,
+        id: round_with_phase.id,
+        phase: PhaseDto {
+            id: round_with_phase.phase_id,
+            name: round_with_phase.phase_name,
+        },
+        name: round_with_phase.name,
+        sequence: round_with_phase.sequence,
+        created_at: round_with_phase.created_at,
+        updated_at: round_with_phase.updated_at,
+        deleted_at: round_with_phase.deleted_at,
     };
 
     Ok(Json(SuccessResponse::new(
@@ -248,15 +266,23 @@ pub async fn restore_round(
         .restore(id, Some(user_id), is_superadmin)
         .await?;
 
+    // Get round with phase information for response
+    let round_with_phase = round_service
+        .find_by_id_with_phase(round.id, Some(user_id), is_superadmin)
+        .await?;
+
     // Convert to DTO
     let round_dto = RoundDto {
-        id: round.id,
-        phase_id: round.phase_id,
-        name: round.name,
-        sequence: round.sequence,
-        created_at: round.created_at,
-        updated_at: round.updated_at,
-        deleted_at: round.deleted_at,
+        id: round_with_phase.id,
+        phase: PhaseDto {
+            id: round_with_phase.phase_id,
+            name: round_with_phase.phase_name,
+        },
+        name: round_with_phase.name,
+        sequence: round_with_phase.sequence,
+        created_at: round_with_phase.created_at,
+        updated_at: round_with_phase.updated_at,
+        deleted_at: round_with_phase.deleted_at,
     };
 
     Ok(Json(SuccessResponse::new(

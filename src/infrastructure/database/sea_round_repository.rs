@@ -1,16 +1,16 @@
 use async_trait::async_trait;
 use chrono::Utc;
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, IntoActiveModel, Order,
-    PaginatorTrait, QueryFilter, QueryOrder, Set,
+    ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, IntoActiveModel, JoinType,
+    Order, PaginatorTrait, QueryFilter, QueryOrder, QuerySelect, RelationTrait, Set,
 };
 use std::sync::Arc;
 use uuid::Uuid;
 
-use crate::domain::models::round::Round;
+use crate::domain::models::round::{Round, RoundWithPhase};
 use crate::domain::repositories::round_repository::{RoundListParams, RoundRepository};
 use crate::error::AppError;
-use crate::infrastructure::database::entities::round;
+use crate::infrastructure::database::entities::{phase, round};
 
 pub struct SeaRoundRepository {
     db: Arc<DatabaseConnection>,
@@ -68,6 +68,68 @@ impl RoundRepository for SeaRoundRepository {
             .collect())
     }
 
+    async fn list_with_phase(
+        &self,
+        params: RoundListParams,
+    ) -> Result<Vec<RoundWithPhase>, AppError> {
+        let page = params.page.max(1);
+        let page_size = params.page_size.clamp(1, 100);
+        let offset = (page - 1) * page_size;
+
+        let mut query = QuerySelect::join(
+            round::Entity::find(),
+            JoinType::InnerJoin,
+            round::Relation::Phase.def(),
+        );
+
+        // Filter by phase_id
+        query = query.filter(round::Column::PhaseId.eq(params.phase_id));
+
+        // Apply soft delete filter
+        if !params.include_deleted {
+            query = query.filter(round::Column::DeletedAt.is_null());
+        }
+
+        // Apply search filter if provided
+        if let Some(search_term) = params.search {
+            let search_pattern = format!("%{}%", search_term);
+            query = query.filter(round::Column::Name.like(&search_pattern));
+        }
+
+        // Apply pagination and get results
+        let results = query
+            .order_by(round::Column::Sequence, Order::Asc)
+            .order_by(round::Column::CreatedAt, Order::Desc)
+            .paginate(self.db.as_ref(), page_size)
+            .fetch_page(offset)
+            .await
+            .map_err(AppError::from_db_err)?;
+
+        // Convert to RoundWithPhase models with phase lookup
+        let mut rounds_with_phase = Vec::new();
+        for round_model in results {
+            // Get phase information for each round
+            let phase_model = phase::Entity::find_by_id(round_model.phase_id)
+                .one(self.db.as_ref())
+                .await
+                .map_err(AppError::from_db_err)?
+                .ok_or(AppError::PhaseNotFound(round_model.phase_id))?;
+
+            rounds_with_phase.push(RoundWithPhase {
+                id: round_model.id,
+                phase_id: round_model.phase_id,
+                phase_name: phase_model.name,
+                name: round_model.name,
+                sequence: round_model.sequence,
+                created_at: round_model.created_at.to_utc(),
+                updated_at: round_model.updated_at.to_utc(),
+                deleted_at: round_model.deleted_at.map(|dt| dt.to_utc()),
+            });
+        }
+
+        Ok(rounds_with_phase)
+    }
+
     async fn count(
         &self,
         phase_id: Uuid,
@@ -113,6 +175,33 @@ impl RoundRepository for SeaRoundRepository {
             created_at: result.created_at.to_utc(),
             updated_at: result.updated_at.to_utc(),
             deleted_at: result.deleted_at.map(|dt| dt.to_utc()),
+        })
+    }
+
+    async fn find_by_id_with_phase(&self, id: Uuid) -> Result<RoundWithPhase, AppError> {
+        let round_model = round::Entity::find_by_id(id)
+            .filter(round::Column::DeletedAt.is_null())
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(crate::error::AppError::RoundNotFound(id))?;
+
+        // Get phase information
+        let phase_model = phase::Entity::find_by_id(round_model.phase_id)
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(AppError::PhaseNotFound(round_model.phase_id))?;
+
+        Ok(RoundWithPhase {
+            id: round_model.id,
+            phase_id: round_model.phase_id,
+            phase_name: phase_model.name,
+            name: round_model.name,
+            sequence: round_model.sequence,
+            created_at: round_model.created_at.to_utc(),
+            updated_at: round_model.updated_at.to_utc(),
+            deleted_at: round_model.deleted_at.map(|dt| dt.to_utc()),
         })
     }
 
