@@ -1,5 +1,7 @@
 use async_trait::async_trait;
 use chrono::Utc;
+use sea_orm::sea_query::extension::postgres::PgExpr;
+use sea_orm::sea_query::Expr;
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, IntoActiveModel, Order,
     PaginatorTrait, QueryFilter, QueryOrder, QuerySelect, RelationTrait, Set,
@@ -76,7 +78,7 @@ impl CourtRepository for SeaCourtRepository {
 
         // Apply search filter (case-insensitive)
         if let Some(search) = &params.search {
-            query = query.filter(courts::Column::Name.like(format!("%{}%", search)));
+            query = query.filter(Expr::col(courts::Column::Name).ilike(format!("%{}%", search)));
         }
 
         let results = query
@@ -106,7 +108,7 @@ impl CourtRepository for SeaCourtRepository {
 
         // Apply search filter (case-insensitive)
         if let Some(search) = search {
-            query = query.filter(courts::Column::Name.like(format!("%{}%", search)));
+            query = query.filter(Expr::col(courts::Column::Name).ilike(format!("%{}%", search)));
         }
 
         let count = query
