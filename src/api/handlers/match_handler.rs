@@ -179,6 +179,7 @@ pub async fn create_match(
         next_match_slot,
         pair_a_id: dto.pair_a_id,
         pair_b_id: dto.pair_b_id,
+        court_id: dto.court_id,
         points_to_win: dto.points_to_win,
         scheduled_at: dto.scheduled_at,
         shuttles_used: dto.shuttles_used,

@@ -271,7 +271,7 @@ impl MatchRepository for SeaMatchRepository {
             loser_id: Set(None),
             next_match_id: Set(params.next_match_id),
             next_match_slot: Set(params.next_match_slot.map(|s| s.as_str().to_string())),
-            court_id: Set(None),
+            court_id: Set(params.court_id),
             points_to_win: Set(params.points_to_win),
             shuttles_used: Set(params.shuttles_used),
             scheduled_at: Set(params.scheduled_at.map(|dt| dt.into())),

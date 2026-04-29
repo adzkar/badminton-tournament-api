@@ -26,6 +26,7 @@ pub struct CreateMatchParams {
     pub next_match_slot: Option<NextMatchSlot>,
     pub pair_a_id: Option<Uuid>,
     pub pair_b_id: Option<Uuid>,
+    pub court_id: Option<Uuid>,
     pub points_to_win: Option<i16>,
     pub scheduled_at: Option<DateTime<Utc>>,
     pub shuttles_used: Option<i16>,
