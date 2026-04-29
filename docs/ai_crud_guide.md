@@ -195,6 +195,63 @@ To eliminate the risk of developers forgetting the `WHERE deleted_at IS NULL` cl
 - For `list()`: apply case-insensitive filtering using PostgreSQL's ILIKE operator on the `title` / `name` field when `search` is `Some`. Apply `.offset()` and `.limit()` for pagination. Offset is calculated as `(page - 1) * page_size`.
 - For any mutating method: validate that required string fields are not blank before hitting the database; return the appropriate typed `AppError` variant if they are.
 
+**Performance Optimization for RBAC-Filtered Queries:**
+
+For resources that use RBAC with contextual access control (e.g., courts, communities, groups, players scoped to tournaments), apply the following optimization to avoid duplicate database joins:
+
+**Problem:** When admin users query resources, both `list()` and `count()` methods perform the same expensive joins with `tournament_admins` table to enforce access control. This doubles the database load for every paginated request.
+
+**Solution:** Pre-filter at the service layer using `check_tournament_access()`, then pass the pre-filtered `tournament_id` to both repository methods:
+
+```rust
+// Service layer
+pub async fn list(&self, request: CourtListRequest) -> Result<Vec<CourtDto>, AppError> {
+    // Pre-filter tournament_id at service layer
+    let filtered_tournament_id = if request.is_superadmin {
+        request.tournament_id
+    } else if let Some(uid) = request.user_id {
+        if let Some(tid) = request.tournament_id {
+            let has_access = self.court_repo.check_tournament_access(uid, tid).await?;
+            if has_access {
+                Some(tid)
+            } else {
+                return Ok(vec![]); // No access
+            }
+        } else {
+            return Ok(vec![]); // No tournament specified
+        }
+    } else {
+        return Ok(vec![]); // No user_id
+    };
+
+    // Pass pre-filtered tournament_id to repository
+    let courts = self.court_repo.list(CourtListParams {
+        tournament_id: filtered_tournament_id,
+        // ... other params
+    }).await?;
+
+    // Count uses simple tournament_id filter (no joins)
+    let total = self.court_repo.count(request.search, filtered_tournament_id).await?;
+}
+```
+
+**Repository layer:**
+
+- `list()`: Still performs joins for admin access control when needed
+- `count()`: Uses simple `tournament_id` filter only (no joins)
+
+**Benefits:**
+
+- ~50% reduction in database load for admin queries
+- Better scalability as tournament_admins table grows
+- Same security guarantees maintained
+
+**When to apply:** Use this pattern for any resource that:
+
+- Is scoped to tournaments (e.g., `/tournaments/{tournament_id}/courts`)
+- Uses RBAC with `tournament_admins` for access control
+- Has both `list()` and `count()` methods for pagination
+
 Register the new module in `src/infrastructure/database/mod.rs`.
 
 ---
