@@ -20,6 +20,10 @@ pub trait GroupMemberRepository: Send + Sync {
         &self,
         group_id: Uuid,
     ) -> Result<Vec<GroupMemberWithEnrichment>, AppError>;
+    async fn list_by_group_ids_with_enrichment(
+        &self,
+        group_ids: Vec<Uuid>,
+    ) -> Result<Vec<(Uuid, GroupMemberWithEnrichment)>, AppError>;
     async fn create(&self, group_id: Uuid, pair_id: Uuid) -> Result<GroupMember, AppError>;
     async fn delete_by_group(&self, group_id: Uuid) -> Result<(), AppError>;
 }

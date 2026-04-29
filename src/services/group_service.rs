@@ -47,7 +47,7 @@ impl GroupService {
         user_id: Option<Uuid>,
         is_superadmin: bool,
     ) -> Result<u64, AppError> {
-        // RBAC check: non-superadmins must have tournament access
+        // RBAC check: non-superadmin must have tournament access
         if !is_superadmin {
             if let Some(uid) = user_id {
                 let has_access = self
@@ -75,7 +75,7 @@ impl GroupService {
     ) -> Result<(Group, Vec<GroupMemberWithEnrichment>), AppError> {
         let group = self.group_repo.find_by_id(id).await?;
 
-        // RBAC check: non-superadmins must have tournament access
+        // RBAC check: non-superadmin must have tournament access
         if !is_superadmin {
             if let Some(uid) = user_id {
                 let has_access = self
@@ -127,12 +127,27 @@ impl GroupService {
 
         let groups = self.group_repo.list(group_list_params).await?;
 
+        // Batch fetch all members for all groups in a single query
+        let group_ids: Vec<Uuid> = groups.iter().map(|g| g.id).collect();
+        let members_by_group = self
+            .group_member_repo
+            .list_by_group_ids_with_enrichment(group_ids)
+            .await?;
+
+        // Group members by group_id
+        let mut members_map: std::collections::HashMap<Uuid, Vec<GroupMemberWithEnrichment>> =
+            std::collections::HashMap::new();
+        for (group_id, member) in members_by_group {
+            members_map
+                .entry(group_id)
+                .or_insert_with(Vec::new)
+                .push(member);
+        }
+
+        // Assemble result
         let mut result = Vec::new();
         for group in groups {
-            let members = self
-                .group_member_repo
-                .list_by_group_with_enrichment(group.id)
-                .await?;
+            let members = members_map.get(&group.id).cloned().unwrap_or_default();
             result.push((group, members));
         }
 

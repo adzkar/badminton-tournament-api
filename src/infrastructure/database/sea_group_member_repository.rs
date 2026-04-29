@@ -29,71 +29,142 @@ impl GroupMemberRepository for SeaGroupMemberRepository {
         &self,
         group_id: Uuid,
     ) -> Result<Vec<GroupMemberWithEnrichment>, AppError> {
-        // Perform 5 joins: group_members → player_pairs → players (×2) → communities (×2)
+        let results = self
+            .list_by_group_ids_with_enrichment(vec![group_id])
+            .await?;
+
+        Ok(results
+            .into_iter()
+            .filter(|(gid, _)| gid == &group_id)
+            .map(|(_, member)| member)
+            .collect())
+    }
+
+    async fn list_by_group_ids_with_enrichment(
+        &self,
+        group_ids: Vec<Uuid>,
+    ) -> Result<Vec<(Uuid, GroupMemberWithEnrichment)>, AppError> {
+        if group_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        // Perform batch query with proper JOINs to avoid N+1
         let results = group_members::Entity::find()
             .find_also_related(player_pairs::Entity)
-            .filter(group_members::Column::GroupId.eq(group_id))
+            .filter(group_members::Column::GroupId.is_in(group_ids.clone()))
             .all(self.db.as_ref())
             .await
             .map_err(AppError::from_db_err)?;
 
-        let mut enriched_members = Vec::new();
+        // Collect all player IDs and community IDs for batch fetching
+        let mut player_ids: Vec<Uuid> = Vec::new();
+        let mut community_ids: Vec<Uuid> = Vec::new();
+        let mut members_with_pairs: Vec<(group_members::Model, player_pairs::Model, Uuid)> =
+            Vec::new();
 
         for (member, pair_opt) in results {
             let pair = pair_opt.ok_or(AppError::GroupMemberNotFound(member.id))?;
+            let group_id = member.group_id;
+            player_ids.push(pair.player1_id);
+            player_ids.push(pair.player2_id);
+            members_with_pairs.push((member, pair, group_id));
+        }
 
-            // Fetch player1 and player2 with their communities
-            let player1 = players::Entity::find_by_id(pair.player1_id)
-                .one(self.db.as_ref())
+        // Deduplicate IDs
+        let player_ids: Vec<Uuid> = player_ids
+            .into_iter()
+            .collect::<std::collections::HashSet<_>>()
+            .into_iter()
+            .collect();
+
+        // Batch fetch all players
+        let players_map: std::collections::HashMap<Uuid, players::Model> = if !player_ids.is_empty()
+        {
+            players::Entity::find()
+                .filter(players::Column::Id.is_in(player_ids))
+                .all(self.db.as_ref())
                 .await
                 .map_err(AppError::from_db_err)?
+                .into_iter()
+                .map(|p| (p.id, p))
+                .collect()
+        } else {
+            std::collections::HashMap::new()
+        };
+
+        // Collect all community IDs
+        for player in players_map.values() {
+            community_ids.push(player.community_id);
+        }
+
+        // Deduplicate community IDs
+        let community_ids: Vec<Uuid> = community_ids
+            .into_iter()
+            .collect::<std::collections::HashSet<_>>()
+            .into_iter()
+            .collect();
+
+        // Batch fetch all communities
+        let communities_map: std::collections::HashMap<Uuid, communities::Model> =
+            if !community_ids.is_empty() {
+                communities::Entity::find()
+                    .filter(communities::Column::Id.is_in(community_ids))
+                    .all(self.db.as_ref())
+                    .await
+                    .map_err(AppError::from_db_err)?
+                    .into_iter()
+                    .map(|c| (c.id, c))
+                    .collect()
+            } else {
+                std::collections::HashMap::new()
+            };
+
+        // Assemble enriched members
+        let mut enriched_members = Vec::new();
+        for (member, pair, group_id) in members_with_pairs {
+            let player1 = players_map
+                .get(&pair.player1_id)
                 .ok_or(AppError::PlayerNotFound(pair.player1_id))?;
-
-            let player2 = players::Entity::find_by_id(pair.player2_id)
-                .one(self.db.as_ref())
-                .await
-                .map_err(AppError::from_db_err)?
+            let player2 = players_map
+                .get(&pair.player2_id)
                 .ok_or(AppError::PlayerNotFound(pair.player2_id))?;
 
-            // Fetch communities for both players
-            let community1 = communities::Entity::find_by_id(player1.community_id)
-                .one(self.db.as_ref())
-                .await
-                .map_err(AppError::from_db_err)?
+            let community1 = communities_map
+                .get(&player1.community_id)
                 .ok_or(AppError::CommunityNotFound(player1.community_id))?;
-
-            let community2 = communities::Entity::find_by_id(player2.community_id)
-                .one(self.db.as_ref())
-                .await
-                .map_err(AppError::from_db_err)?
+            let community2 = communities_map
+                .get(&player2.community_id)
                 .ok_or(AppError::CommunityNotFound(player2.community_id))?;
 
-            enriched_members.push(GroupMemberWithEnrichment {
-                id: member.id,
-                pair_id: member.pair_id,
-                player1: Player {
-                    id: player1.id,
-                    tournament_id: player1.tournament_id,
-                    community_id: player1.community_id,
-                    name: player1.name,
-                    phone: player1.phone,
-                    created_at: player1.created_at.to_utc(),
-                    updated_at: player1.updated_at.to_utc(),
-                    deleted_at: player1.deleted_at.map(|dt| dt.to_utc()),
+            enriched_members.push((
+                group_id,
+                GroupMemberWithEnrichment {
+                    id: member.id,
+                    pair_id: member.pair_id,
+                    player1: Player {
+                        id: player1.id,
+                        tournament_id: player1.tournament_id,
+                        community_id: player1.community_id,
+                        name: player1.name.clone(),
+                        phone: player1.phone.clone(),
+                        created_at: player1.created_at.to_utc(),
+                        updated_at: player1.updated_at.to_utc(),
+                        deleted_at: player1.deleted_at.map(|dt| dt.to_utc()),
+                    },
+                    player2: Player {
+                        id: player2.id,
+                        tournament_id: player2.tournament_id,
+                        community_id: player2.community_id,
+                        name: player2.name.clone(),
+                        phone: player2.phone.clone(),
+                        created_at: player2.created_at.to_utc(),
+                        updated_at: player2.updated_at.to_utc(),
+                        deleted_at: player2.deleted_at.map(|dt| dt.to_utc()),
+                    },
+                    player1_community: community1.name.clone(),
+                    player2_community: community2.name.clone(),
                 },
-                player2: Player {
-                    id: player2.id,
-                    tournament_id: player2.tournament_id,
-                    community_id: player2.community_id,
-                    name: player2.name,
-                    phone: player2.phone,
-                    created_at: player2.created_at.to_utc(),
-                    updated_at: player2.updated_at.to_utc(),
-                    deleted_at: player2.deleted_at.map(|dt| dt.to_utc()),
-                },
-                player1_community: community1.name,
-                player2_community: community2.name,
-            });
+            ));
         }
 
         Ok(enriched_members)
