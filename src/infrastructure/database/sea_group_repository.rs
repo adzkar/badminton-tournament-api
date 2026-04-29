@@ -1,8 +1,8 @@
 use async_trait::async_trait;
 use chrono::Utc;
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, IntoActiveModel, Order,
-    PaginatorTrait, QueryFilter, QueryOrder, Set,
+    ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, IntoActiveModel,
+    IntoSimpleExpr, Order, PaginatorTrait, QueryFilter, QueryOrder, Set,
 };
 use std::sync::Arc;
 use uuid::Uuid;
@@ -44,10 +44,13 @@ impl GroupRepository for SeaGroupRepository {
         if let Some(search_term) = params.search {
             let search_pattern = format!("%{}%", search_term.to_lowercase());
             // Search by group name OR player name
-            // First, find groups matching by name
+            // First, find groups matching by name (case-insensitive using LOWER)
             let mut name_query = groups::Entity::find()
                 .filter(groups::Column::TournamentId.eq(params.tournament_id))
-                .filter(groups::Column::Name.like(&search_pattern));
+                .filter(sea_orm::sea_query::expr::Expr::cust_with_exprs(
+                    "LOWER(name) LIKE $1",
+                    vec![sea_orm::sea_query::expr::Expr::val(search_pattern).into_simple_expr()],
+                ));
 
             if !params.include_deleted {
                 name_query = name_query.filter(groups::Column::DeletedAt.is_null());
@@ -207,10 +210,13 @@ impl GroupRepository for SeaGroupRepository {
         if let Some(search_term) = search {
             let search_pattern = format!("%{}%", search_term.to_lowercase());
             // Search by group name OR player name
-            // First, find groups matching by name
+            // First, find groups matching by name (case-insensitive using LOWER)
             let mut name_query = groups::Entity::find()
                 .filter(groups::Column::TournamentId.eq(tournament_id))
-                .filter(groups::Column::Name.like(&search_pattern));
+                .filter(sea_orm::sea_query::expr::Expr::cust_with_exprs(
+                    "LOWER(name) LIKE $1",
+                    vec![sea_orm::sea_query::expr::Expr::val(search_pattern).into_simple_expr()],
+                ));
 
             if !include_deleted {
                 name_query = name_query.filter(groups::Column::DeletedAt.is_null());
