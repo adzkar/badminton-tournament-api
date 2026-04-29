@@ -220,8 +220,13 @@ impl GroupService {
         }
 
         // Validate name length (1-10 characters)
-        if name.is_empty() || name.len() > 10 {
+        if name.is_empty() {
             return Err(AppError::GroupEmptyRequiredField("name"));
+        }
+        if name.len() > 10 {
+            return Err(AppError::BadRequest(
+                "Group name must be 10 characters or less".to_string(),
+            ));
         }
 
         // Validate pair_ids
@@ -287,8 +292,13 @@ impl GroupService {
 
         // Validate name if provided
         if let Some(ref name) = name {
-            if name.is_empty() || name.len() > 10 {
+            if name.is_empty() {
                 return Err(AppError::GroupEmptyRequiredField("name"));
+            }
+            if name.len() > 10 {
+                return Err(AppError::BadRequest(
+                    "Group name must be 10 characters or less".to_string(),
+                ));
             }
         }
 
