@@ -3934,15 +3934,15 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/tournaments/{{{{tournament_id}}}}/players/{{{{player_id}}}}",
+              "raw": "{{base_url}}/tournaments/{{tournament_id}}/players/{{player_id}}",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
                 "tournaments",
-                "{{{{tournament_id}}}}",
+                "{{tournament_id}}",
                 "players",
-                "{{{{player_id}}}}"
+                "{{player_id}}"
               ]
             }
           },
@@ -3958,15 +3958,15 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/tournaments/{{{{tournament_id}}}}/players/{{{{player_id}}}}",
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/players/{{player_id}}",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "tournaments",
-                    "{{{{tournament_id}}}}",
+                    "{{tournament_id}}",
                     "players",
-                    "{{{{player_id}}}}"
+                    "{{player_id}}"
                   ]
                 }
               },
@@ -3992,15 +3992,15 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/tournaments/{{{{tournament_id}}}}/players/{{{{player_id}}}}",
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/players/{{player_id}}",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "tournaments",
-                    "{{{{tournament_id}}}}",
+                    "{{tournament_id}}",
                     "players",
-                    "{{{{player_id}}}}"
+                    "{{player_id}}"
                   ]
                 }
               },
@@ -4028,15 +4028,15 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/tournaments/{{{{tournament_id}}}}/players/{{{{player_id}}}}/register",
+              "raw": "{{base_url}}/tournaments/{{tournament_id}}/players/{{player_id}}/register",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
                 "tournaments",
-                "{{{{tournament_id}}}}",
+                "{{tournament_id}}",
                 "players",
-                "{{{{player_id}}}}",
+                "{{player_id}}",
                 "register"
               ]
             }
@@ -4053,15 +4053,15 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/tournaments/{{{{tournament_id}}}}/players/{{{{player_id}}}}/register",
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/players/{{player_id}}/register",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "tournaments",
-                    "{{{{tournament_id}}}}",
+                    "{{tournament_id}}",
                     "players",
-                    "{{{{player_id}}}}",
+                    "{{player_id}}",
                     "register"
                   ]
                 }
@@ -4094,13 +4094,13 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/tournaments/{{{{tournament_id}}}}/player-registrations",
+              "raw": "{{base_url}}/tournaments/{{tournament_id}}/player-registrations",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
                 "tournaments",
-                "{{{{tournament_id}}}}",
+                "{{tournament_id}}",
                 "player-registrations"
               ]
             }
@@ -4121,13 +4121,13 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/tournaments/{{{{tournament_id}}}}/player-registrations",
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/player-registrations",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "tournaments",
-                    "{{{{tournament_id}}}}",
+                    "{{tournament_id}}",
                     "player-registrations"
                   ]
                 }
@@ -4158,13 +4158,13 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/tournaments/{{{{tournament_id}}}}/player-registrations",
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/player-registrations",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "tournaments",
-                    "{{{{tournament_id}}}}",
+                    "{{tournament_id}}",
                     "player-registrations"
                   ]
                 }
@@ -4197,13 +4197,13 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/tournaments/{{{{tournament_id}}}}/registrations/summary",
+              "raw": "{{base_url}}/tournaments/{{tournament_id}}/registrations/summary",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
                 "tournaments",
-                "{{{{tournament_id}}}}",
+                "{{tournament_id}}",
                 "registrations",
                 "summary"
               ]
@@ -4225,13 +4225,13 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/tournaments/{{{{tournament_id}}}}/registrations/summary",
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/registrations/summary",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "tournaments",
-                    "{{{{tournament_id}}}}",
+                    "{{tournament_id}}",
                     "registrations",
                     "summary"
                   ]
@@ -4263,13 +4263,13 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/tournaments/{{{{tournament_id}}}}/registrations/summary",
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/registrations/summary",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "tournaments",
-                    "{{{{tournament_id}}}}",
+                    "{{tournament_id}}",
                     "registrations",
                     "summary"
                   ]
@@ -4303,15 +4303,15 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/tournaments/{{{{tournament_id}}}}/players/{{{{player_id}}}}/register",
+              "raw": "{{base_url}}/tournaments/{{tournament_id}}/players/{{player_id}}/register",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
                 "tournaments",
-                "{{{{tournament_id}}}}",
+                "{{tournament_id}}",
                 "players",
-                "{{{{player_id}}}}",
+                "{{player_id}}",
                 "register"
               ]
             }
@@ -4332,15 +4332,15 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/tournaments/{{{{tournament_id}}}}/players/{{{{player_id}}}}/register",
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/players/{{player_id}}/register",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "tournaments",
-                    "{{{{tournament_id}}}}",
+                    "{{tournament_id}}",
                     "players",
-                    "{{{{player_id}}}}",
+                    "{{player_id}}",
                     "register"
                   ]
                 }
@@ -4371,15 +4371,15 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/tournaments/{{{{tournament_id}}}}/players/{{{{player_id}}}}/register",
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/players/{{player_id}}/register",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "tournaments",
-                    "{{{{tournament_id}}}}",
+                    "{{tournament_id}}",
                     "players",
-                    "{{{{player_id}}}}",
+                    "{{player_id}}",
                     "register"
                   ]
                 }
