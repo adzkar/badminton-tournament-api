@@ -100,7 +100,7 @@ impl CourtRepository for SeaCourtRepository {
     ) -> Result<u64, AppError> {
         let mut query = courts::Entity::find();
 
-        // Apply tournament filter
+        // Apply tournament filter if specified
         if let Some(tournament_id) = tournament_id {
             query = query.filter(courts::Column::TournamentId.eq(tournament_id));
         }

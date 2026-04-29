@@ -14,7 +14,7 @@ use crate::services::court_service::CourtService;
 /// GET /tournaments/{tournament_id}/courts
 /// Protected — requires valid Bearer token.
 /// Returns a paginated list of courts for a specific tournament.
-/// Contextual filtering: superadmins see all courts, admins only see courts from their assigned tournaments.
+/// Contextual filtering: superadmin see all courts, admins only see courts from their assigned tournaments.
 pub async fn list_courts(
     State(court_service): State<Arc<CourtService>>,
     Extension(claims): Extension<Claims>,

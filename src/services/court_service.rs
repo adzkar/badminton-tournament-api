@@ -23,7 +23,7 @@ impl CourtService {
         user_id: Option<uuid::Uuid>,
         is_superadmin: bool,
     ) -> Result<Vec<CourtDto>, AppError> {
-        // Apply contextual filtering: non-superadmins only see courts from their assigned tournaments
+        // Apply contextual filtering: non-superadmin only see courts from their assigned tournaments
         let filtered_tournament_id = if is_superadmin {
             tournament_id
         } else if let Some(uid) = user_id {
@@ -123,7 +123,7 @@ impl CourtService {
         user_id: Option<uuid::Uuid>,
         is_superadmin: bool,
     ) -> Result<CourtDto, AppError> {
-        // RBAC check: non-superadmins must have tournament access
+        // RBAC check: non-superadmin must have tournament access
         if !is_superadmin {
             if let Some(uid) = user_id {
                 let has_access = self
