@@ -42,7 +42,7 @@ impl GroupRepository for SeaGroupRepository {
 
         // Apply search filter if provided
         if let Some(search_term) = params.search {
-            let search_pattern = format!("%{}%", search_term);
+            let search_pattern = format!("%{}%", search_term.to_lowercase());
             // Search by group name OR player name
             // First, find groups matching by name
             let mut name_query = groups::Entity::find()
@@ -61,42 +61,91 @@ impl GroupRepository for SeaGroupRepository {
                 .map(|g| g.id)
                 .collect::<std::collections::HashSet<_>>();
 
-            // Then, find groups with matching player names
-            let group_members_with_pairs = group_members::Entity::find()
-                .find_also_related(player_pairs::Entity)
+            // Then, find groups with matching player names using proper JOINs
+            // Filter by tournament_id first to avoid scanning entire table
+            let groups_in_tournament = groups::Entity::find()
+                .filter(groups::Column::TournamentId.eq(params.tournament_id));
+
+            let groups_in_tournament = if !params.include_deleted {
+                groups_in_tournament.filter(groups::Column::DeletedAt.is_null())
+            } else {
+                groups_in_tournament
+            };
+
+            let tournament_group_ids = groups_in_tournament
                 .all(self.db.as_ref())
                 .await
-                .map_err(AppError::from_db_err)?;
+                .map_err(AppError::from_db_err)?
+                .into_iter()
+                .map(|g| g.id)
+                .collect::<std::collections::HashSet<_>>();
 
-            let mut player_matching_group_ids = std::collections::HashSet::new();
+            // Fetch group_members only for groups in this tournament
+            let group_members_with_pairs = if !tournament_group_ids.is_empty() {
+                group_members::Entity::find()
+                    .find_also_related(player_pairs::Entity)
+                    .filter(group_members::Column::GroupId.is_in(tournament_group_ids))
+                    .all(self.db.as_ref())
+                    .await
+                    .map_err(AppError::from_db_err)?
+            } else {
+                Vec::new()
+            };
+
+            // Collect all player IDs for batch fetching
+            let mut player_ids: Vec<Uuid> = Vec::new();
+            let mut member_group_map: std::collections::HashMap<Uuid, Vec<Uuid>> =
+                std::collections::HashMap::new();
+
             for (gm, pair_opt) in group_members_with_pairs {
                 if let Some(pair) = pair_opt {
-                    // Fetch player1 and player2
-                    if let Ok(Some(player1)) = players::Entity::find_by_id(pair.player1_id)
-                        .one(self.db.as_ref())
+                    player_ids.push(pair.player1_id);
+                    player_ids.push(pair.player2_id);
+                    member_group_map
+                        .entry(gm.group_id)
+                        .or_insert_with(Vec::new)
+                        .push(pair.player1_id);
+                    member_group_map
+                        .entry(gm.group_id)
+                        .or_insert_with(Vec::new)
+                        .push(pair.player2_id);
+                }
+            }
+
+            // Deduplicate player IDs
+            let player_ids: Vec<Uuid> = player_ids
+                .into_iter()
+                .collect::<std::collections::HashSet<_>>()
+                .into_iter()
+                .collect();
+
+            // Batch fetch all players
+            let players_map: std::collections::HashMap<Uuid, players::Model> =
+                if !player_ids.is_empty() {
+                    players::Entity::find()
+                        .filter(players::Column::Id.is_in(player_ids))
+                        .all(self.db.as_ref())
                         .await
-                        .map_err(AppError::from_db_err)
-                    {
-                        if player1
+                        .map_err(AppError::from_db_err)?
+                        .into_iter()
+                        .map(|p| (p.id, p))
+                        .collect()
+                } else {
+                    std::collections::HashMap::new()
+                };
+
+            // Find groups with matching player names
+            let mut player_matching_group_ids = std::collections::HashSet::new();
+            for (group_id, player_ids_in_group) in member_group_map {
+                for player_id in player_ids_in_group {
+                    if let Some(player) = players_map.get(&player_id) {
+                        if player
                             .name
                             .to_lowercase()
                             .contains(&search_term.to_lowercase())
                         {
-                            player_matching_group_ids.insert(gm.group_id);
-                            continue;
-                        }
-                    }
-                    if let Ok(Some(player2)) = players::Entity::find_by_id(pair.player2_id)
-                        .one(self.db.as_ref())
-                        .await
-                        .map_err(AppError::from_db_err)
-                    {
-                        if player2
-                            .name
-                            .to_lowercase()
-                            .contains(&search_term.to_lowercase())
-                        {
-                            player_matching_group_ids.insert(gm.group_id);
+                            player_matching_group_ids.insert(group_id);
+                            break;
                         }
                     }
                 }
@@ -156,7 +205,7 @@ impl GroupRepository for SeaGroupRepository {
 
         // Apply search filter if provided
         if let Some(search_term) = search {
-            let search_pattern = format!("%{}%", search_term);
+            let search_pattern = format!("%{}%", search_term.to_lowercase());
             // Search by group name OR player name
             // First, find groups matching by name
             let mut name_query = groups::Entity::find()
@@ -175,42 +224,91 @@ impl GroupRepository for SeaGroupRepository {
                 .map(|g| g.id)
                 .collect::<std::collections::HashSet<_>>();
 
-            // Then, find groups with matching player names
-            let group_members_with_pairs = group_members::Entity::find()
-                .find_also_related(player_pairs::Entity)
+            // Then, find groups with matching player names using proper JOINs
+            // Filter by tournament_id first to avoid scanning entire table
+            let groups_in_tournament =
+                groups::Entity::find().filter(groups::Column::TournamentId.eq(tournament_id));
+
+            let groups_in_tournament = if !include_deleted {
+                groups_in_tournament.filter(groups::Column::DeletedAt.is_null())
+            } else {
+                groups_in_tournament
+            };
+
+            let tournament_group_ids = groups_in_tournament
                 .all(self.db.as_ref())
                 .await
-                .map_err(AppError::from_db_err)?;
+                .map_err(AppError::from_db_err)?
+                .into_iter()
+                .map(|g| g.id)
+                .collect::<std::collections::HashSet<_>>();
 
-            let mut player_matching_group_ids = std::collections::HashSet::new();
+            // Fetch group_members only for groups in this tournament
+            let group_members_with_pairs = if !tournament_group_ids.is_empty() {
+                group_members::Entity::find()
+                    .find_also_related(player_pairs::Entity)
+                    .filter(group_members::Column::GroupId.is_in(tournament_group_ids))
+                    .all(self.db.as_ref())
+                    .await
+                    .map_err(AppError::from_db_err)?
+            } else {
+                Vec::new()
+            };
+
+            // Collect all player IDs for batch fetching
+            let mut player_ids: Vec<Uuid> = Vec::new();
+            let mut member_group_map: std::collections::HashMap<Uuid, Vec<Uuid>> =
+                std::collections::HashMap::new();
+
             for (gm, pair_opt) in group_members_with_pairs {
                 if let Some(pair) = pair_opt {
-                    // Fetch player1 and player2
-                    if let Ok(Some(player1)) = players::Entity::find_by_id(pair.player1_id)
-                        .one(self.db.as_ref())
+                    player_ids.push(pair.player1_id);
+                    player_ids.push(pair.player2_id);
+                    member_group_map
+                        .entry(gm.group_id)
+                        .or_insert_with(Vec::new)
+                        .push(pair.player1_id);
+                    member_group_map
+                        .entry(gm.group_id)
+                        .or_insert_with(Vec::new)
+                        .push(pair.player2_id);
+                }
+            }
+
+            // Deduplicate player IDs
+            let player_ids: Vec<Uuid> = player_ids
+                .into_iter()
+                .collect::<std::collections::HashSet<_>>()
+                .into_iter()
+                .collect();
+
+            // Batch fetch all players
+            let players_map: std::collections::HashMap<Uuid, players::Model> =
+                if !player_ids.is_empty() {
+                    players::Entity::find()
+                        .filter(players::Column::Id.is_in(player_ids))
+                        .all(self.db.as_ref())
                         .await
-                        .map_err(AppError::from_db_err)
-                    {
-                        if player1
+                        .map_err(AppError::from_db_err)?
+                        .into_iter()
+                        .map(|p| (p.id, p))
+                        .collect()
+                } else {
+                    std::collections::HashMap::new()
+                };
+
+            // Find groups with matching player names
+            let mut player_matching_group_ids = std::collections::HashSet::new();
+            for (group_id, player_ids_in_group) in member_group_map {
+                for player_id in player_ids_in_group {
+                    if let Some(player) = players_map.get(&player_id) {
+                        if player
                             .name
                             .to_lowercase()
                             .contains(&search_term.to_lowercase())
                         {
-                            player_matching_group_ids.insert(gm.group_id);
-                            continue;
-                        }
-                    }
-                    if let Ok(Some(player2)) = players::Entity::find_by_id(pair.player2_id)
-                        .one(self.db.as_ref())
-                        .await
-                        .map_err(AppError::from_db_err)
-                    {
-                        if player2
-                            .name
-                            .to_lowercase()
-                            .contains(&search_term.to_lowercase())
-                        {
-                            player_matching_group_ids.insert(gm.group_id);
+                            player_matching_group_ids.insert(group_id);
+                            break;
                         }
                     }
                 }
