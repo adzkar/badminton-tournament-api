@@ -61,10 +61,12 @@ impl RoundService {
         user_id: Option<Uuid>,
         is_superadmin: bool,
     ) -> Result<Round, AppError> {
-        let round = self.round_repo.find_by_id(id).await?;
+        let round_with_phase = self.round_repo.find_by_id_with_phase(id).await?;
 
         // Get tournament_id from phase for RBAC check
-        let tournament_id = self.get_tournament_id_from_phase(round.phase_id).await?;
+        let tournament_id = self
+            .get_tournament_id_from_phase(round_with_phase.phase_id)
+            .await?;
 
         // RBAC check: non-superadmins must have tournament access
         if !is_superadmin {
@@ -81,7 +83,16 @@ impl RoundService {
             }
         }
 
-        Ok(round)
+        // Convert back to Round for backward compatibility
+        Ok(Round {
+            id: round_with_phase.id,
+            phase_id: round_with_phase.phase_id,
+            name: round_with_phase.name,
+            sequence: round_with_phase.sequence,
+            created_at: round_with_phase.created_at,
+            updated_at: round_with_phase.updated_at,
+            deleted_at: round_with_phase.deleted_at,
+        })
     }
 
     pub async fn list(
@@ -120,7 +131,21 @@ impl RoundService {
             search,
         };
 
-        self.round_repo.list(params).await
+        let rounds_with_phase = self.round_repo.list_with_phase(params).await?;
+
+        // Convert RoundWithPhase back to Round for backward compatibility
+        Ok(rounds_with_phase
+            .into_iter()
+            .map(|rp| Round {
+                id: rp.id,
+                phase_id: rp.phase_id,
+                name: rp.name,
+                sequence: rp.sequence,
+                created_at: rp.created_at,
+                updated_at: rp.updated_at,
+                deleted_at: rp.deleted_at,
+            })
+            .collect())
     }
 
     pub async fn create(
@@ -171,11 +196,11 @@ impl RoundService {
         is_superadmin: bool,
     ) -> Result<Round, AppError> {
         // First, find the round to get its phase_id
-        let existing_round = self.round_repo.find_by_id(id).await?;
+        let existing_round_with_phase = self.round_repo.find_by_id_with_phase(id).await?;
 
         // Get tournament_id from phase for RBAC check
         let tournament_id = self
-            .get_tournament_id_from_phase(existing_round.phase_id)
+            .get_tournament_id_from_phase(existing_round_with_phase.phase_id)
             .await?;
 
         // RBAC check: non-superadmins must have tournament access
@@ -217,11 +242,11 @@ impl RoundService {
         is_superadmin: bool,
     ) -> Result<(), AppError> {
         // First, find the round to get its phase_id
-        let existing_round = self.round_repo.find_by_id(id).await?;
+        let existing_round_with_phase = self.round_repo.find_by_id_with_phase(id).await?;
 
         // Get tournament_id from phase for RBAC check
         let tournament_id = self
-            .get_tournament_id_from_phase(existing_round.phase_id)
+            .get_tournament_id_from_phase(existing_round_with_phase.phase_id)
             .await?;
 
         // RBAC check: non-superadmins must have tournament access

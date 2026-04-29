@@ -14,7 +14,6 @@ pub struct RoundListParams {
 
 #[async_trait]
 pub trait RoundRepository: Send + Sync {
-    async fn list(&self, params: RoundListParams) -> Result<Vec<Round>, AppError>;
     async fn list_with_phase(
         &self,
         params: RoundListParams,
@@ -25,7 +24,6 @@ pub trait RoundRepository: Send + Sync {
         include_deleted: bool,
         search: Option<String>,
     ) -> Result<u64, AppError>;
-    async fn find_by_id(&self, id: Uuid) -> Result<Round, AppError>;
     async fn find_by_id_with_phase(&self, id: Uuid) -> Result<RoundWithPhase, AppError>;
     async fn create(&self, phase_id: Uuid, name: String, sequence: i16) -> Result<Round, AppError>;
     async fn update(

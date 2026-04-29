@@ -24,50 +24,6 @@ impl SeaRoundRepository {
 
 #[async_trait]
 impl RoundRepository for SeaRoundRepository {
-    async fn list(&self, params: RoundListParams) -> Result<Vec<Round>, AppError> {
-        let page = params.page.max(1);
-        let page_size = params.page_size.clamp(1, 100);
-        let offset = (page - 1) * page_size;
-
-        let mut query = round::Entity::find();
-
-        // Filter by phase_id
-        query = query.filter(round::Column::PhaseId.eq(params.phase_id));
-
-        // Apply soft delete filter
-        if !params.include_deleted {
-            query = query.filter(round::Column::DeletedAt.is_null());
-        }
-
-        // Apply search filter if provided
-        if let Some(search_term) = params.search {
-            let search_pattern = format!("%{}%", search_term);
-            query = query.filter(round::Column::Name.like(&search_pattern));
-        }
-
-        // Apply pagination
-        let results = query
-            .order_by(round::Column::Sequence, Order::Asc)
-            .order_by(round::Column::CreatedAt, Order::Desc)
-            .paginate(self.db.as_ref(), page_size)
-            .fetch_page(offset)
-            .await
-            .map_err(AppError::from_db_err)?;
-
-        Ok(results
-            .into_iter()
-            .map(|m| Round {
-                id: m.id,
-                phase_id: m.phase_id,
-                name: m.name,
-                sequence: m.sequence,
-                created_at: m.created_at.to_utc(),
-                updated_at: m.updated_at.to_utc(),
-                deleted_at: m.deleted_at.map(|dt| dt.to_utc()),
-            })
-            .collect())
-    }
-
     async fn list_with_phase(
         &self,
         params: RoundListParams,
@@ -159,32 +115,13 @@ impl RoundRepository for SeaRoundRepository {
         Ok(count)
     }
 
-    async fn find_by_id(&self, id: Uuid) -> Result<Round, AppError> {
-        let result = round::Entity::find_by_id(id)
-            .filter(round::Column::DeletedAt.is_null())
-            .one(self.db.as_ref())
-            .await
-            .map_err(AppError::from_db_err)?
-            .ok_or(crate::error::AppError::RoundNotFound(id))?;
-
-        Ok(Round {
-            id: result.id,
-            phase_id: result.phase_id,
-            name: result.name,
-            sequence: result.sequence,
-            created_at: result.created_at.to_utc(),
-            updated_at: result.updated_at.to_utc(),
-            deleted_at: result.deleted_at.map(|dt| dt.to_utc()),
-        })
-    }
-
     async fn find_by_id_with_phase(&self, id: Uuid) -> Result<RoundWithPhase, AppError> {
         let round_model = round::Entity::find_by_id(id)
             .filter(round::Column::DeletedAt.is_null())
             .one(self.db.as_ref())
             .await
             .map_err(AppError::from_db_err)?
-            .ok_or(crate::error::AppError::RoundNotFound(id))?;
+            .ok_or(AppError::RoundNotFound(id))?;
 
         // Get phase information
         let phase_model = phase::Entity::find_by_id(round_model.phase_id)
