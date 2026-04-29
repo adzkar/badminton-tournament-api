@@ -7,7 +7,7 @@ use sea_orm::{
 use std::sync::Arc;
 use uuid::Uuid;
 
-use crate::domain::models::round::{Round, RoundWithPhase};
+use crate::domain::models::round::RoundWithPhase;
 use crate::domain::repositories::round_repository::{RoundListParams, RoundRepository};
 use crate::error::AppError;
 use crate::infrastructure::database::entities::{phase, round};
@@ -142,7 +142,12 @@ impl RoundRepository for SeaRoundRepository {
         })
     }
 
-    async fn create(&self, phase_id: Uuid, name: String, sequence: i16) -> Result<Round, AppError> {
+    async fn create(
+        &self,
+        phase_id: Uuid,
+        name: String,
+        sequence: i16,
+    ) -> Result<RoundWithPhase, AppError> {
         let new_round = round::ActiveModel {
             id: Set(Uuid::new_v4()),
             phase_id: Set(phase_id),
@@ -158,9 +163,17 @@ impl RoundRepository for SeaRoundRepository {
             .await
             .map_err(AppError::from_db_err)?;
 
-        Ok(Round {
+        // Get phase information for the response
+        let phase_model = phase::Entity::find_by_id(phase_id)
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(AppError::PhaseNotFound(phase_id))?;
+
+        Ok(RoundWithPhase {
             id: result.id,
             phase_id: result.phase_id,
+            phase_name: phase_model.name,
             name: result.name,
             sequence: result.sequence,
             created_at: result.created_at.to_utc(),
@@ -174,7 +187,7 @@ impl RoundRepository for SeaRoundRepository {
         id: Uuid,
         name: Option<String>,
         sequence: Option<i16>,
-    ) -> Result<Round, AppError> {
+    ) -> Result<RoundWithPhase, AppError> {
         let round_entity = round::Entity::find_by_id(id)
             .filter(round::Column::DeletedAt.is_null())
             .one(self.db.as_ref())
@@ -197,9 +210,17 @@ impl RoundRepository for SeaRoundRepository {
             .await
             .map_err(AppError::from_db_err)?;
 
-        Ok(Round {
+        // Get phase information for response
+        let phase_model = phase::Entity::find_by_id(result.phase_id)
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(AppError::PhaseNotFound(result.phase_id))?;
+
+        Ok(RoundWithPhase {
             id: result.id,
             phase_id: result.phase_id,
+            phase_name: phase_model.name,
             name: result.name,
             sequence: result.sequence,
             created_at: result.created_at.to_utc(),
@@ -238,21 +259,6 @@ impl RoundRepository for SeaRoundRepository {
 
         if round_entity.deleted_at.is_none() {
             return Err(AppError::RoundNotFound(id));
-        }
-
-        let mut round_active: round::ActiveModel = round_entity.into_active_model();
-        round_active.deleted_at = Set(None);
-        round_active.updated_at = Set(Utc::now().into());
-
-        let result = round_active
-            .update(self.db.as_ref())
-            .await
-            .map_err(AppError::from_db_err)?;
-
-        Ok(Round {
-            id: result.id,
-            phase_id: result.phase_id,
-            name: result.name,
             sequence: result.sequence,
             created_at: result.created_at.to_utc(),
             updated_at: result.updated_at.to_utc(),
