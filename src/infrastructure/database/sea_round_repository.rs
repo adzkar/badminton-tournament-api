@@ -1,5 +1,6 @@
 use async_trait::async_trait;
 use chrono::Utc;
+use sea_orm::sea_query::Expr;
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, IntoActiveModel, JoinType,
     Order, PaginatorTrait, QueryFilter, QueryOrder, QuerySelect, RelationTrait, Set,
@@ -49,7 +50,7 @@ impl RoundRepository for SeaRoundRepository {
         // Apply search filter if provided
         if let Some(search_term) = params.search {
             let search_pattern = format!("%{}%", search_term);
-            query = query.filter(round::Column::Name.like(&search_pattern));
+            query = query.filter(Expr::cust(format!("round.name ILIKE '{}'", search_pattern)));
         }
 
         // Apply pagination and get results
@@ -105,7 +106,7 @@ impl RoundRepository for SeaRoundRepository {
         // Apply search filter if provided
         if let Some(search_term) = search {
             let search_pattern = format!("%{}%", search_term);
-            query = query.filter(round::Column::Name.like(&search_pattern));
+            query = query.filter(Expr::cust(format!("round.name ILIKE '{}'", search_pattern)));
         }
 
         let count = query
