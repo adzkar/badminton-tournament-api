@@ -138,10 +138,7 @@ impl GroupService {
         let mut members_map: std::collections::HashMap<Uuid, Vec<GroupMemberWithEnrichment>> =
             std::collections::HashMap::new();
         for (group_id, member) in members_by_group {
-            members_map
-                .entry(group_id)
-                .or_insert_with(Vec::new)
-                .push(member);
+            members_map.entry(group_id).or_default().push(member);
         }
 
         // Assemble result

@@ -103,11 +103,11 @@ impl GroupRepository for SeaGroupRepository {
                     player_ids.push(pair.player2_id);
                     member_group_map
                         .entry(gm.group_id)
-                        .or_insert_with(Vec::new)
+                        .or_default()
                         .push(pair.player1_id);
                     member_group_map
                         .entry(gm.group_id)
-                        .or_insert_with(Vec::new)
+                        .or_default()
                         .push(pair.player2_id);
                 }
             }
@@ -266,11 +266,11 @@ impl GroupRepository for SeaGroupRepository {
                     player_ids.push(pair.player2_id);
                     member_group_map
                         .entry(gm.group_id)
-                        .or_insert_with(Vec::new)
+                        .or_default()
                         .push(pair.player1_id);
                     member_group_map
                         .entry(gm.group_id)
-                        .or_insert_with(Vec::new)
+                        .or_default()
                         .push(pair.player2_id);
                 }
             }
