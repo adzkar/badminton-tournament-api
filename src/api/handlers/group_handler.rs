@@ -9,7 +9,7 @@ use crate::api::dto::group_dto::{CreateGroupDto, GroupDto, GroupQueryParams, Upd
 use crate::api::dto::response_dto::{ListResponse, SuccessResponse};
 use crate::error::{AppError, JsonExtractor};
 use crate::services::auth_service::Claims;
-use crate::services::group_service::GroupService;
+use crate::services::group_service::{GroupListWithEnrichmentParams, GroupService};
 
 /// GET /tournaments/{tournament_id}/groups
 /// Protected — requires valid Bearer token.
@@ -29,17 +29,16 @@ pub async fn list_groups(
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
     let search = params.search.clone();
-    let groups = group_service
-        .list_with_enrichment(
-            params.page,
-            params.page_size,
-            tournament_id,
-            false,
-            search.clone(),
-            Some(user_id),
-            is_superadmin,
-        )
-        .await?;
+    let list_params = GroupListWithEnrichmentParams {
+        page: params.page,
+        page_size: params.page_size,
+        tournament_id,
+        include_deleted: false,
+        search: search.clone(),
+        user_id: Some(user_id),
+        is_superadmin,
+    };
+    let groups = group_service.list_with_enrichment(list_params).await?;
     let total = group_service
         .count(tournament_id, false, search, Some(user_id), is_superadmin)
         .await?;

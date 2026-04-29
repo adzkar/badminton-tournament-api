@@ -9,6 +9,17 @@ use crate::domain::repositories::group_repository::{GroupListParams, GroupReposi
 use crate::domain::repositories::player_pair_repository::PlayerPairRepository;
 use crate::error::AppError;
 
+#[derive(Debug)]
+pub struct GroupListWithEnrichmentParams {
+    pub page: u64,
+    pub page_size: u64,
+    pub tournament_id: Uuid,
+    pub include_deleted: bool,
+    pub search: Option<String>,
+    pub user_id: Option<Uuid>,
+    pub is_superadmin: bool,
+}
+
 pub struct GroupService {
     group_repo: Arc<dyn GroupRepository>,
     group_member_repo: Arc<dyn GroupMemberRepository>,
@@ -89,20 +100,14 @@ impl GroupService {
 
     pub async fn list_with_enrichment(
         &self,
-        page: u64,
-        page_size: u64,
-        tournament_id: Uuid,
-        include_deleted: bool,
-        search: Option<String>,
-        user_id: Option<Uuid>,
-        is_superadmin: bool,
+        params: GroupListWithEnrichmentParams,
     ) -> Result<Vec<(Group, Vec<GroupMemberWithEnrichment>)>, AppError> {
-        // RBAC check: non-superadmins must have tournament access
-        if !is_superadmin {
-            if let Some(uid) = user_id {
+        // RBAC check: non-superadmin must have tournament access
+        if !params.is_superadmin {
+            if let Some(uid) = params.user_id {
                 let has_access = self
                     .group_repo
-                    .check_tournament_access(uid, tournament_id)
+                    .check_tournament_access(uid, params.tournament_id)
                     .await?;
                 if !has_access {
                     return Err(AppError::Forbidden);
@@ -112,15 +117,15 @@ impl GroupService {
             }
         }
 
-        let params = GroupListParams {
-            page,
-            page_size,
-            tournament_id,
-            include_deleted,
-            search,
+        let group_list_params = GroupListParams {
+            page: params.page,
+            page_size: params.page_size,
+            tournament_id: params.tournament_id,
+            include_deleted: params.include_deleted,
+            search: params.search,
         };
 
-        let groups = self.group_repo.list(params).await?;
+        let groups = self.group_repo.list(group_list_params).await?;
 
         let mut result = Vec::new();
         for group in groups {
