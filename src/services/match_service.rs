@@ -98,7 +98,7 @@ impl MatchService {
         user_id: Option<Uuid>,
         is_superadmin: bool,
     ) -> Result<Match, AppError> {
-        // RBAC check: non-superadmins must have tournament access
+        // RBAC check: non-superadmin must have tournament access
         if !is_superadmin {
             if let Some(uid) = user_id {
                 let has_access = self
