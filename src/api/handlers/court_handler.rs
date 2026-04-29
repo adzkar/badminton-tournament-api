@@ -9,7 +9,7 @@ use crate::api::dto::court_dto::{CourtDto, CourtQueryParams, CreateCourtDto, Upd
 use crate::api::dto::response_dto::{ListResponse, SuccessResponse};
 use crate::error::{AppError, JsonExtractor};
 use crate::services::auth_service::Claims;
-use crate::services::court_service::CourtService;
+use crate::services::court_service::{CourtListRequest, CourtService};
 
 /// GET /tournaments/{tournament_id}/courts
 /// Protected — requires valid Bearer token.
@@ -28,17 +28,17 @@ pub async fn list_courts(
     // Check if user is superadmin
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
-    let courts = court_service
-        .list(
-            params.page,
-            params.page_size,
-            params.search.clone(),
-            params.include_deleted,
-            Some(tournament_id),
-            Some(user_id),
-            is_superadmin,
-        )
-        .await?;
+    let request = CourtListRequest {
+        page: params.page,
+        page_size: params.page_size,
+        search: params.search.clone(),
+        include_deleted: params.include_deleted,
+        tournament_id: Some(tournament_id),
+        user_id: Some(user_id),
+        is_superadmin,
+    };
+
+    let courts = court_service.list(request).await?;
     let total = court_service
         .count(params.search, Some(tournament_id))
         .await?;

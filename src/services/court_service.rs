@@ -4,6 +4,17 @@ use crate::api::dto::court_dto::{CourtDto, CreateCourtDto, UpdateCourtDto};
 use crate::domain::repositories::court_repository::{CourtListParams, CourtRepository};
 use crate::error::AppError;
 
+#[derive(Debug)]
+pub struct CourtListRequest {
+    pub page: u64,
+    pub page_size: u64,
+    pub search: Option<String>,
+    pub include_deleted: bool,
+    pub tournament_id: Option<uuid::Uuid>,
+    pub user_id: Option<uuid::Uuid>,
+    pub is_superadmin: bool,
+}
+
 pub struct CourtService {
     court_repo: Arc<dyn CourtRepository>,
 }
@@ -13,22 +24,13 @@ impl CourtService {
         Self { court_repo }
     }
 
-    pub async fn list(
-        &self,
-        page: u64,
-        page_size: u64,
-        search: Option<String>,
-        include_deleted: bool,
-        tournament_id: Option<uuid::Uuid>,
-        user_id: Option<uuid::Uuid>,
-        is_superadmin: bool,
-    ) -> Result<Vec<CourtDto>, AppError> {
+    pub async fn list(&self, request: CourtListRequest) -> Result<Vec<CourtDto>, AppError> {
         // Apply contextual filtering: non-superadmin only see courts from their assigned tournaments
-        let filtered_tournament_id = if is_superadmin {
-            tournament_id
-        } else if let Some(uid) = user_id {
+        let filtered_tournament_id = if request.is_superadmin {
+            request.tournament_id
+        } else if let Some(uid) = request.user_id {
             // For non-superadmins, filter by their assigned tournaments
-            if let Some(tid) = tournament_id {
+            if let Some(tid) = request.tournament_id {
                 // Check if user has access to this specific tournament
                 let has_access = self.court_repo.check_tournament_access(uid, tid).await?;
                 if has_access {
@@ -47,13 +49,13 @@ impl CourtService {
         };
 
         let params = CourtListParams {
-            page,
-            page_size,
-            search,
-            include_deleted,
+            page: request.page,
+            page_size: request.page_size,
+            search: request.search,
+            include_deleted: request.include_deleted,
             tournament_id: filtered_tournament_id,
-            user_id,
-            is_superadmin,
+            user_id: request.user_id,
+            is_superadmin: request.is_superadmin,
         };
 
         let courts = self.court_repo.list(params).await?;
