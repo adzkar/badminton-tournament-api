@@ -179,7 +179,7 @@ impl RoundService {
         id: Uuid,
         user_id: Option<Uuid>,
         is_superadmin: bool,
-    ) -> Result<Round, AppError> {
+    ) -> Result<RoundWithPhase, AppError> {
         // First, restore the round (repository handles finding deleted records)
         let round_with_phase = self.round_repo.restore(id).await?;
 

@@ -250,7 +250,7 @@ impl RoundRepository for SeaRoundRepository {
         Ok(())
     }
 
-    async fn restore(&self, id: Uuid) -> Result<Round, AppError> {
+    async fn restore(&self, id: Uuid) -> Result<RoundWithPhase, AppError> {
         let round_entity = round::Entity::find_by_id(id)
             .one(self.db.as_ref())
             .await
@@ -259,6 +259,29 @@ impl RoundRepository for SeaRoundRepository {
 
         if round_entity.deleted_at.is_none() {
             return Err(AppError::RoundNotFound(id));
+        }
+
+        let mut round_active: round::ActiveModel = round_entity.into_active_model();
+        round_active.deleted_at = Set(None);
+        round_active.updated_at = Set(Utc::now().into());
+
+        let result = round_active
+            .update(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
+
+        // Get phase information for response
+        let phase_model = phase::Entity::find_by_id(result.phase_id)
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(AppError::PhaseNotFound(result.phase_id))?;
+
+        Ok(RoundWithPhase {
+            id: result.id,
+            phase_id: result.phase_id,
+            phase_name: phase_model.name,
+            name: result.name,
             sequence: result.sequence,
             created_at: result.created_at.to_utc(),
             updated_at: result.updated_at.to_utc(),
