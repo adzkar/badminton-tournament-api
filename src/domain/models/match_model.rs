@@ -105,6 +105,8 @@ pub struct MatchWithDetails {
     pub tournament_id: Uuid,
     pub round_id: Uuid,
     pub round_name: String,
+    pub pair_a_id: Option<Uuid>,
+    pub pair_b_id: Option<Uuid>,
     pub pair_a_details: Option<PairDetails>,
     pub pair_b_details: Option<PairDetails>,
     pub winner_id: Option<Uuid>,

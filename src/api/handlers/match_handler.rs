@@ -64,6 +64,10 @@ pub async fn list_matches(
     let match_dtos: Vec<MatchDto> = matches
         .into_iter()
         .map(|m| {
+            // Get pair IDs from match entity
+            let pair_a_id = m.pair_a_id;
+            let pair_b_id = m.pair_b_id;
+
             // Convert pair details to PairDto
             let pair_a = m.pair_a_details.map(|pd| {
                 let player_1 = Some(PlayerDto {
@@ -90,6 +94,7 @@ pub async fn list_matches(
                         name,
                     });
                 PairDto {
+                    id: pair_a_id.unwrap(),
                     player_1,
                     player_2,
                     group,
@@ -121,6 +126,7 @@ pub async fn list_matches(
                         name,
                     });
                 PairDto {
+                    id: pair_b_id.unwrap(),
                     player_1,
                     player_2,
                     group,
@@ -189,6 +195,10 @@ pub async fn get_match(
         .find_by_id_with_details(id, Some(user_id), is_superadmin)
         .await?;
 
+    // Get pair IDs from match entity
+    let pair_a_id = match_.pair_a_id;
+    let pair_b_id = match_.pair_b_id;
+
     // Convert pair details to PairDto
     let pair_a = match_.pair_a_details.map(|pd| {
         let player_1 = Some(PlayerDto {
@@ -215,6 +225,7 @@ pub async fn get_match(
                 name,
             });
         PairDto {
+            id: pair_a_id.unwrap(),
             player_1,
             player_2,
             group,
@@ -246,6 +257,7 @@ pub async fn get_match(
                 name,
             });
         PairDto {
+            id: pair_b_id.unwrap(),
             player_1,
             player_2,
             group,

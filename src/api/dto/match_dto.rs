@@ -24,6 +24,7 @@ pub struct GroupDto {
 
 #[derive(Serialize)]
 pub struct PairDto {
+    pub id: Uuid,
     pub player_1: Option<PlayerDto>,
     pub player_2: Option<PlayerDto>,
     pub group: Option<GroupDto>,
