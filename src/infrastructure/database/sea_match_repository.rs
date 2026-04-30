@@ -8,14 +8,16 @@ use std::str::FromStr;
 use std::sync::Arc;
 use uuid::Uuid;
 
-use crate::domain::models::match_model::{Match, MatchStatus, NextMatchSlot};
+use crate::domain::models::match_model::{
+    Match, MatchStatus, MatchWithDetails, NextMatchSlot, PairDetails,
+};
 use crate::domain::repositories::match_repository::{
     CompleteMatchParams, CreateMatchParams, MatchListParams, MatchRepository, SeedMatchParams,
     UpdateMatchParams, WalkoverMatchParams,
 };
 use crate::error::AppError;
 use crate::infrastructure::database::entities::{
-    phase, player_pairs, players, r#match as match_entity, round,
+    communities, phase, player_pairs, players, r#match as match_entity, round,
 };
 use crate::infrastructure::database::tournament_access::check_tournament_access;
 
@@ -258,6 +260,136 @@ impl MatchRepository for SeaMatchRepository {
         })
     }
 
+    async fn find_by_id_with_details(&self, id: Uuid) -> Result<MatchWithDetails, AppError> {
+        let match_entity = match_entity::Entity::find_by_id(id)
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(crate::error::AppError::MatchNotFound(id))?;
+
+        // Fetch round name
+        let round_entity = round::Entity::find_by_id(match_entity.round_id)
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
+        let round_name = round_entity
+            .map(|r| r.name)
+            .unwrap_or_else(|| "Unknown".to_string());
+
+        // Fetch court name if exists
+        let court_name = if let Some(court_id) = match_entity.court_id {
+            use crate::infrastructure::database::entities::courts;
+            courts::Entity::find_by_id(court_id)
+                .one(self.db.as_ref())
+                .await
+                .map_err(AppError::from_db_err)?
+                .map(|c| c.name)
+        } else {
+            None
+        };
+
+        // Helper function to fetch pair details
+        let fetch_pair_details = |pair_id: Uuid| async move {
+            if let Some(pair) = player_pairs::Entity::find_by_id(pair_id)
+                .filter(player_pairs::Column::DeletedAt.is_null())
+                .one(self.db.as_ref())
+                .await
+                .map_err(AppError::from_db_err)?
+            {
+                // Fetch player1 with community
+                let player1 = players::Entity::find_by_id(pair.player1_id)
+                    .filter(players::Column::DeletedAt.is_null())
+                    .one(self.db.as_ref())
+                    .await
+                    .map_err(AppError::from_db_err)?;
+
+                // Fetch player1's community
+                let player1_community = if let Some(ref p1) = player1 {
+                    communities::Entity::find_by_id(p1.community_id)
+                        .one(self.db.as_ref())
+                        .await
+                        .map_err(AppError::from_db_err)?
+                } else {
+                    None
+                };
+
+                // Fetch player2 with community
+                let player2 = players::Entity::find_by_id(pair.player2_id)
+                    .filter(players::Column::DeletedAt.is_null())
+                    .one(self.db.as_ref())
+                    .await
+                    .map_err(AppError::from_db_err)?;
+
+                // Fetch player2's community
+                let player2_community = if let Some(ref p2) = player2 {
+                    communities::Entity::find_by_id(p2.community_id)
+                        .one(self.db.as_ref())
+                        .await
+                        .map_err(AppError::from_db_err)?
+                } else {
+                    None
+                };
+
+                if let (Some(p1), Some(c1), Some(p2), Some(c2)) =
+                    (player1, player1_community, player2, player2_community)
+                {
+                    return Ok(Some(PairDetails {
+                        id: pair.id,
+                        player1_id: p1.id,
+                        player1_name: p1.name.clone(),
+                        player1_community_id: c1.id,
+                        player1_community_name: c1.name.clone(),
+                        player2_id: p2.id,
+                        player2_name: p2.name.clone(),
+                        player2_community_id: c2.id,
+                        player2_community_name: c2.name.clone(),
+                    }));
+                }
+            }
+            Ok::<Option<PairDetails>, AppError>(None)
+        };
+
+        let pair_a_details = if let Some(pair_a_id) = match_entity.pair_a_id {
+            fetch_pair_details(pair_a_id).await?
+        } else {
+            None
+        };
+
+        let pair_b_details = if let Some(pair_b_id) = match_entity.pair_b_id {
+            fetch_pair_details(pair_b_id).await?
+        } else {
+            None
+        };
+
+        Ok(MatchWithDetails {
+            id: match_entity.id,
+            tournament_id: match_entity.tournament_id,
+            round_id: match_entity.round_id,
+            round_name,
+            pair_a_id: match_entity.pair_a_id,
+            pair_b_id: match_entity.pair_b_id,
+            pair_a_details,
+            pair_b_details,
+            winner_id: match_entity.winner_id,
+            loser_id: match_entity.loser_id,
+            next_match_id: match_entity.next_match_id,
+            next_match_slot: match_entity
+                .next_match_slot
+                .and_then(|s| NextMatchSlot::from_str(&s).ok()),
+            court_id: match_entity.court_id,
+            court_name,
+            points_to_win: match_entity.points_to_win,
+            shuttles_used: match_entity.shuttles_used,
+            scheduled_at: match_entity.scheduled_at.map(|dt| dt.to_utc()),
+            started_at: match_entity.started_at.map(|dt| dt.to_utc()),
+            completed_at: match_entity.completed_at.map(|dt| dt.to_utc()),
+            status: MatchStatus::from_str(&match_entity.status).unwrap_or(MatchStatus::Pending),
+            walkover_reason: match_entity.walkover_reason,
+            created_at: match_entity.created_at.to_utc(),
+            updated_at: match_entity.updated_at.to_utc(),
+        })
+    }
+
     async fn create(
         &self,
         tournament_id: Uuid,
@@ -300,7 +432,7 @@ impl MatchRepository for SeaMatchRepository {
         if params.pair_a_id.is_some() || params.pair_b_id.is_some() {
             self.update_denormalized_fields(result.id).await?;
             // Re-fetch the match to get the updated denormalized fields
-            let result = match_entity::Entity::find_by_id(result.id)
+            let _result = match_entity::Entity::find_by_id(result.id)
                 .one(self.db.as_ref())
                 .await
                 .map_err(AppError::from_db_err)?

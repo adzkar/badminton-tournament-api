@@ -1,4 +1,4 @@
-use crate::domain::models::match_model::{Match, MatchStatus, NextMatchSlot};
+use crate::domain::models::match_model::{Match, MatchStatus, MatchWithDetails, NextMatchSlot};
 use crate::error::AppError;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
@@ -62,6 +62,7 @@ pub trait MatchRepository: Send + Sync {
     async fn list(&self, params: MatchListParams) -> Result<Vec<Match>, AppError>;
     async fn count(&self, params: MatchListParams) -> Result<u64, AppError>;
     async fn find_by_id(&self, id: Uuid) -> Result<Match, AppError>;
+    async fn find_by_id_with_details(&self, id: Uuid) -> Result<MatchWithDetails, AppError>;
     async fn create(
         &self,
         tournament_id: Uuid,

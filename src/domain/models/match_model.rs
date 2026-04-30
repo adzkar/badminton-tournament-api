@@ -98,3 +98,43 @@ pub struct Match {
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
+
+#[derive(Debug, Clone)]
+pub struct MatchWithDetails {
+    pub id: Uuid,
+    pub tournament_id: Uuid,
+    pub round_id: Uuid,
+    pub round_name: String,
+    pub pair_a_id: Option<Uuid>,
+    pub pair_b_id: Option<Uuid>,
+    pub pair_a_details: Option<PairDetails>,
+    pub pair_b_details: Option<PairDetails>,
+    pub winner_id: Option<Uuid>,
+    pub loser_id: Option<Uuid>,
+    pub next_match_id: Option<Uuid>,
+    pub next_match_slot: Option<NextMatchSlot>,
+    pub court_id: Option<Uuid>,
+    pub court_name: Option<String>,
+    pub points_to_win: Option<i16>,
+    pub shuttles_used: Option<i16>,
+    pub scheduled_at: Option<DateTime<Utc>>,
+    pub started_at: Option<DateTime<Utc>>,
+    pub completed_at: Option<DateTime<Utc>>,
+    pub status: MatchStatus,
+    pub walkover_reason: Option<String>,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone)]
+pub struct PairDetails {
+    pub id: Uuid,
+    pub player1_id: Uuid,
+    pub player1_name: String,
+    pub player1_community_id: Uuid,
+    pub player1_community_name: String,
+    pub player2_id: Uuid,
+    pub player2_name: String,
+    pub player2_community_id: Uuid,
+    pub player2_community_name: String,
+}

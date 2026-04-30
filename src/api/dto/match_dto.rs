@@ -3,6 +3,44 @@ use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+#[derive(Serialize)]
+pub struct CommunityDto {
+    pub id: Uuid,
+    pub name: String,
+}
+
+#[derive(Serialize)]
+pub struct PlayerDto {
+    pub id: Uuid,
+    pub name: String,
+    pub community: Option<CommunityDto>,
+}
+
+#[derive(Serialize)]
+pub struct GroupDto {
+    pub id: Uuid,
+    pub name: String,
+}
+
+#[derive(Serialize)]
+pub struct PairDto {
+    pub player_1: Option<PlayerDto>,
+    pub player_2: Option<PlayerDto>,
+    pub group: Option<GroupDto>,
+}
+
+#[derive(Serialize)]
+pub struct RoundDto {
+    pub id: Uuid,
+    pub name: String,
+}
+
+#[derive(Serialize)]
+pub struct CourtDto {
+    pub id: Uuid,
+    pub name: String,
+}
+
 #[derive(Deserialize)]
 pub struct MatchQueryParams {
     #[serde(default = "default_page")]
@@ -20,7 +58,7 @@ pub struct MatchQueryParams {
 }
 
 #[derive(Serialize)]
-pub struct MatchDto {
+pub struct MatchListDto {
     pub id: Uuid,
     pub tournament_id: Uuid,
     pub round_id: Uuid,
@@ -44,6 +82,29 @@ pub struct MatchDto {
     pub player_b2_id: Option<Uuid>,
     pub community_a_id: Option<Uuid>,
     pub community_b_id: Option<Uuid>,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
+#[derive(Serialize)]
+pub struct MatchDto {
+    pub id: Uuid,
+    pub tournament_id: Uuid,
+    pub round_id: RoundDto,
+    pub pair_a: Option<PairDto>,
+    pub pair_b: Option<PairDto>,
+    pub winner_id: Option<Uuid>,
+    pub loser_id: Option<Uuid>,
+    pub next_match_id: Option<Uuid>,
+    pub next_match_slot: Option<String>,
+    pub court: Option<CourtDto>,
+    pub points_to_win: Option<i16>,
+    pub shuttles_used: Option<i16>,
+    pub scheduled_at: Option<DateTime<Utc>>,
+    pub started_at: Option<DateTime<Utc>>,
+    pub completed_at: Option<DateTime<Utc>>,
+    pub status: String,
+    pub walkover_reason: Option<String>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }

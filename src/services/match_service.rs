@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use uuid::Uuid;
 
-use crate::domain::models::match_model::{Match, MatchStatus};
+use crate::domain::models::match_model::{Match, MatchStatus, MatchWithDetails};
 use crate::domain::repositories::match_repository::{
     CompleteMatchParams, CreateMatchParams, MatchListParams, MatchRepository, SeedMatchParams,
     UpdateMatchParams, WalkoverMatchParams,
@@ -72,6 +72,32 @@ impl MatchService {
         is_superadmin: bool,
     ) -> Result<Match, AppError> {
         let match_ = self.match_repo.find_by_id(id).await?;
+
+        // RBAC check: non-superadmin must have tournament access
+        if !is_superadmin {
+            if let Some(uid) = user_id {
+                let has_access = self
+                    .match_repo
+                    .check_tournament_access(uid, match_.tournament_id)
+                    .await?;
+                if !has_access {
+                    return Err(AppError::Forbidden);
+                }
+            } else {
+                return Err(AppError::Forbidden);
+            }
+        }
+
+        Ok(match_)
+    }
+
+    pub async fn find_by_id_with_details(
+        &self,
+        id: Uuid,
+        user_id: Option<Uuid>,
+        is_superadmin: bool,
+    ) -> Result<MatchWithDetails, AppError> {
+        let match_ = self.match_repo.find_by_id_with_details(id).await?;
 
         // RBAC check: non-superadmin must have tournament access
         if !is_superadmin {
