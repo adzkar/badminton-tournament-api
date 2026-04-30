@@ -14,7 +14,9 @@ use crate::domain::repositories::match_repository::{
     UpdateMatchParams, WalkoverMatchParams,
 };
 use crate::error::AppError;
-use crate::infrastructure::database::entities::{phase, r#match as match_entity, round};
+use crate::infrastructure::database::entities::{
+    phase, player_pairs, players, r#match as match_entity, round,
+};
 use crate::infrastructure::database::tournament_access::check_tournament_access;
 
 pub struct SeaMatchRepository {
@@ -293,6 +295,17 @@ impl MatchRepository for SeaMatchRepository {
             .insert(self.db.as_ref())
             .await
             .map_err(AppError::from_db_err)?;
+
+        // Update denormalized fields if pairs are provided
+        if params.pair_a_id.is_some() || params.pair_b_id.is_some() {
+            self.update_denormalized_fields(result.id).await?;
+            // Re-fetch the match to get the updated denormalized fields
+            let result = match_entity::Entity::find_by_id(result.id)
+                .one(self.db.as_ref())
+                .await
+                .map_err(AppError::from_db_err)?
+                .ok_or(AppError::MatchNotFound(result.id))?;
+        }
 
         Ok(Match {
             id: result.id,
@@ -822,9 +835,82 @@ impl MatchRepository for SeaMatchRepository {
         Ok(phase.r#type)
     }
 
-    async fn update_denormalized_fields(&self, _match_id: Uuid) -> Result<(), AppError> {
-        // TODO: Implement denormalized field updates by joining with player_pairs and players
-        // This requires player_pairs and players entities to be available
+    async fn update_denormalized_fields(&self, match_id: Uuid) -> Result<(), AppError> {
+        // Get the match to retrieve pair_a_id and pair_b_id
+        let match_entity = match_entity::Entity::find_by_id(match_id)
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(AppError::MatchNotFound(match_id))?;
+
+        let mut player_a_id = None;
+        let mut player_a2_id = None;
+        let mut player_b_id = None;
+        let mut player_b2_id = None;
+        let mut community_a_id = None;
+        let mut community_b_id = None;
+
+        // Process pair_a
+        if let Some(pair_a_id) = match_entity.pair_a_id {
+            if let Some(pair_a) = player_pairs::Entity::find_by_id(pair_a_id)
+                .filter(player_pairs::Column::DeletedAt.is_null())
+                .one(self.db.as_ref())
+                .await
+                .map_err(AppError::from_db_err)?
+            {
+                player_a_id = Some(pair_a.player1_id);
+                player_a2_id = Some(pair_a.player2_id);
+
+                // Get community_id for player1
+                if let Some(player1) = players::Entity::find_by_id(pair_a.player1_id)
+                    .filter(players::Column::DeletedAt.is_null())
+                    .one(self.db.as_ref())
+                    .await
+                    .map_err(AppError::from_db_err)?
+                {
+                    community_a_id = Some(player1.community_id);
+                }
+            }
+        }
+
+        // Process pair_b
+        if let Some(pair_b_id) = match_entity.pair_b_id {
+            if let Some(pair_b) = player_pairs::Entity::find_by_id(pair_b_id)
+                .filter(player_pairs::Column::DeletedAt.is_null())
+                .one(self.db.as_ref())
+                .await
+                .map_err(AppError::from_db_err)?
+            {
+                player_b_id = Some(pair_b.player1_id);
+                player_b2_id = Some(pair_b.player2_id);
+
+                // Get community_id for player1
+                if let Some(player1) = players::Entity::find_by_id(pair_b.player1_id)
+                    .filter(players::Column::DeletedAt.is_null())
+                    .one(self.db.as_ref())
+                    .await
+                    .map_err(AppError::from_db_err)?
+                {
+                    community_b_id = Some(player1.community_id);
+                }
+            }
+        }
+
+        // Update the match with denormalized fields
+        let mut match_active: match_entity::ActiveModel = match_entity.into_active_model();
+        match_active.player_a_id = Set(player_a_id);
+        match_active.player_a2_id = Set(player_a2_id);
+        match_active.player_b_id = Set(player_b_id);
+        match_active.player_b2_id = Set(player_b2_id);
+        match_active.community_a_id = Set(community_a_id);
+        match_active.community_b_id = Set(community_b_id);
+        match_active.updated_at = Set(Utc::now().into());
+
+        match_active
+            .update(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
+
         Ok(())
     }
 
