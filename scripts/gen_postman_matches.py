@@ -292,7 +292,14 @@ def build_id_extraction_script(entity, source="list"):
 # === CUSTOMIZE YOUR COLLECTION ITEMS BELOW ===
 # Add query_params for list endpoints (e.g., pagination, filtering, search)
 list_req_default = build_pm_request("GET", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10"})
+list_req_phase = build_pm_request("GET", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10", "phase_id": "{{phase_id}}"})
 list_req_round = build_pm_request("GET", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10", "round_id": "{{round_id}}"})
+list_req_status = build_pm_request("GET", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10", "status": "{{status}}"})
+list_req_court = build_pm_request("GET", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10", "court_id": "{{court_id}}"})
+list_req_pair = build_pm_request("GET", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10", "pair_id": "{{pair_id}}"})
+list_req_player = build_pm_request("GET", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10", "player_id": "{{player_id}}"})
+list_req_community = build_pm_request("GET", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10", "community_id": "{{community_id}}"})
+list_req_date = build_pm_request("GET", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10", "date": "{{date}}"})
 create_req = build_pm_request("POST", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}", CREATE_BODY_SUCCESS)
 create_bad_req = build_pm_request("POST", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}", CREATE_BODY_BAD_REQUEST)
 get_req = build_pm_request("GET", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}")
@@ -309,8 +316,29 @@ folder["item"] = [
     pm_item(f"List {ENTITY_PLURAL.capitalize()} (Default)", list_req_default, [
         pm_response("200 OK — Default", "OK", 200, example_list, list_req_default),
     ], event=[build_id_extraction_script(ENTITY, source="list")]),
+    pm_item(f"List {ENTITY_PLURAL.capitalize()} (By Phase ID)", list_req_phase, [
+        pm_response("200 OK — By Phase ID", "OK", 200, example_list, list_req_phase),
+    ]),
     pm_item(f"List {ENTITY_PLURAL.capitalize()} (By Round ID)", list_req_round, [
         pm_response("200 OK — By Round ID", "OK", 200, example_list_round, list_req_round),
+    ]),
+    pm_item(f"List {ENTITY_PLURAL.capitalize()} (By Status)", list_req_status, [
+        pm_response("200 OK — By Status", "OK", 200, example_list, list_req_status),
+    ]),
+    pm_item(f"List {ENTITY_PLURAL.capitalize()} (By Court ID)", list_req_court, [
+        pm_response("200 OK — By Court ID", "OK", 200, example_list, list_req_court),
+    ]),
+    pm_item(f"List {ENTITY_PLURAL.capitalize()} (By Pair ID)", list_req_pair, [
+        pm_response("200 OK — By Pair ID", "OK", 200, example_list, list_req_pair),
+    ]),
+    pm_item(f"List {ENTITY_PLURAL.capitalize()} (By Player ID)", list_req_player, [
+        pm_response("200 OK — By Player ID", "OK", 200, example_list, list_req_player),
+    ]),
+    pm_item(f"List {ENTITY_PLURAL.capitalize()} (By Community ID)", list_req_community, [
+        pm_response("200 OK — By Community ID", "OK", 200, example_list, list_req_community),
+    ]),
+    pm_item(f"List {ENTITY_PLURAL.capitalize()} (By Date)", list_req_date, [
+        pm_response("200 OK — By Date", "OK", 200, example_list, list_req_date),
     ]),
     pm_item(f"Create {ENTITY.capitalize()}", create_req, [
         pm_response("201 Created", "Created", 201, example_single, create_req),
