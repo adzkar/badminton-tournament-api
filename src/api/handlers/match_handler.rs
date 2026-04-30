@@ -149,6 +149,8 @@ pub async fn list_matches(
                 pair_b,
                 winner_id: m.winner_id,
                 loser_id: m.loser_id,
+                winner_score: m.winner_score,
+                loser_score: m.loser_score,
                 next_match_id: m.next_match_id,
                 next_match_slot: m.next_match_slot.map(|s| s.as_str().to_string()),
                 court,
@@ -280,6 +282,8 @@ pub async fn get_match(
         pair_b,
         winner_id: match_.winner_id,
         loser_id: match_.loser_id,
+        winner_score: match_.winner_score,
+        loser_score: match_.loser_score,
         next_match_id: match_.next_match_id,
         next_match_slot: match_.next_match_slot.map(|s| s.as_str().to_string()),
         court,
@@ -342,6 +346,8 @@ pub async fn create_match(
         pair_b_id: match_.pair_b_id,
         winner_id: match_.winner_id,
         loser_id: match_.loser_id,
+        winner_score: match_.winner_score,
+        loser_score: match_.loser_score,
         next_match_id: match_.next_match_id,
         next_match_slot: match_.next_match_slot.map(|s| s.as_str().to_string()),
         court_id: match_.court_id,
@@ -403,6 +409,8 @@ pub async fn update_match(
         pair_b_id: match_.pair_b_id,
         winner_id: match_.winner_id,
         loser_id: match_.loser_id,
+        winner_score: match_.winner_score,
+        loser_score: match_.loser_score,
         next_match_id: match_.next_match_id,
         next_match_slot: match_.next_match_slot.map(|s| s.as_str().to_string()),
         court_id: match_.court_id,
@@ -462,6 +470,8 @@ pub async fn seed_match(
         pair_b_id: match_.pair_b_id,
         winner_id: match_.winner_id,
         loser_id: match_.loser_id,
+        winner_score: match_.winner_score,
+        loser_score: match_.loser_score,
         next_match_id: match_.next_match_id,
         next_match_slot: match_.next_match_slot.map(|s| s.as_str().to_string()),
         court_id: match_.court_id,
@@ -515,6 +525,8 @@ pub async fn start_match(
         pair_b_id: match_.pair_b_id,
         winner_id: match_.winner_id,
         loser_id: match_.loser_id,
+        winner_score: match_.winner_score,
+        loser_score: match_.loser_score,
         next_match_id: match_.next_match_id,
         next_match_slot: match_.next_match_slot.map(|s| s.as_str().to_string()),
         court_id: match_.court_id,
@@ -559,6 +571,8 @@ pub async fn complete_match(
 
     let params = CompleteMatchParams {
         winner_id: dto.winner_id,
+        winner_score: dto.winner_score,
+        loser_score: dto.loser_score,
     };
 
     let match_ = match_service
@@ -573,6 +587,8 @@ pub async fn complete_match(
         pair_b_id: match_.pair_b_id,
         winner_id: match_.winner_id,
         loser_id: match_.loser_id,
+        winner_score: match_.winner_score,
+        loser_score: match_.loser_score,
         next_match_id: match_.next_match_id,
         next_match_slot: match_.next_match_slot.map(|s| s.as_str().to_string()),
         court_id: match_.court_id,
@@ -615,9 +631,18 @@ pub async fn walkover_match(
         .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
+    // Get the match to determine points_to_win for auto-scoring
+    let match_ = match_service
+        .find_by_id(id, Some(user_id), is_superadmin)
+        .await?;
+
+    let points_to_win = match_.points_to_win.unwrap_or(21); // Default to 21 if not set
+
     let params = WalkoverMatchParams {
         winner_id: dto.winner_id,
         walkover_reason: dto.walkover_reason,
+        winner_score: points_to_win,
+        loser_score: 0,
     };
 
     let match_ = match_service
@@ -632,6 +657,8 @@ pub async fn walkover_match(
         pair_b_id: match_.pair_b_id,
         winner_id: match_.winner_id,
         loser_id: match_.loser_id,
+        winner_score: match_.winner_score,
+        loser_score: match_.loser_score,
         next_match_id: match_.next_match_id,
         next_match_slot: match_.next_match_slot.map(|s| s.as_str().to_string()),
         court_id: match_.court_id,
