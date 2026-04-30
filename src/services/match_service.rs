@@ -2,19 +2,31 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::domain::models::match_model::{Match, MatchStatus, MatchWithDetails};
+use crate::domain::repositories::group_member_repository::GroupMemberRepository;
 use crate::domain::repositories::match_repository::{
     CompleteMatchParams, CreateMatchParams, MatchListParams, MatchRepository, SeedMatchParams,
     UpdateMatchParams, WalkoverMatchParams,
 };
 use crate::error::AppError;
+use crate::services::group_standing_service::GroupStandingService;
 
 pub struct MatchService {
     match_repo: Arc<dyn MatchRepository>,
+    group_member_repo: Option<Arc<dyn GroupMemberRepository>>,
+    group_standing_service: Option<Arc<GroupStandingService>>,
 }
 
 impl MatchService {
-    pub fn new(match_repo: Arc<dyn MatchRepository>) -> Self {
-        Self { match_repo }
+    pub fn new(
+        match_repo: Arc<dyn MatchRepository>,
+        group_member_repo: Option<Arc<dyn GroupMemberRepository>>,
+        group_standing_service: Option<Arc<GroupStandingService>>,
+    ) -> Self {
+        Self {
+            match_repo,
+            group_member_repo,
+            group_standing_service,
+        }
     }
 
     pub async fn list_with_details(
@@ -296,7 +308,43 @@ impl MatchService {
             ));
         }
 
-        self.match_repo.complete(id, params).await
+        let result = self.match_repo.complete(id, params.clone()).await?;
+
+        // Update group standings if this is a group match
+        if let (
+            Some(winner_id),
+            Some(loser_id),
+            Some(group_member_repo),
+            Some(group_standing_service),
+        ) = (
+            result.winner_id,
+            result.loser_id,
+            &self.group_member_repo,
+            &self.group_standing_service,
+        ) {
+            // Find group_id for winner
+            if let Ok(Some(group_id)) = group_member_repo.find_group_by_pair(winner_id).await {
+                // Verify loser is in the same group
+                if let Ok(Some(loser_group_id)) =
+                    group_member_repo.find_group_by_pair(loser_id).await
+                {
+                    if group_id == loser_group_id {
+                        // Update standings incrementally
+                        let _ = group_standing_service
+                            .update_standings_after_match(
+                                group_id,
+                                winner_id,
+                                loser_id,
+                                params.winner_score,
+                                params.loser_score,
+                            )
+                            .await;
+                    }
+                }
+            }
+        }
+
+        Ok(result)
     }
 
     pub async fn walkover(
@@ -330,7 +378,43 @@ impl MatchService {
             ));
         }
 
-        self.match_repo.walkover(id, params).await
+        let result = self.match_repo.walkover(id, params.clone()).await?;
+
+        // Update group standings if this is a group match
+        if let (
+            Some(winner_id),
+            Some(loser_id),
+            Some(group_member_repo),
+            Some(group_standing_service),
+        ) = (
+            result.winner_id,
+            result.loser_id,
+            &self.group_member_repo,
+            &self.group_standing_service,
+        ) {
+            // Find group_id for winner
+            if let Ok(Some(group_id)) = group_member_repo.find_group_by_pair(winner_id).await {
+                // Verify loser is in the same group
+                if let Ok(Some(loser_group_id)) =
+                    group_member_repo.find_group_by_pair(loser_id).await
+                {
+                    if group_id == loser_group_id {
+                        // Update standings incrementally
+                        let _ = group_standing_service
+                            .update_standings_after_match(
+                                group_id,
+                                winner_id,
+                                loser_id,
+                                params.winner_score,
+                                params.loser_score,
+                            )
+                            .await;
+                    }
+                }
+            }
+        }
+
+        Ok(result)
     }
 
     pub async fn generate_bracket(
