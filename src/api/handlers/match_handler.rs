@@ -7,8 +7,8 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::api::dto::match_dto::{
-    CompleteMatchDto, CreateMatchDto, GenerateBracketDto, MatchDto, MatchListDto, MatchQueryParams,
-    SeedMatchDto, UpdateMatchDto, WalkoverMatchDto,
+    CompleteMatchDto, CreateMatchDto, GenerateBracketDto, GroupDto, MatchDto, MatchListDto,
+    MatchQueryParams, SeedMatchDto, UpdateMatchDto, WalkoverMatchDto,
 };
 use crate::api::dto::response_dto::{ListResponse, SuccessResponse};
 use crate::domain::models::match_model::{MatchStatus, NextMatchSlot};
@@ -28,7 +28,9 @@ pub async fn list_matches(
     Extension(claims): Extension<Claims>,
     Path(tournament_id): Path<Uuid>,
     Query(params): Query<MatchQueryParams>,
-) -> Result<Json<SuccessResponse<ListResponse<MatchListDto>>>, AppError> {
+) -> Result<Json<SuccessResponse<ListResponse<MatchDto>>>, AppError> {
+    use crate::api::dto::match_dto::{CommunityDto, CourtDto, PairDto, PlayerDto, RoundDto};
+
     let user_id = uuid::Uuid::parse_str(&claims.sub)
         .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
@@ -53,40 +55,107 @@ pub async fn list_matches(
     };
 
     let matches = match_service
-        .list(list_params.clone(), Some(user_id), is_superadmin)
+        .list_with_details(list_params.clone(), Some(user_id), is_superadmin)
         .await?;
     let total = match_service
         .count(list_params, Some(user_id), is_superadmin)
         .await?;
 
-    let match_dtos: Vec<MatchListDto> = matches
+    let match_dtos: Vec<MatchDto> = matches
         .into_iter()
-        .map(|m| MatchListDto {
-            id: m.id,
-            tournament_id: m.tournament_id,
-            round_id: m.round_id,
-            pair_a_id: m.pair_a_id,
-            pair_b_id: m.pair_b_id,
-            winner_id: m.winner_id,
-            loser_id: m.loser_id,
-            next_match_id: m.next_match_id,
-            next_match_slot: m.next_match_slot.map(|s| s.as_str().to_string()),
-            court_id: m.court_id,
-            points_to_win: m.points_to_win,
-            shuttles_used: m.shuttles_used,
-            scheduled_at: m.scheduled_at,
-            started_at: m.started_at,
-            completed_at: m.completed_at,
-            status: m.status.as_str().to_string(),
-            walkover_reason: m.walkover_reason,
-            player_a_id: m.player_a_id,
-            player_a2_id: m.player_a2_id,
-            player_b_id: m.player_b_id,
-            player_b2_id: m.player_b2_id,
-            community_a_id: m.community_a_id,
-            community_b_id: m.community_b_id,
-            created_at: m.created_at,
-            updated_at: m.updated_at,
+        .map(|m| {
+            // Convert pair details to PairDto
+            let pair_a = m.pair_a_details.map(|pd| {
+                let player_1 = Some(PlayerDto {
+                    id: pd.player1_id,
+                    name: pd.player1_name,
+                    community: Some(CommunityDto {
+                        id: pd.player1_community_id,
+                        name: pd.player1_community_name,
+                    }),
+                });
+                let player_2 = Some(PlayerDto {
+                    id: pd.player2_id,
+                    name: pd.player2_name,
+                    community: Some(CommunityDto {
+                        id: pd.player2_community_id,
+                        name: pd.player2_community_name,
+                    }),
+                });
+                let group = pd
+                    .group_id
+                    .and_then(|_gid| pd.group_name)
+                    .map(|name| GroupDto {
+                        id: pd.group_id.unwrap(),
+                        name,
+                    });
+                PairDto {
+                    player_1,
+                    player_2,
+                    group,
+                }
+            });
+
+            let pair_b = m.pair_b_details.map(|pd| {
+                let player_1 = Some(PlayerDto {
+                    id: pd.player1_id,
+                    name: pd.player1_name,
+                    community: Some(CommunityDto {
+                        id: pd.player1_community_id,
+                        name: pd.player1_community_name,
+                    }),
+                });
+                let player_2 = Some(PlayerDto {
+                    id: pd.player2_id,
+                    name: pd.player2_name,
+                    community: Some(CommunityDto {
+                        id: pd.player2_community_id,
+                        name: pd.player2_community_name,
+                    }),
+                });
+                let group = pd
+                    .group_id
+                    .and_then(|_gid| pd.group_name)
+                    .map(|name| GroupDto {
+                        id: pd.group_id.unwrap(),
+                        name,
+                    });
+                PairDto {
+                    player_1,
+                    player_2,
+                    group,
+                }
+            });
+
+            let court = m.court_name.map(|name| CourtDto {
+                id: m.court_id.unwrap_or_default(),
+                name,
+            });
+
+            MatchDto {
+                id: m.id,
+                tournament_id: m.tournament_id,
+                round_id: RoundDto {
+                    id: m.round_id,
+                    name: m.round_name,
+                },
+                pair_a,
+                pair_b,
+                winner_id: m.winner_id,
+                loser_id: m.loser_id,
+                next_match_id: m.next_match_id,
+                next_match_slot: m.next_match_slot.map(|s| s.as_str().to_string()),
+                court,
+                points_to_win: m.points_to_win,
+                shuttles_used: m.shuttles_used,
+                scheduled_at: m.scheduled_at,
+                started_at: m.started_at,
+                completed_at: m.completed_at,
+                status: m.status.as_str().to_string(),
+                walkover_reason: m.walkover_reason,
+                created_at: m.created_at,
+                updated_at: m.updated_at,
+            }
         })
         .collect();
 
@@ -138,10 +207,17 @@ pub async fn get_match(
                 name: pd.player2_community_name,
             }),
         });
+        let group = pd
+            .group_id
+            .and_then(|_gid| pd.group_name)
+            .map(|name| GroupDto {
+                id: pd.group_id.unwrap(),
+                name,
+            });
         PairDto {
             player_1,
             player_2,
-            group: None, // TODO: Fetch group details if needed
+            group,
         }
     });
 
@@ -162,10 +238,17 @@ pub async fn get_match(
                 name: pd.player2_community_name,
             }),
         });
+        let group = pd
+            .group_id
+            .and_then(|_gid| pd.group_name)
+            .map(|name| GroupDto {
+                id: pd.group_id.unwrap(),
+                name,
+            });
         PairDto {
             player_1,
             player_2,
-            group: None, // TODO: Fetch group details if needed
+            group,
         }
     });
 

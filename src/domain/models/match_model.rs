@@ -134,4 +134,6 @@ pub struct PairDetails {
     pub player2_name: String,
     pub player2_community_id: Uuid,
     pub player2_community_name: String,
+    pub group_id: Option<Uuid>,
+    pub group_name: Option<String>,
 }

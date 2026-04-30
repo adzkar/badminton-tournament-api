@@ -59,7 +59,10 @@ pub struct WalkoverMatchParams {
 
 #[async_trait]
 pub trait MatchRepository: Send + Sync {
-    async fn list(&self, params: MatchListParams) -> Result<Vec<Match>, AppError>;
+    async fn list_with_details(
+        &self,
+        params: MatchListParams,
+    ) -> Result<Vec<MatchWithDetails>, AppError>;
     async fn count(&self, params: MatchListParams) -> Result<u64, AppError>;
     async fn find_by_id(&self, id: Uuid) -> Result<Match, AppError>;
     async fn find_by_id_with_details(&self, id: Uuid) -> Result<MatchWithDetails, AppError>;

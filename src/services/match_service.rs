@@ -17,12 +17,12 @@ impl MatchService {
         Self { match_repo }
     }
 
-    pub async fn list(
+    pub async fn list_with_details(
         &self,
         params: MatchListParams,
         user_id: Option<Uuid>,
         is_superadmin: bool,
-    ) -> Result<Vec<Match>, AppError> {
+    ) -> Result<Vec<MatchWithDetails>, AppError> {
         // RBAC check: non-superadmin must have tournament access
         if !is_superadmin {
             if let Some(uid) = user_id {
@@ -38,7 +38,7 @@ impl MatchService {
             }
         }
 
-        self.match_repo.list(params).await
+        self.match_repo.list_with_details(params).await
     }
 
     pub async fn count(

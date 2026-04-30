@@ -33,7 +33,10 @@ impl SeaMatchRepository {
 
 #[async_trait]
 impl MatchRepository for SeaMatchRepository {
-    async fn list(&self, params: MatchListParams) -> Result<Vec<Match>, AppError> {
+    async fn list_with_details(
+        &self,
+        params: MatchListParams,
+    ) -> Result<Vec<MatchWithDetails>, AppError> {
         let page = params.page.max(1);
         let page_size = params.page_size.clamp(1, 100);
         let offset = (page - 1) * page_size;
@@ -45,7 +48,6 @@ impl MatchRepository for SeaMatchRepository {
 
         // Apply filters
         if let Some(phase_id) = params.phase_id {
-            // Need to join with round to get phase_id
             query = query.filter(
                 match_entity::Column::RoundId.in_subquery(
                     round::Entity::find()
@@ -106,7 +108,7 @@ impl MatchRepository for SeaMatchRepository {
         }
 
         // Apply pagination
-        let results = query
+        let match_entities = query
             .order_by(match_entity::Column::ScheduledAt, Order::Asc)
             .order_by(match_entity::Column::CreatedAt, Order::Desc)
             .paginate(self.db.as_ref(), page_size)
@@ -114,38 +116,199 @@ impl MatchRepository for SeaMatchRepository {
             .await
             .map_err(AppError::from_db_err)?;
 
-        Ok(results
+        if match_entities.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        // Collect all IDs for batch fetching
+        let round_ids: Vec<Uuid> = match_entities.iter().map(|m| m.round_id).collect();
+        let court_ids: Vec<Uuid> = match_entities.iter().filter_map(|m| m.court_id).collect();
+        let pair_ids: Vec<Uuid> = match_entities
+            .iter()
+            .filter_map(|m| m.pair_a_id)
+            .chain(match_entities.iter().filter_map(|m| m.pair_b_id))
+            .collect();
+
+        // Batch fetch rounds
+        let rounds: Vec<_> = round::Entity::find()
+            .filter(round::Column::Id.is_in(round_ids.clone()))
+            .all(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
+        let round_map: std::collections::HashMap<Uuid, String> =
+            rounds.into_iter().map(|r| (r.id, r.name)).collect();
+
+        // Batch fetch courts
+        let court_map: std::collections::HashMap<Uuid, String> = if !court_ids.is_empty() {
+            use crate::infrastructure::database::entities::courts;
+            let courts: Vec<_> = courts::Entity::find()
+                .filter(courts::Column::Id.is_in(court_ids.clone()))
+                .all(self.db.as_ref())
+                .await
+                .map_err(AppError::from_db_err)?;
+            courts.into_iter().map(|c| (c.id, c.name)).collect()
+        } else {
+            std::collections::HashMap::new()
+        };
+
+        // Batch fetch pairs
+        let pairs: Vec<_> = player_pairs::Entity::find()
+            .filter(player_pairs::Column::Id.is_in(pair_ids.clone()))
+            .filter(player_pairs::Column::DeletedAt.is_null())
+            .all(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
+
+        let player_ids: Vec<Uuid> = pairs
+            .iter()
+            .map(|p| p.player1_id)
+            .chain(pairs.iter().map(|p| p.player2_id))
+            .collect();
+
+        let pair_map: std::collections::HashMap<Uuid, (Uuid, Uuid)> = pairs
             .into_iter()
-            .map(|m| Match {
-                id: m.id,
-                tournament_id: m.tournament_id,
-                round_id: m.round_id,
-                pair_a_id: m.pair_a_id,
-                pair_b_id: m.pair_b_id,
-                winner_id: m.winner_id,
-                loser_id: m.loser_id,
-                next_match_id: m.next_match_id,
-                next_match_slot: m
+            .map(|p| (p.id, (p.player1_id, p.player2_id)))
+            .collect();
+
+        // Batch fetch players
+        let players: Vec<_> = players::Entity::find()
+            .filter(players::Column::Id.is_in(player_ids.clone()))
+            .filter(players::Column::DeletedAt.is_null())
+            .all(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
+
+        let community_ids: Vec<Uuid> = players.iter().map(|p| p.community_id).collect();
+
+        let player_map: std::collections::HashMap<Uuid, (String, Uuid)> = players
+            .into_iter()
+            .map(|p| (p.id, (p.name, p.community_id)))
+            .collect();
+
+        // Batch fetch communities
+        let communities: Vec<_> = communities::Entity::find()
+            .filter(communities::Column::Id.is_in(community_ids.clone()))
+            .all(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
+        let community_map: std::collections::HashMap<Uuid, String> =
+            communities.into_iter().map(|c| (c.id, c.name)).collect();
+
+        // Batch fetch group memberships
+        use crate::infrastructure::database::entities::{group_members, groups};
+        let group_memberships: Vec<_> = group_members::Entity::find()
+            .filter(group_members::Column::PairId.is_in(pair_ids.clone()))
+            .all(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
+
+        let group_ids: Vec<Uuid> = group_memberships.iter().map(|gm| gm.group_id).collect();
+
+        let group_membership_map: std::collections::HashMap<Uuid, Uuid> = group_memberships
+            .into_iter()
+            .map(|gm| (gm.pair_id, gm.group_id))
+            .collect();
+
+        // Batch fetch groups
+        let group_map: std::collections::HashMap<Uuid, String> = if !group_ids.is_empty() {
+            let groups: Vec<_> = groups::Entity::find()
+                .filter(groups::Column::Id.is_in(group_ids.clone()))
+                .filter(groups::Column::DeletedAt.is_null())
+                .all(self.db.as_ref())
+                .await
+                .map_err(AppError::from_db_err)?;
+            groups.into_iter().map(|g| (g.id, g.name)).collect()
+        } else {
+            std::collections::HashMap::new()
+        };
+
+        // Helper function to build pair details from batch-fetched data
+        let build_pair_details = |pair_id: Uuid| -> Option<PairDetails> {
+            if let Some((player1_id, player2_id)) = pair_map.get(&pair_id) {
+                if let (
+                    Some((player1_name, player1_community_id)),
+                    Some((player2_name, player2_community_id)),
+                ) = (player_map.get(player1_id), player_map.get(player2_id))
+                {
+                    if let (Some(player1_community_name), Some(player2_community_name)) = (
+                        community_map.get(player1_community_id),
+                        community_map.get(player2_community_id),
+                    ) {
+                        let (group_id, group_name) =
+                            if let Some(gid) = group_membership_map.get(&pair_id) {
+                                if let Some(name) = group_map.get(gid) {
+                                    (Some(*gid), Some(name.clone()))
+                                } else {
+                                    (None, None)
+                                }
+                            } else {
+                                (None, None)
+                            };
+
+                        return Some(PairDetails {
+                            player1_id: *player1_id,
+                            player1_name: player1_name.clone(),
+                            player1_community_id: *player1_community_id,
+                            player1_community_name: player1_community_name.clone(),
+                            player2_id: *player2_id,
+                            player2_name: player2_name.clone(),
+                            player2_community_id: *player2_community_id,
+                            player2_community_name: player2_community_name.clone(),
+                            group_id,
+                            group_name,
+                        });
+                    }
+                }
+            }
+            None
+        };
+
+        let mut results = Vec::new();
+        for match_entity in match_entities {
+            let round_name = round_map
+                .get(&match_entity.round_id)
+                .cloned()
+                .unwrap_or_else(|| "Unknown".to_string());
+
+            let court_name = match_entity
+                .court_id
+                .and_then(|cid| court_map.get(&cid).cloned());
+
+            let pair_a_details = match_entity
+                .pair_a_id
+                .and_then(|pair_id| build_pair_details(pair_id));
+            let pair_b_details = match_entity
+                .pair_b_id
+                .and_then(|pair_id| build_pair_details(pair_id));
+
+            results.push(MatchWithDetails {
+                id: match_entity.id,
+                tournament_id: match_entity.tournament_id,
+                round_id: match_entity.round_id,
+                round_name,
+                pair_a_details,
+                pair_b_details,
+                winner_id: match_entity.winner_id,
+                loser_id: match_entity.loser_id,
+                next_match_id: match_entity.next_match_id,
+                next_match_slot: match_entity
                     .next_match_slot
                     .and_then(|s| NextMatchSlot::from_str(&s).ok()),
-                court_id: m.court_id,
-                points_to_win: m.points_to_win,
-                shuttles_used: m.shuttles_used,
-                scheduled_at: m.scheduled_at.map(|dt| dt.to_utc()),
-                started_at: m.started_at.map(|dt| dt.to_utc()),
-                completed_at: m.completed_at.map(|dt| dt.to_utc()),
-                status: MatchStatus::from_str(&m.status).unwrap_or(MatchStatus::Pending),
-                walkover_reason: m.walkover_reason,
-                player_a_id: m.player_a_id,
-                player_a2_id: m.player_a2_id,
-                player_b_id: m.player_b_id,
-                player_b2_id: m.player_b2_id,
-                community_a_id: m.community_a_id,
-                community_b_id: m.community_b_id,
-                created_at: m.created_at.to_utc(),
-                updated_at: m.updated_at.to_utc(),
-            })
-            .collect())
+                court_id: match_entity.court_id,
+                court_name,
+                points_to_win: match_entity.points_to_win,
+                shuttles_used: match_entity.shuttles_used,
+                scheduled_at: match_entity.scheduled_at.map(|dt| dt.to_utc()),
+                started_at: match_entity.started_at.map(|dt| dt.to_utc()),
+                completed_at: match_entity.completed_at.map(|dt| dt.to_utc()),
+                status: MatchStatus::from_str(&match_entity.status).unwrap_or(MatchStatus::Pending),
+                walkover_reason: match_entity.walkover_reason,
+                created_at: match_entity.created_at.to_utc(),
+                updated_at: match_entity.updated_at.to_utc(),
+            });
+        }
+
+        Ok(results)
     }
 
     async fn count(&self, params: MatchListParams) -> Result<u64, AppError> {
@@ -267,98 +430,164 @@ impl MatchRepository for SeaMatchRepository {
             .map_err(AppError::from_db_err)?
             .ok_or(crate::error::AppError::MatchNotFound(id))?;
 
-        // Fetch round name
-        let round_entity = round::Entity::find_by_id(match_entity.round_id)
-            .one(self.db.as_ref())
+        // Collect all IDs for batch fetching
+        let round_ids = vec![match_entity.round_id];
+        let court_ids = match_entity.court_id.into_iter().collect::<Vec<_>>();
+        let pair_ids: Vec<Uuid> = match_entity
+            .pair_a_id
+            .into_iter()
+            .chain(match_entity.pair_b_id)
+            .collect();
+
+        // Batch fetch rounds
+        let rounds: Vec<_> = round::Entity::find()
+            .filter(round::Column::Id.is_in(round_ids.clone()))
+            .all(self.db.as_ref())
             .await
             .map_err(AppError::from_db_err)?;
-        let round_name = round_entity
-            .map(|r| r.name)
-            .unwrap_or_else(|| "Unknown".to_string());
+        let round_map: std::collections::HashMap<Uuid, String> =
+            rounds.into_iter().map(|r| (r.id, r.name)).collect();
 
-        // Fetch court name if exists
-        let court_name = if let Some(court_id) = match_entity.court_id {
+        // Batch fetch courts
+        let court_map: std::collections::HashMap<Uuid, String> = if !court_ids.is_empty() {
             use crate::infrastructure::database::entities::courts;
-            courts::Entity::find_by_id(court_id)
-                .one(self.db.as_ref())
+            let courts: Vec<_> = courts::Entity::find()
+                .filter(courts::Column::Id.is_in(court_ids.clone()))
+                .all(self.db.as_ref())
                 .await
-                .map_err(AppError::from_db_err)?
-                .map(|c| c.name)
+                .map_err(AppError::from_db_err)?;
+            courts.into_iter().map(|c| (c.id, c.name)).collect()
         } else {
-            None
+            std::collections::HashMap::new()
         };
 
-        // Helper function to fetch pair details
-        let fetch_pair_details = |pair_id: Uuid| async move {
-            if let Some(pair) = player_pairs::Entity::find_by_id(pair_id)
-                .filter(player_pairs::Column::DeletedAt.is_null())
-                .one(self.db.as_ref())
+        // Batch fetch pairs
+        let pairs: Vec<_> = player_pairs::Entity::find()
+            .filter(player_pairs::Column::Id.is_in(pair_ids.clone()))
+            .filter(player_pairs::Column::DeletedAt.is_null())
+            .all(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
+
+        let player_ids: Vec<Uuid> = pairs
+            .iter()
+            .map(|p| p.player1_id)
+            .chain(pairs.iter().map(|p| p.player2_id))
+            .collect();
+
+        let pair_map: std::collections::HashMap<Uuid, (Uuid, Uuid)> = pairs
+            .into_iter()
+            .map(|p| (p.id, (p.player1_id, p.player2_id)))
+            .collect();
+
+        // Batch fetch players
+        let players: Vec<_> = players::Entity::find()
+            .filter(players::Column::Id.is_in(player_ids.clone()))
+            .filter(players::Column::DeletedAt.is_null())
+            .all(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
+
+        let community_ids: Vec<Uuid> = players.iter().map(|p| p.community_id).collect();
+
+        let player_map: std::collections::HashMap<Uuid, (String, Uuid)> = players
+            .into_iter()
+            .map(|p| (p.id, (p.name, p.community_id)))
+            .collect();
+
+        // Batch fetch communities
+        let communities: Vec<_> = communities::Entity::find()
+            .filter(communities::Column::Id.is_in(community_ids.clone()))
+            .all(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
+        let community_map: std::collections::HashMap<Uuid, String> =
+            communities.into_iter().map(|c| (c.id, c.name)).collect();
+
+        // Batch fetch group memberships
+        use crate::infrastructure::database::entities::{group_members, groups};
+        let group_memberships: Vec<_> = group_members::Entity::find()
+            .filter(group_members::Column::PairId.is_in(pair_ids.clone()))
+            .all(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
+
+        let group_ids: Vec<Uuid> = group_memberships.iter().map(|gm| gm.group_id).collect();
+
+        let group_membership_map: std::collections::HashMap<Uuid, Uuid> = group_memberships
+            .into_iter()
+            .map(|gm| (gm.pair_id, gm.group_id))
+            .collect();
+
+        // Batch fetch groups
+        let group_map: std::collections::HashMap<Uuid, String> = if !group_ids.is_empty() {
+            let groups: Vec<_> = groups::Entity::find()
+                .filter(groups::Column::Id.is_in(group_ids.clone()))
+                .filter(groups::Column::DeletedAt.is_null())
+                .all(self.db.as_ref())
                 .await
-                .map_err(AppError::from_db_err)?
-            {
-                // Fetch player1 with community
-                let player1 = players::Entity::find_by_id(pair.player1_id)
-                    .filter(players::Column::DeletedAt.is_null())
-                    .one(self.db.as_ref())
-                    .await
-                    .map_err(AppError::from_db_err)?;
+                .map_err(AppError::from_db_err)?;
+            groups.into_iter().map(|g| (g.id, g.name)).collect()
+        } else {
+            std::collections::HashMap::new()
+        };
 
-                // Fetch player1's community
-                let player1_community = if let Some(ref p1) = player1 {
-                    communities::Entity::find_by_id(p1.community_id)
-                        .one(self.db.as_ref())
-                        .await
-                        .map_err(AppError::from_db_err)?
-                } else {
-                    None
-                };
-
-                // Fetch player2 with community
-                let player2 = players::Entity::find_by_id(pair.player2_id)
-                    .filter(players::Column::DeletedAt.is_null())
-                    .one(self.db.as_ref())
-                    .await
-                    .map_err(AppError::from_db_err)?;
-
-                // Fetch player2's community
-                let player2_community = if let Some(ref p2) = player2 {
-                    communities::Entity::find_by_id(p2.community_id)
-                        .one(self.db.as_ref())
-                        .await
-                        .map_err(AppError::from_db_err)?
-                } else {
-                    None
-                };
-
-                if let (Some(p1), Some(c1), Some(p2), Some(c2)) =
-                    (player1, player1_community, player2, player2_community)
+        // Helper function to build pair details from batch-fetched data
+        let build_pair_details = |pair_id: Uuid| -> Option<PairDetails> {
+            if let Some((player1_id, player2_id)) = pair_map.get(&pair_id) {
+                if let (
+                    Some((player1_name, player1_community_id)),
+                    Some((player2_name, player2_community_id)),
+                ) = (player_map.get(player1_id), player_map.get(player2_id))
                 {
-                    return Ok(Some(PairDetails {
-                        player1_id: p1.id,
-                        player1_name: p1.name.clone(),
-                        player1_community_id: c1.id,
-                        player1_community_name: c1.name.clone(),
-                        player2_id: p2.id,
-                        player2_name: p2.name.clone(),
-                        player2_community_id: c2.id,
-                        player2_community_name: c2.name.clone(),
-                    }));
+                    if let (Some(player1_community_name), Some(player2_community_name)) = (
+                        community_map.get(player1_community_id),
+                        community_map.get(player2_community_id),
+                    ) {
+                        let (group_id, group_name) =
+                            if let Some(gid) = group_membership_map.get(&pair_id) {
+                                if let Some(name) = group_map.get(gid) {
+                                    (Some(*gid), Some(name.clone()))
+                                } else {
+                                    (None, None)
+                                }
+                            } else {
+                                (None, None)
+                            };
+
+                        return Some(PairDetails {
+                            player1_id: *player1_id,
+                            player1_name: player1_name.clone(),
+                            player1_community_id: *player1_community_id,
+                            player1_community_name: player1_community_name.clone(),
+                            player2_id: *player2_id,
+                            player2_name: player2_name.clone(),
+                            player2_community_id: *player2_community_id,
+                            player2_community_name: player2_community_name.clone(),
+                            group_id,
+                            group_name,
+                        });
+                    }
                 }
             }
-            Ok::<Option<PairDetails>, AppError>(None)
-        };
-
-        let pair_a_details = if let Some(pair_a_id) = match_entity.pair_a_id {
-            fetch_pair_details(pair_a_id).await?
-        } else {
             None
         };
 
-        let pair_b_details = if let Some(pair_b_id) = match_entity.pair_b_id {
-            fetch_pair_details(pair_b_id).await?
-        } else {
-            None
-        };
+        let round_name = round_map
+            .get(&match_entity.round_id)
+            .cloned()
+            .unwrap_or_else(|| "Unknown".to_string());
+
+        let court_name = match_entity
+            .court_id
+            .and_then(|cid| court_map.get(&cid).cloned());
+
+        let pair_a_details = match_entity
+            .pair_a_id
+            .and_then(|pair_id| build_pair_details(pair_id));
+        let pair_b_details = match_entity
+            .pair_b_id
+            .and_then(|pair_id| build_pair_details(pair_id));
 
         Ok(MatchWithDetails {
             id: match_entity.id,
