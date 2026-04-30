@@ -20,6 +20,7 @@ mod m20260428_120000_add_second_place_slots_to_phases;
 mod m20260428_120100_create_matches_table;
 mod m20260428_120200_create_group_standings_table;
 mod m20260428_120300_create_second_place_rankings_table;
+mod m20260430_000000_add_scores_to_matches;
 
 pub struct Migrator;
 
@@ -47,6 +48,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20260428_120100_create_matches_table::Migration),
             Box::new(m20260428_120200_create_group_standings_table::Migration),
             Box::new(m20260428_120300_create_second_place_rankings_table::Migration),
+            Box::new(m20260430_000000_add_scores_to_matches::Migration),
         ]
     }
 }
