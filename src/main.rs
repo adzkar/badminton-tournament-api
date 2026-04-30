@@ -106,6 +106,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let group_standing_service = Arc::new(GroupStandingService::new(
         group_standing_repo,
         group_repo.clone(),
+        match_repo.clone(),
     ));
     let match_service = Arc::new(MatchService::new(
         match_repo,

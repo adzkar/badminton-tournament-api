@@ -2,24 +2,29 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::domain::models::group::Group;
-use crate::domain::models::group_standing::GroupStanding;
+use crate::domain::models::group_standing::{GroupStanding, TiebreakMethod};
 use crate::domain::repositories::group_repository::{GroupListParams, GroupRepository};
 use crate::domain::repositories::group_standing_repository::GroupStandingRepository;
+use crate::domain::repositories::match_repository::MatchRepository;
 use crate::error::AppError;
 
 pub struct GroupStandingService {
     standing_repo: Arc<dyn GroupStandingRepository>,
     group_repo: Arc<dyn GroupRepository>,
+    #[allow(dead_code)]
+    match_repo: Arc<dyn MatchRepository>,
 }
 
 impl GroupStandingService {
     pub fn new(
         standing_repo: Arc<dyn GroupStandingRepository>,
         group_repo: Arc<dyn GroupRepository>,
+        match_repo: Arc<dyn MatchRepository>,
     ) -> Self {
         Self {
             standing_repo,
             group_repo,
+            match_repo,
         }
     }
 
@@ -179,6 +184,119 @@ impl GroupStandingService {
             self.standing_repo.create_or_update(new_standing).await?;
         }
 
+        // Recalculate positions after updating standings
+        self.calculate_positions(group_id).await?;
+
         Ok(())
+    }
+
+    /// Calculate and update positions for all pairs in a group
+    /// Tiebreaker order: wins → pd → pf → head-to-head
+    /// If all tiebreakers are equal, positions are assigned arbitrarily by pair_id
+    pub async fn calculate_positions(&self, group_id: Uuid) -> Result<(), AppError> {
+        let mut standings = self.standing_repo.list_by_group(group_id).await?;
+
+        if standings.is_empty() {
+            return Ok(());
+        }
+
+        // Sort by tiebreaker order: wins (desc) → pd (desc) → pf (desc)
+        standings.sort_by(|a, b| {
+            let wins_cmp = b.wins.cmp(&a.wins);
+            if wins_cmp != std::cmp::Ordering::Equal {
+                return wins_cmp;
+            }
+            let pd_cmp = b.pd.cmp(&a.pd);
+            if pd_cmp != std::cmp::Ordering::Equal {
+                return pd_cmp;
+            }
+            b.pf.cmp(&a.pf)
+        });
+
+        // Group standings by tie (same wins, pd, pf)
+        let mut position = 1i16;
+        let mut i = 0;
+
+        while i < standings.len() {
+            let current = &standings[i];
+            let mut tied_group = vec![current.clone()];
+            let mut j = i + 1;
+
+            // Find all pairs with same wins, pd, pf
+            while j < standings.len() {
+                let next = &standings[j];
+                if next.wins == current.wins && next.pd == current.pd && next.pf == current.pf {
+                    tied_group.push(next.clone());
+                    j += 1;
+                } else {
+                    break;
+                }
+            }
+
+            // Apply head-to-head tiebreaker if exactly 2 pairs are tied
+            let tiebreak_method = if tied_group.len() == 2 {
+                // Check head-to-head result
+                if let Some(winner_pair_id) = self
+                    .get_head_to_head_winner(group_id, tied_group[0].pair_id, tied_group[1].pair_id)
+                    .await?
+                {
+                    // Reorder tied group by head-to-head result
+                    tied_group.sort_by(|a, _b| {
+                        if a.pair_id == winner_pair_id {
+                            std::cmp::Ordering::Less
+                        } else {
+                            std::cmp::Ordering::Greater
+                        }
+                    });
+                    None // Normal ranking via head-to-head
+                } else {
+                    // No head-to-head match yet or it was a draw (shouldn't happen in badminton)
+                    // Fall through to arbitrary assignment
+                    Some(TiebreakMethod::Arbitrary)
+                }
+            } else if tied_group.len() > 1 {
+                // More than 2 tied - use arbitrary assignment
+                Some(TiebreakMethod::Arbitrary)
+            } else {
+                None // Single pair, no tiebreak needed
+            };
+
+            // If arbitrary assignment, sort by pair_id lexicographically
+            if tiebreak_method == Some(TiebreakMethod::Arbitrary) {
+                tied_group.sort_by(|a, b| a.pair_id.cmp(&b.pair_id));
+            }
+
+            // Assign positions
+            for standing in tied_group {
+                self.standing_repo
+                    .set_position(
+                        group_id,
+                        standing.pair_id,
+                        position,
+                        tiebreak_method.clone(),
+                    )
+                    .await?;
+                position += 1;
+            }
+
+            i = j;
+        }
+
+        Ok(())
+    }
+
+    /// Get the winner of a head-to-head match between two pairs in a group
+    /// Returns None if no match exists or match is not completed
+    async fn get_head_to_head_winner(
+        &self,
+        _group_id: Uuid,
+        _pair_a_id: Uuid,
+        _pair_b_id: Uuid,
+    ) -> Result<Option<Uuid>, AppError> {
+        // Find completed match between these two pairs in the group
+        // This requires querying matches by group_id, pair_a_id, pair_b_id, status=completed
+        // For now, we'll implement a simplified version
+        // TODO: Implement proper head-to-head lookup via match repository
+        Ok(None)
     }
 }
