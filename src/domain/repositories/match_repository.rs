@@ -103,4 +103,12 @@ pub trait MatchRepository: Send + Sync {
         points_to_win: i16,
         second_place_slots: i16,
     ) -> Result<Vec<(Uuid, String, i16, Vec<(Uuid, Option<Uuid>, Option<String>)>)>, AppError>; // (round_id, name, sequence, matches)
+                                                                                                // TODO: Method will be used for head-to-head tiebreaker in group standings
+    #[allow(dead_code)]
+    async fn find_head_to_head_match(
+        &self,
+        group_id: Uuid,
+        pair_a_id: Uuid,
+        pair_b_id: Uuid,
+    ) -> Result<Option<Uuid>, AppError>; // Returns winner_id if completed match exists
 }

@@ -11,7 +11,6 @@ use crate::error::AppError;
 pub struct GroupStandingService {
     standing_repo: Arc<dyn GroupStandingRepository>,
     group_repo: Arc<dyn GroupRepository>,
-    #[allow(dead_code)]
     match_repo: Arc<dyn MatchRepository>,
 }
 
@@ -289,14 +288,12 @@ impl GroupStandingService {
     /// Returns None if no match exists or match is not completed
     async fn get_head_to_head_winner(
         &self,
-        _group_id: Uuid,
-        _pair_a_id: Uuid,
-        _pair_b_id: Uuid,
+        group_id: Uuid,
+        pair_a_id: Uuid,
+        pair_b_id: Uuid,
     ) -> Result<Option<Uuid>, AppError> {
-        // Find completed match between these two pairs in the group
-        // This requires querying matches by group_id, pair_a_id, pair_b_id, status=completed
-        // For now, we'll implement a simplified version
-        // TODO: Implement proper head-to-head lookup via match repository
-        Ok(None)
+        self.match_repo
+            .find_head_to_head_match(group_id, pair_a_id, pair_b_id)
+            .await
     }
 }
