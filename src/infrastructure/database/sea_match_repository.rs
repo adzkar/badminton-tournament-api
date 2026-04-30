@@ -292,6 +292,8 @@ impl MatchRepository for SeaMatchRepository {
                 pair_b_details,
                 winner_id: match_entity.winner_id,
                 loser_id: match_entity.loser_id,
+                winner_score: match_entity.winner_score,
+                loser_score: match_entity.loser_score,
                 next_match_id: match_entity.next_match_id,
                 next_match_slot: match_entity
                     .next_match_slot
@@ -402,6 +404,8 @@ impl MatchRepository for SeaMatchRepository {
             pair_b_id: result.pair_b_id,
             winner_id: result.winner_id,
             loser_id: result.loser_id,
+            winner_score: result.winner_score,
+            loser_score: result.loser_score,
             next_match_id: result.next_match_id,
             next_match_slot: result
                 .next_match_slot
@@ -602,6 +606,8 @@ impl MatchRepository for SeaMatchRepository {
             pair_b_details,
             winner_id: match_entity.winner_id,
             loser_id: match_entity.loser_id,
+            winner_score: match_entity.winner_score,
+            loser_score: match_entity.loser_score,
             next_match_id: match_entity.next_match_id,
             next_match_slot: match_entity
                 .next_match_slot
@@ -633,6 +639,8 @@ impl MatchRepository for SeaMatchRepository {
             pair_b_id: Set(params.pair_b_id),
             winner_id: Set(None),
             loser_id: Set(None),
+            winner_score: Set(None),
+            loser_score: Set(None),
             next_match_id: Set(params.next_match_id),
             next_match_slot: Set(params.next_match_slot.map(|s| s.as_str().to_string())),
             court_id: Set(params.court_id),
@@ -677,6 +685,8 @@ impl MatchRepository for SeaMatchRepository {
             pair_b_id: result.pair_b_id,
             winner_id: result.winner_id,
             loser_id: result.loser_id,
+            winner_score: result.winner_score,
+            loser_score: result.loser_score,
             next_match_id: result.next_match_id,
             next_match_slot: result
                 .next_match_slot
@@ -736,6 +746,8 @@ impl MatchRepository for SeaMatchRepository {
             pair_b_id: result.pair_b_id,
             winner_id: result.winner_id,
             loser_id: result.loser_id,
+            winner_score: result.winner_score,
+            loser_score: result.loser_score,
             next_match_id: result.next_match_id,
             next_match_slot: result
                 .next_match_slot
@@ -801,6 +813,8 @@ impl MatchRepository for SeaMatchRepository {
                 pair_b_id: result.pair_b_id,
                 winner_id: result.winner_id,
                 loser_id: result.loser_id,
+                winner_score: result.winner_score,
+                loser_score: result.loser_score,
                 next_match_id: result.next_match_id,
                 next_match_slot: result
                     .next_match_slot
@@ -832,6 +846,8 @@ impl MatchRepository for SeaMatchRepository {
             pair_b_id: result.pair_b_id,
             winner_id: result.winner_id,
             loser_id: result.loser_id,
+            winner_score: result.winner_score,
+            loser_score: result.loser_score,
             next_match_id: result.next_match_id,
             next_match_slot: result
                 .next_match_slot
@@ -880,6 +896,8 @@ impl MatchRepository for SeaMatchRepository {
             pair_b_id: result.pair_b_id,
             winner_id: result.winner_id,
             loser_id: result.loser_id,
+            winner_score: result.winner_score,
+            loser_score: result.loser_score,
             next_match_id: result.next_match_id,
             next_match_slot: result
                 .next_match_slot
@@ -929,6 +947,8 @@ impl MatchRepository for SeaMatchRepository {
         let mut match_active: match_entity::ActiveModel = match_entity.into_active_model();
         match_active.winner_id = Set(Some(params.winner_id));
         match_active.loser_id = Set(loser_id);
+        match_active.winner_score = Set(Some(params.winner_score));
+        match_active.loser_score = Set(Some(params.loser_score));
         match_active.completed_at = Set(Some(Utc::now().into()));
         match_active.status = Set("completed".to_string());
         match_active.updated_at = Set(Utc::now().into());
@@ -949,6 +969,8 @@ impl MatchRepository for SeaMatchRepository {
             pair_b_id: result.pair_b_id,
             winner_id: result.winner_id,
             loser_id: result.loser_id,
+            winner_score: result.winner_score,
+            loser_score: result.loser_score,
             next_match_id: result.next_match_id,
             next_match_slot: result
                 .next_match_slot
@@ -998,6 +1020,8 @@ impl MatchRepository for SeaMatchRepository {
         let mut match_active: match_entity::ActiveModel = match_entity.into_active_model();
         match_active.winner_id = Set(Some(params.winner_id));
         match_active.loser_id = Set(loser_id);
+        match_active.winner_score = Set(Some(params.winner_score));
+        match_active.loser_score = Set(Some(params.loser_score));
         match_active.completed_at = Set(Some(Utc::now().into()));
         match_active.status = Set("walkover".to_string());
         match_active.walkover_reason = Set(Some(params.walkover_reason));
@@ -1019,6 +1043,8 @@ impl MatchRepository for SeaMatchRepository {
             pair_b_id: result.pair_b_id,
             winner_id: result.winner_id,
             loser_id: result.loser_id,
+            winner_score: result.winner_score,
+            loser_score: result.loser_score,
             next_match_id: result.next_match_id,
             next_match_slot: result
                 .next_match_slot
@@ -1105,6 +1131,8 @@ impl MatchRepository for SeaMatchRepository {
                 pair_b_id: result.pair_b_id,
                 winner_id: result.winner_id,
                 loser_id: result.loser_id,
+                winner_score: result.winner_score,
+                loser_score: result.loser_score,
                 next_match_id: result.next_match_id,
                 next_match_slot: result
                     .next_match_slot
@@ -1136,6 +1164,8 @@ impl MatchRepository for SeaMatchRepository {
             pair_b_id: result.pair_b_id,
             winner_id: result.winner_id,
             loser_id: result.loser_id,
+            winner_score: result.winner_score,
+            loser_score: result.loser_score,
             next_match_id: result.next_match_id,
             next_match_slot: result
                 .next_match_slot
@@ -1370,6 +1400,8 @@ impl MatchRepository for SeaMatchRepository {
                     pair_b_id: Set(None),
                     winner_id: Set(None),
                     loser_id: Set(None),
+                    winner_score: Set(None),
+                    loser_score: Set(None),
                     next_match_id: Set(None), // Will be set in second pass
                     next_match_slot: Set(next_match_slot.clone()),
                     court_id: Set(None),

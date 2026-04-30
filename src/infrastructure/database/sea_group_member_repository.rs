@@ -198,4 +198,14 @@ impl GroupMemberRepository for SeaGroupMemberRepository {
 
         Ok(())
     }
+
+    async fn find_group_by_pair(&self, pair_id: Uuid) -> Result<Option<Uuid>, AppError> {
+        let result = group_members::Entity::find()
+            .filter(group_members::Column::PairId.eq(pair_id))
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
+
+        Ok(result.map(|m| m.group_id))
+    }
 }

@@ -49,12 +49,16 @@ pub struct SeedMatchParams {
 #[derive(Clone)]
 pub struct CompleteMatchParams {
     pub winner_id: Uuid,
+    pub winner_score: i16,
+    pub loser_score: i16,
 }
 
 #[derive(Clone)]
 pub struct WalkoverMatchParams {
     pub winner_id: Uuid,
     pub walkover_reason: String,
+    pub winner_score: i16,
+    pub loser_score: i16,
 }
 
 #[async_trait]
