@@ -334,7 +334,6 @@ impl MatchRepository for SeaMatchRepository {
                     (player1, player1_community, player2, player2_community)
                 {
                     return Ok(Some(PairDetails {
-                        id: pair.id,
                         player1_id: p1.id,
                         player1_name: p1.name.clone(),
                         player1_community_id: c1.id,
@@ -366,8 +365,6 @@ impl MatchRepository for SeaMatchRepository {
             tournament_id: match_entity.tournament_id,
             round_id: match_entity.round_id,
             round_name,
-            pair_a_id: match_entity.pair_a_id,
-            pair_b_id: match_entity.pair_b_id,
             pair_a_details,
             pair_b_details,
             winner_id: match_entity.winner_id,

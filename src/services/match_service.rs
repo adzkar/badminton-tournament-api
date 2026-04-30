@@ -65,6 +65,8 @@ impl MatchService {
         self.match_repo.count(params).await
     }
 
+    // TODO: Method is used internally by update, seed, start, complete, and walkover methods for RBAC checks
+    #[allow(dead_code)]
     pub async fn find_by_id(
         &self,
         id: Uuid,
