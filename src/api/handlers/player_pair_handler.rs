@@ -26,18 +26,16 @@ pub struct PlayerPairState {
 }
 
 fn to_dto(player_pair: PlayerPairWithPlayers) -> PlayerPairDto {
-    let default_registration = RegistrationStatusDto {
-        registered: false,
-        registered_at: None,
-    };
-
     PlayerPairDto {
         id: player_pair.id,
         tournament_id: player_pair.tournament_id,
         player1: PlayerSummaryDto {
             id: player_pair.player1_id.to_string(),
             name: player_pair.player1_name,
-            registration: default_registration.clone(),
+            registration: RegistrationStatusDto {
+                registered: player_pair.player1_registration.registered,
+                registered_at: player_pair.player1_registration.registered_at,
+            },
             community: CommunitySummaryDto {
                 id: player_pair.player1_community_id,
                 name: player_pair.player1_community_name,
@@ -46,7 +44,10 @@ fn to_dto(player_pair: PlayerPairWithPlayers) -> PlayerPairDto {
         player2: PlayerSummaryDto {
             id: player_pair.player2_id.to_string(),
             name: player_pair.player2_name,
-            registration: default_registration,
+            registration: RegistrationStatusDto {
+                registered: player_pair.player2_registration.registered,
+                registered_at: player_pair.player2_registration.registered_at,
+            },
             community: CommunitySummaryDto {
                 id: player_pair.player2_community_id,
                 name: player_pair.player2_community_name,

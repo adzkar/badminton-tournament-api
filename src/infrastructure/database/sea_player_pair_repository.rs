@@ -9,13 +9,16 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::api::dto::player_pair_dto::PlayerPairStatus;
-use crate::domain::models::player_pair::PlayerPairWithPlayers;
+use crate::domain::models::player_pair::{PlayerPairWithPlayers, PlayerRegistrationInfo};
 use crate::domain::repositories::player_pair_repository::{
     PlayerPairListParams, PlayerPairRepository,
 };
 use crate::error::AppError;
-use crate::infrastructure::database::entities::{communities, player_pairs, players};
+use crate::infrastructure::database::entities::{
+    communities, player_pairs, player_registration, players,
+};
 use crate::infrastructure::database::tournament_access::check_tournament_access;
+use std::collections::HashMap;
 
 pub struct SeaPlayerPairRepository {
     db: Arc<DatabaseConnection>,
@@ -26,24 +29,52 @@ impl SeaPlayerPairRepository {
         Self { db }
     }
 
+    fn build_registration_info(
+        player_id: Uuid,
+        tournament_id: Uuid,
+        registrations_map: &HashMap<(Uuid, Uuid), player_registration::Model>,
+    ) -> PlayerRegistrationInfo {
+        registrations_map
+            .get(&(player_id, tournament_id))
+            .map(|reg| PlayerRegistrationInfo {
+                registered: true,
+                registered_at: Some(reg.registered_at.to_utc()),
+            })
+            .unwrap_or(PlayerRegistrationInfo {
+                registered: false,
+                registered_at: None,
+            })
+    }
+
     fn to_domain_with_players(
         player_pair: player_pairs::Model,
         player1: players::Model,
         player2: players::Model,
         player1_community: communities::Model,
         player2_community: communities::Model,
+        registrations_map: &HashMap<(Uuid, Uuid), player_registration::Model>,
     ) -> PlayerPairWithPlayers {
         PlayerPairWithPlayers {
             id: player_pair.id,
             tournament_id: player_pair.tournament_id,
             player1_id: player_pair.player1_id,
             player1_name: player1.name,
-            player2_id: player_pair.player2_id,
-            player2_name: player2.name,
             player1_community_id: player1.community_id,
             player1_community_name: player1_community.name,
+            player1_registration: Self::build_registration_info(
+                player_pair.player1_id,
+                player_pair.tournament_id,
+                registrations_map,
+            ),
+            player2_id: player_pair.player2_id,
+            player2_name: player2.name,
             player2_community_id: player2.community_id,
             player2_community_name: player2_community.name,
+            player2_registration: Self::build_registration_info(
+                player_pair.player2_id,
+                player_pair.tournament_id,
+                registrations_map,
+            ),
             status: match player_pair.status.as_str() {
                 "active" => PlayerPairStatus::Active,
                 "disqualified" => PlayerPairStatus::Disqualified,
@@ -161,6 +192,34 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
             .map(|c| (c.id, c))
             .collect::<std::collections::HashMap<_, _>>();
 
+        // Fetch registrations in batch for all (player_id, tournament_id) pairs
+        let registration_keys: Vec<(Uuid, Uuid)> = results
+            .iter()
+            .flat_map(|pp| {
+                vec![
+                    (pp.player1_id, pp.tournament_id),
+                    (pp.player2_id, pp.tournament_id),
+                ]
+            })
+            .collect();
+
+        let registrations_map = if !registration_keys.is_empty() {
+            let player_ids: Vec<Uuid> = registration_keys.iter().map(|(p, _)| *p).collect();
+            let tournament_ids: Vec<Uuid> = registration_keys.iter().map(|(_, t)| *t).collect();
+
+            player_registration::Entity::find()
+                .filter(player_registration::Column::PlayerId.is_in(player_ids))
+                .filter(player_registration::Column::TournamentId.is_in(tournament_ids))
+                .all(self.db.as_ref())
+                .await
+                .map_err(AppError::from_db_err)?
+                .into_iter()
+                .map(|r| ((r.player_id, r.tournament_id), r))
+                .collect::<HashMap<_, _>>()
+        } else {
+            HashMap::new()
+        };
+
         let mut player_pairs_with_players = Vec::new();
         for player_pair in results {
             if let (Some(player1), Some(player2)) = (
@@ -177,6 +236,7 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
                         player2.clone(),
                         player1_community.clone(),
                         player2_community.clone(),
+                        &registrations_map,
                     ));
                 }
             }
@@ -294,12 +354,31 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
                 player2.community_id,
             ))?;
 
+        // Fetch registrations for both players in a single query
+        let registration_keys = vec![
+            (player_pair.player1_id, player_pair.tournament_id),
+            (player_pair.player2_id, player_pair.tournament_id),
+        ];
+        let player_ids: Vec<Uuid> = registration_keys.iter().map(|(p, _)| *p).collect();
+        let tournament_ids: Vec<Uuid> = registration_keys.iter().map(|(_, t)| *t).collect();
+
+        let registrations_map = player_registration::Entity::find()
+            .filter(player_registration::Column::PlayerId.is_in(player_ids))
+            .filter(player_registration::Column::TournamentId.is_in(tournament_ids))
+            .all(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .into_iter()
+            .map(|r| ((r.player_id, r.tournament_id), r))
+            .collect::<HashMap<_, _>>();
+
         Ok(Self::to_domain_with_players(
             player_pair,
             player1,
             player2,
             player1_community,
             player2_community,
+            &registrations_map,
         ))
     }
 
@@ -370,12 +449,31 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
                 player2.community_id,
             ))?;
 
+        // Fetch registrations for both players in a single query
+        let registration_keys = vec![
+            (player_pair.player1_id, player_pair.tournament_id),
+            (player_pair.player2_id, player_pair.tournament_id),
+        ];
+        let player_ids: Vec<Uuid> = registration_keys.iter().map(|(p, _)| *p).collect();
+        let tournament_ids: Vec<Uuid> = registration_keys.iter().map(|(_, t)| *t).collect();
+
+        let registrations_map = player_registration::Entity::find()
+            .filter(player_registration::Column::PlayerId.is_in(player_ids))
+            .filter(player_registration::Column::TournamentId.is_in(tournament_ids))
+            .all(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .into_iter()
+            .map(|r| ((r.player_id, r.tournament_id), r))
+            .collect::<HashMap<_, _>>();
+
         Ok(Self::to_domain_with_players(
             player_pair,
             player1,
             player2,
             player1_community,
             player2_community,
+            &registrations_map,
         ))
     }
 
@@ -425,12 +523,31 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
                 player2.community_id,
             ))?;
 
+        // Fetch registrations for both players in a single query
+        let registration_keys = vec![
+            (player_pair.player1_id, player_pair.tournament_id),
+            (player_pair.player2_id, player_pair.tournament_id),
+        ];
+        let player_ids: Vec<Uuid> = registration_keys.iter().map(|(p, _)| *p).collect();
+        let tournament_ids: Vec<Uuid> = registration_keys.iter().map(|(_, t)| *t).collect();
+
+        let registrations_map = player_registration::Entity::find()
+            .filter(player_registration::Column::PlayerId.is_in(player_ids))
+            .filter(player_registration::Column::TournamentId.is_in(tournament_ids))
+            .all(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .into_iter()
+            .map(|r| ((r.player_id, r.tournament_id), r))
+            .collect::<HashMap<_, _>>();
+
         Ok(Self::to_domain_with_players(
             player_pair,
             player1,
             player2,
             player1_community,
             player2_community,
+            &registrations_map,
         ))
     }
 
