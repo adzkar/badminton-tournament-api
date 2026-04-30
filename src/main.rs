@@ -98,14 +98,20 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     ));
     let group_service = Arc::new(GroupService::new(
         group_repo.clone(),
-        group_member_repo,
+        group_member_repo.clone(),
         player_pair_repo.clone(),
     ));
     let phase_service = Arc::new(PhaseService::new(phase_repo.clone()));
     let round_service = Arc::new(RoundService::new(round_repo, phase_repo));
-    let match_service = Arc::new(MatchService::new(match_repo));
-    let group_standing_service =
-        Arc::new(GroupStandingService::new(group_standing_repo, group_repo));
+    let group_standing_service = Arc::new(GroupStandingService::new(
+        group_standing_repo,
+        group_repo.clone(),
+    ));
+    let match_service = Arc::new(MatchService::new(
+        match_repo,
+        Some(group_member_repo.clone()),
+        Some(group_standing_service.clone()),
+    ));
     let second_place_ranking_service =
         Arc::new(SecondPlaceRankingService::new(second_place_ranking_repo));
 
