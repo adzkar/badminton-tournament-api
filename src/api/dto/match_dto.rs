@@ -67,6 +67,8 @@ pub struct MatchListDto {
     pub pair_b_id: Option<Uuid>,
     pub winner_id: Option<Uuid>,
     pub loser_id: Option<Uuid>,
+    pub winner_score: Option<i16>,
+    pub loser_score: Option<i16>,
     pub next_match_id: Option<Uuid>,
     pub next_match_slot: Option<String>,
     pub court_id: Option<Uuid>,
@@ -96,6 +98,8 @@ pub struct MatchDto {
     pub pair_b: Option<PairDto>,
     pub winner_id: Option<Uuid>,
     pub loser_id: Option<Uuid>,
+    pub winner_score: Option<i16>,
+    pub loser_score: Option<i16>,
     pub next_match_id: Option<Uuid>,
     pub next_match_slot: Option<String>,
     pub court: Option<CourtDto>,
@@ -140,6 +144,8 @@ pub struct SeedMatchDto {
 #[derive(Deserialize)]
 pub struct CompleteMatchDto {
     pub winner_id: Uuid,
+    pub winner_score: i16,
+    pub loser_score: i16,
 }
 
 #[derive(Deserialize)]
