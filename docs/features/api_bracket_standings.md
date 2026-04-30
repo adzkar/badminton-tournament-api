@@ -212,6 +212,8 @@ List matches with rich filtering. Primary endpoint for both schedule views and b
         },
         "winner_id": "...",
         "loser_id": "...",
+        "winner_score": 21,
+        "loser_score": 15,
         "points_to_win": 21,
         "walkover_reason": null,
         "next_match_id": "...",
@@ -229,7 +231,7 @@ List matches with rich filtering. Primary endpoint for both schedule views and b
 ```
 
 > `pair_a` and `pair_b` are `null` when the bracket slot is not yet seeded.
-> `winner_id`, `loser_id`, `completed_at` are `null` until the match is resolved.
+> `winner_id`, `loser_id`, `winner_score`, `loser_score`, `completed_at` are `null` until the match is resolved.
 
 ---
 
@@ -340,7 +342,9 @@ Mark the match as `completed` and trigger bracket advancement.
 
 ```json
 {
-  "winner_id": "..."
+  "winner_id": "...",
+  "winner_score": 21,
+  "loser_score": 15
 }
 ```
 
@@ -348,11 +352,13 @@ Mark the match as `completed` and trigger bracket advancement.
 
 **Server-side effects:**
 
-- Sets `winner_id`, `loser_id`, `completed_at`, `status = "completed"` on this match.
+- Sets `winner_id`, `loser_id`, `winner_score`, `loser_score`, `completed_at`, `status = "completed"` on this match.
 - **If `phase.type = "group"`:**
-  - Recomputes and updates `group_standings` for both pairs (wins, losses, pf, pa, pd).
+  - Incrementally updates `group_standings` for both pairs immediately:
+    - Winner: `matches_played +1`, `wins +1`, `pf += winner_score`, `pa += loser_score`, `pd = pf - pa`
+    - Loser: `matches_played +1`, `losses +1`, `pf += loser_score`, `pa += winner_score`, `pd = pf - pa`
   - Checks if all matches in this group are now `completed` or `walkover`.
-  - If **not all done**: stops here — standings are partially updated.
+  - If **not all done**: stops here — standings are partially updated with incremental stats.
   - If **all done**: applies tiebreakers in order: wins → pd → pf. Head-to-head is applied only when exactly two pairs are tied on all prior criteria (requires fetching their direct match result). If all tiebreakers are equal, positions are assigned arbitrarily by `pair_id` lexicographic order and the affected standings rows are flagged with `tiebreak_method: "arbitrary"` for frontend warning. Final `position` (1 = winner, 2 = runner-up) is written to standings.
   - If **all groups are done**: computes and writes `second_place_rankings` across all groups. The number of advancing runner-ups is read from the knockout phase's `second_place_slots` column (must be set during bracket generation).
   - ⚠️ No bracket wiring happens — group advancement is handled manually via `/seed` after the admin reviews standings.
@@ -382,7 +388,12 @@ Mark the match as `walkover`. Follows same bracket progression as `complete`.
 
 `walkover_reason` is **required**.
 
-**Server-side effects:** Identical to `/complete` — including group standings update or knockout bracket advancement depending on the phase. The only differences are `status = "walkover"`, `walkover_reason` is persisted, and `loser_id` is derived server-side as the non-winning pair.
+**Server-side effects:** Identical to `/complete` — including group standings update or knockout bracket advancement depending on the phase. The only differences are:
+
+- `status = "walkover"`
+- `walkover_reason` is persisted
+- `loser_id` is derived server-side as the non-winning pair
+- Scores are auto-calculated: `winner_score = points_to_win` (from match config), `loser_score = 0`
 
 **Response `200`:** Returns updated match with `status: "walkover"`.
 
