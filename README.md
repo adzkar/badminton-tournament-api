@@ -45,10 +45,12 @@ cp .env.example .env
 Edit `.env` with your configuration:
 
 ```env
+JWT_SECRET=replace_with_a_long_random_secret
+
 POSTGRES_USER=tournament_user
 POSTGRES_PASSWORD=tournament_pass
 POSTGRES_DB=tournament_db
-JWT_SECRET=replace_with_a_long_random_secret
+DATABASE_URL=postgresql://tournament_user:tournament_pass@localhost:5432/tournament_db
 ```
 
 ### 3. Start Database
@@ -64,13 +66,13 @@ This will start PostgreSQL 16 with the required database and user.
 ### 4. Run Database Migrations
 
 ```bash
-cargo run --bin migration
+cargo run -p migration
 ```
 
 ### 5. Generate Sea-ORM Entities
 
 ```bash
-sea-orm-cli generate entity -o src/infrastructure/database/entities
+sea-orm-cli generate entity -o src/entities
 ```
 
 ### 6. Start the API Server
@@ -90,13 +92,19 @@ src/
 ├── main.rs                 # Entry point, dependency injection
 ├── config.rs               # Environment configuration
 ├── error.rs                # Centralized error handling
+├── lib.rs                  # Library module exports
 ├── api/                    # Presentation Layer (HTTP)
 │   ├── handlers/           # Route controllers
-│   └── dto/                # Data Transfer Objects
+│   ├── dto/                # Data Transfer Objects
+│   ├── middleware/         # HTTP middleware
+│   └── router.rs           # Route configuration
 ├── services/               # Business Logic Layer
 ├── domain/                 # Core Domain Layer (Pure Rust)
 │   ├── models/             # Business entities
 │   └── repositories/       # Data contracts (traits)
+├── entities/               # Sea-ORM generated entities
+│   ├── prelude.rs          # Entity exports
+│   └── *.rs                # Individual entity files
 └── infrastructure/         # Data Access Layer
     └── database/           # Database implementations
 ```
@@ -130,6 +138,13 @@ For detailed schema information, see [docs/database_schema.md](docs/database_sch
 - [Postman Collection Generator](docs/ai_postman_generator.md) - API documentation generation
 - [Git Commit Guide](docs/ai_git_guide.md) - Commit conventions and workflow
 - [Implementation Recap](docs/implementation_recap.md) - Implementation status and progress tracking
+- [Warning Handling Guide](docs/ai_warning_handling.md) - Rust compiler warning handling
+
+### Feature Documentation
+
+- [Player Registration](docs/features/player_registration.md) - Player and pair registration workflow
+- [Groups Module](docs/features/groups_module.md) - Tournament group management
+- [API Bracket Standings](docs/features/api_bracket_standings.md) - Tournament bracket calculations
 
 ## Development
 
@@ -162,7 +177,7 @@ cargo run -p migration
 Regenerate entities after schema changes:
 
 ```bash
-sea-orm-cli generate entity -o src/infrastructure/database/entities
+sea-orm-cli generate entity -o src/entities
 ```
 
 ## Configuration
@@ -176,6 +191,8 @@ sea-orm-cli generate entity -o src/infrastructure/database/entities
 | `POSTGRES_DB`       | PostgreSQL database name     | Required |
 | `DATABASE_URL`      | PostgreSQL connection string | Required |
 | `JWT_SECRET`        | Secret for JWT token signing | Required |
+
+Note: The `DATABASE_URL` is automatically constructed from the PostgreSQL variables if not explicitly provided.
 
 ### Docker Configuration
 
@@ -192,10 +209,18 @@ badminton-tournament-api/
 ├── src/                    # Source code
 │   ├── api/               # HTTP handlers and routing
 │   ├── domain/            # Business logic and models
+│   ├── entities/          # Sea-ORM generated entities
 │   ├── infrastructure/    # Database and external services
 │   └── services/          # Application services
 ├── migration/             # Database migrations
 ├── docs/                  # Project documentation
+│   ├── features/          # Feature-specific documentation
+│   └── scenarios/         # Use case scenarios
+├── postman/               # Generated API collections
+├── scripts/               # Utility scripts
+├── .windsurf/             # AI assistant configuration
+│   ├── skills/            # AI skill definitions
+│   └── workflows/         # AI workflow definitions
 ├── docker-compose.yml     # Docker configuration
 ├── Cargo.toml            # Rust dependencies
 └── README.md             # This file
