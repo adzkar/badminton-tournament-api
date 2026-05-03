@@ -6,6 +6,16 @@ use crate::domain::repositories::tournament_repository::{
 };
 use crate::error::AppError;
 
+#[derive(Debug, Clone)]
+pub struct TournamentListContext {
+    pub page: u64,
+    pub page_size: u64,
+    pub search: Option<String>,
+    pub include_deleted: bool,
+    pub user_id: Option<uuid::Uuid>,
+    pub is_superadmin: bool,
+}
+
 pub struct TournamentService {
     tournament_repo: Arc<dyn TournamentRepository>,
 }
@@ -17,20 +27,15 @@ impl TournamentService {
 
     pub async fn list(
         &self,
-        page: u64,
-        page_size: u64,
-        search: Option<String>,
-        include_deleted: bool,
-        user_id: Option<uuid::Uuid>,
-        is_superadmin: bool,
+        context: TournamentListContext,
     ) -> Result<Vec<TournamentDto>, AppError> {
         let params = TournamentListParams {
-            page,
-            page_size,
-            search,
-            include_deleted,
-            user_id,
-            is_superadmin,
+            page: context.page,
+            page_size: context.page_size,
+            search: context.search,
+            include_deleted: context.include_deleted,
+            user_id: context.user_id,
+            is_superadmin: context.is_superadmin,
         };
 
         let tournaments = self.tournament_repo.list(params).await?;

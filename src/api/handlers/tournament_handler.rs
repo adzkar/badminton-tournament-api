@@ -11,7 +11,7 @@ use crate::api::dto::tournament_dto::{
 };
 use crate::error::{AppError, JsonExtractor};
 use crate::services::auth_service::Claims;
-use crate::services::tournament_service::TournamentService;
+use crate::services::tournament_service::{TournamentListContext, TournamentService};
 
 /// GET /tournaments
 /// Protected — requires valid Bearer token.
@@ -29,16 +29,16 @@ pub async fn list_tournaments(
     // Check if user is superadmin
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
-    let tournaments = tournament_service
-        .list(
-            params.page,
-            params.page_size,
-            params.search.clone(),
-            params.include_deleted,
-            Some(user_id),
-            is_superadmin,
-        )
-        .await?;
+    let context = TournamentListContext {
+        page: params.page,
+        page_size: params.page_size,
+        search: params.search.clone(),
+        include_deleted: params.include_deleted,
+        user_id: Some(user_id),
+        is_superadmin,
+    };
+
+    let tournaments = tournament_service.list(context).await?;
     let total = tournament_service.count(params.search).await?;
 
     let response = ListResponse::new(
