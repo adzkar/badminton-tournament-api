@@ -9,7 +9,9 @@ use crate::api::dto::phase_dto::{CreatePhaseDto, PhaseDto, PhaseQueryParams, Upd
 use crate::api::dto::response_dto::{ListResponse, SuccessResponse};
 use crate::error::{AppError, JsonExtractor};
 use crate::services::auth_service::Claims;
-use crate::services::phase_service::PhaseService;
+use crate::services::phase_service::{
+    PhaseListServiceParams, PhaseService, PhaseUpdateServiceParams,
+};
 
 /// GET /tournaments/{tournament_id}/phases
 /// Protected — requires valid Bearer token.
@@ -29,17 +31,16 @@ pub async fn list_phases(
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
     let search = params.search.clone();
-    let phases = phase_service
-        .list(
-            params.page,
-            params.page_size,
-            tournament_id,
-            false,
-            search.clone(),
-            Some(user_id),
-            is_superadmin,
-        )
-        .await?;
+    let list_params = PhaseListServiceParams {
+        page: params.page,
+        page_size: params.page_size,
+        tournament_id,
+        include_deleted: false,
+        search: search.clone(),
+        user_id: Some(user_id),
+        is_superadmin,
+    };
+    let phases = phase_service.list(list_params).await?;
     let total = phase_service
         .count(tournament_id, false, search, Some(user_id), is_superadmin)
         .await?;
@@ -175,17 +176,16 @@ pub async fn update_phase(
     // Check if user is superadmin
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
-    let phase = phase_service
-        .update(
-            id,
-            dto.phase_type,
-            dto.name,
-            dto.sequence,
-            dto.second_place_slots,
-            Some(user_id),
-            is_superadmin,
-        )
-        .await?;
+    let update_params = PhaseUpdateServiceParams {
+        id,
+        phase_type: dto.phase_type,
+        name: dto.name,
+        sequence: dto.sequence,
+        second_place_slots: dto.second_place_slots,
+        user_id: Some(user_id),
+        is_superadmin,
+    };
+    let phase = phase_service.update(update_params).await?;
 
     // Convert to DTO
     let phase_dto = PhaseDto {

@@ -89,13 +89,10 @@ pub async fn list_matches(
                         name: pd.player2_community_name,
                     }),
                 });
-                let group = pd
-                    .group_id
-                    .and_then(|_gid| pd.group_name)
-                    .map(|name| GroupDto {
-                        id: pd.group_id.unwrap(),
-                        name,
-                    });
+                let group = pd.group_id.and(pd.group_name).map(|name| GroupDto {
+                    id: pd.group_id.unwrap(),
+                    name,
+                });
                 PairDto {
                     id: pair_a_id.unwrap(),
                     player_1,
@@ -121,13 +118,10 @@ pub async fn list_matches(
                         name: pd.player2_community_name,
                     }),
                 });
-                let group = pd
-                    .group_id
-                    .and_then(|_gid| pd.group_name)
-                    .map(|name| GroupDto {
-                        id: pd.group_id.unwrap(),
-                        name,
-                    });
+                let group = pd.group_id.and(pd.group_name).map(|name| GroupDto {
+                    id: pd.group_id.unwrap(),
+                    name,
+                });
                 PairDto {
                     id: pair_b_id.unwrap(),
                     player_1,
@@ -225,13 +219,10 @@ pub async fn get_match(
                 name: pd.player2_community_name,
             }),
         });
-        let group = pd
-            .group_id
-            .and_then(|_gid| pd.group_name)
-            .map(|name| GroupDto {
-                id: pd.group_id.unwrap(),
-                name,
-            });
+        let group = pd.group_id.and(pd.group_name).map(|name| GroupDto {
+            id: pd.group_id.unwrap(),
+            name,
+        });
         PairDto {
             id: pair_a_id.unwrap(),
             player_1,
@@ -257,13 +248,10 @@ pub async fn get_match(
                 name: pd.player2_community_name,
             }),
         });
-        let group = pd
-            .group_id
-            .and_then(|_gid| pd.group_name)
-            .map(|name| GroupDto {
-                id: pd.group_id.unwrap(),
-                name,
-            });
+        let group = pd.group_id.and(pd.group_name).map(|name| GroupDto {
+            id: pd.group_id.unwrap(),
+            name,
+        });
         PairDto {
             id: pair_b_id.unwrap(),
             player_1,

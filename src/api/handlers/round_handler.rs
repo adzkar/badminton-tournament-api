@@ -11,7 +11,7 @@ use crate::api::dto::round_dto::{
 };
 use crate::error::{AppError, JsonExtractor};
 use crate::services::auth_service::Claims;
-use crate::services::round_service::RoundService;
+use crate::services::round_service::{RoundListWithPhaseParams, RoundService};
 
 /// GET /phases/{phase_id}/rounds
 /// Protected — requires valid Bearer token.
@@ -31,17 +31,16 @@ pub async fn list_rounds(
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
     let search = params.search.clone();
-    let rounds = round_service
-        .list_with_phase(
-            params.page,
-            params.page_size,
-            phase_id,
-            false,
-            search.clone(),
-            Some(user_id),
-            is_superadmin,
-        )
-        .await?;
+    let list_params = RoundListWithPhaseParams {
+        page: params.page,
+        page_size: params.page_size,
+        phase_id,
+        include_deleted: false,
+        search: search.clone(),
+        user_id: Some(user_id),
+        is_superadmin,
+    };
+    let rounds = round_service.list_with_phase(list_params).await?;
     let total = round_service
         .count(phase_id, false, search, Some(user_id), is_superadmin)
         .await?;
