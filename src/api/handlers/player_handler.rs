@@ -9,7 +9,7 @@ use crate::api::dto::player_dto::{CreatePlayerDto, PlayerDto, PlayerQueryParams,
 use crate::api::dto::response_dto::{ListResponse, SuccessResponse};
 use crate::error::{AppError, JsonExtractor};
 use crate::services::auth_service::Claims;
-use crate::services::player_service::{PlayerListContext, PlayerService};
+use crate::services::player_service::{PlayerListContext, PlayerOperationContext, PlayerService};
 
 /// GET /tournaments/{tournament_id}/players
 /// Protected — requires valid Bearer token.
@@ -60,7 +60,7 @@ pub async fn list_players(
 pub async fn get_player(
     State(player_service): State<Arc<PlayerService>>,
     Extension(claims): Extension<Claims>,
-    Path((_tournament_id, id)): Path<(Uuid, String)>,
+    Path((tournament_id, id)): Path<(Uuid, String)>,
 ) -> Result<Json<SuccessResponse<PlayerDto>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
@@ -72,9 +72,13 @@ pub async fn get_player(
     // Check if user is superadmin
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
-    let player = player_service
-        .find_by_id(id, Some(user_id), is_superadmin)
-        .await?;
+    let context = PlayerOperationContext {
+        tournament_id,
+        user_id: Some(user_id),
+        is_superadmin,
+    };
+
+    let player = player_service.find_by_id(id, context).await?;
 
     Ok(Json(SuccessResponse::new(
         "Player retrieved successfully",
@@ -98,9 +102,13 @@ pub async fn create_player(
     // Check if user is superadmin
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
-    let player = player_service
-        .create(tournament_id, dto, Some(user_id), is_superadmin)
-        .await?;
+    let context = PlayerOperationContext {
+        tournament_id,
+        user_id: Some(user_id),
+        is_superadmin,
+    };
+
+    let player = player_service.create(context, dto).await?;
 
     Ok(Json(SuccessResponse::new(
         "Player created successfully",
@@ -114,7 +122,7 @@ pub async fn create_player(
 pub async fn update_player(
     State(player_service): State<Arc<PlayerService>>,
     Extension(claims): Extension<Claims>,
-    Path((_tournament_id, id)): Path<(Uuid, Uuid)>,
+    Path((tournament_id, id)): Path<(Uuid, Uuid)>,
     JsonExtractor(dto): JsonExtractor<UpdatePlayerDto>,
 ) -> Result<Json<SuccessResponse<PlayerDto>>, AppError> {
     // Extract user_id from claims
@@ -124,9 +132,13 @@ pub async fn update_player(
     // Check if user is superadmin
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
-    let player = player_service
-        .update(id, dto, Some(user_id), is_superadmin)
-        .await?;
+    let context = PlayerOperationContext {
+        tournament_id,
+        user_id: Some(user_id),
+        is_superadmin,
+    };
+
+    let player = player_service.update(id, context, dto).await?;
 
     Ok(Json(SuccessResponse::new(
         "Player updated successfully",
@@ -140,7 +152,7 @@ pub async fn update_player(
 pub async fn delete_player(
     State(player_service): State<Arc<PlayerService>>,
     Extension(claims): Extension<Claims>,
-    Path((_tournament_id, id)): Path<(Uuid, String)>,
+    Path((tournament_id, id)): Path<(Uuid, String)>,
 ) -> Result<Json<SuccessResponse<serde_json::Value>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
@@ -152,9 +164,13 @@ pub async fn delete_player(
     // Check if user is superadmin
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
-    player_service
-        .delete(id, Some(user_id), is_superadmin)
-        .await?;
+    let context = PlayerOperationContext {
+        tournament_id,
+        user_id: Some(user_id),
+        is_superadmin,
+    };
+
+    player_service.delete(id, context).await?;
     Ok(Json(SuccessResponse::new(
         "Player deleted successfully",
         serde_json::json!({}),
@@ -167,7 +183,7 @@ pub async fn delete_player(
 pub async fn restore_player(
     State(player_service): State<Arc<PlayerService>>,
     Extension(claims): Extension<Claims>,
-    Path((_tournament_id, id)): Path<(Uuid, String)>,
+    Path((tournament_id, id)): Path<(Uuid, String)>,
 ) -> Result<Json<SuccessResponse<PlayerDto>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
@@ -179,9 +195,13 @@ pub async fn restore_player(
     // Check if user is superadmin
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
-    let player = player_service
-        .restore(id, Some(user_id), is_superadmin)
-        .await?;
+    let context = PlayerOperationContext {
+        tournament_id,
+        user_id: Some(user_id),
+        is_superadmin,
+    };
+
+    let player = player_service.restore(id, context).await?;
 
     Ok(Json(SuccessResponse::new(
         "Player restored successfully",
