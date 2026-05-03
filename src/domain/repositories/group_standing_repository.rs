@@ -9,17 +9,15 @@ pub trait GroupStandingRepository: Send + Sync {
     async fn list_by_tournament(&self, tournament_id: Uuid)
         -> Result<Vec<GroupStanding>, AppError>;
     // TODO: Method will be used for finding specific standings in future implementations
-    #[allow(dead_code)]
     async fn find_by_group_and_pair(
         &self,
         group_id: Uuid,
         pair_id: Uuid,
     ) -> Result<Option<GroupStanding>, AppError>;
     // TODO: Method will be used for upsert operations in future implementations
-    #[allow(dead_code)]
     async fn create_or_update(&self, standing: GroupStanding) -> Result<GroupStanding, AppError>;
     // TODO: Method will be used for updating standing statistics in future implementations
-    #[allow(dead_code)]
+    #[allow(clippy::too_many_arguments)]
     async fn update(
         &self,
         group_id: Uuid,
@@ -32,7 +30,6 @@ pub trait GroupStandingRepository: Send + Sync {
         pd: i16,
     ) -> Result<GroupStanding, AppError>;
     // TODO: Method will be used for positioning and tiebreak handling in future implementations
-    #[allow(dead_code)]
     async fn set_position(
         &self,
         group_id: Uuid,
@@ -41,9 +38,5 @@ pub trait GroupStandingRepository: Send + Sync {
         tiebreak_method: Option<TiebreakMethod>,
     ) -> Result<GroupStanding, AppError>;
     // TODO: Method will be used for resetting group standings in future implementations
-    #[allow(dead_code)]
     async fn reset_group(&self, group_id: Uuid) -> Result<(), AppError>;
-    // TODO: Method will be used for match completion validation in future implementations
-    #[allow(dead_code)]
-    async fn check_all_group_matches_complete(&self, group_id: Uuid) -> Result<bool, AppError>;
 }
