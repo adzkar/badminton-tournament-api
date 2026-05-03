@@ -240,9 +240,9 @@ PUT   /tournaments/:tournament_id/second-place-rankings/:pair_id
 - ✅ groups - Fully implemented (model, repository, service, dto, handler, routes)
 - ❌ group_members - Missing: service, dto, handler, routes (handled in group_repository)
 - ❌ group_standings - Not implemented
-- ❌ second_place_rankings - Not implemented
+- ✅ second_place_rankings - Fully implemented (model, repository, service, dto, handler, routes)
 
-**Gaps:** 75% - Only groups CRUD implemented, missing standings and rankings
+**Gaps:** 87.5% - Only group_standings CRUD missing
 
 **Priority:** High - Required for group stage tournaments
 
@@ -464,7 +464,7 @@ POST   /prize-ranks/:id/restore
 | player_registrations  | Hard delete        | ✅ Implemented           | ✅     |
 | group_members         | Hard delete        | ✅ Implemented           | ✅     |
 | group_standings       | No delete          | ❌ Not implemented       | ❌     |
-| second_place_rankings | No delete          | ❌ Not implemented       | ❌     |
+| second_place_rankings | No delete          | ✅ Implemented           | ✅     |
 | matches               | No delete          | ❌ Not implemented       | ❌     |
 | roles                 | Seed only          | ✅ Implemented           | ✅     |
 | transaction_types     | Seed only          | ⚠️ Partial (routes only) | ⚠️     |

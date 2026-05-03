@@ -124,7 +124,8 @@
 
 ## Second Place Rankings
 
-- `GET /tournaments/{tournament_id}/second-place-rankings` - Get second place rankings (authenticated, admin and superadmin)
+- `GET /tournaments/{tournament_id}/second-place-rankings` - Get second place rankings (public)
+- `POST /tournaments/{tournament_id}/second-place-rankings/generate` - Generate second place rankings (authenticated, admin and superadmin)
 
 ## Health Check
 

@@ -360,7 +360,7 @@ Mark the match as `completed` and trigger bracket advancement.
   - Checks if all matches in this group are now `completed` or `walkover`.
   - If **not all done**: stops here — standings are partially updated with incremental stats.
   - If **all done**: applies tiebreakers in order: wins → pd → pf. Head-to-head is applied only when exactly two pairs are tied on all prior criteria (requires fetching their direct match result). If all tiebreakers are equal, positions are assigned arbitrarily by `pair_id` lexicographic order and the affected standings rows are flagged with `tiebreak_method: "arbitrary"` for frontend warning. Final `position` (1 = winner, 2 = runner-up) is written to standings.
-  - If **all groups are done**: computes and writes `second_place_rankings` across all groups. The number of advancing runner-ups is read from the knockout phase's `second_place_slots` column (must be set during bracket generation).
+  - ⚠️ **Note**: `second_place_rankings` are no longer automatically computed when all groups are done. Admins must manually trigger generation via `POST /tournaments/{tournament_id}/second-place-rankings/generate` after reviewing standings. The generation logic reads the knockout phase's `second_place_slots` column to determine how many runner-ups advance directly to knockout.
   - ⚠️ No bracket wiring happens — group advancement is handled manually via `/seed` after the admin reviews standings.
 - **If `phase.type != "group"` (knockout/playoff):**
   - Writes `winner_id` into the `next_match_id` slot (`pair_a_id` or `pair_b_id`) of the next match.
