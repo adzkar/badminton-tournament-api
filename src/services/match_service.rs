@@ -10,6 +10,12 @@ use crate::domain::repositories::match_repository::{
 use crate::error::AppError;
 use crate::services::group_standing_service::GroupStandingService;
 
+#[derive(Debug, Clone)]
+pub struct MatchOperationContext {
+    pub user_id: Option<Uuid>,
+    pub is_superadmin: bool,
+}
+
 pub struct MatchService {
     match_repo: Arc<dyn MatchRepository>,
     group_member_repo: Option<Arc<dyn GroupMemberRepository>>,
@@ -32,12 +38,11 @@ impl MatchService {
     pub async fn list_with_details(
         &self,
         params: MatchListParams,
-        user_id: Option<Uuid>,
-        is_superadmin: bool,
+        context: MatchOperationContext,
     ) -> Result<Vec<MatchWithDetails>, AppError> {
         // RBAC check: non-superadmin must have tournament access
-        if !is_superadmin {
-            if let Some(uid) = user_id {
+        if !context.is_superadmin {
+            if let Some(uid) = context.user_id {
                 let has_access = self
                     .match_repo
                     .check_tournament_access(uid, params.tournament_id)
@@ -56,12 +61,11 @@ impl MatchService {
     pub async fn count(
         &self,
         params: MatchListParams,
-        user_id: Option<Uuid>,
-        is_superadmin: bool,
+        context: MatchOperationContext,
     ) -> Result<u64, AppError> {
         // RBAC check: non-superadmin must have tournament access
-        if !is_superadmin {
-            if let Some(uid) = user_id {
+        if !context.is_superadmin {
+            if let Some(uid) = context.user_id {
                 let has_access = self
                     .match_repo
                     .check_tournament_access(uid, params.tournament_id)
@@ -82,14 +86,13 @@ impl MatchService {
     pub async fn find_by_id(
         &self,
         id: Uuid,
-        user_id: Option<Uuid>,
-        is_superadmin: bool,
+        context: MatchOperationContext,
     ) -> Result<Match, AppError> {
         let match_ = self.match_repo.find_by_id(id).await?;
 
         // RBAC check: non-superadmin must have tournament access
-        if !is_superadmin {
-            if let Some(uid) = user_id {
+        if !context.is_superadmin {
+            if let Some(uid) = context.user_id {
                 let has_access = self
                     .match_repo
                     .check_tournament_access(uid, match_.tournament_id)
@@ -108,14 +111,13 @@ impl MatchService {
     pub async fn find_by_id_with_details(
         &self,
         id: Uuid,
-        user_id: Option<Uuid>,
-        is_superadmin: bool,
+        context: MatchOperationContext,
     ) -> Result<MatchWithDetails, AppError> {
         let match_ = self.match_repo.find_by_id_with_details(id).await?;
 
         // RBAC check: non-superadmin must have tournament access
-        if !is_superadmin {
-            if let Some(uid) = user_id {
+        if !context.is_superadmin {
+            if let Some(uid) = context.user_id {
                 let has_access = self
                     .match_repo
                     .check_tournament_access(uid, match_.tournament_id)
@@ -135,12 +137,11 @@ impl MatchService {
         &self,
         tournament_id: Uuid,
         params: CreateMatchParams,
-        user_id: Option<Uuid>,
-        is_superadmin: bool,
+        context: MatchOperationContext,
     ) -> Result<Match, AppError> {
         // RBAC check: non-superadmin must have tournament access
-        if !is_superadmin {
-            if let Some(uid) = user_id {
+        if !context.is_superadmin {
+            if let Some(uid) = context.user_id {
                 let has_access = self
                     .match_repo
                     .check_tournament_access(uid, tournament_id)
@@ -167,14 +168,13 @@ impl MatchService {
         &self,
         id: Uuid,
         params: UpdateMatchParams,
-        user_id: Option<Uuid>,
-        is_superadmin: bool,
+        context: MatchOperationContext,
     ) -> Result<Match, AppError> {
         let match_ = self.match_repo.find_by_id(id).await?;
 
         // RBAC check: non-superadmin must have tournament access
-        if !is_superadmin {
-            if let Some(uid) = user_id {
+        if !context.is_superadmin {
+            if let Some(uid) = context.user_id {
                 let has_access = self
                     .match_repo
                     .check_tournament_access(uid, match_.tournament_id)
@@ -201,14 +201,13 @@ impl MatchService {
         &self,
         id: Uuid,
         params: SeedMatchParams,
-        user_id: Option<Uuid>,
-        is_superadmin: bool,
+        context: MatchOperationContext,
     ) -> Result<Match, AppError> {
         let match_ = self.match_repo.find_by_id(id).await?;
 
         // RBAC check: non-superadmin must have tournament access
-        if !is_superadmin {
-            if let Some(uid) = user_id {
+        if !context.is_superadmin {
+            if let Some(uid) = context.user_id {
                 let has_access = self
                     .match_repo
                     .check_tournament_access(uid, match_.tournament_id)
@@ -239,17 +238,12 @@ impl MatchService {
         self.match_repo.seed(id, params).await
     }
 
-    pub async fn start(
-        &self,
-        id: Uuid,
-        user_id: Option<Uuid>,
-        is_superadmin: bool,
-    ) -> Result<Match, AppError> {
+    pub async fn start(&self, id: Uuid, context: MatchOperationContext) -> Result<Match, AppError> {
         let match_ = self.match_repo.find_by_id(id).await?;
 
         // RBAC check: non-superadmin must have tournament access
-        if !is_superadmin {
-            if let Some(uid) = user_id {
+        if !context.is_superadmin {
+            if let Some(uid) = context.user_id {
                 let has_access = self
                     .match_repo
                     .check_tournament_access(uid, match_.tournament_id)
@@ -281,14 +275,13 @@ impl MatchService {
         &self,
         id: Uuid,
         params: CompleteMatchParams,
-        user_id: Option<Uuid>,
-        is_superadmin: bool,
+        context: MatchOperationContext,
     ) -> Result<Match, AppError> {
         let match_ = self.match_repo.find_by_id(id).await?;
 
         // RBAC check: non-superadmin must have tournament access
-        if !is_superadmin {
-            if let Some(uid) = user_id {
+        if !context.is_superadmin {
+            if let Some(uid) = context.user_id {
                 let has_access = self
                     .match_repo
                     .check_tournament_access(uid, match_.tournament_id)
@@ -351,14 +344,13 @@ impl MatchService {
         &self,
         id: Uuid,
         params: WalkoverMatchParams,
-        user_id: Option<Uuid>,
-        is_superadmin: bool,
+        context: MatchOperationContext,
     ) -> Result<Match, AppError> {
         let match_ = self.match_repo.find_by_id(id).await?;
 
         // RBAC check: non-superadmin must have tournament access
-        if !is_superadmin {
-            if let Some(uid) = user_id {
+        if !context.is_superadmin {
+            if let Some(uid) = context.user_id {
                 let has_access = self
                     .match_repo
                     .check_tournament_access(uid, match_.tournament_id)
@@ -423,12 +415,11 @@ impl MatchService {
         phase_id: Uuid,
         rounds: Vec<(String, i16, i16, i16)>, // (name, sequence, match_count, points_to_win)
         second_place_slots: i16,
-        user_id: Option<Uuid>,
-        is_superadmin: bool,
+        context: MatchOperationContext,
     ) -> Result<Vec<(Uuid, String, i16, Vec<(Uuid, Option<Uuid>, Option<String>)>)>, AppError> {
         // RBAC check: non-superadmin must have tournament access
-        if !is_superadmin {
-            if let Some(uid) = user_id {
+        if !context.is_superadmin {
+            if let Some(uid) = context.user_id {
                 let has_access = self
                     .match_repo
                     .check_tournament_access(uid, tournament_id)

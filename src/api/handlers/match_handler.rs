@@ -18,7 +18,7 @@ use crate::domain::repositories::match_repository::{
 };
 use crate::error::AppError;
 use crate::services::auth_service::Claims;
-use crate::services::match_service::MatchService;
+use crate::services::match_service::{MatchOperationContext, MatchService};
 
 /// GET /tournaments/{tournament_id}/matches
 /// Protected — requires valid Bearer token.
@@ -54,12 +54,15 @@ pub async fn list_matches(
         date: params.date,
     };
 
+    let context = MatchOperationContext {
+        user_id: Some(user_id),
+        is_superadmin,
+    };
+
     let matches = match_service
-        .list_with_details(list_params.clone(), Some(user_id), is_superadmin)
+        .list_with_details(list_params.clone(), context.clone())
         .await?;
-    let total = match_service
-        .count(list_params, Some(user_id), is_superadmin)
-        .await?;
+    let total = match_service.count(list_params, context).await?;
 
     let match_dtos: Vec<MatchDto> = matches
         .into_iter()
@@ -193,9 +196,12 @@ pub async fn get_match(
         .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
-    let match_ = match_service
-        .find_by_id_with_details(id, Some(user_id), is_superadmin)
-        .await?;
+    let context = MatchOperationContext {
+        user_id: Some(user_id),
+        is_superadmin,
+    };
+
+    let match_ = match_service.find_by_id_with_details(id, context).await?;
 
     // Get pair IDs from match entity
     let pair_a_id = match_.pair_a_id;
@@ -334,9 +340,12 @@ pub async fn create_match(
         shuttles_used: dto.shuttles_used,
     };
 
-    let match_ = match_service
-        .create(tournament_id, params, Some(user_id), is_superadmin)
-        .await?;
+    let context = MatchOperationContext {
+        user_id: Some(user_id),
+        is_superadmin,
+    };
+
+    let match_ = match_service.create(tournament_id, params, context).await?;
 
     let match_dto = MatchListDto {
         id: match_.id,
@@ -397,9 +406,12 @@ pub async fn update_match(
         shuttles_used: dto.shuttles_used,
     };
 
-    let match_ = match_service
-        .update(id, params, Some(user_id), is_superadmin)
-        .await?;
+    let context = MatchOperationContext {
+        user_id: Some(user_id),
+        is_superadmin,
+    };
+
+    let match_ = match_service.update(id, params, context).await?;
 
     let match_dto = MatchListDto {
         id: match_.id,
@@ -437,7 +449,7 @@ pub async fn update_match(
     )))
 }
 
-/// POST /tournaments/{tournament_id}/matches/:id/seed
+/// POST /tournaments/{tournament_id}/matches/{id}/seed
 /// Protected — requires valid Bearer token.
 /// Seeds a match with pairs.
 pub async fn seed_match(
@@ -458,9 +470,12 @@ pub async fn seed_match(
         pair_b_id: dto.pair_b_id,
     };
 
-    let match_ = match_service
-        .seed(id, params, Some(user_id), is_superadmin)
-        .await?;
+    let context = MatchOperationContext {
+        user_id: Some(user_id),
+        is_superadmin,
+    };
+
+    let match_ = match_service.seed(id, params, context).await?;
 
     let match_dto = MatchListDto {
         id: match_.id,
@@ -513,9 +528,12 @@ pub async fn start_match(
         .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
-    let match_ = match_service
-        .start(id, Some(user_id), is_superadmin)
-        .await?;
+    let context = MatchOperationContext {
+        user_id: Some(user_id),
+        is_superadmin,
+    };
+
+    let match_ = match_service.start(id, context).await?;
 
     let match_dto = MatchListDto {
         id: match_.id,
@@ -575,9 +593,12 @@ pub async fn complete_match(
         loser_score: dto.loser_score,
     };
 
-    let match_ = match_service
-        .complete(id, params, Some(user_id), is_superadmin)
-        .await?;
+    let context = MatchOperationContext {
+        user_id: Some(user_id),
+        is_superadmin,
+    };
+
+    let match_ = match_service.complete(id, params, context).await?;
 
     let match_dto = MatchListDto {
         id: match_.id,
@@ -631,10 +652,13 @@ pub async fn walkover_match(
         .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
+    let context = MatchOperationContext {
+        user_id: Some(user_id),
+        is_superadmin,
+    };
+
     // Get the match to determine points_to_win for auto-scoring
-    let match_ = match_service
-        .find_by_id(id, Some(user_id), is_superadmin)
-        .await?;
+    let match_ = match_service.find_by_id(id, context.clone()).await?;
 
     let points_to_win = match_.points_to_win.unwrap_or(21); // Default to 21 if not set
 
@@ -645,9 +669,7 @@ pub async fn walkover_match(
         loser_score: 0,
     };
 
-    let match_ = match_service
-        .walkover(id, params, Some(user_id), is_superadmin)
-        .await?;
+    let match_ = match_service.walkover(id, params, context).await?;
 
     let match_dto = MatchListDto {
         id: match_.id,
@@ -705,14 +727,18 @@ pub async fn generate_bracket(
         .map(|r| (r.name, r.sequence, r.match_count, r.points_to_win))
         .collect();
 
+    let context = MatchOperationContext {
+        user_id: Some(user_id),
+        is_superadmin,
+    };
+
     let bracket_data = match_service
         .generate_bracket(
             tournament_id,
             payload.phase_id,
             rounds,
             payload.second_place_slots,
-            Some(user_id),
-            is_superadmin,
+            context,
         )
         .await?;
 
