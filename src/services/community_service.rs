@@ -4,6 +4,24 @@ use crate::api::dto::community_dto::{CommunityDto, CreateCommunityDto, UpdateCom
 use crate::domain::repositories::community_repository::{CommunityListParams, CommunityRepository};
 use crate::error::AppError;
 
+#[derive(Debug, Clone)]
+pub struct CommunityListContext {
+    pub page: u64,
+    pub page_size: u64,
+    pub search: Option<String>,
+    pub include_deleted: bool,
+    pub tournament_id: Option<uuid::Uuid>,
+    pub user_id: Option<uuid::Uuid>,
+    pub is_superadmin: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct CommunityOperationContext {
+    pub tournament_id: uuid::Uuid,
+    pub user_id: Option<uuid::Uuid>,
+    pub is_superadmin: bool,
+}
+
 pub struct CommunityService {
     community_repo: Arc<dyn CommunityRepository>,
 }
@@ -13,22 +31,13 @@ impl CommunityService {
         Self { community_repo }
     }
 
-    pub async fn list(
-        &self,
-        page: u64,
-        page_size: u64,
-        search: Option<String>,
-        include_deleted: bool,
-        tournament_id: Option<uuid::Uuid>,
-        user_id: Option<uuid::Uuid>,
-        is_superadmin: bool,
-    ) -> Result<Vec<CommunityDto>, AppError> {
+    pub async fn list(&self, context: CommunityListContext) -> Result<Vec<CommunityDto>, AppError> {
         // Apply contextual filtering: non-superadmins only see communities from their assigned tournaments
-        let filtered_tournament_id = if is_superadmin {
-            tournament_id
-        } else if let Some(uid) = user_id {
+        let filtered_tournament_id = if context.is_superadmin {
+            context.tournament_id
+        } else if let Some(uid) = context.user_id {
             // For non-superadmins, filter by their assigned tournaments
-            if let Some(tid) = tournament_id {
+            if let Some(tid) = context.tournament_id {
                 // Check if user has access to this specific tournament
                 let has_access = self
                     .community_repo
@@ -49,10 +58,10 @@ impl CommunityService {
         };
 
         let params = CommunityListParams {
-            page,
-            page_size,
-            search,
-            include_deleted,
+            page: context.page,
+            page_size: context.page_size,
+            search: context.search,
+            include_deleted: context.include_deleted,
             tournament_id: filtered_tournament_id,
         };
 
@@ -84,25 +93,23 @@ impl CommunityService {
     pub async fn find_by_id(
         &self,
         id: uuid::Uuid,
-        tournament_id: uuid::Uuid,
-        user_id: Option<uuid::Uuid>,
-        is_superadmin: bool,
+        context: CommunityOperationContext,
     ) -> Result<CommunityDto, AppError> {
         let community = self.community_repo.find_by_id(id).await?;
 
         // Verify the community belongs to the specified tournament
-        if community.tournament_id != tournament_id {
+        if community.tournament_id != context.tournament_id {
             return Err(AppError::BadRequest(
                 "Community does not belong to this tournament".to_string(),
             ));
         }
 
         // RBAC check: non-superadmins must have tournament access
-        if !is_superadmin {
-            if let Some(uid) = user_id {
+        if !context.is_superadmin {
+            if let Some(uid) = context.user_id {
                 let has_access = self
                     .community_repo
-                    .check_tournament_access(uid, tournament_id)
+                    .check_tournament_access(uid, context.tournament_id)
                     .await?;
                 if !has_access {
                     return Err(AppError::Forbidden);
@@ -124,17 +131,15 @@ impl CommunityService {
 
     pub async fn create(
         &self,
-        tournament_id: uuid::Uuid,
+        context: CommunityOperationContext,
         dto: CreateCommunityDto,
-        user_id: Option<uuid::Uuid>,
-        is_superadmin: bool,
     ) -> Result<CommunityDto, AppError> {
         // RBAC check: non-superadmins must have tournament access
-        if !is_superadmin {
-            if let Some(uid) = user_id {
+        if !context.is_superadmin {
+            if let Some(uid) = context.user_id {
                 let has_access = self
                     .community_repo
-                    .check_tournament_access(uid, tournament_id)
+                    .check_tournament_access(uid, context.tournament_id)
                     .await?;
                 if !has_access {
                     return Err(AppError::Forbidden);
@@ -144,7 +149,10 @@ impl CommunityService {
             }
         }
 
-        let community = self.community_repo.create(tournament_id, dto.name).await?;
+        let community = self
+            .community_repo
+            .create(context.tournament_id, dto.name)
+            .await?;
 
         Ok(CommunityDto {
             id: community.id,
@@ -159,27 +167,25 @@ impl CommunityService {
     pub async fn update(
         &self,
         id: uuid::Uuid,
-        tournament_id: uuid::Uuid,
+        context: CommunityOperationContext,
         dto: UpdateCommunityDto,
-        user_id: Option<uuid::Uuid>,
-        is_superadmin: bool,
     ) -> Result<CommunityDto, AppError> {
         // First, find the community to get its tournament_id
         let existing_community = self.community_repo.find_by_id(id).await?;
 
         // Verify the community belongs to the specified tournament
-        if existing_community.tournament_id != tournament_id {
+        if existing_community.tournament_id != context.tournament_id {
             return Err(AppError::BadRequest(
                 "Community does not belong to this tournament".to_string(),
             ));
         }
 
         // RBAC check: non-superadmins must have tournament access
-        if !is_superadmin {
-            if let Some(uid) = user_id {
+        if !context.is_superadmin {
+            if let Some(uid) = context.user_id {
                 let has_access = self
                     .community_repo
-                    .check_tournament_access(uid, tournament_id)
+                    .check_tournament_access(uid, context.tournament_id)
                     .await?;
                 if !has_access {
                     return Err(AppError::Forbidden);
@@ -204,26 +210,24 @@ impl CommunityService {
     pub async fn delete(
         &self,
         id: uuid::Uuid,
-        tournament_id: uuid::Uuid,
-        user_id: Option<uuid::Uuid>,
-        is_superadmin: bool,
+        context: CommunityOperationContext,
     ) -> Result<(), AppError> {
         // First, find the community to get its tournament_id
         let existing_community = self.community_repo.find_by_id(id).await?;
 
         // Verify the community belongs to the specified tournament
-        if existing_community.tournament_id != tournament_id {
+        if existing_community.tournament_id != context.tournament_id {
             return Err(AppError::BadRequest(
                 "Community does not belong to this tournament".to_string(),
             ));
         }
 
         // RBAC check: non-superadmins must have tournament access
-        if !is_superadmin {
-            if let Some(uid) = user_id {
+        if !context.is_superadmin {
+            if let Some(uid) = context.user_id {
                 let has_access = self
                     .community_repo
-                    .check_tournament_access(uid, tournament_id)
+                    .check_tournament_access(uid, context.tournament_id)
                     .await?;
                 if !has_access {
                     return Err(AppError::Forbidden);
@@ -239,26 +243,24 @@ impl CommunityService {
     pub async fn restore(
         &self,
         id: uuid::Uuid,
-        tournament_id: uuid::Uuid,
-        user_id: Option<uuid::Uuid>,
-        is_superadmin: bool,
+        context: CommunityOperationContext,
     ) -> Result<CommunityDto, AppError> {
         // First, find the community to get its tournament_id (restore works on deleted communities too)
         let existing_community = self.community_repo.find_by_id(id).await?;
 
         // Verify the community belongs to the specified tournament
-        if existing_community.tournament_id != tournament_id {
+        if existing_community.tournament_id != context.tournament_id {
             return Err(AppError::BadRequest(
                 "Community does not belong to this tournament".to_string(),
             ));
         }
 
         // RBAC check: non-superadmins must have tournament access
-        if !is_superadmin {
-            if let Some(uid) = user_id {
+        if !context.is_superadmin {
+            if let Some(uid) = context.user_id {
                 let has_access = self
                     .community_repo
-                    .check_tournament_access(uid, tournament_id)
+                    .check_tournament_access(uid, context.tournament_id)
                     .await?;
                 if !has_access {
                     return Err(AppError::Forbidden);

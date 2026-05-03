@@ -11,7 +11,9 @@ use crate::api::dto::community_dto::{
 use crate::api::dto::response_dto::{ListResponse, SuccessResponse};
 use crate::error::{AppError, JsonExtractor};
 use crate::services::auth_service::Claims;
-use crate::services::community_service::CommunityService;
+use crate::services::community_service::{
+    CommunityListContext, CommunityOperationContext, CommunityService,
+};
 
 /// GET /tournaments/{tournament_id}/communities
 /// Protected — requires valid Bearer token.
@@ -30,17 +32,17 @@ pub async fn list_communities(
     // Check if user is superadmin
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
-    let communities = community_service
-        .list(
-            params.page,
-            params.page_size,
-            params.search.clone(),
-            params.include_deleted,
-            Some(tournament_id),
-            Some(user_id),
-            is_superadmin,
-        )
-        .await?;
+    let context = CommunityListContext {
+        page: params.page,
+        page_size: params.page_size,
+        search: params.search.clone(),
+        include_deleted: params.include_deleted,
+        tournament_id: Some(tournament_id),
+        user_id: Some(user_id),
+        is_superadmin,
+    };
+
+    let communities = community_service.list(context).await?;
     let total = community_service
         .count(params.search, Some(tournament_id))
         .await?;
@@ -75,9 +77,13 @@ pub async fn get_community(
     // Check if user is superadmin
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
-    let community = community_service
-        .find_by_id(id, tournament_id, Some(user_id), is_superadmin)
-        .await?;
+    let context = CommunityOperationContext {
+        tournament_id,
+        user_id: Some(user_id),
+        is_superadmin,
+    };
+
+    let community = community_service.find_by_id(id, context).await?;
 
     Ok(Json(SuccessResponse::new(
         "Community retrieved successfully",
@@ -101,9 +107,13 @@ pub async fn create_community(
     // Check if user is superadmin
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
-    let community = community_service
-        .create(tournament_id, dto, Some(user_id), is_superadmin)
-        .await?;
+    let context = CommunityOperationContext {
+        tournament_id,
+        user_id: Some(user_id),
+        is_superadmin,
+    };
+
+    let community = community_service.create(context, dto).await?;
 
     Ok(Json(SuccessResponse::new(
         "Community created successfully",
@@ -127,9 +137,13 @@ pub async fn update_community(
     // Check if user is superadmin
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
-    let community = community_service
-        .update(id, tournament_id, dto, Some(user_id), is_superadmin)
-        .await?;
+    let context = CommunityOperationContext {
+        tournament_id,
+        user_id: Some(user_id),
+        is_superadmin,
+    };
+
+    let community = community_service.update(id, context, dto).await?;
 
     Ok(Json(SuccessResponse::new(
         "Community updated successfully",
@@ -155,9 +169,13 @@ pub async fn delete_community(
     // Check if user is superadmin
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
-    community_service
-        .delete(id, tournament_id, Some(user_id), is_superadmin)
-        .await?;
+    let context = CommunityOperationContext {
+        tournament_id,
+        user_id: Some(user_id),
+        is_superadmin,
+    };
+
+    community_service.delete(id, context).await?;
     Ok(Json(SuccessResponse::new(
         "Community deleted successfully",
         serde_json::json!({}),
@@ -182,9 +200,13 @@ pub async fn restore_community(
     // Check if user is superadmin
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
-    let community = community_service
-        .restore(id, tournament_id, Some(user_id), is_superadmin)
-        .await?;
+    let context = CommunityOperationContext {
+        tournament_id,
+        user_id: Some(user_id),
+        is_superadmin,
+    };
+
+    let community = community_service.restore(id, context).await?;
 
     Ok(Json(SuccessResponse::new(
         "Community restored successfully",
