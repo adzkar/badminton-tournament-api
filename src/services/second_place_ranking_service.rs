@@ -1,17 +1,30 @@
+use chrono::Utc;
 use std::sync::Arc;
 use uuid::Uuid;
 
-use crate::domain::models::second_place_ranking::SecondPlaceRanking;
+use crate::domain::models::second_place_ranking::{Advancement, SecondPlaceRanking};
+use crate::domain::repositories::group_standing_repository::GroupStandingRepository;
+use crate::domain::repositories::phase_repository::PhaseRepository;
 use crate::domain::repositories::second_place_ranking_repository::SecondPlaceRankingRepository;
 use crate::error::AppError;
 
 pub struct SecondPlaceRankingService {
     ranking_repo: Arc<dyn SecondPlaceRankingRepository>,
+    standing_repo: Arc<dyn GroupStandingRepository>,
+    phase_repo: Arc<dyn PhaseRepository>,
 }
 
 impl SecondPlaceRankingService {
-    pub fn new(ranking_repo: Arc<dyn SecondPlaceRankingRepository>) -> Self {
-        Self { ranking_repo }
+    pub fn new(
+        ranking_repo: Arc<dyn SecondPlaceRankingRepository>,
+        standing_repo: Arc<dyn GroupStandingRepository>,
+        phase_repo: Arc<dyn PhaseRepository>,
+    ) -> Self {
+        Self {
+            ranking_repo,
+            standing_repo,
+            phase_repo,
+        }
     }
 
     pub async fn list_by_tournament(
@@ -22,6 +35,89 @@ impl SecondPlaceRankingService {
     ) -> Result<Vec<SecondPlaceRanking>, AppError> {
         // TODO: Add RBAC check for tournament access
         self.ranking_repo.list_by_tournament(tournament_id).await
+    }
+
+    pub async fn generate(
+        &self,
+        tournament_id: Uuid,
+        user_id: Option<Uuid>,
+        is_superadmin: bool,
+    ) -> Result<Vec<SecondPlaceRanking>, AppError> {
+        // RBAC check: allow superadmin or tournament-specific admin
+        if let Some(uid) = user_id {
+            if !is_superadmin {
+                let has_access = self
+                    .phase_repo
+                    .check_tournament_access(uid, tournament_id)
+                    .await?;
+                if !has_access {
+                    return Err(AppError::Forbidden);
+                }
+            }
+        } else {
+            return Err(AppError::Unauthorized);
+        }
+
+        // Get knockout phase to determine second_place_slots
+        let knockout_phase = self
+            .phase_repo
+            .find_knockout_phase(tournament_id)
+            .await?
+            .ok_or(AppError::BadRequest(
+                "No knockout phase found for tournament".to_string(),
+            ))?;
+
+        let second_place_slots = knockout_phase
+            .second_place_slots
+            .ok_or(AppError::BadRequest(
+                "second_place_slots not set on knockout phase".to_string(),
+            ))?;
+
+        // Get all group standings for the tournament
+        let all_standings = self.standing_repo.list_by_tournament(tournament_id).await?;
+
+        // Filter for second-place finishers (position = 2)
+        let mut second_place_teams: Vec<_> = all_standings
+            .into_iter()
+            .filter(|s| s.position == Some(2))
+            .collect();
+
+        // Sort by tiebreakers: wins → pd → pf
+        second_place_teams.sort_by(|a, b| {
+            b.wins
+                .cmp(&a.wins)
+                .then_with(|| b.pd.cmp(&a.pd))
+                .then_with(|| b.pf.cmp(&a.pf))
+        });
+
+        // Reset existing rankings for this tournament
+        self.ranking_repo.reset_tournament(tournament_id).await?;
+
+        // Generate new rankings
+        let mut rankings = Vec::new();
+        for (rank, standing) in second_place_teams.iter().enumerate() {
+            let rank_i16 = (rank + 1) as i16;
+            let advancement = if rank_i16 <= second_place_slots {
+                Advancement::DirectKnockout
+            } else {
+                Advancement::Eliminated
+            };
+
+            let ranking = SecondPlaceRanking {
+                id: Uuid::new_v4(),
+                tournament_id,
+                pair_id: standing.pair_id,
+                group_id: standing.group_id,
+                rank: Some(rank_i16),
+                advancement: Some(advancement),
+                updated_at: Utc::now(),
+            };
+
+            let created = self.ranking_repo.create_or_update(ranking).await?;
+            rankings.push(created);
+        }
+
+        Ok(rankings)
     }
 
     // TODO: Method will be used for resetting tournament rankings in future implementations
