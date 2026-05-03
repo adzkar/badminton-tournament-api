@@ -522,16 +522,25 @@ pub fn second_place_ranking_routes(
     ranking_service: Arc<SecondPlaceRankingService>,
     auth_service: Arc<AuthService>,
 ) -> Router {
-    // All second place ranking routes - admin and superadmin can access
-    Router::new()
+    // GET endpoint is public
+    let public_routes = Router::new()
         .route(
             "/tournaments/{tournament_id}/second-place-rankings",
             get(second_place_ranking_handler::get_second_place_rankings),
         )
-        .route_layer(axum::middleware::from_fn(require_admin_or_superadmin))
+        .with_state(ranking_service.clone());
+
+    // POST endpoint requires authentication (JWT) and checks superadmin or tournament-specific admin in service layer
+    let protected_routes = Router::new()
+        .route(
+            "/tournaments/{tournament_id}/second-place-rankings/generate",
+            post(second_place_ranking_handler::generate_second_place_rankings),
+        )
         .route_layer(axum::middleware::from_fn_with_state(
             auth_service,
             auth_middleware,
         ))
-        .with_state(ranking_service)
+        .with_state(ranking_service);
+
+    public_routes.merge(protected_routes)
 }

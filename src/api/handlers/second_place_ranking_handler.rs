@@ -12,19 +12,14 @@ use crate::services::auth_service::Claims;
 use crate::services::second_place_ranking_service::SecondPlaceRankingService;
 
 /// GET /tournaments/{tournament_id}/second-place-rankings
-/// Protected — requires valid Bearer token.
+/// Public — no authentication required.
 /// Returns second place rankings for a tournament.
 pub async fn get_second_place_rankings(
     State(ranking_service): State<Arc<SecondPlaceRankingService>>,
-    Extension(claims): Extension<Claims>,
     Path(tournament_id): Path<Uuid>,
 ) -> Result<Json<SuccessResponse<Vec<SecondPlaceRankingDto>>>, AppError> {
-    let user_id = uuid::Uuid::parse_str(&claims.sub)
-        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
-    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
-
     let rankings = ranking_service
-        .list_by_tournament(tournament_id, Some(user_id), is_superadmin)
+        .list_by_tournament(tournament_id, None, false)
         .await?;
 
     let ranking_dtos: Vec<SecondPlaceRankingDto> = rankings
@@ -42,6 +37,41 @@ pub async fn get_second_place_rankings(
 
     Ok(Json(SuccessResponse::new(
         "Second place rankings retrieved successfully",
+        ranking_dtos,
+    )))
+}
+
+/// POST /tournaments/{tournament_id}/second-place-rankings/generate
+/// Protected — requires valid Bearer token with admin or superadmin role.
+/// Generates second place rankings from group standings.
+pub async fn generate_second_place_rankings(
+    State(ranking_service): State<Arc<SecondPlaceRankingService>>,
+    Extension(claims): Extension<Claims>,
+    Path(tournament_id): Path<Uuid>,
+) -> Result<Json<SuccessResponse<Vec<SecondPlaceRankingDto>>>, AppError> {
+    let user_id = uuid::Uuid::parse_str(&claims.sub)
+        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
+    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
+
+    let rankings = ranking_service
+        .generate(tournament_id, Some(user_id), is_superadmin)
+        .await?;
+
+    let ranking_dtos: Vec<SecondPlaceRankingDto> = rankings
+        .into_iter()
+        .map(|r| SecondPlaceRankingDto {
+            id: r.id,
+            tournament_id: r.tournament_id,
+            pair_id: r.pair_id,
+            group_id: r.group_id,
+            rank: r.rank,
+            advancement: r.advancement.map(|a| a.as_str().to_string()),
+            updated_at: r.updated_at,
+        })
+        .collect();
+
+    Ok(Json(SuccessResponse::new(
+        "Second place rankings generated successfully",
         ranking_dtos,
     )))
 }
