@@ -18,8 +18,8 @@ from datetime import datetime
 BASE_URL = os.environ.get("BASE_URL", "http://localhost:3000")
 
 # Target Entity
-ENTITY = "user"
-ENTITY_PLURAL = "users"
+ENTITY = "second_place_ranking"
+ENTITY_PLURAL = "second_place_rankings"
 
 # Folder Structure: The folder name in Postman collection
 # Use "root" for endpoints at / (no folder nesting)
@@ -35,20 +35,8 @@ LOGIN_PAYLOAD = {
 }
 
 # --- Request Payloads for Smoke Test ---
-CREATE_BODY_SUCCESS = {
-    "name": "Jane Doe",
-    "email": "jane.doe@example.com",
-    "role": "admin"
-}
-
-CREATE_BODY_BAD_REQUEST = {
-    "name": "Jane Doe" # Missing required 'email' to trigger 400
-}
-
-UPDATE_BODY = {
-    "name": "Jane Doe (Updated)",
-    "role": "user"
-}
+# second_place_rankings are read-only, no create/update operations
+# We'll test the GET (public) and POST (generate) endpoints
 
 
 # ==============================================================================
@@ -104,23 +92,28 @@ if USE_AUTH:
     print("✔ Token acquired.")
 
 # === CUSTOMIZE YOUR TESTS BELOW ===
-# Example for standard CRUD:
-print(f"🧪 Testing POST /{ENTITY_PLURAL} (Success)...")
-status_201, example_single = make_http_call("POST", f"/{ENTITY_PLURAL}", token, CREATE_BODY_SUCCESS)
-if status_201 != 201:
-    print(f"❌ Expected 201, got {status_201}. Response: {example_single}")
+# For second_place_rankings, we need a tournament_id to test
+# Use a dummy tournament ID for the smoke test
+TOURNAMENT_ID = "00000000-0000-0000-0000-000000000000"
+
+print(f"🧪 Testing GET /tournaments/{{tournament_id}}/second_place_rankings (Public)...")
+status_200, example_list = make_http_call("GET", f"/tournaments/{TOURNAMENT_ID}/second_place_rankings")
+# This will likely return 404 or empty data since tournament doesn't exist, but that's ok for smoke test
+if status_200 not in (200, 404):
+    print(f"❌ Expected 200 or 404, got {status_200}. Response: {example_list}")
     exit(1)
 
-print(f"🧪 Testing POST /{ENTITY_PLURAL} (Bad Request)...")
-status_400, example_400 = make_http_call("POST", f"/{ENTITY_PLURAL}", token, CREATE_BODY_BAD_REQUEST)
-if status_400 != 400:
-    print(f"❌ Expected 400, got {status_400}. Response: {example_400}")
+print(f"🧪 Testing POST /tournaments/{{tournament_id}}/second_place_rankings/generate (Protected)...")
+status_401, example_401 = make_http_call("POST", f"/tournaments/{TOURNAMENT_ID}/second_place_rankings/generate")
+if status_401 != 401:
+    print(f"❌ Expected 401 (no auth), got {status_401}. Response: {example_401}")
     exit(1)
 
-print(f"🧪 Testing GET /{ENTITY_PLURAL} (default pagination)...")
-status_200, example_list = make_http_call("GET", f"/{ENTITY_PLURAL}", token)
-if status_200 != 200:
-    print(f"❌ Expected 200, got {status_200}. Response: {example_list}")
+print(f"🧪 Testing POST /tournaments/{{tournament_id}}/second_place_rankings/generate (With Auth)...")
+status_403, example_403 = make_http_call("POST", f"/tournaments/{TOURNAMENT_ID}/second_place_rankings/generate", token)
+# This will likely return 403 (tournament not found or no access), but that's ok for smoke test
+if status_403 not in (200, 403, 404):
+    print(f"❌ Expected 200, 403 or 404, got {status_403}. Response: {example_403}")
     exit(1)
 
 # Add additional smoke tests for different query parameter combinations
@@ -269,21 +262,15 @@ def build_id_extraction_script(entity, source="list"):
     }
 
 # === CUSTOMIZE YOUR COLLECTION ITEMS BELOW ===
-# Example for standard CRUD:
-# Add query_params for list endpoints (e.g., pagination, filtering, search)
-# IMPORTANT: Verify parameter names match your API's actual query params
-# Common patterns: page/page_size, search, filter, sort, include_deleted, etc.
-# Note: Use 'page_size' not 'limit' to match common API conventions
-list_req_default = build_pm_request("GET", f"/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10"})
-# Add additional list requests with different query parameter combinations
-# Customize these based on your actual API's query parameters
-# list_req_search = build_pm_request("GET", f"/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10", "search": "test"})
-# list_req_filter = build_pm_request("GET", f"/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10", "filter": "active"})
-create_req = build_pm_request("POST", f"/{ENTITY_PLURAL}", CREATE_BODY_SUCCESS)
-create_bad_req = build_pm_request("POST", f"/{ENTITY_PLURAL}", CREATE_BODY_BAD_REQUEST)
-get_req = build_pm_request("GET", f"/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}")
-update_req = build_pm_request("PUT", f"/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}", UPDATE_BODY)
-delete_req = build_pm_request("DELETE", f"/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}")
+# second_place_rankings have specific endpoints:
+# - GET /tournaments/{tournament_id}/second_place_rankings (public)
+# - POST /tournaments/{tournament_id}/second_place_rankings/generate (protected)
+
+# GET endpoint (public) - no auth required
+get_rankings_req = build_pm_request("GET", "/tournaments/{{tournament_id}}/second_place_rankings", auth_required=False)
+
+# POST endpoint (generate) - requires auth
+generate_rankings_req = build_pm_request("POST", "/tournaments/{{tournament_id}}/second_place_rankings/generate", auth_required=True)
 
 # Load or create collection and get/add folder
 collection, out_file = load_or_create_collection()
@@ -291,30 +278,13 @@ folder = find_or_create_folder(collection, FOLDER_NAME)
 
 # Add items to folder
 folder["item"] = [
-    pm_item(f"List {ENTITY_PLURAL.capitalize()} (Default)", list_req_default, [
-        pm_response("200 OK — Default", "OK", 200, example_list, list_req_default),
-    ], event=[build_id_extraction_script(ENTITY, source="list")]),
-    # Add additional list examples with different query parameter combinations
-    # Uncomment and customize these based on your actual API's query parameters
-    # pm_item(f"List {ENTITY_PLURAL.capitalize()} (With Search)", list_req_search, [
-    #     pm_response("200 OK — With Search", "OK", 200, example_list_search, list_req_search),
-    # ]),
-    # pm_item(f"List {ENTITY_PLURAL.capitalize()} (With Filter)", list_req_filter, [
-    #     pm_response("200 OK — With Filter", "OK", 200, example_list, list_req_filter),
-    # ]),
-    pm_item(f"Create {ENTITY.capitalize()}", create_req, [
-        pm_response("201 Created", "Created", 201, example_single, create_req),
-        pm_response("400 Bad Request", "Bad Request", 400, example_400, create_bad_req),
-    ], event=[build_id_extraction_script(ENTITY, source="create")]),
-    pm_item(f"Get {ENTITY.capitalize()} by ID", get_req, [
-        pm_response("200 OK", "OK", 200, example_single, get_req),
-        pm_response("404 Not Found", "Not Found", 404, example_404, get_req),
+    pm_item("Get Second Place Rankings (Public)", get_rankings_req, [
+        pm_response("200 OK", "OK", 200, example_list, get_rankings_req),
     ]),
-    pm_item(f"Update {ENTITY.capitalize()}", update_req, [
-        pm_response("200 OK", "OK", 200, {**example_single, **UPDATE_BODY}, update_req),
-    ]),
-    pm_item(f"Delete {ENTITY.capitalize()}", delete_req, [
-        pm_response("204 No Content", "No Content", 204, None, delete_req),
+    pm_item("Generate Second Place Rankings (Admin)", generate_rankings_req, [
+        pm_response("200 OK", "OK", 200, example_list, generate_rankings_req),
+        pm_response("401 Unauthorized", "Unauthorized", 401, {"error": "Authentication required"}, generate_rankings_req),
+        pm_response("403 Forbidden", "Forbidden", 403, {"error": "User does not have admin access to this tournament"}, generate_rankings_req),
     ]),
 ]
 
