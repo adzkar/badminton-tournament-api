@@ -421,8 +421,7 @@ impl MatchService {
         &self,
         tournament_id: Uuid,
         phase_id: Uuid,
-        rounds: Vec<(String, i16, i16)>, // (name, sequence, match_count)
-        points_to_win: i16,
+        rounds: Vec<(String, i16, i16, i16)>, // (name, sequence, match_count, points_to_win)
         second_place_slots: i16,
         user_id: Option<Uuid>,
         is_superadmin: bool,
@@ -466,7 +465,7 @@ impl MatchService {
         }
 
         self.match_repo
-            .generate_bracket(phase_id, rounds, points_to_win, second_place_slots)
+            .generate_bracket(phase_id, rounds, second_place_slots)
             .await
     }
 }

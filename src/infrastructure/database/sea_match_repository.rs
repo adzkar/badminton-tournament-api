@@ -1309,8 +1309,7 @@ impl MatchRepository for SeaMatchRepository {
     async fn generate_bracket(
         &self,
         phase_id: Uuid,
-        rounds: Vec<(String, i16, i16)>, // (name, sequence, match_count)
-        points_to_win: i16,
+        rounds: Vec<(String, i16, i16, i16)>, // (name, sequence, match_count, points_to_win)
         second_place_slots: i16,
     ) -> Result<Vec<(Uuid, String, i16, Vec<(Uuid, Option<Uuid>, Option<String>)>)>, AppError> {
         use sea_orm::TransactionTrait;
@@ -1323,11 +1322,9 @@ impl MatchRepository for SeaMatchRepository {
 
         // Create rounds and matches in a transaction
         let mut created_rounds = Vec::new();
-        let _match_map: std::collections::HashMap<Uuid, (Uuid, Option<String>)> =
-            std::collections::HashMap::new(); // match_id -> (next_match_id, next_match_slot)
 
         // First pass: create all rounds
-        for (name, sequence, _match_count) in &sorted_rounds {
+        for (name, sequence, _match_count, _points_to_win) in &sorted_rounds {
             let round = round::ActiveModel {
                 id: Set(Uuid::new_v4()),
                 phase_id: Set(phase_id),
@@ -1351,50 +1348,61 @@ impl MatchRepository for SeaMatchRepository {
 
         let tournament_id = phase_entity.tournament_id;
 
-        // Second pass: create matches and wire them up
-        let mut result = Vec::new();
-        let mut next_match_for_round: std::collections::HashMap<i16, Option<(Uuid, String)>> =
+        // Pre-generate all match UUIDs and build wiring mapping upfront
+        // This eliminates the need for a third pass of UPDATEs
+        let mut match_ids_by_round: Vec<Vec<Uuid>> = Vec::new();
+        for round_data in sorted_rounds.iter() {
+            let match_count = round_data.2;
+            let round_match_ids: Vec<Uuid> = (0..match_count).map(|_| Uuid::new_v4()).collect();
+            match_ids_by_round.push(round_match_ids);
+        }
+
+        // Build wiring mapping: which match advances to which
+        // Since sorted_rounds is descending (Final, Semifinal, Quarterfinal),
+        // round_idx advances to round_idx - 1
+        let mut wiring_map: std::collections::HashMap<Uuid, (Option<Uuid>, Option<String>)> =
             std::collections::HashMap::new();
 
-        // Build mapping of which round advances to which
-        for i in 0..sorted_rounds.len() {
-            let current_sequence = sorted_rounds[i].1;
-            if i > 0 {
-                // Current round advances to previous round (since we're sorted descending)
-                let next_round_id = created_rounds[i - 1].0;
-                next_match_for_round.insert(
-                    current_sequence,
-                    Some((next_round_id, "pair_a".to_string())),
-                );
-            } else {
-                // Final has no next match
-                next_match_for_round.insert(current_sequence, None);
+        for (round_idx, round_match_ids) in match_ids_by_round.iter().enumerate() {
+            if round_idx > 0 {
+                // This round advances to the previous round
+                let next_round_match_ids = &match_ids_by_round[round_idx - 1];
+                for (match_idx, match_id) in round_match_ids.iter().enumerate() {
+                    let target_match_idx = match_idx / 2;
+                    if target_match_idx < next_round_match_ids.len() {
+                        let target_match_id = next_round_match_ids[target_match_idx];
+                        let target_slot = if match_idx % 2 == 0 {
+                            "pair_a"
+                        } else {
+                            "pair_b"
+                        };
+                        wiring_map.insert(
+                            *match_id,
+                            (Some(target_match_id), Some(target_slot.to_string())),
+                        );
+                    }
+                }
             }
         }
 
-        // Create matches for each round
+        // Second pass: create matches with next_match_id already set
+        let mut result = Vec::new();
+
         for (round_idx, (round_id, round_name, round_sequence)) in created_rounds.iter().enumerate()
         {
             let round_data = &sorted_rounds[round_idx];
-            let match_count = round_data.2;
+            let round_points_to_win = round_data.3;
+            let round_match_ids = &match_ids_by_round[round_idx];
             let mut round_matches = Vec::new();
 
-            for match_idx in 0..match_count {
-                // Create matches without next_match_id first (to avoid FK constraint)
-                // We'll wire them up in a second pass
-                let next_match_slot = if round_idx < sorted_rounds.len() - 1 {
-                    if match_idx % 2 == 0 {
-                        Some("pair_a".to_string())
-                    } else {
-                        Some("pair_b".to_string())
-                    }
-                } else {
-                    None
-                };
+            for match_id in round_match_ids.iter() {
+                let (next_match_id, next_match_slot) =
+                    wiring_map.get(match_id).cloned().unwrap_or((None, None));
+                let next_match_slot_clone = next_match_slot.clone();
 
                 let match_active = match_entity::ActiveModel {
-                    id: Set(Uuid::new_v4()),
-                    tournament_id: Set(tournament_id), // Use correct tournament_id from phase
+                    id: Set(*match_id),
+                    tournament_id: Set(tournament_id),
                     round_id: Set(*round_id),
                     pair_a_id: Set(None),
                     pair_b_id: Set(None),
@@ -1402,10 +1410,10 @@ impl MatchRepository for SeaMatchRepository {
                     loser_id: Set(None),
                     winner_score: Set(None),
                     loser_score: Set(None),
-                    next_match_id: Set(None), // Will be set in second pass
-                    next_match_slot: Set(next_match_slot.clone()),
+                    next_match_id: Set(next_match_id),
+                    next_match_slot: Set(next_match_slot),
                     court_id: Set(None),
-                    points_to_win: Set(Some(points_to_win)),
+                    points_to_win: Set(Some(round_points_to_win)),
                     shuttles_used: Set(None),
                     scheduled_at: Set(None),
                     started_at: Set(None),
@@ -1422,15 +1430,11 @@ impl MatchRepository for SeaMatchRepository {
                     updated_at: Set(chrono::Utc::now().into()),
                 };
 
-                let created_match = match_active
+                match_active
                     .insert(&txn)
                     .await
                     .map_err(AppError::from_db_err)?;
-                round_matches.push((
-                    created_match.id,
-                    None, // next_match_id - will be set later
-                    next_match_slot,
-                ));
+                round_matches.push((*match_id, next_match_id, next_match_slot_clone));
             }
 
             result.push((
@@ -1439,86 +1443,6 @@ impl MatchRepository for SeaMatchRepository {
                 *round_sequence,
                 round_matches,
             ));
-        }
-
-        // Third pass: wire up the bracket properly
-        // We need to connect matches from one round to the next
-        // Since sorted_rounds is descending (Final, Semifinal, Quarterfinal),
-        // we need to wire from later rounds to earlier rounds
-        let mut bracket_wiring = Vec::new();
-
-        // Wire matches: round_idx advances to round_idx - 1 (since we're sorted descending)
-        for (round_idx, (_, _, _, round_matches)) in result.iter().enumerate() {
-            if round_idx > 0 {
-                // This round advances to the previous round (which is the next in sequence)
-                let next_round = &result[round_idx - 1];
-
-                for (match_idx, (match_id, _, _)) in round_matches.iter().enumerate() {
-                    let target_match_idx = match_idx / 2;
-                    let target_slot = if match_idx % 2 == 0 {
-                        "pair_a"
-                    } else {
-                        "pair_b"
-                    };
-
-                    if target_match_idx < next_round.3.len() {
-                        let target_match_id = next_round.3[target_match_idx].0;
-                        bracket_wiring.push((
-                            *match_id,
-                            Some(target_match_id),
-                            Some(target_slot.to_string()),
-                        ));
-                    }
-                }
-            }
-        }
-
-        // Apply all the wiring updates
-        for (match_id, next_match_id, next_match_slot) in &bracket_wiring {
-            match_entity::ActiveModel {
-                id: Set(*match_id),
-                next_match_id: Set(*next_match_id),
-                next_match_slot: Set(next_match_slot.clone()),
-                ..Default::default()
-            }
-            .update(&txn)
-            .await
-            .map_err(AppError::from_db_err)?;
-        }
-
-        // Update the result with the correct wiring information
-        let mut updated_result = Vec::new();
-
-        for (round_idx, (round_id, round_name, round_sequence, round_matches)) in
-            result.into_iter().enumerate()
-        {
-            let mut updated_round_matches = round_matches;
-
-            if round_idx > 0 {
-                // This round advances to the previous round
-                let mut round_updates = Vec::new();
-
-                for (match_idx, (match_id, _, _)) in updated_round_matches.iter().enumerate() {
-                    // Find the actual match ID from the bracket wiring
-                    if let Some((_, target_match_id, target_slot_from_wiring)) =
-                        bracket_wiring.iter().find(|(id, _, _)| *id == *match_id)
-                    {
-                        round_updates.push((
-                            match_idx,
-                            *match_id,
-                            *target_match_id,
-                            target_slot_from_wiring.clone(),
-                        ));
-                    }
-                }
-
-                // Apply all the updates
-                for (match_idx, match_id, target_match_id, target_slot) in round_updates {
-                    updated_round_matches[match_idx] = (match_id, target_match_id, target_slot);
-                }
-            }
-
-            updated_result.push((round_id, round_name, round_sequence, updated_round_matches));
         }
 
         // Update the phase with second_place_slots
@@ -1531,7 +1455,7 @@ impl MatchRepository for SeaMatchRepository {
 
         txn.commit().await.map_err(AppError::from_db_err)?;
 
-        Ok(updated_result)
+        Ok(result)
     }
 
     async fn find_head_to_head_match(

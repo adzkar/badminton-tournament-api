@@ -158,7 +158,6 @@ pub struct WalkoverMatchDto {
 pub struct GenerateBracketDto {
     pub phase_id: Uuid,
     pub rounds: Vec<BracketRoundDto>,
-    pub points_to_win: i16,
     pub second_place_slots: i16,
 }
 
@@ -167,6 +166,7 @@ pub struct BracketRoundDto {
     pub name: String,
     pub sequence: i16,
     pub match_count: i16,
+    pub points_to_win: i16,
 }
 
 #[derive(Serialize)]

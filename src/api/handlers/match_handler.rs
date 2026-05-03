@@ -699,10 +699,10 @@ pub async fn generate_bracket(
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
     // Convert DTO to service parameters
-    let rounds: Vec<(String, i16, i16)> = payload
+    let rounds: Vec<(String, i16, i16, i16)> = payload
         .rounds
         .into_iter()
-        .map(|r| (r.name, r.sequence, r.match_count))
+        .map(|r| (r.name, r.sequence, r.match_count, r.points_to_win))
         .collect();
 
     let bracket_data = match_service
@@ -710,7 +710,6 @@ pub async fn generate_bracket(
             tournament_id,
             payload.phase_id,
             rounds,
-            payload.points_to_win,
             payload.second_place_slots,
             Some(user_id),
             is_superadmin,
