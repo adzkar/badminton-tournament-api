@@ -102,9 +102,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         player_pair_repo.clone(),
     ));
     let phase_service = Arc::new(PhaseService::new(phase_repo.clone()));
-    let round_service = Arc::new(RoundService::new(round_repo, phase_repo));
+    let round_service = Arc::new(RoundService::new(round_repo, phase_repo.clone()));
     let group_standing_service = Arc::new(GroupStandingService::new(
-        group_standing_repo,
+        group_standing_repo.clone(),
         group_repo.clone(),
         match_repo.clone(),
     ));
@@ -113,8 +113,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         Some(group_member_repo.clone()),
         Some(group_standing_service.clone()),
     ));
-    let second_place_ranking_service =
-        Arc::new(SecondPlaceRankingService::new(second_place_ranking_repo));
+    let second_place_ranking_service = Arc::new(SecondPlaceRankingService::new(
+        second_place_ranking_repo,
+        group_standing_repo,
+        phase_repo,
+    ));
 
     // 5. Router
     let player_registration_state =
