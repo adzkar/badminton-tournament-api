@@ -11,7 +11,7 @@ use uuid::Uuid;
 use crate::domain::models::group_standing::{GroupStanding, TiebreakMethod};
 use crate::domain::repositories::group_standing_repository::GroupStandingRepository;
 use crate::error::AppError;
-use crate::infrastructure::database::entities::group_standing;
+use crate::infrastructure::database::entities::{group_standing, groups};
 
 pub struct SeaGroupStandingRepository {
     db: Arc<DatabaseConnection>,
@@ -28,6 +28,38 @@ impl GroupStandingRepository for SeaGroupStandingRepository {
     async fn list_by_group(&self, group_id: Uuid) -> Result<Vec<GroupStanding>, AppError> {
         let results = group_standing::Entity::find()
             .filter(group_standing::Column::GroupId.eq(group_id))
+            .all(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
+
+        Ok(results
+            .into_iter()
+            .map(|m| GroupStanding {
+                id: m.id,
+                group_id: m.group_id,
+                pair_id: m.pair_id,
+                matches_played: m.matches_played,
+                wins: m.wins,
+                losses: m.losses,
+                pf: m.pf,
+                pa: m.pa,
+                pd: m.pd,
+                position: m.position,
+                tiebreak_method: m
+                    .tiebreak_method
+                    .and_then(|s| TiebreakMethod::from_str(&s).ok()),
+                updated_at: m.updated_at.to_utc(),
+            })
+            .collect())
+    }
+
+    async fn list_by_tournament(
+        &self,
+        tournament_id: Uuid,
+    ) -> Result<Vec<GroupStanding>, AppError> {
+        let results = group_standing::Entity::find()
+            .inner_join(groups::Entity)
+            .filter(groups::Column::TournamentId.eq(tournament_id))
             .all(self.db.as_ref())
             .await
             .map_err(AppError::from_db_err)?;

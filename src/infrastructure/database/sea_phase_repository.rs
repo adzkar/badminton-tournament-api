@@ -130,6 +130,28 @@ impl PhaseRepository for SeaPhaseRepository {
         })
     }
 
+    async fn find_knockout_phase(&self, tournament_id: Uuid) -> Result<Option<Phase>, AppError> {
+        let result = phase::Entity::find()
+            .filter(phase::Column::TournamentId.eq(tournament_id))
+            .filter(phase::Column::Type.eq("knockout"))
+            .filter(phase::Column::DeletedAt.is_null())
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
+
+        Ok(result.map(|m| Phase {
+            id: m.id,
+            tournament_id: m.tournament_id,
+            phase_type: PhaseType::from_str(&m.r#type).unwrap_or(PhaseType::Group),
+            name: m.name,
+            sequence: m.sequence,
+            second_place_slots: m.second_place_slots,
+            created_at: m.created_at.to_utc(),
+            updated_at: m.updated_at.to_utc(),
+            deleted_at: m.deleted_at.map(|dt| dt.to_utc()),
+        }))
+    }
+
     async fn create(
         &self,
         tournament_id: Uuid,
