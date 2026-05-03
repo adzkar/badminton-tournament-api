@@ -36,16 +36,15 @@ LOGIN_PAYLOAD = {
 BRACKET_GENERATE_BODY = {
     "phase_id": 1,  # Will be updated after getting real phase_id
     "rounds": [
-        {"name": "Final", "sequence": 3, "match_count": 1},
-        {"name": "Semifinal", "sequence": 2, "match_count": 2},
-        {"name": "Quarterfinal", "sequence": 1, "match_count": 4}
+        {"name": "Final", "sequence": 3, "match_count": 1, "points_to_win": 30},
+        {"name": "Semifinal", "sequence": 2, "match_count": 2, "points_to_win": 21},
+        {"name": "Quarterfinal", "sequence": 1, "match_count": 4, "points_to_win": 21}
     ],
-    "points_to_win": 30,
     "second_place_slots": 4
 }
 
 BRACKET_GENERATE_BAD_REQUEST = {
-    "points_to_win": 30  # Missing required phase_id and rounds to trigger 400
+    "phase_id": 1  # Missing required rounds to trigger 400
 }
 
 # ==============================================================================
