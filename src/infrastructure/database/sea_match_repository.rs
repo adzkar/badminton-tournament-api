@@ -274,12 +274,8 @@ impl MatchRepository for SeaMatchRepository {
                 .court_id
                 .and_then(|cid| court_map.get(&cid).cloned());
 
-            let pair_a_details = match_entity
-                .pair_a_id
-                .and_then(|pair_id| build_pair_details(pair_id));
-            let pair_b_details = match_entity
-                .pair_b_id
-                .and_then(|pair_id| build_pair_details(pair_id));
+            let pair_a_details = match_entity.pair_a_id.and_then(build_pair_details);
+            let pair_b_details = match_entity.pair_b_id.and_then(build_pair_details);
 
             results.push(MatchWithDetails {
                 id: match_entity.id,
@@ -588,12 +584,8 @@ impl MatchRepository for SeaMatchRepository {
             .court_id
             .and_then(|cid| court_map.get(&cid).cloned());
 
-        let pair_a_details = match_entity
-            .pair_a_id
-            .and_then(|pair_id| build_pair_details(pair_id));
-        let pair_b_details = match_entity
-            .pair_b_id
-            .and_then(|pair_id| build_pair_details(pair_id));
+        let pair_a_details = match_entity.pair_a_id.and_then(build_pair_details);
+        let pair_b_details = match_entity.pair_b_id.and_then(build_pair_details);
 
         Ok(MatchWithDetails {
             id: match_entity.id,
@@ -1318,7 +1310,7 @@ impl MatchRepository for SeaMatchRepository {
 
         // Sort rounds by sequence to ensure proper order (Final first, then backwards)
         let mut sorted_rounds = rounds.clone();
-        sorted_rounds.sort_by(|a, b| b.1.cmp(&a.1)); // Sort by sequence descending
+        sorted_rounds.sort_by_key(|b| std::cmp::Reverse(b.1)); // Sort by sequence descending
 
         // Create rounds and matches in a transaction
         let mut created_rounds = Vec::new();

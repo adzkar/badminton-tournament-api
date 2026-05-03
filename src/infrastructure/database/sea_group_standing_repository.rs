@@ -314,12 +314,4 @@ impl GroupStandingRepository for SeaGroupStandingRepository {
 
         Ok(())
     }
-
-    async fn check_all_group_matches_complete(&self, _group_id: Uuid) -> Result<bool, AppError> {
-        // Find all matches in this group's phase that are in group stage
-        // This requires joining through groups -> matches
-        // For now, we'll assume the service layer handles this logic
-        // TODO: Implement proper query once we have the full relation mapping
-        Ok(false)
-    }
 }

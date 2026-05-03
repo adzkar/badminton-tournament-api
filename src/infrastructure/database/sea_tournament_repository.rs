@@ -10,7 +10,7 @@ use uuid::Uuid;
 
 use crate::domain::models::tournament::Tournament;
 use crate::domain::repositories::tournament_repository::{
-    TournamentListParams, TournamentRepository,
+    TournamentCreateParams, TournamentListParams, TournamentRepository, TournamentUpdateParams,
 };
 use crate::error::AppError;
 use crate::infrastructure::database::entities::{tournament_admins, tournaments};
@@ -134,27 +134,17 @@ impl TournamentRepository for SeaTournamentRepository {
         })
     }
 
-    async fn create(
-        &self,
-        name: String,
-        started_at: Option<chrono::NaiveDate>,
-        ended_at: Option<chrono::NaiveDate>,
-        registration_fee: i32,
-        shuttle_deposit: i32,
-        shuttle_price: i32,
-        status: String,
-        created_by: Option<Uuid>,
-    ) -> Result<Tournament, AppError> {
+    async fn create(&self, params: TournamentCreateParams) -> Result<Tournament, AppError> {
         let new_tournament = tournaments::ActiveModel {
             id: Set(Uuid::new_v4()),
-            name: Set(name),
-            started_at: Set(started_at),
-            ended_at: Set(ended_at),
-            registration_fee: Set(registration_fee),
-            shuttle_deposit: Set(shuttle_deposit),
-            shuttle_price: Set(shuttle_price),
-            status: Set(status),
-            created_by: Set(created_by),
+            name: Set(params.name),
+            started_at: Set(params.started_at),
+            ended_at: Set(params.ended_at),
+            registration_fee: Set(params.registration_fee),
+            shuttle_deposit: Set(params.shuttle_deposit),
+            shuttle_price: Set(params.shuttle_price),
+            status: Set(params.status),
+            created_by: Set(params.created_by),
             created_at: Set(Utc::now().into()),
             updated_at: Set(Utc::now().into()),
             deleted_at: Set(None),
@@ -181,46 +171,36 @@ impl TournamentRepository for SeaTournamentRepository {
         })
     }
 
-    async fn update(
-        &self,
-        id: Uuid,
-        name: Option<String>,
-        started_at: Option<Option<chrono::NaiveDate>>,
-        ended_at: Option<Option<chrono::NaiveDate>>,
-        registration_fee: Option<i32>,
-        shuttle_deposit: Option<i32>,
-        shuttle_price: Option<i32>,
-        status: Option<String>,
-    ) -> Result<Tournament, AppError> {
+    async fn update(&self, params: TournamentUpdateParams) -> Result<Tournament, AppError> {
         // Find the tournament first to check if it exists and is not deleted
-        let tournament = tournaments::Entity::find_by_id(id)
+        let tournament = tournaments::Entity::find_by_id(params.id)
             .filter(tournaments::Column::DeletedAt.is_null())
             .one(self.db.as_ref())
             .await
             .map_err(AppError::from_db_err)?
-            .ok_or(AppError::TournamentNotFound(id))?;
+            .ok_or(AppError::TournamentNotFound(params.id))?;
 
         let mut tournament_active: tournaments::ActiveModel = tournament.into_active_model();
 
-        if let Some(name) = name {
+        if let Some(name) = params.name {
             tournament_active.name = Set(name);
         }
-        if let Some(started_at) = started_at {
+        if let Some(started_at) = params.started_at {
             tournament_active.started_at = Set(started_at);
         }
-        if let Some(ended_at) = ended_at {
+        if let Some(ended_at) = params.ended_at {
             tournament_active.ended_at = Set(ended_at);
         }
-        if let Some(registration_fee) = registration_fee {
+        if let Some(registration_fee) = params.registration_fee {
             tournament_active.registration_fee = Set(registration_fee);
         }
-        if let Some(shuttle_deposit) = shuttle_deposit {
+        if let Some(shuttle_deposit) = params.shuttle_deposit {
             tournament_active.shuttle_deposit = Set(shuttle_deposit);
         }
-        if let Some(shuttle_price) = shuttle_price {
+        if let Some(shuttle_price) = params.shuttle_price {
             tournament_active.shuttle_price = Set(shuttle_price);
         }
-        if let Some(status) = status {
+        if let Some(status) = params.status {
             tournament_active.status = Set(status);
         }
         tournament_active.updated_at = Set(Utc::now().into());

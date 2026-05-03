@@ -355,7 +355,7 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
             ))?;
 
         // Fetch registrations for both players in a single query
-        let registration_keys = vec![
+        let registration_keys = [
             (player_pair.player1_id, player_pair.tournament_id),
             (player_pair.player2_id, player_pair.tournament_id),
         ];
@@ -450,7 +450,7 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
             ))?;
 
         // Fetch registrations for both players in a single query
-        let registration_keys = vec![
+        let registration_keys = [
             (player_pair.player1_id, player_pair.tournament_id),
             (player_pair.player2_id, player_pair.tournament_id),
         ];
@@ -524,7 +524,7 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
             ))?;
 
         // Fetch registrations for both players in a single query
-        let registration_keys = vec![
+        let registration_keys = [
             (player_pair.player1_id, player_pair.tournament_id),
             (player_pair.player2_id, player_pair.tournament_id),
         ];
