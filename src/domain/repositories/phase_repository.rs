@@ -22,6 +22,7 @@ pub trait PhaseRepository: Send + Sync {
         search: Option<String>,
     ) -> Result<u64, AppError>;
     async fn find_by_id(&self, id: Uuid) -> Result<Phase, AppError>;
+    async fn find_knockout_phase(&self, tournament_id: Uuid) -> Result<Option<Phase>, AppError>;
     async fn create(
         &self,
         tournament_id: Uuid,

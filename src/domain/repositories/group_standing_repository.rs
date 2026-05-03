@@ -6,6 +6,8 @@ use uuid::Uuid;
 #[async_trait]
 pub trait GroupStandingRepository: Send + Sync {
     async fn list_by_group(&self, group_id: Uuid) -> Result<Vec<GroupStanding>, AppError>;
+    async fn list_by_tournament(&self, tournament_id: Uuid)
+        -> Result<Vec<GroupStanding>, AppError>;
     // TODO: Method will be used for finding specific standings in future implementations
     #[allow(dead_code)]
     async fn find_by_group_and_pair(
