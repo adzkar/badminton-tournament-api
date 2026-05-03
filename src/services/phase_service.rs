@@ -5,6 +5,28 @@ use crate::domain::models::phase::{Phase, PhaseType};
 use crate::domain::repositories::phase_repository::{PhaseListParams, PhaseRepository};
 use crate::error::AppError;
 
+#[derive(Clone)]
+pub struct PhaseListServiceParams {
+    pub page: u64,
+    pub page_size: u64,
+    pub tournament_id: Uuid,
+    pub include_deleted: bool,
+    pub search: Option<String>,
+    pub user_id: Option<Uuid>,
+    pub is_superadmin: bool,
+}
+
+#[derive(Clone)]
+pub struct PhaseUpdateServiceParams {
+    pub id: Uuid,
+    pub phase_type: Option<PhaseType>,
+    pub name: Option<String>,
+    pub sequence: Option<i16>,
+    pub second_place_slots: Option<i16>,
+    pub user_id: Option<Uuid>,
+    pub is_superadmin: bool,
+}
+
 pub struct PhaseService {
     phase_repo: Arc<dyn PhaseRepository>,
 }
@@ -68,22 +90,13 @@ impl PhaseService {
         Ok(phase)
     }
 
-    pub async fn list(
-        &self,
-        page: u64,
-        page_size: u64,
-        tournament_id: Uuid,
-        include_deleted: bool,
-        search: Option<String>,
-        user_id: Option<Uuid>,
-        is_superadmin: bool,
-    ) -> Result<Vec<Phase>, AppError> {
+    pub async fn list(&self, params: PhaseListServiceParams) -> Result<Vec<Phase>, AppError> {
         // RBAC check: non-superadmin must have tournament access
-        if !is_superadmin {
-            if let Some(uid) = user_id {
+        if !params.is_superadmin {
+            if let Some(uid) = params.user_id {
                 let has_access = self
                     .phase_repo
-                    .check_tournament_access(uid, tournament_id)
+                    .check_tournament_access(uid, params.tournament_id)
                     .await?;
                 if !has_access {
                     return Err(AppError::Forbidden);
@@ -93,15 +106,15 @@ impl PhaseService {
             }
         }
 
-        let params = PhaseListParams {
-            page,
-            page_size,
-            tournament_id,
-            include_deleted,
-            search,
+        let list_params = PhaseListParams {
+            page: params.page,
+            page_size: params.page_size,
+            tournament_id: params.tournament_id,
+            include_deleted: params.include_deleted,
+            search: params.search,
         };
 
-        self.phase_repo.list(params).await
+        self.phase_repo.list(list_params).await
     }
 
     pub async fn create(
@@ -143,22 +156,13 @@ impl PhaseService {
             .await
     }
 
-    pub async fn update(
-        &self,
-        id: Uuid,
-        phase_type: Option<PhaseType>,
-        name: Option<String>,
-        sequence: Option<i16>,
-        second_place_slots: Option<i16>,
-        user_id: Option<Uuid>,
-        is_superadmin: bool,
-    ) -> Result<Phase, AppError> {
+    pub async fn update(&self, params: PhaseUpdateServiceParams) -> Result<Phase, AppError> {
         // First, find the phase to get its tournament_id
-        let existing_phase = self.phase_repo.find_by_id(id).await?;
+        let existing_phase = self.phase_repo.find_by_id(params.id).await?;
 
         // RBAC check: non-superadmin must have tournament access
-        if !is_superadmin {
-            if let Some(uid) = user_id {
+        if !params.is_superadmin {
+            if let Some(uid) = params.user_id {
                 let has_access = self
                     .phase_repo
                     .check_tournament_access(uid, existing_phase.tournament_id)
@@ -172,21 +176,21 @@ impl PhaseService {
         }
 
         // Validate name if provided
-        if let Some(ref name) = name {
+        if let Some(ref name) = params.name {
             if name.is_empty() || name.len() > 100 {
                 return Err(AppError::PhaseEmptyRequiredField("name"));
             }
         }
 
         // Validate sequence if provided
-        if let Some(sequence) = sequence {
+        if let Some(sequence) = params.sequence {
             if sequence < 1 {
                 return Err(AppError::PhaseEmptyRequiredField("sequence"));
             }
         }
 
         // Validate second_place_slots if provided
-        if let Some(second_place_slots) = second_place_slots {
+        if let Some(second_place_slots) = params.second_place_slots {
             if second_place_slots < 0 {
                 return Err(AppError::BadRequest(
                     "second_place_slots must be non-negative".to_string(),
@@ -195,7 +199,13 @@ impl PhaseService {
         }
 
         self.phase_repo
-            .update(id, phase_type, name, sequence, second_place_slots)
+            .update(
+                params.id,
+                params.phase_type,
+                params.name,
+                params.sequence,
+                params.second_place_slots,
+            )
             .await
     }
 

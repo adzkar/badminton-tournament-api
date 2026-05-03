@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use crate::api::dto::tournament_dto::{CreateTournamentDto, TournamentDto, UpdateTournamentDto};
 use crate::domain::repositories::tournament_repository::{
-    TournamentListParams, TournamentRepository,
+    TournamentCreateParams, TournamentListParams, TournamentRepository, TournamentUpdateParams,
 };
 use crate::error::AppError;
 
@@ -87,19 +87,18 @@ impl TournamentService {
             return Err(AppError::TournamentEmptyRequiredField("name"));
         }
 
-        let tournament = self
-            .tournament_repo
-            .create(
-                dto.name,
-                dto.started_at,
-                dto.ended_at,
-                dto.registration_fee,
-                dto.shuttle_deposit,
-                dto.shuttle_price,
-                dto.status,
-                dto.created_by,
-            )
-            .await?;
+        let create_params = TournamentCreateParams {
+            name: dto.name,
+            started_at: dto.started_at,
+            ended_at: dto.ended_at,
+            registration_fee: dto.registration_fee,
+            shuttle_deposit: dto.shuttle_deposit,
+            shuttle_price: dto.shuttle_price,
+            status: dto.status,
+            created_by: dto.created_by,
+        };
+
+        let tournament = self.tournament_repo.create(create_params).await?;
 
         Ok(TournamentDto {
             id: tournament.id,
@@ -122,19 +121,18 @@ impl TournamentService {
         id: uuid::Uuid,
         dto: UpdateTournamentDto,
     ) -> Result<TournamentDto, AppError> {
-        let tournament = self
-            .tournament_repo
-            .update(
-                id,
-                dto.name,
-                dto.started_at,
-                dto.ended_at,
-                dto.registration_fee,
-                dto.shuttle_deposit,
-                dto.shuttle_price,
-                dto.status,
-            )
-            .await?;
+        let update_params = TournamentUpdateParams {
+            id,
+            name: dto.name,
+            started_at: dto.started_at,
+            ended_at: dto.ended_at,
+            registration_fee: dto.registration_fee,
+            shuttle_deposit: dto.shuttle_deposit,
+            shuttle_price: dto.shuttle_price,
+            status: dto.status,
+        };
+
+        let tournament = self.tournament_repo.update(update_params).await?;
 
         Ok(TournamentDto {
             id: tournament.id,

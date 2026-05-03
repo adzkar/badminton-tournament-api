@@ -262,7 +262,7 @@ impl GroupStandingService {
 
             // If arbitrary assignment, sort by pair_id lexicographically
             if tiebreak_method == Some(TiebreakMethod::Arbitrary) {
-                tied_group.sort_by(|a, b| a.pair_id.cmp(&b.pair_id));
+                tied_group.sort_by_key(|a| a.pair_id);
             }
 
             // Assign positions
