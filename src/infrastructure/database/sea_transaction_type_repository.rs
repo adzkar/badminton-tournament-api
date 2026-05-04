@@ -70,4 +70,24 @@ impl TransactionTypeRepository for SeaTransactionTypeRepository {
             name: result.name,
         })
     }
+
+    async fn find_by_ids(&self, ids: Vec<i16>) -> Result<Vec<TransactionType>, AppError> {
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        let results = transaction_type::Entity::find()
+            .filter(transaction_type::Column::Id.is_in(ids))
+            .all(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
+
+        Ok(results
+            .into_iter()
+            .map(|m| TransactionType {
+                id: m.id,
+                name: m.name,
+            })
+            .collect())
+    }
 }

@@ -23,6 +23,7 @@ pub trait PlayerRepository: Send + Sync {
         tournament_id: Option<Uuid>,
     ) -> Result<u64, AppError>;
     async fn find_by_id(&self, id: Uuid) -> Result<Player, AppError>;
+    async fn find_by_ids(&self, ids: Vec<Uuid>) -> Result<Vec<Player>, AppError>;
     async fn create(
         &self,
         tournament_id: Uuid,

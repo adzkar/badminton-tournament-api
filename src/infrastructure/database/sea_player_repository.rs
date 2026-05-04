@@ -126,6 +126,21 @@ impl PlayerRepository for SeaPlayerRepository {
         Ok(Self::to_domain(result))
     }
 
+    async fn find_by_ids(&self, ids: Vec<Uuid>) -> Result<Vec<Player>, AppError> {
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        let results = players::Entity::find()
+            .filter(players::Column::Id.is_in(ids))
+            .filter(players::Column::DeletedAt.is_null())
+            .all(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
+
+        Ok(results.into_iter().map(Self::to_domain).collect())
+    }
+
     async fn create(
         &self,
         tournament_id: Uuid,
