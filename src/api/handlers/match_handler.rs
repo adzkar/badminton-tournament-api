@@ -579,6 +579,7 @@ pub async fn complete_match(
         winner_id: dto.winner_id,
         winner_score: dto.winner_score,
         loser_score: dto.loser_score,
+        shuttles_used: dto.shuttles_used,
     };
 
     let context = MatchOperationContext {

@@ -941,6 +941,7 @@ impl MatchRepository for SeaMatchRepository {
         match_active.loser_id = Set(loser_id);
         match_active.winner_score = Set(Some(params.winner_score));
         match_active.loser_score = Set(Some(params.loser_score));
+        match_active.shuttles_used = Set(params.shuttles_used);
         match_active.completed_at = Set(Some(Utc::now().into()));
         match_active.status = Set("completed".to_string());
         match_active.updated_at = Set(Utc::now().into());
@@ -1014,6 +1015,7 @@ impl MatchRepository for SeaMatchRepository {
         match_active.loser_id = Set(loser_id);
         match_active.winner_score = Set(Some(params.winner_score));
         match_active.loser_score = Set(Some(params.loser_score));
+        match_active.shuttles_used = Set(Some(0));
         match_active.completed_at = Set(Some(Utc::now().into()));
         match_active.status = Set("walkover".to_string());
         match_active.walkover_reason = Set(Some(params.walkover_reason));
