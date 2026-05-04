@@ -133,6 +133,25 @@ pub enum AppError {
     #[error("Transaction type not found: {0}")]
     TransactionTypeNotFound(i16),
 
+    // Transaction domain errors
+    #[error("Transaction not found: {0}")]
+    TransactionNotFound(uuid::Uuid),
+
+    #[error("Transaction empty required field: {0}")]
+    TransactionEmptyRequiredField(&'static str),
+
+    #[error("Transaction already deleted: {0}")]
+    TransactionAlreadyDeleted(uuid::Uuid),
+
+    #[error("Invalid transaction type: {0}")]
+    TransactionInvalidType(i32),
+
+    #[error("Invalid payment method: {0}")]
+    TransactionInvalidPaymentMethod(String),
+
+    #[error("Transaction amount cannot be zero")]
+    TransactionAmountZero,
+
     // Infrastructure errors
     #[error("Database error: {0}")]
     Database(String),
@@ -241,6 +260,12 @@ impl IntoResponse for AppError {
             AppError::RoundAlreadyDeleted(_) => StatusCode::CONFLICT,
             AppError::MatchNotFound(_) => StatusCode::NOT_FOUND,
             AppError::TransactionTypeNotFound(_) => StatusCode::NOT_FOUND,
+            AppError::TransactionNotFound(_) => StatusCode::NOT_FOUND,
+            AppError::TransactionEmptyRequiredField(_) => StatusCode::BAD_REQUEST,
+            AppError::TransactionAlreadyDeleted(_) => StatusCode::CONFLICT,
+            AppError::TransactionInvalidType(_) => StatusCode::BAD_REQUEST,
+            AppError::TransactionInvalidPaymentMethod(_) => StatusCode::BAD_REQUEST,
+            AppError::TransactionAmountZero => StatusCode::BAD_REQUEST,
             AppError::Database(_) => StatusCode::INTERNAL_SERVER_ERROR,
             AppError::PasswordHash => StatusCode::INTERNAL_SERVER_ERROR,
             AppError::BadRequest(_) => StatusCode::BAD_REQUEST,
