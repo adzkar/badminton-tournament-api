@@ -56,6 +56,25 @@ MATCH_SEED_BODY = {
     "pair_b_id": 2   # Will be updated after getting real pair_id
 }
 
+UPDATE_BODY = {
+    "court_id": None,
+    "scheduled_at": None,
+    "points_to_win": 21,
+    "shuttles_used": None
+}
+
+MATCH_WALKOVER_BODY = {
+    "winner_id": 1,  # Will be updated after getting real pair_id
+    "walkover_reason": "Opponent did not show up"
+}
+
+MATCH_CORRECT_SCORE_BODY = {
+    "winner_id": 1,  # Will be updated after getting real pair_id
+    "winner_score": 21,
+    "loser_score": 18,
+    "shuttles_used": 4
+}
+
 # ==============================================================================
 # 2. API CLIENT
 # ==============================================================================
@@ -309,9 +328,12 @@ list_req_date = build_pm_request("GET", f"/tournaments/{{{{tournament_id}}}}/{EN
 create_req = build_pm_request("POST", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}", CREATE_BODY_SUCCESS)
 create_bad_req = build_pm_request("POST", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}", CREATE_BODY_BAD_REQUEST)
 get_req = build_pm_request("GET", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}")
+update_req = build_pm_request("PATCH", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}", UPDATE_BODY)
+seed_req = build_pm_request("POST", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}/seed", MATCH_SEED_BODY)
 start_req = build_pm_request("POST", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}/start")
 complete_req = build_pm_request("POST", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}/complete", MATCH_COMPLETE_BODY)
-seed_req = build_pm_request("POST", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}/seed", MATCH_SEED_BODY)
+walkover_req = build_pm_request("POST", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}/walkover", MATCH_WALKOVER_BODY)
+correct_score_req = build_pm_request("POST", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}/correct-score", MATCH_CORRECT_SCORE_BODY)
 
 # Load or create collection and get/add folder
 collection, out_file = load_or_create_collection()
@@ -354,14 +376,24 @@ folder["item"] = [
         pm_response("200 OK", "OK", 200, example_get, get_req),
         pm_response("404 Not Found", "Not Found", 404, example_404, get_req),
     ]),
+    pm_item(f"Update {ENTITY.capitalize()}", update_req, [
+        pm_response("200 OK", "OK", 200, example_single, update_req),
+    ]),
+    pm_item(f"Seed {ENTITY.capitalize()}", seed_req, [
+        pm_response("200 OK", "OK", 200, example_seed, seed_req),
+    ]),
     pm_item(f"Start {ENTITY.capitalize()}", start_req, [
         pm_response("200 OK", "OK", 200, example_start, start_req),
     ]),
     pm_item(f"Complete {ENTITY.capitalize()}", complete_req, [
         pm_response("200 OK", "OK", 200, example_complete, complete_req),
     ]),
-    pm_item(f"Seed {ENTITY.capitalize()}", seed_req, [
-        pm_response("200 OK", "OK", 200, example_seed, seed_req),
+    pm_item(f"Walkover {ENTITY.capitalize()}", walkover_req, [
+        pm_response("200 OK", "OK", 200, example_complete, walkover_req),
+    ]),
+    pm_item(f"Correct Score {ENTITY.capitalize()}", correct_score_req, [
+        pm_response("200 OK", "OK", 200, example_complete, correct_score_req),
+        pm_response("400 Bad Request — Not Completed", "Bad Request", 400, {"error": "Can only correct scores for completed matches"}, correct_score_req),
     ]),
 ]
 

@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Badminton Tournament API",
-    "description": "Auto-generated dynamically from live smoke tests.\nGenerated: 2026-05-04T16:35:57.604555Z",
+    "description": "Auto-generated dynamically from live smoke tests.\nGenerated: 2026-05-04T17:03:31.092350Z",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -8587,6 +8587,160 @@
           ]
         },
         {
+          "name": "Update Match",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/tournaments/{{tournament_id}}/matches/{{match_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tournaments",
+                "{{tournament_id}}",
+                "matches",
+                "{{match_id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"court_id\": null,\n  \"scheduled_at\": null,\n  \"points_to_win\": 21,\n  \"shuttles_used\": null\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/matches/{{match_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tournaments",
+                    "{{tournament_id}}",
+                    "matches",
+                    "{{match_id}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"court_id\": null,\n  \"scheduled_at\": null,\n  \"points_to_win\": 21,\n  \"shuttles_used\": null\n}"
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"match_123\",\n  \"round_id\": \"round_456\",\n  \"pair_a_id\": \"pair_789\",\n  \"pair_b_id\": \"pair_012\",\n  \"points_to_win\": 30,\n  \"status\": \"completed\",\n  \"winner_id\": \"pair_789\",\n  \"created_at\": \"2026-04-28T10:00:00Z\",\n  \"updated_at\": \"2026-04-28T10:30:00Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Seed Match",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/tournaments/{{tournament_id}}/matches/{{match_id}}/seed",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tournaments",
+                "{{tournament_id}}",
+                "matches",
+                "{{match_id}}",
+                "seed"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pair_a_id\": 1,\n  \"pair_b_id\": 2\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/matches/{{match_id}}/seed",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tournaments",
+                    "{{tournament_id}}",
+                    "matches",
+                    "{{match_id}}",
+                    "seed"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"pair_a_id\": 1,\n  \"pair_b_id\": 2\n}"
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Match seeded successfully\",\n  \"data\": {\n    \"id\": \"match_123\",\n    \"pair_a_id\": \"pair_789\",\n    \"pair_b_id\": \"pair_012\",\n    \"status\": \"seeded\"\n  }\n}"
+            }
+          ]
+        },
+        {
           "name": "Start Match",
           "request": {
             "method": "POST",
@@ -8735,7 +8889,7 @@
           ]
         },
         {
-          "name": "Seed Match",
+          "name": "Walkover Match",
           "request": {
             "method": "POST",
             "header": [
@@ -8749,7 +8903,7 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/tournaments/{{tournament_id}}/matches/{{match_id}}/seed",
+              "raw": "{{base_url}}/tournaments/{{tournament_id}}/matches/{{match_id}}/walkover",
               "host": [
                 "{{base_url}}"
               ],
@@ -8758,12 +8912,12 @@
                 "{{tournament_id}}",
                 "matches",
                 "{{match_id}}",
-                "seed"
+                "walkover"
               ]
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"pair_a_id\": 1,\n  \"pair_b_id\": 2\n}"
+              "raw": "{\n  \"winner_id\": 1,\n  \"walkover_reason\": \"Opponent did not show up\"\n}"
             }
           },
           "response": [
@@ -8782,7 +8936,7 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/matches/{{match_id}}/seed",
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/matches/{{match_id}}/walkover",
                   "host": [
                     "{{base_url}}"
                   ],
@@ -8791,12 +8945,12 @@
                     "{{tournament_id}}",
                     "matches",
                     "{{match_id}}",
-                    "seed"
+                    "walkover"
                   ]
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"pair_a_id\": 1,\n  \"pair_b_id\": 2\n}"
+                  "raw": "{\n  \"winner_id\": 1,\n  \"walkover_reason\": \"Opponent did not show up\"\n}"
                 }
               },
               "status": "OK",
@@ -8808,7 +8962,128 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Match seeded successfully\",\n  \"data\": {\n    \"id\": \"match_123\",\n    \"pair_a_id\": \"pair_789\",\n    \"pair_b_id\": \"pair_012\",\n    \"status\": \"seeded\"\n  }\n}"
+              "body": "{\n  \"message\": \"Match completed successfully\",\n  \"data\": {\n    \"id\": \"match_123\",\n    \"status\": \"completed\",\n    \"winner_id\": \"pair_789\",\n    \"winner_score\": 21,\n    \"loser_score\": 15,\n    \"shuttles_used\": 3,\n    \"completed_at\": \"2026-04-28T10:45:00Z\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Correct Score Match",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/tournaments/{{tournament_id}}/matches/{{match_id}}/correct-score",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tournaments",
+                "{{tournament_id}}",
+                "matches",
+                "{{match_id}}",
+                "correct-score"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"winner_id\": 1,\n  \"winner_score\": 21,\n  \"loser_score\": 18,\n  \"shuttles_used\": 4\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/matches/{{match_id}}/correct-score",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tournaments",
+                    "{{tournament_id}}",
+                    "matches",
+                    "{{match_id}}",
+                    "correct-score"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"winner_id\": 1,\n  \"winner_score\": 21,\n  \"loser_score\": 18,\n  \"shuttles_used\": 4\n}"
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Match completed successfully\",\n  \"data\": {\n    \"id\": \"match_123\",\n    \"status\": \"completed\",\n    \"winner_id\": \"pair_789\",\n    \"winner_score\": 21,\n    \"loser_score\": 15,\n    \"shuttles_used\": 3,\n    \"completed_at\": \"2026-04-28T10:45:00Z\"\n  }\n}"
+            },
+            {
+              "name": "400 Bad Request \u2014 Not Completed",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/matches/{{match_id}}/correct-score",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tournaments",
+                    "{{tournament_id}}",
+                    "matches",
+                    "{{match_id}}",
+                    "correct-score"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"winner_id\": 1,\n  \"winner_score\": 21,\n  \"loser_score\": 18,\n  \"shuttles_used\": 4\n}"
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": \"Can only correct scores for completed matches\"\n}"
             }
           ]
         }
