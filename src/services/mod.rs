@@ -11,3 +11,4 @@ pub mod player_service;
 pub mod round_service;
 pub mod second_place_ranking_service;
 pub mod tournament_service;
+pub mod transaction_service;
