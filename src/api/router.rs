@@ -34,7 +34,7 @@ use crate::services::second_place_ranking_service::SecondPlaceRankingService;
 use crate::services::tournament_service::TournamentService;
 use crate::services::transaction_service::TransactionService;
 use axum::{
-    routing::{delete, get, post, put},
+    routing::{delete, get, patch, post, put},
     Router,
 };
 use std::sync::Arc;
@@ -468,7 +468,7 @@ pub fn match_routes(match_service: Arc<MatchService>, auth_service: Arc<AuthServ
         )
         .route(
             "/tournaments/{tournament_id}/matches/{id}",
-            axum::routing::patch(match_handler::update_match),
+            patch(match_handler::update_match),
         )
         .route(
             "/tournaments/{tournament_id}/matches/{id}/seed",
@@ -485,6 +485,10 @@ pub fn match_routes(match_service: Arc<MatchService>, auth_service: Arc<AuthServ
         .route(
             "/tournaments/{tournament_id}/matches/{id}/walkover",
             post(match_handler::walkover_match),
+        )
+        .route(
+            "/tournaments/{tournament_id}/matches/{id}/correct-score",
+            post(match_handler::correct_score_match),
         )
         .route(
             "/tournaments/{tournament_id}/brackets/generate",

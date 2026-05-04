@@ -150,6 +150,14 @@ pub struct CompleteMatchDto {
 }
 
 #[derive(Deserialize)]
+pub struct CorrectScoreDto {
+    pub winner_id: Uuid,
+    pub winner_score: i16,
+    pub loser_score: i16,
+    pub shuttles_used: Option<i16>,
+}
+
+#[derive(Deserialize)]
 pub struct WalkoverMatchDto {
     pub winner_id: Uuid,
     pub walkover_reason: String,

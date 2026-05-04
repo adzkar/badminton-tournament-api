@@ -75,6 +75,73 @@ impl GroupStandingService {
         Ok(result)
     }
 
+    /// Reverse standings incrementally to undo a previously recorded match result
+    /// Called before re-applying corrected scores
+    pub async fn reverse_standings_after_match(
+        &self,
+        group_id: Uuid,
+        old_winner_pair_id: Uuid,
+        old_loser_pair_id: Uuid,
+        old_winner_score: i16,
+        old_loser_score: i16,
+    ) -> Result<(), AppError> {
+        // Reverse winner's standing
+        if let Some(winner_standing) = self
+            .standing_repo
+            .find_by_group_and_pair(group_id, old_winner_pair_id)
+            .await?
+        {
+            let matches_played = (winner_standing.matches_played - 1).max(0);
+            let wins = (winner_standing.wins - 1).max(0);
+            let losses = winner_standing.losses;
+            let pf = winner_standing.pf - old_winner_score;
+            let pa = winner_standing.pa - old_loser_score;
+            let pd = pf - pa;
+            self.standing_repo
+                .update(
+                    group_id,
+                    old_winner_pair_id,
+                    matches_played,
+                    wins,
+                    losses,
+                    pf,
+                    pa,
+                    pd,
+                )
+                .await?;
+        }
+
+        // Reverse loser's standing
+        if let Some(loser_standing) = self
+            .standing_repo
+            .find_by_group_and_pair(group_id, old_loser_pair_id)
+            .await?
+        {
+            let matches_played = (loser_standing.matches_played - 1).max(0);
+            let wins = loser_standing.wins;
+            let losses = (loser_standing.losses - 1).max(0);
+            let pf = loser_standing.pf - old_loser_score;
+            let pa = loser_standing.pa - old_winner_score;
+            let pd = pf - pa;
+            self.standing_repo
+                .update(
+                    group_id,
+                    old_loser_pair_id,
+                    matches_played,
+                    wins,
+                    losses,
+                    pf,
+                    pa,
+                    pd,
+                )
+                .await?;
+        }
+
+        self.calculate_positions(group_id).await?;
+
+        Ok(())
+    }
+
     /// Update standings incrementally after a match is completed
     /// This is called for each completed/walkover match in group stage
     pub async fn update_standings_after_match(

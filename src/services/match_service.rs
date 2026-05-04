@@ -4,8 +4,8 @@ use uuid::Uuid;
 use crate::domain::models::match_model::{Match, MatchStatus, MatchWithDetails};
 use crate::domain::repositories::group_member_repository::GroupMemberRepository;
 use crate::domain::repositories::match_repository::{
-    CompleteMatchParams, CreateMatchParams, MatchListParams, MatchRepository, SeedMatchParams,
-    UpdateMatchParams, WalkoverMatchParams,
+    CompleteMatchParams, CorrectScoreParams, CreateMatchParams, MatchListParams, MatchRepository,
+    SeedMatchParams, UpdateMatchParams, WalkoverMatchParams,
 };
 use crate::error::AppError;
 use crate::services::group_standing_service::GroupStandingService;
@@ -397,6 +397,91 @@ impl MatchService {
                                 group_id,
                                 winner_id,
                                 loser_id,
+                                params.winner_score,
+                                params.loser_score,
+                            )
+                            .await;
+                    }
+                }
+            }
+        }
+
+        Ok(result)
+    }
+
+    pub async fn correct_score(
+        &self,
+        id: Uuid,
+        params: CorrectScoreParams,
+        context: MatchOperationContext,
+    ) -> Result<Match, AppError> {
+        let match_ = self.match_repo.find_by_id(id).await?;
+
+        // RBAC check: non-superadmin must have tournament access
+        if !context.is_superadmin {
+            if let Some(uid) = context.user_id {
+                let has_access = self
+                    .match_repo
+                    .check_tournament_access(uid, match_.tournament_id)
+                    .await?;
+                if !has_access {
+                    return Err(AppError::Forbidden);
+                }
+            } else {
+                return Err(AppError::Forbidden);
+            }
+        }
+
+        // Only completed matches can have scores corrected
+        if match_.status != MatchStatus::Completed {
+            return Err(AppError::BadRequest(
+                "Can only correct scores for completed matches".to_string(),
+            ));
+        }
+
+        // Capture the old result for group standings reversal before overwriting
+        let old_winner_id = match_.winner_id;
+        let old_loser_id = match_.loser_id;
+        let old_winner_score = match_.winner_score;
+        let old_loser_score = match_.loser_score;
+
+        let result = self.match_repo.correct_score(id, params.clone()).await?;
+
+        // Reverse old group standings then apply new result if this is a group match
+        if let (
+            Some(old_winner),
+            Some(old_loser),
+            Some(old_ws),
+            Some(old_ls),
+            Some(new_winner_id),
+            Some(new_loser_id),
+            Some(group_member_repo),
+            Some(group_standing_service),
+        ) = (
+            old_winner_id,
+            old_loser_id,
+            old_winner_score,
+            old_loser_score,
+            result.winner_id,
+            result.loser_id,
+            &self.group_member_repo,
+            &self.group_standing_service,
+        ) {
+            if let Ok(Some(group_id)) = group_member_repo.find_group_by_pair(new_winner_id).await {
+                if let Ok(Some(loser_group_id)) =
+                    group_member_repo.find_group_by_pair(new_loser_id).await
+                {
+                    if group_id == loser_group_id {
+                        let _ = group_standing_service
+                            .reverse_standings_after_match(
+                                group_id, old_winner, old_loser, old_ws, old_ls,
+                            )
+                            .await;
+                        let _ = group_standing_service
+                            .update_standings_after_match(
+                                group_id,
+                                new_winner_id,
+                                new_loser_id,
                                 params.winner_score,
                                 params.loser_score,
                             )

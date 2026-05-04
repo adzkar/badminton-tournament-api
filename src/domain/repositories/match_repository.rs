@@ -55,6 +55,14 @@ pub struct CompleteMatchParams {
 }
 
 #[derive(Clone)]
+pub struct CorrectScoreParams {
+    pub winner_id: Uuid,
+    pub winner_score: i16,
+    pub loser_score: i16,
+    pub shuttles_used: Option<i16>,
+}
+
+#[derive(Clone)]
 pub struct WalkoverMatchParams {
     pub winner_id: Uuid,
     pub walkover_reason: String,
@@ -81,6 +89,7 @@ pub trait MatchRepository: Send + Sync {
     async fn start(&self, id: Uuid) -> Result<Match, AppError>;
     async fn complete(&self, id: Uuid, params: CompleteMatchParams) -> Result<Match, AppError>;
     async fn walkover(&self, id: Uuid, params: WalkoverMatchParams) -> Result<Match, AppError>;
+    async fn correct_score(&self, id: Uuid, params: CorrectScoreParams) -> Result<Match, AppError>;
     async fn advance_winner(
         &self,
         match_id: Uuid,
