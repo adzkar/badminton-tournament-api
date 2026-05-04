@@ -25,6 +25,7 @@ use infrastructure::database::sea_role_repository::SeaRoleRepository;
 use infrastructure::database::sea_round_repository::SeaRoundRepository;
 use infrastructure::database::sea_second_place_ranking_repository::SeaSecondPlaceRankingRepository;
 use infrastructure::database::sea_tournament_repository::SeaTournamentRepository;
+use infrastructure::database::sea_transaction_repository::SeaTransactionRepository;
 use infrastructure::database::sea_transaction_type_repository::SeaTransactionTypeRepository;
 use infrastructure::database::sea_user_repository::SeaUserRepository;
 use services::auth_service::AuthService;
@@ -40,6 +41,7 @@ use services::player_service::PlayerService;
 use services::round_service::RoundService;
 use services::second_place_ranking_service::SecondPlaceRankingService;
 use services::tournament_service::TournamentService;
+use services::transaction_service::TransactionService;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -82,6 +84,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let phase_repo = Arc::new(SeaPhaseRepository::new(db_arc.clone()));
     let round_repo = Arc::new(SeaRoundRepository::new(db_arc.clone()));
     let second_place_ranking_repo = Arc::new(SeaSecondPlaceRankingRepository::new(db_arc.clone()));
+    let transaction_repo = Arc::new(SeaTransactionRepository::new(db_arc.clone()));
     let auth_service = Arc::new(AuthService::new(user_repo.clone(), config.jwt_secret));
     let tournament_service = Arc::new(TournamentService::new(tournament_repo.clone()));
     let community_service = Arc::new(CommunityService::new(community_repo.clone()));
@@ -117,6 +120,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         second_place_ranking_repo,
         group_standing_repo,
         phase_repo,
+    ));
+    let transaction_service = Arc::new(TransactionService::new(
+        transaction_repo,
+        player_repo.clone(),
+        transaction_type_repo.clone(),
     ));
 
     // 5. Router
@@ -167,6 +175,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         ))
         .merge(router::second_place_ranking_routes(
             second_place_ranking_service,
+            auth_service.clone(),
+        ))
+        .merge(router::transaction_routes(
+            transaction_service,
             auth_service,
         ))
         .layer(CorsLayer::permissive().allow_origin(Any))

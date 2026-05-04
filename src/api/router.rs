@@ -12,6 +12,7 @@ use super::handlers::role_handler;
 use super::handlers::round_handler;
 use super::handlers::second_place_ranking_handler;
 use super::handlers::tournament_handler;
+use super::handlers::transaction_handler;
 use super::handlers::transaction_type_handler;
 use super::handlers::user_handler;
 use super::middleware::auth::auth_middleware;
@@ -31,6 +32,7 @@ use crate::services::player_service::PlayerService;
 use crate::services::round_service::RoundService;
 use crate::services::second_place_ranking_service::SecondPlaceRankingService;
 use crate::services::tournament_service::TournamentService;
+use crate::services::transaction_service::TransactionService;
 use axum::{
     routing::{delete, get, post, put},
     Router,
@@ -543,4 +545,49 @@ pub fn second_place_ranking_routes(
         .with_state(ranking_service);
 
     public_routes.merge(protected_routes)
+}
+
+pub fn transaction_routes(
+    transaction_service: Arc<TransactionService>,
+    auth_service: Arc<AuthService>,
+) -> Router {
+    // Read routes - admin, superadmin, and viewer can access
+    let read_routes = Router::new()
+        .route(
+            "/tournaments/{tournament_id}/transactions",
+            get(transaction_handler::list_transactions),
+        )
+        .route(
+            "/tournaments/{tournament_id}/transactions/{id}",
+            get(transaction_handler::get_transaction),
+        )
+        .route_layer(axum::middleware::from_fn(require_admin_or_superadmin))
+        .route_layer(axum::middleware::from_fn_with_state(
+            auth_service.clone(),
+            auth_middleware,
+        ))
+        .with_state(transaction_service.clone());
+
+    // Write routes - admin and superadmin can access
+    let write_routes = Router::new()
+        .route(
+            "/tournaments/{tournament_id}/transactions",
+            post(transaction_handler::create_transaction),
+        )
+        .route(
+            "/tournaments/{tournament_id}/transactions/{id}",
+            put(transaction_handler::update_transaction),
+        )
+        .route(
+            "/tournaments/{tournament_id}/transactions/{id}",
+            delete(transaction_handler::delete_transaction),
+        )
+        .route_layer(axum::middleware::from_fn(require_admin_or_superadmin))
+        .route_layer(axum::middleware::from_fn_with_state(
+            auth_service,
+            auth_middleware,
+        ))
+        .with_state(transaction_service);
+
+    read_routes.merge(write_routes)
 }
