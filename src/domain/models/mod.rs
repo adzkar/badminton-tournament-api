@@ -12,5 +12,6 @@ pub mod role;
 pub mod round;
 pub mod second_place_ranking;
 pub mod tournament;
+pub mod transaction;
 pub mod transaction_type;
 pub mod user;
