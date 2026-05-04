@@ -127,6 +127,14 @@
 - `GET /tournaments/{tournament_id}/second-place-rankings` - Get second place rankings (public)
 - `POST /tournaments/{tournament_id}/second-place-rankings/generate` - Generate second place rankings (authenticated, admin and superadmin)
 
+## Transactions
+
+- `GET /tournaments/{tournament_id}/transactions` - List transactions (authenticated, admin and superadmin)
+- `GET /tournaments/{tournament_id}/transactions/{id}` - Get transaction by ID (authenticated, admin and superadmin)
+- `POST /tournaments/{tournament_id}/transactions` - Create transaction (authenticated, admin and superadmin)
+- `PUT /tournaments/{tournament_id}/transactions/{id}` - Update transaction (authenticated, admin and superadmin)
+- `DELETE /tournaments/{tournament_id}/transactions/{id}` - Soft delete transaction (authenticated, admin and superadmin)
+
 ## Health Check
 
 - `GET /` - API root message (public)
