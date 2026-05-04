@@ -76,10 +76,14 @@ pub async fn get_tournament(
 /// Creates a new tournament.
 pub async fn create_tournament(
     State(tournament_service): State<Arc<TournamentService>>,
-    Extension(_claims): Extension<Claims>,
+    Extension(claims): Extension<Claims>,
     JsonExtractor(dto): JsonExtractor<CreateTournamentDto>,
 ) -> Result<Json<SuccessResponse<TournamentDto>>, AppError> {
-    let tournament = tournament_service.create(dto).await?;
+    // Extract user_id from JWT
+    let user_id = uuid::Uuid::parse_str(&claims.sub)
+        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
+
+    let tournament = tournament_service.create(dto, user_id).await?;
 
     Ok(Json(SuccessResponse::new(
         "Tournament created successfully",

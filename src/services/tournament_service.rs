@@ -82,7 +82,11 @@ impl TournamentService {
         })
     }
 
-    pub async fn create(&self, dto: CreateTournamentDto) -> Result<TournamentDto, AppError> {
+    pub async fn create(
+        &self,
+        dto: CreateTournamentDto,
+        created_by: uuid::Uuid,
+    ) -> Result<TournamentDto, AppError> {
         if dto.name.trim().is_empty() {
             return Err(AppError::TournamentEmptyRequiredField("name"));
         }
@@ -95,7 +99,7 @@ impl TournamentService {
             shuttle_deposit: dto.shuttle_deposit,
             shuttle_price: dto.shuttle_price,
             status: dto.status,
-            created_by: dto.created_by,
+            created_by: Some(created_by),
         };
 
         let tournament = self.tournament_repo.create(create_params).await?;

@@ -44,7 +44,6 @@ pub struct CreateTournamentDto {
     pub shuttle_price: i32,
     #[serde(default = "default_status")]
     pub status: String,
-    pub created_by: Option<Uuid>,
 }
 
 fn default_status() -> String {
