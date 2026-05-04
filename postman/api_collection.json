@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Badminton Tournament API",
-    "description": "Auto-generated dynamically from live smoke tests.\nGenerated: 2026-05-03T14:27:52.650874Z",
+    "description": "Auto-generated dynamically from live smoke tests.\nGenerated: 2026-05-04T15:30:46.067454Z",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -8680,7 +8680,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"winner_id\": 1\n}"
+              "raw": "{\n  \"winner_id\": 1,\n  \"winner_score\": 21,\n  \"loser_score\": 15,\n  \"shuttles_used\": 3\n}"
             }
           },
           "response": [
@@ -8713,7 +8713,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"winner_id\": 1\n}"
+                  "raw": "{\n  \"winner_id\": 1,\n  \"winner_score\": 21,\n  \"loser_score\": 15,\n  \"shuttles_used\": 3\n}"
                 }
               },
               "status": "OK",
@@ -8725,7 +8725,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"Match completed successfully\",\n  \"data\": {\n    \"id\": \"match_123\",\n    \"status\": \"completed\",\n    \"winner_id\": \"pair_789\",\n    \"completed_at\": \"2026-04-28T10:45:00Z\"\n  }\n}"
+              "body": "{\n  \"message\": \"Match completed successfully\",\n  \"data\": {\n    \"id\": \"match_123\",\n    \"status\": \"completed\",\n    \"winner_id\": \"pair_789\",\n    \"winner_score\": 21,\n    \"loser_score\": 15,\n    \"shuttles_used\": 3,\n    \"completed_at\": \"2026-04-28T10:45:00Z\"\n  }\n}"
             }
           ]
         },

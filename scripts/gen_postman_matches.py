@@ -45,7 +45,10 @@ CREATE_BODY_BAD_REQUEST = {
 }
 
 MATCH_COMPLETE_BODY = {
-    "winner_id": 1  # Will be updated after getting real pair_id
+    "winner_id": 1,  # Will be updated after getting real pair_id
+    "winner_score": 21,
+    "loser_score": 15,
+    "shuttles_used": 3
 }
 
 MATCH_SEED_BODY = {
@@ -146,6 +149,9 @@ example_complete = {
         "id": "match_123",
         "status": "completed",
         "winner_id": "pair_789",
+        "winner_score": 21,
+        "loser_score": 15,
+        "shuttles_used": 3,
         "completed_at": "2026-04-28T10:45:00Z"
     }
 }
