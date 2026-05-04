@@ -190,7 +190,7 @@ GET    /tournaments/:tournament_id/registrations/summary (admin, superadmin)
 
 ---
 
-### 4. Groups & Standings (⚠️ Partial)
+### 4. Groups & Standings (✅ Complete)
 
 **Schema Tables:**
 
@@ -237,11 +237,11 @@ PUT   /tournaments/:tournament_id/second-place-rankings/:pair_id
 **Implementation Status:**
 
 - ✅ groups - Fully implemented (model, repository, service, dto, handler, routes)
-- ❌ group_members - Missing: service, dto, handler, routes (handled in group_repository)
-- ❌ group_standings - Not implemented
+- ✅ group_members - Managed internally via group service (no standalone CRUD endpoints by design)
+- ✅ group_standings - Fully implemented as read-only (GET by group, GET all by tournament); write operations are auto-computed on match completion
 - ✅ second_place_rankings - Fully implemented (model, repository, service, dto, handler, routes)
 
-**Gaps:** 87.5% - Only group_standings CRUD missing
+**Gaps:** None
 
 **Priority:** High - Required for group stage tournaments
 
