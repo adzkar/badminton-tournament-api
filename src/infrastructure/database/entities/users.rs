@@ -22,6 +22,8 @@ pub enum Relation {
     TournamentAdmins,
     #[sea_orm(has_many = "super::tournaments::Entity")]
     Tournaments,
+    #[sea_orm(has_many = "super::transaction::Entity")]
+    Transaction,
     #[sea_orm(has_many = "super::user_roles::Entity")]
     UserRoles,
 }
@@ -29,6 +31,12 @@ pub enum Relation {
 impl Related<super::tournament_admins::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::TournamentAdmins.def()
+    }
+}
+
+impl Related<super::transaction::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Transaction.def()
     }
 }
 

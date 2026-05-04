@@ -36,6 +36,8 @@ pub enum Relation {
         on_delete = "Cascade"
     )]
     Tournaments,
+    #[sea_orm(has_many = "super::transaction::Entity")]
+    Transaction,
 }
 
 impl Related<super::communities::Entity> for Entity {
@@ -53,6 +55,12 @@ impl Related<super::player_registration::Entity> for Entity {
 impl Related<super::tournaments::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Tournaments.def()
+    }
+}
+
+impl Related<super::transaction::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Transaction.def()
     }
 }
 
