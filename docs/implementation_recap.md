@@ -13,11 +13,11 @@ This document provides a comprehensive recap of the implementation status, mappi
 | Communities & Players    | 4      | 4                      | ✅ Complete | None |
 | Groups & Standings       | 4      | 4                      | ✅ Complete | None |
 | Courts                   | 1      | 1                      | ✅ Complete | None |
-| Phases, Rounds & Matches | 4      | 2                      | ⚠️ Partial  | 50%  |
+| Phases, Rounds & Matches | 4      | 3                      | ⚠️ Partial  | 25%  |
 | Financial Ledger         | 2      | 2                      | ✅ Complete | None |
 | Prizes                   | 1      | 0                      | ❌ Missing  | 100% |
 
-## **Overall Progress: 18/21 entities implemented (85.7%)**
+## **Overall Progress: 19/21 entities implemented (90.5%)**
 
 ## 🎯 Presentation Progress
 
@@ -274,7 +274,7 @@ POST   /courts/:id/restore   (admin, superadmin)
 
 ---
 
-### 6. Phases, Rounds & Matches (❌ Missing)
+### 6. Phases, Rounds & Matches (⚠️ Partial)
 
 **Schema Tables:**
 
@@ -329,7 +329,14 @@ PUT    /matches/:id/assign-court
 - Playoff vs knockout determination
 - Court scheduling optimization
 
-**Gaps:** 100% - No implementation exists
+**Implementation Status:**
+
+- ✅ phases - Fully implemented (model, repository, service, dto, handler, routes)
+- ✅ rounds - Fully implemented (model, repository, service, dto, handler, routes)
+- ✅ matches - Fully implemented (model, repository, service, dto, handler, routes) including bracket generation, seeding, start, complete, walkover
+- ❌ match_sets - Not implemented (individual set scores within a match)
+
+**Gaps:** 25% - Only match_sets missing
 
 **Priority:** Critical - Core tournament functionality
 
