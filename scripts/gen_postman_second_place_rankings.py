@@ -96,21 +96,21 @@ if USE_AUTH:
 # Use a dummy tournament ID for the smoke test
 TOURNAMENT_ID = "00000000-0000-0000-0000-000000000000"
 
-print(f"🧪 Testing GET /tournaments/{{tournament_id}}/second_place_rankings (Public)...")
-status_200, example_list = make_http_call("GET", f"/tournaments/{TOURNAMENT_ID}/second_place_rankings")
+print(f"🧪 Testing GET /tournaments/{{tournament_id}}/second-place-rankings (Public)...")
+status_200, example_list = make_http_call("GET", f"/tournaments/{TOURNAMENT_ID}/second-place-rankings")
 # This will likely return 404 or empty data since tournament doesn't exist, but that's ok for smoke test
 if status_200 not in (200, 404):
     print(f"❌ Expected 200 or 404, got {status_200}. Response: {example_list}")
     exit(1)
 
-print(f"🧪 Testing POST /tournaments/{{tournament_id}}/second_place_rankings/generate (Protected)...")
-status_401, example_401 = make_http_call("POST", f"/tournaments/{TOURNAMENT_ID}/second_place_rankings/generate")
+print(f"🧪 Testing POST /tournaments/{{tournament_id}}/second-place-rankings/generate (Protected)...")
+status_401, example_401 = make_http_call("POST", f"/tournaments/{TOURNAMENT_ID}/second-place-rankings/generate")
 if status_401 != 401:
     print(f"❌ Expected 401 (no auth), got {status_401}. Response: {example_401}")
     exit(1)
 
-print(f"🧪 Testing POST /tournaments/{{tournament_id}}/second_place_rankings/generate (With Auth)...")
-status_403, example_403 = make_http_call("POST", f"/tournaments/{TOURNAMENT_ID}/second_place_rankings/generate", token)
+print(f"🧪 Testing POST /tournaments/{{tournament_id}}/second-place-rankings/generate (With Auth)...")
+status_403, example_403 = make_http_call("POST", f"/tournaments/{TOURNAMENT_ID}/second-place-rankings/generate", token)
 # This will likely return 403 (tournament not found or no access), but that's ok for smoke test
 if status_403 not in (200, 403, 404):
     print(f"❌ Expected 200, 403 or 404, got {status_403}. Response: {example_403}")
@@ -263,14 +263,14 @@ def build_id_extraction_script(entity, source="list"):
 
 # === CUSTOMIZE YOUR COLLECTION ITEMS BELOW ===
 # second_place_rankings have specific endpoints:
-# - GET /tournaments/{tournament_id}/second_place_rankings (public)
-# - POST /tournaments/{tournament_id}/second_place_rankings/generate (protected)
+# - GET /tournaments/{tournament_id}/second-place-rankings (public)
+# - POST /tournaments/{tournament_id}/second-place-rankings/generate (protected)
 
 # GET endpoint (public) - no auth required
-get_rankings_req = build_pm_request("GET", "/tournaments/{{tournament_id}}/second_place_rankings", auth_required=False)
+get_rankings_req = build_pm_request("GET", "/tournaments/{{tournament_id}}/second-place-rankings", auth_required=False)
 
 # POST endpoint (generate) - requires auth
-generate_rankings_req = build_pm_request("POST", "/tournaments/{{tournament_id}}/second_place_rankings/generate", auth_required=True)
+generate_rankings_req = build_pm_request("POST", "/tournaments/{{tournament_id}}/second-place-rankings/generate", auth_required=True)
 
 # Load or create collection and get/add folder
 collection, out_file = load_or_create_collection()
