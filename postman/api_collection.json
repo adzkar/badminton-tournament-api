@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Badminton Tournament API",
-    "description": "Auto-generated dynamically from live smoke tests.\nGenerated: 2026-05-04T15:54:33.255170Z",
+    "description": "Auto-generated dynamically from live smoke tests.\nGenerated: 2026-05-04T16:35:57.604555Z",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -57,6 +57,11 @@
     },
     {
       "key": "search_term",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "transaction_id",
       "value": "",
       "type": "string"
     }
@@ -10072,6 +10077,790 @@
                 }
               ],
               "body": "{\n  \"error\": \"User does not have admin access to this tournament\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "transactions",
+      "item": [
+        {
+          "name": "List Transactions (Default)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/tournaments/{{tournament_id}}/transactions?page=1&page_size=10",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tournaments",
+                "{{tournament_id}}",
+                "transactions"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "page_size",
+                  "value": "10"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK \u2014 Default",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/transactions?page=1&page_size=10",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tournaments",
+                    "{{tournament_id}}",
+                    "transactions"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "page_size",
+                      "value": "10"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Transactions retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"b2da4dab-3305-49fa-bd53-3cf5dd7f850b\",\n        \"tournament_id\": \"08a3394f-5843-424c-a51d-4ca23b335561\",\n        \"player_id\": \"9de96e6c-81ba-479d-81be-2317c5c8ce14\",\n        \"player_name\": \"Test Player\",\n        \"transaction_type\": 1,\n        \"transaction_type_name\": \"registration_fee\",\n        \"payment_method\": \"transfer\",\n        \"amount\": 50000,\n        \"running_balance\": null,\n        \"notes\": \"Registration fee payment\",\n        \"transacted_at\": \"2026-06-01\",\n        \"created_by\": \"550e8400-e29b-41d4-a716-446655440001\",\n        \"created_at\": \"2026-05-04T16:35:57.542098Z\",\n        \"updated_at\": \"2026-05-04T16:35:57.542098Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 1,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Automatically extract and set transaction_id from successful response",
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "    try {",
+                  "        var jsonData = pm.response.json();",
+                  "var id = jsonData.data.items[0].id;",
+                  "        if (id) {",
+                  "            pm.collectionVariables.set('transaction_id', id);",
+                  "            console.log('transaction_id set successfully: ' + id);",
+                  "        }",
+                  "    } catch(e) {",
+                  "        console.log('Error extracting id: ' + e);",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List Transactions (Filter by Player)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/tournaments/{{tournament_id}}/transactions?page=1&page_size=10&player_id={{player_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tournaments",
+                "{{tournament_id}}",
+                "transactions"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "page_size",
+                  "value": "10"
+                },
+                {
+                  "key": "player_id",
+                  "value": "{{player_id}}"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK \u2014 Filter by Player",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/transactions?page=1&page_size=10&player_id={{player_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tournaments",
+                    "{{tournament_id}}",
+                    "transactions"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "page_size",
+                      "value": "10"
+                    },
+                    {
+                      "key": "player_id",
+                      "value": "{{player_id}}"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Transactions retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"b2da4dab-3305-49fa-bd53-3cf5dd7f850b\",\n        \"tournament_id\": \"08a3394f-5843-424c-a51d-4ca23b335561\",\n        \"player_id\": \"9de96e6c-81ba-479d-81be-2317c5c8ce14\",\n        \"player_name\": \"Test Player\",\n        \"transaction_type\": 1,\n        \"transaction_type_name\": \"registration_fee\",\n        \"payment_method\": \"transfer\",\n        \"amount\": 50000,\n        \"running_balance\": null,\n        \"notes\": \"Registration fee payment\",\n        \"transacted_at\": \"2026-06-01\",\n        \"created_by\": \"550e8400-e29b-41d4-a716-446655440001\",\n        \"created_at\": \"2026-05-04T16:35:57.542098Z\",\n        \"updated_at\": \"2026-05-04T16:35:57.542098Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 1,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "List Transactions (Filter by Type)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/tournaments/{{tournament_id}}/transactions?page=1&page_size=10&transaction_type=1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tournaments",
+                "{{tournament_id}}",
+                "transactions"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "page_size",
+                  "value": "10"
+                },
+                {
+                  "key": "transaction_type",
+                  "value": "1"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK \u2014 Filter by Type",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/transactions?page=1&page_size=10&transaction_type=1",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tournaments",
+                    "{{tournament_id}}",
+                    "transactions"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "page_size",
+                      "value": "10"
+                    },
+                    {
+                      "key": "transaction_type",
+                      "value": "1"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Transactions retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"b2da4dab-3305-49fa-bd53-3cf5dd7f850b\",\n        \"tournament_id\": \"08a3394f-5843-424c-a51d-4ca23b335561\",\n        \"player_id\": \"9de96e6c-81ba-479d-81be-2317c5c8ce14\",\n        \"player_name\": \"Test Player\",\n        \"transaction_type\": 1,\n        \"transaction_type_name\": \"registration_fee\",\n        \"payment_method\": \"transfer\",\n        \"amount\": 50000,\n        \"running_balance\": null,\n        \"notes\": \"Registration fee payment\",\n        \"transacted_at\": \"2026-06-01\",\n        \"created_by\": \"550e8400-e29b-41d4-a716-446655440001\",\n        \"created_at\": \"2026-05-04T16:35:57.542098Z\",\n        \"updated_at\": \"2026-05-04T16:35:57.542098Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 1,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "List Transactions (Include Deleted)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/tournaments/{{tournament_id}}/transactions?page=1&page_size=10&include_deleted=true",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tournaments",
+                "{{tournament_id}}",
+                "transactions"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "page_size",
+                  "value": "10"
+                },
+                {
+                  "key": "include_deleted",
+                  "value": "true"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK \u2014 Include Deleted",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/transactions?page=1&page_size=10&include_deleted=true",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tournaments",
+                    "{{tournament_id}}",
+                    "transactions"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "page_size",
+                      "value": "10"
+                    },
+                    {
+                      "key": "include_deleted",
+                      "value": "true"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Transactions retrieved successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"b2da4dab-3305-49fa-bd53-3cf5dd7f850b\",\n        \"tournament_id\": \"08a3394f-5843-424c-a51d-4ca23b335561\",\n        \"player_id\": \"9de96e6c-81ba-479d-81be-2317c5c8ce14\",\n        \"player_name\": \"Test Player\",\n        \"transaction_type\": 1,\n        \"transaction_type_name\": \"registration_fee\",\n        \"payment_method\": \"transfer\",\n        \"amount\": 50000,\n        \"running_balance\": null,\n        \"notes\": \"Registration fee payment\",\n        \"transacted_at\": \"2026-06-01\",\n        \"created_by\": \"550e8400-e29b-41d4-a716-446655440001\",\n        \"created_at\": \"2026-05-04T16:35:57.542098Z\",\n        \"updated_at\": \"2026-05-04T16:35:57.542098Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 1,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Create Transaction",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/tournaments/{{tournament_id}}/transactions",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tournaments",
+                "{{tournament_id}}",
+                "transactions"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"player_id\": \"{{player_id}}\",\n  \"transaction_type\": 1,\n  \"payment_method\": \"transfer\",\n  \"amount\": 50000,\n  \"notes\": \"Registration fee payment\",\n  \"transacted_at\": \"2026-06-01\"\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "201 Created",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/transactions",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tournaments",
+                    "{{tournament_id}}",
+                    "transactions"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"player_id\": \"{{player_id}}\",\n  \"transaction_type\": 1,\n  \"payment_method\": \"transfer\",\n  \"amount\": 50000,\n  \"notes\": \"Registration fee payment\",\n  \"transacted_at\": \"2026-06-01\"\n}"
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Transaction created successfully\",\n  \"data\": {\n    \"id\": \"b2da4dab-3305-49fa-bd53-3cf5dd7f850b\",\n    \"tournament_id\": \"08a3394f-5843-424c-a51d-4ca23b335561\",\n    \"player_id\": \"9de96e6c-81ba-479d-81be-2317c5c8ce14\",\n    \"player_name\": \"Test Player\",\n    \"transaction_type\": 1,\n    \"transaction_type_name\": \"registration_fee\",\n    \"payment_method\": \"transfer\",\n    \"amount\": 50000,\n    \"running_balance\": null,\n    \"notes\": \"Registration fee payment\",\n    \"transacted_at\": \"2026-06-01\",\n    \"created_by\": \"550e8400-e29b-41d4-a716-446655440001\",\n    \"created_at\": \"2026-05-04T16:35:57.542098Z\",\n    \"updated_at\": \"2026-05-04T16:35:57.542098Z\",\n    \"deleted_at\": null\n  }\n}"
+            },
+            {
+              "name": "400 Bad Request \u2014 Zero Amount",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/transactions",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tournaments",
+                    "{{tournament_id}}",
+                    "transactions"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"player_id\": \"{{player_id}}\",\n  \"transaction_type\": 1,\n  \"payment_method\": \"transfer\",\n  \"amount\": 0\n}"
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Invalid request: Failed to deserialize the JSON body into the target type: missing field `transacted_at` at line 1 column 119\",\n  \"error\": {}\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Automatically extract and set transaction_id from successful response",
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "    try {",
+                  "        var jsonData = pm.response.json();",
+                  "var id = jsonData.data.id;",
+                  "        if (id) {",
+                  "            pm.collectionVariables.set('transaction_id', id);",
+                  "            console.log('transaction_id set successfully: ' + id);",
+                  "        }",
+                  "    } catch(e) {",
+                  "        console.log('Error extracting id: ' + e);",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Transaction by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/tournaments/{{tournament_id}}/transactions/{{transaction_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tournaments",
+                "{{tournament_id}}",
+                "transactions",
+                "{{transaction_id}}"
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/transactions/{{transaction_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tournaments",
+                    "{{tournament_id}}",
+                    "transactions",
+                    "{{transaction_id}}"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Transaction retrieved successfully\",\n  \"data\": {\n    \"id\": \"b2da4dab-3305-49fa-bd53-3cf5dd7f850b\",\n    \"tournament_id\": \"08a3394f-5843-424c-a51d-4ca23b335561\",\n    \"player_id\": \"9de96e6c-81ba-479d-81be-2317c5c8ce14\",\n    \"player_name\": \"Test Player\",\n    \"transaction_type\": 1,\n    \"transaction_type_name\": \"registration_fee\",\n    \"payment_method\": \"transfer\",\n    \"amount\": 50000,\n    \"running_balance\": 0,\n    \"notes\": \"Registration fee payment\",\n    \"transacted_at\": \"2026-06-01\",\n    \"created_by\": \"550e8400-e29b-41d4-a716-446655440001\",\n    \"created_at\": \"2026-05-04T16:35:57.542098Z\",\n    \"updated_at\": \"2026-05-04T16:35:57.542098Z\",\n    \"deleted_at\": null\n  }\n}"
+            },
+            {
+              "name": "404 Not Found",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/transactions/{{transaction_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tournaments",
+                    "{{tournament_id}}",
+                    "transactions",
+                    "{{transaction_id}}"
+                  ]
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Transaction not found\",\n  \"error\": {}\n}"
+            }
+          ]
+        },
+        {
+          "name": "Update Transaction",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/tournaments/{{tournament_id}}/transactions/{{transaction_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tournaments",
+                "{{tournament_id}}",
+                "transactions",
+                "{{transaction_id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"payment_method\": \"cash\",\n  \"amount\": 55000,\n  \"notes\": \"Updated payment\"\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/transactions/{{transaction_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tournaments",
+                    "{{tournament_id}}",
+                    "transactions",
+                    "{{transaction_id}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"payment_method\": \"cash\",\n  \"amount\": 55000,\n  \"notes\": \"Updated payment\"\n}"
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Transaction updated successfully\",\n  \"data\": {\n    \"id\": \"b2da4dab-3305-49fa-bd53-3cf5dd7f850b\",\n    \"tournament_id\": \"08a3394f-5843-424c-a51d-4ca23b335561\",\n    \"player_id\": \"9de96e6c-81ba-479d-81be-2317c5c8ce14\",\n    \"player_name\": \"Test Player\",\n    \"transaction_type\": 1,\n    \"transaction_type_name\": \"registration_fee\",\n    \"payment_method\": \"cash\",\n    \"amount\": 55000,\n    \"running_balance\": null,\n    \"notes\": \"Updated payment\",\n    \"transacted_at\": \"2026-06-01\",\n    \"created_by\": \"550e8400-e29b-41d4-a716-446655440001\",\n    \"created_at\": \"2026-05-04T16:35:57.542098Z\",\n    \"updated_at\": \"2026-05-04T16:35:57.592369Z\",\n    \"deleted_at\": null\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Delete Transaction",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/tournaments/{{tournament_id}}/transactions/{{transaction_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tournaments",
+                "{{tournament_id}}",
+                "transactions",
+                "{{transaction_id}}"
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/transactions/{{transaction_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tournaments",
+                    "{{tournament_id}}",
+                    "transactions",
+                    "{{transaction_id}}"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Transaction deleted successfully\",\n  \"data\": {}\n}"
             }
           ]
         }
