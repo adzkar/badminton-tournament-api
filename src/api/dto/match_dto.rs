@@ -160,6 +160,7 @@ pub struct GenerateBracketDto {
     pub phase_id: Uuid,
     pub rounds: Vec<BracketRoundDto>,
     pub second_place_slots: i16,
+    pub include_third_place_match: bool,
 }
 
 #[derive(Deserialize)]

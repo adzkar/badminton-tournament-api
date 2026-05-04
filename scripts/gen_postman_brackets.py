@@ -40,7 +40,8 @@ BRACKET_GENERATE_BODY = {
         {"name": "Semifinal", "sequence": 2, "match_count": 2, "points_to_win": 21},
         {"name": "Quarterfinal", "sequence": 1, "match_count": 4, "points_to_win": 21}
     ],
-    "second_place_slots": 4
+    "second_place_slots": 4,
+    "include_third_place_match": True
 }
 
 BRACKET_GENERATE_BAD_REQUEST = {

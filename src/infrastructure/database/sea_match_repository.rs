@@ -954,6 +954,11 @@ impl MatchRepository for SeaMatchRepository {
         // Advance winner to next match
         self.advance_winner(id, params.winner_id).await?;
 
+        // Route loser to 3rd place match if this is a semifinal
+        if let Some(loser) = loser_id {
+            self.route_loser_to_third_place(id, loser).await?;
+        }
+
         Ok(Match {
             id: result.id,
             tournament_id: result.tournament_id,
@@ -1028,6 +1033,11 @@ impl MatchRepository for SeaMatchRepository {
 
         // Advance winner to next match
         self.advance_winner(id, params.winner_id).await?;
+
+        // Route loser to 3rd place match if this is a semifinal
+        if let Some(loser) = loser_id {
+            self.route_loser_to_third_place(id, loser).await?;
+        }
 
         Ok(Match {
             id: result.id,
@@ -1107,6 +1117,152 @@ impl MatchRepository for SeaMatchRepository {
 
         // Update denormalized fields for next match
         self.update_denormalized_fields(next_match_id).await?;
+
+        // Check if both slots are now filled, transition to pending
+        if result.pair_a_id.is_some() && result.pair_b_id.is_some() {
+            let mut match_active: match_entity::ActiveModel = result.into_active_model();
+            match_active.status = Set("pending".to_string());
+            let result = match_active
+                .update(self.db.as_ref())
+                .await
+                .map_err(AppError::from_db_err)?;
+
+            return Ok(Some(Match {
+                id: result.id,
+                tournament_id: result.tournament_id,
+                round_id: result.round_id,
+                pair_a_id: result.pair_a_id,
+                pair_b_id: result.pair_b_id,
+                winner_id: result.winner_id,
+                loser_id: result.loser_id,
+                winner_score: result.winner_score,
+                loser_score: result.loser_score,
+                next_match_id: result.next_match_id,
+                next_match_slot: result
+                    .next_match_slot
+                    .and_then(|s| NextMatchSlot::from_str(&s).ok()),
+                court_id: result.court_id,
+                points_to_win: result.points_to_win,
+                shuttles_used: result.shuttles_used,
+                scheduled_at: result.scheduled_at.map(|dt| dt.to_utc()),
+                started_at: result.started_at.map(|dt| dt.to_utc()),
+                completed_at: result.completed_at.map(|dt| dt.to_utc()),
+                status: MatchStatus::from_str(&result.status).unwrap_or(MatchStatus::Pending),
+                walkover_reason: result.walkover_reason,
+                player_a_id: result.player_a_id,
+                player_a2_id: result.player_a2_id,
+                player_b_id: result.player_b_id,
+                player_b2_id: result.player_b2_id,
+                community_a_id: result.community_a_id,
+                community_b_id: result.community_b_id,
+                created_at: result.created_at.to_utc(),
+                updated_at: result.updated_at.to_utc(),
+            }));
+        }
+
+        Ok(Some(Match {
+            id: result.id,
+            tournament_id: result.tournament_id,
+            round_id: result.round_id,
+            pair_a_id: result.pair_a_id,
+            pair_b_id: result.pair_b_id,
+            winner_id: result.winner_id,
+            loser_id: result.loser_id,
+            winner_score: result.winner_score,
+            loser_score: result.loser_score,
+            next_match_id: result.next_match_id,
+            next_match_slot: result
+                .next_match_slot
+                .and_then(|s| NextMatchSlot::from_str(&s).ok()),
+            court_id: result.court_id,
+            points_to_win: result.points_to_win,
+            shuttles_used: result.shuttles_used,
+            scheduled_at: result.scheduled_at.map(|dt| dt.to_utc()),
+            started_at: result.started_at.map(|dt| dt.to_utc()),
+            completed_at: result.completed_at.map(|dt| dt.to_utc()),
+            status: MatchStatus::from_str(&result.status).unwrap_or(MatchStatus::Pending),
+            walkover_reason: result.walkover_reason,
+            player_a_id: result.player_a_id,
+            player_a2_id: result.player_a2_id,
+            player_b_id: result.player_b_id,
+            player_b2_id: result.player_b2_id,
+            community_a_id: result.community_a_id,
+            community_b_id: result.community_b_id,
+            created_at: result.created_at.to_utc(),
+            updated_at: result.updated_at.to_utc(),
+        }))
+    }
+
+    async fn route_loser_to_third_place(
+        &self,
+        match_id: Uuid,
+        loser_id: Uuid,
+    ) -> Result<Option<Match>, AppError> {
+        let match_entity = match_entity::Entity::find_by_id(match_id)
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(AppError::MatchNotFound(match_id))?;
+
+        // Get the round to check if this is a semifinal
+        let round = round::Entity::find_by_id(match_entity.round_id)
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(AppError::RoundNotFound(match_entity.round_id))?;
+
+        // Find the "3rd Place" round in the same phase
+        let third_place_round = round::Entity::find()
+            .filter(round::Column::PhaseId.eq(round.phase_id))
+            .filter(round::Column::Name.eq("3rd Place"))
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
+
+        let third_place_round = match third_place_round {
+            Some(r) => r,
+            None => return Ok(None), // No 3rd place round exists
+        };
+
+        // Find the 3rd place match in that round
+        let third_place_match = match_entity::Entity::find()
+            .filter(match_entity::Column::RoundId.eq(third_place_round.id))
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
+
+        let third_place_match = match third_place_match {
+            Some(m) => m,
+            None => return Ok(None), // No 3rd place match exists
+        };
+
+        // Determine which slot to fill in the 3rd place match
+        let target_slot = if third_place_match.pair_a_id.is_none() {
+            NextMatchSlot::PairA
+        } else if third_place_match.pair_b_id.is_none() {
+            NextMatchSlot::PairB
+        } else {
+            // Both slots already filled, nothing to do
+            return Ok(None);
+        };
+
+        let mut third_place_active: match_entity::ActiveModel =
+            third_place_match.into_active_model();
+
+        match target_slot {
+            NextMatchSlot::PairA => third_place_active.pair_a_id = Set(Some(loser_id)),
+            NextMatchSlot::PairB => third_place_active.pair_b_id = Set(Some(loser_id)),
+        }
+
+        third_place_active.updated_at = Set(Utc::now().into());
+
+        let result = third_place_active
+            .update(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
+
+        // Update denormalized fields for 3rd place match
+        self.update_denormalized_fields(result.id).await?;
 
         // Check if both slots are now filled, transition to pending
         if result.pair_a_id.is_some() && result.pair_b_id.is_some() {
@@ -1305,6 +1461,7 @@ impl MatchRepository for SeaMatchRepository {
         phase_id: Uuid,
         rounds: Vec<(String, i16, i16, i16)>, // (name, sequence, match_count, points_to_win)
         second_place_slots: i16,
+        include_third_place_match: bool,
     ) -> Result<Vec<(Uuid, String, i16, Vec<(Uuid, Option<Uuid>, Option<String>)>)>, AppError> {
         use sea_orm::TransactionTrait;
 
@@ -1333,6 +1490,29 @@ impl MatchRepository for SeaMatchRepository {
             created_rounds.push((round.id, name.clone(), *sequence));
         }
 
+        // Create 3rd place round if requested
+        let third_place_round_id = if include_third_place_match {
+            // Find the highest sequence (Final) and add 1 for 3rd place
+            let max_sequence = sorted_rounds.iter().map(|r| r.1).max().unwrap_or(0);
+            let third_place_round = round::ActiveModel {
+                id: Set(Uuid::new_v4()),
+                phase_id: Set(phase_id),
+                name: Set("3rd Place".to_string()),
+                sequence: Set(max_sequence + 1),
+                created_at: Set(chrono::Utc::now().into()),
+                updated_at: Set(chrono::Utc::now().into()),
+                deleted_at: Set(None),
+            };
+
+            let round = third_place_round
+                .insert(&txn)
+                .await
+                .map_err(AppError::from_db_err)?;
+            Some(round.id)
+        } else {
+            None
+        };
+
         // Get the tournament_id from the phase BEFORE creating matches
         let phase_entity = phase::Entity::find_by_id(phase_id)
             .one(&txn)
@@ -1350,6 +1530,13 @@ impl MatchRepository for SeaMatchRepository {
             let round_match_ids: Vec<Uuid> = (0..match_count).map(|_| Uuid::new_v4()).collect();
             match_ids_by_round.push(round_match_ids);
         }
+
+        // Generate 3rd place match ID if needed
+        let third_place_match_id = if include_third_place_match {
+            Some(Uuid::new_v4())
+        } else {
+            None
+        };
 
         // Build wiring mapping: which match advances to which
         // Since sorted_rounds is descending (Final, Semifinal, Quarterfinal),
@@ -1436,6 +1623,57 @@ impl MatchRepository for SeaMatchRepository {
                 round_name.clone(),
                 *round_sequence,
                 round_matches,
+            ));
+        }
+
+        // Create 3rd place match if requested
+        if let (Some(third_place_round_id), Some(third_place_match_id)) =
+            (third_place_round_id, third_place_match_id)
+        {
+            // Use the same points_to_win as the final (highest sequence round)
+            let final_points_to_win = sorted_rounds.first().map(|r| r.3).unwrap_or(21);
+
+            let match_active = match_entity::ActiveModel {
+                id: Set(third_place_match_id),
+                tournament_id: Set(tournament_id),
+                round_id: Set(third_place_round_id),
+                pair_a_id: Set(None),
+                pair_b_id: Set(None),
+                winner_id: Set(None),
+                loser_id: Set(None),
+                winner_score: Set(None),
+                loser_score: Set(None),
+                next_match_id: Set(None), // 3rd place match has no next match
+                next_match_slot: Set(None),
+                court_id: Set(None),
+                points_to_win: Set(Some(final_points_to_win)),
+                shuttles_used: Set(None),
+                scheduled_at: Set(None),
+                started_at: Set(None),
+                completed_at: Set(None),
+                status: Set("pending".to_string()),
+                walkover_reason: Set(None),
+                player_a_id: Set(None),
+                player_a2_id: Set(None),
+                player_b_id: Set(None),
+                player_b2_id: Set(None),
+                community_a_id: Set(None),
+                community_b_id: Set(None),
+                created_at: Set(chrono::Utc::now().into()),
+                updated_at: Set(chrono::Utc::now().into()),
+            };
+
+            match_active
+                .insert(&txn)
+                .await
+                .map_err(AppError::from_db_err)?;
+
+            // Add 3rd place round to result
+            result.push((
+                third_place_round_id,
+                "3rd Place".to_string(),
+                sorted_rounds.first().map(|r| r.1).unwrap_or(0) + 1,
+                vec![(third_place_match_id, None, None)],
             ));
         }
 

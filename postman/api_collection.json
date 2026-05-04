@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Badminton Tournament API",
-    "description": "Auto-generated dynamically from live smoke tests.\nGenerated: 2026-05-04T15:30:46.067454Z",
+    "description": "Auto-generated dynamically from live smoke tests.\nGenerated: 2026-05-04T15:54:33.255170Z",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -8840,7 +8840,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"phase_id\": 1,\n  \"rounds\": [\n    {\n      \"name\": \"Final\",\n      \"sequence\": 3,\n      \"match_count\": 1,\n      \"points_to_win\": 30\n    },\n    {\n      \"name\": \"Semifinal\",\n      \"sequence\": 2,\n      \"match_count\": 2,\n      \"points_to_win\": 21\n    },\n    {\n      \"name\": \"Quarterfinal\",\n      \"sequence\": 1,\n      \"match_count\": 4,\n      \"points_to_win\": 21\n    }\n  ],\n  \"second_place_slots\": 4\n}"
+              "raw": "{\n  \"phase_id\": 1,\n  \"rounds\": [\n    {\n      \"name\": \"Final\",\n      \"sequence\": 3,\n      \"match_count\": 1,\n      \"points_to_win\": 30\n    },\n    {\n      \"name\": \"Semifinal\",\n      \"sequence\": 2,\n      \"match_count\": 2,\n      \"points_to_win\": 21\n    },\n    {\n      \"name\": \"Quarterfinal\",\n      \"sequence\": 1,\n      \"match_count\": 4,\n      \"points_to_win\": 21\n    }\n  ],\n  \"second_place_slots\": 4,\n  \"include_third_place_match\": true\n}"
             }
           },
           "response": [
@@ -8872,7 +8872,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"phase_id\": 1,\n  \"rounds\": [\n    {\n      \"name\": \"Final\",\n      \"sequence\": 3,\n      \"match_count\": 1,\n      \"points_to_win\": 30\n    },\n    {\n      \"name\": \"Semifinal\",\n      \"sequence\": 2,\n      \"match_count\": 2,\n      \"points_to_win\": 21\n    },\n    {\n      \"name\": \"Quarterfinal\",\n      \"sequence\": 1,\n      \"match_count\": 4,\n      \"points_to_win\": 21\n    }\n  ],\n  \"second_place_slots\": 4\n}"
+                  "raw": "{\n  \"phase_id\": 1,\n  \"rounds\": [\n    {\n      \"name\": \"Final\",\n      \"sequence\": 3,\n      \"match_count\": 1,\n      \"points_to_win\": 30\n    },\n    {\n      \"name\": \"Semifinal\",\n      \"sequence\": 2,\n      \"match_count\": 2,\n      \"points_to_win\": 21\n    },\n    {\n      \"name\": \"Quarterfinal\",\n      \"sequence\": 1,\n      \"match_count\": 4,\n      \"points_to_win\": 21\n    }\n  ],\n  \"second_place_slots\": 4,\n  \"include_third_place_match\": true\n}"
                 }
               },
               "status": "Created",

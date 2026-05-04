@@ -415,6 +415,7 @@ impl MatchService {
         phase_id: Uuid,
         rounds: Vec<(String, i16, i16, i16)>, // (name, sequence, match_count, points_to_win)
         second_place_slots: i16,
+        include_third_place_match: bool,
         context: MatchOperationContext,
     ) -> Result<Vec<(Uuid, String, i16, Vec<(Uuid, Option<Uuid>, Option<String>)>)>, AppError> {
         // RBAC check: non-superadmin must have tournament access
@@ -456,7 +457,12 @@ impl MatchService {
         }
 
         self.match_repo
-            .generate_bracket(phase_id, rounds, second_place_slots)
+            .generate_bracket(
+                phase_id,
+                rounds,
+                second_place_slots,
+                include_third_place_match,
+            )
             .await
     }
 }

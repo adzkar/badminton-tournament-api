@@ -86,6 +86,11 @@ pub trait MatchRepository: Send + Sync {
         match_id: Uuid,
         winner_id: Uuid,
     ) -> Result<Option<Match>, AppError>;
+    async fn route_loser_to_third_place(
+        &self,
+        match_id: Uuid,
+        loser_id: Uuid,
+    ) -> Result<Option<Match>, AppError>;
     async fn check_tournament_access(
         &self,
         user_id: Uuid,
@@ -102,6 +107,7 @@ pub trait MatchRepository: Send + Sync {
         phase_id: Uuid,
         rounds: Vec<(String, i16, i16, i16)>, // (name, sequence, match_count, points_to_win)
         second_place_slots: i16,
+        include_third_place_match: bool,
     ) -> Result<Vec<(Uuid, String, i16, Vec<(Uuid, Option<Uuid>, Option<String>)>)>, AppError>; // (round_id, name, sequence, matches)
                                                                                                 // TODO: Method will be used for head-to-head tiebreaker in group standings
     #[allow(dead_code)]

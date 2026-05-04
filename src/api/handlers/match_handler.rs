@@ -727,6 +727,7 @@ pub async fn generate_bracket(
             payload.phase_id,
             rounds,
             payload.second_place_slots,
+            payload.include_third_place_match,
             context,
         )
         .await?;
