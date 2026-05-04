@@ -9,7 +9,9 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::domain::models::transaction::Transaction;
-use crate::domain::repositories::transaction_repository::{TransactionListParams, TransactionRepository};
+use crate::domain::repositories::transaction_repository::{
+    TransactionCreateParams, TransactionListParams, TransactionRepository, TransactionUpdateParams,
+};
 use crate::error::AppError;
 use crate::infrastructure::database::entities::transaction;
 
@@ -137,35 +139,25 @@ impl TransactionRepository for SeaTransactionRepository {
         Ok(Self::to_domain(result))
     }
 
-    async fn create(
-        &self,
-        tournament_id: Uuid,
-        player_id: Uuid,
-        transaction_type: i32,
-        payment_method: String,
-        amount: i32,
-        notes: Option<String>,
-        transacted_at: chrono::NaiveDate,
-        created_by: Uuid,
-    ) -> Result<Transaction, AppError> {
-        if payment_method.trim().is_empty() {
+    async fn create(&self, params: TransactionCreateParams) -> Result<Transaction, AppError> {
+        if params.payment_method.trim().is_empty() {
             return Err(AppError::TransactionEmptyRequiredField("payment_method"));
         }
 
-        if amount == 0 {
+        if params.amount == 0 {
             return Err(AppError::TransactionAmountZero);
         }
 
         let new_transaction = transaction::ActiveModel {
             id: Set(Uuid::new_v4()),
-            tournament_id: Set(tournament_id),
-            player_id: Set(player_id),
-            transaction_type: Set(transaction_type),
-            payment_method: Set(payment_method),
-            amount: Set(amount),
-            notes: Set(notes),
-            transacted_at: Set(transacted_at),
-            created_by: Set(created_by),
+            tournament_id: Set(params.tournament_id),
+            player_id: Set(params.player_id),
+            transaction_type: Set(params.transaction_type),
+            payment_method: Set(params.payment_method),
+            amount: Set(params.amount),
+            notes: Set(params.notes),
+            transacted_at: Set(params.transacted_at),
+            created_by: Set(params.created_by),
             created_at: Set(Utc::now().into()),
             updated_at: Set(Utc::now().into()),
             deleted_at: Set(None),
@@ -182,12 +174,7 @@ impl TransactionRepository for SeaTransactionRepository {
     async fn update(
         &self,
         id: Uuid,
-        player_id: Option<Uuid>,
-        transaction_type: Option<i32>,
-        payment_method: Option<String>,
-        amount: Option<i32>,
-        notes: Option<String>,
-        transacted_at: Option<chrono::NaiveDate>,
+        params: TransactionUpdateParams,
     ) -> Result<Transaction, AppError> {
         // Find the transaction first to check if it exists and is not deleted
         let transaction_model = transaction::Entity::find_by_id(id)
@@ -197,30 +184,31 @@ impl TransactionRepository for SeaTransactionRepository {
             .map_err(AppError::from_db_err)?
             .ok_or(AppError::TransactionNotFound(id))?;
 
-        let mut transaction_active: transaction::ActiveModel = transaction_model.into_active_model();
+        let mut transaction_active: transaction::ActiveModel =
+            transaction_model.into_active_model();
 
-        if let Some(player_id) = player_id {
+        if let Some(player_id) = params.player_id {
             transaction_active.player_id = Set(player_id);
         }
-        if let Some(transaction_type) = transaction_type {
+        if let Some(transaction_type) = params.transaction_type {
             transaction_active.transaction_type = Set(transaction_type);
         }
-        if let Some(payment_method) = payment_method {
+        if let Some(payment_method) = params.payment_method {
             if payment_method.trim().is_empty() {
                 return Err(AppError::TransactionEmptyRequiredField("payment_method"));
             }
             transaction_active.payment_method = Set(payment_method);
         }
-        if let Some(amount) = amount {
+        if let Some(amount) = params.amount {
             if amount == 0 {
                 return Err(AppError::TransactionAmountZero);
             }
             transaction_active.amount = Set(amount);
         }
-        if let Some(notes) = notes {
+        if let Some(notes) = params.notes {
             transaction_active.notes = Set(Some(notes));
         }
-        if let Some(transacted_at) = transacted_at {
+        if let Some(transacted_at) = params.transacted_at {
             transaction_active.transacted_at = Set(transacted_at);
         }
         transaction_active.updated_at = Set(Utc::now().into());
@@ -245,7 +233,8 @@ impl TransactionRepository for SeaTransactionRepository {
             return Err(AppError::TransactionAlreadyDeleted(id));
         }
 
-        let mut transaction_active: transaction::ActiveModel = transaction_model.into_active_model();
+        let mut transaction_active: transaction::ActiveModel =
+            transaction_model.into_active_model();
         transaction_active.deleted_at = Set(Some(Utc::now().into()));
         transaction_active
             .update(self.db.as_ref())

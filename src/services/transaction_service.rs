@@ -7,7 +7,7 @@ use crate::domain::models::transaction::Transaction;
 use crate::domain::models::transaction_type::TransactionType;
 use crate::domain::repositories::player_repository::PlayerRepository;
 use crate::domain::repositories::transaction_repository::{
-    TransactionListParams, TransactionRepository,
+    TransactionCreateParams, TransactionListParams, TransactionRepository, TransactionUpdateParams,
 };
 use crate::domain::repositories::transaction_type_repository::TransactionTypeRepository;
 use crate::error::AppError;
@@ -31,6 +31,27 @@ pub struct TransactionOperationContext {
     pub tournament_id: uuid::Uuid,
     pub user_id: Option<uuid::Uuid>,
     pub is_superadmin: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct TransactionCreateServiceParams {
+    pub player_id: uuid::Uuid,
+    pub transaction_type: i32,
+    pub payment_method: String,
+    pub amount: i32,
+    pub notes: Option<String>,
+    pub transacted_at: chrono::NaiveDate,
+    pub created_by: uuid::Uuid,
+}
+
+#[derive(Debug, Clone)]
+pub struct TransactionUpdateServiceParams {
+    pub player_id: Option<uuid::Uuid>,
+    pub transaction_type: Option<i32>,
+    pub payment_method: Option<String>,
+    pub amount: Option<i32>,
+    pub notes: Option<String>,
+    pub transacted_at: Option<chrono::NaiveDate>,
 }
 
 pub struct TransactionService {
@@ -276,13 +297,7 @@ impl TransactionService {
     pub async fn create(
         &self,
         context: TransactionOperationContext,
-        player_id: uuid::Uuid,
-        transaction_type: i32,
-        payment_method: String,
-        amount: i32,
-        notes: Option<String>,
-        transacted_at: chrono::NaiveDate,
-        created_by: uuid::Uuid,
+        params: TransactionCreateServiceParams,
     ) -> Result<TransactionDto, AppError> {
         // RBAC check: non-superadmins must have tournament access
         if !context.is_superadmin {
@@ -300,33 +315,31 @@ impl TransactionService {
         }
 
         // Validate transaction type
-        self.validate_transaction_type(transaction_type)?;
+        self.validate_transaction_type(params.transaction_type)?;
 
         // Validate payment method
-        self.validate_payment_method(&payment_method)?;
+        self.validate_payment_method(&params.payment_method)?;
 
         // Validate amount is not zero
-        if amount == 0 {
+        if params.amount == 0 {
             return Err(AppError::TransactionAmountZero);
         }
 
         // Validate player belongs to tournament
-        self.validate_player_belongs_to_tournament(player_id, context.tournament_id)
+        self.validate_player_belongs_to_tournament(params.player_id, context.tournament_id)
             .await?;
 
-        let transaction = self
-            .transaction_repo
-            .create(
-                context.tournament_id,
-                player_id,
-                transaction_type,
-                payment_method,
-                amount,
-                notes,
-                transacted_at,
-                created_by,
-            )
-            .await?;
+        let repo_params = TransactionCreateParams {
+            tournament_id: context.tournament_id,
+            player_id: params.player_id,
+            transaction_type: params.transaction_type,
+            payment_method: params.payment_method,
+            amount: params.amount,
+            notes: params.notes,
+            transacted_at: params.transacted_at,
+            created_by: params.created_by,
+        };
+        let transaction = self.transaction_repo.create(repo_params).await?;
 
         // running_balance omitted from create response per spec
         self.to_dto(transaction, false).await
@@ -336,12 +349,7 @@ impl TransactionService {
         &self,
         id: uuid::Uuid,
         context: TransactionOperationContext,
-        player_id: Option<uuid::Uuid>,
-        transaction_type: Option<i32>,
-        payment_method: Option<String>,
-        amount: Option<i32>,
-        notes: Option<String>,
-        transacted_at: Option<chrono::NaiveDate>,
+        params: TransactionUpdateServiceParams,
     ) -> Result<TransactionDto, AppError> {
         // First, find the transaction to get its tournament_id
         let transaction = self.transaction_repo.find_by_id(id).await?;
@@ -362,40 +370,37 @@ impl TransactionService {
         }
 
         // Validate transaction type if provided
-        if let Some(transaction_type) = transaction_type {
+        if let Some(transaction_type) = params.transaction_type {
             self.validate_transaction_type(transaction_type)?;
         }
 
         // Validate payment method if provided
-        if let Some(payment_method) = &payment_method {
+        if let Some(payment_method) = &params.payment_method {
             self.validate_payment_method(payment_method)?;
         }
 
         // Validate amount if provided
-        if let Some(amount) = amount {
+        if let Some(amount) = params.amount {
             if amount == 0 {
                 return Err(AppError::TransactionAmountZero);
             }
         }
 
         // Validate player_id if provided
-        if let Some(player_id) = player_id {
+        if let Some(player_id) = params.player_id {
             self.validate_player_belongs_to_tournament(player_id, transaction.tournament_id)
                 .await?;
         }
 
-        let transaction = self
-            .transaction_repo
-            .update(
-                id,
-                player_id,
-                transaction_type,
-                payment_method,
-                amount,
-                notes,
-                transacted_at,
-            )
-            .await?;
+        let repo_params = TransactionUpdateParams {
+            player_id: params.player_id,
+            transaction_type: params.transaction_type,
+            payment_method: params.payment_method,
+            amount: params.amount,
+            notes: params.notes,
+            transacted_at: params.transacted_at,
+        };
+        let transaction = self.transaction_repo.update(id, repo_params).await?;
 
         // running_balance omitted from update response per spec
         self.to_dto(transaction, false).await

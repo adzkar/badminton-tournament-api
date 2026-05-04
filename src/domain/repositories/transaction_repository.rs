@@ -15,6 +15,28 @@ pub struct TransactionListParams {
     pub transaction_type: Option<i32>,
 }
 
+#[derive(Clone)]
+pub struct TransactionCreateParams {
+    pub tournament_id: Uuid,
+    pub player_id: Uuid,
+    pub transaction_type: i32,
+    pub payment_method: String,
+    pub amount: i32,
+    pub notes: Option<String>,
+    pub transacted_at: NaiveDate,
+    pub created_by: Uuid,
+}
+
+#[derive(Clone)]
+pub struct TransactionUpdateParams {
+    pub player_id: Option<Uuid>,
+    pub transaction_type: Option<i32>,
+    pub payment_method: Option<String>,
+    pub amount: Option<i32>,
+    pub notes: Option<String>,
+    pub transacted_at: Option<NaiveDate>,
+}
+
 #[async_trait]
 pub trait TransactionRepository: Send + Sync {
     async fn list(&self, params: TransactionListParams) -> Result<Vec<Transaction>, AppError>;
@@ -26,26 +48,11 @@ pub trait TransactionRepository: Send + Sync {
         transaction_type: Option<i32>,
     ) -> Result<u64, AppError>;
     async fn find_by_id(&self, id: Uuid) -> Result<Transaction, AppError>;
-    async fn create(
-        &self,
-        tournament_id: Uuid,
-        player_id: Uuid,
-        transaction_type: i32,
-        payment_method: String,
-        amount: i32,
-        notes: Option<String>,
-        transacted_at: NaiveDate,
-        created_by: Uuid,
-    ) -> Result<Transaction, AppError>;
+    async fn create(&self, params: TransactionCreateParams) -> Result<Transaction, AppError>;
     async fn update(
         &self,
         id: Uuid,
-        player_id: Option<Uuid>,
-        transaction_type: Option<i32>,
-        payment_method: Option<String>,
-        amount: Option<i32>,
-        notes: Option<String>,
-        transacted_at: Option<NaiveDate>,
+        params: TransactionUpdateParams,
     ) -> Result<Transaction, AppError>;
     async fn delete(&self, id: Uuid) -> Result<(), AppError>;
 }

@@ -64,6 +64,8 @@ impl MigrationTrait for Migration {
     }
 }
 
+// TODO: Variant name matches database column name in migration - keep for SeaORM compatibility
+#[allow(clippy::enum_variant_names)]
 #[derive(DeriveIden)]
 enum Transaction {
     Table,

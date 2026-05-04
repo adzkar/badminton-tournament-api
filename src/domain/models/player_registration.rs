@@ -1,4 +1,5 @@
 use chrono::{DateTime, Utc};
+use std::str::FromStr;
 use uuid::Uuid;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -16,8 +17,12 @@ impl RegisteredBy {
             RegisteredBy::SuperAdmin => "superadmin",
         }
     }
+}
 
-    pub fn from_str(s: &str) -> Result<Self, String> {
+impl FromStr for RegisteredBy {
+    type Err = String;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s.to_lowercase().as_str() {
             "self" => Ok(RegisteredBy::Player),
             "admin" => Ok(RegisteredBy::Admin),

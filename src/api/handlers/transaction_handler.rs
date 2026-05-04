@@ -5,11 +5,16 @@ use axum::{
 use std::sync::Arc;
 use uuid::Uuid;
 
-use crate::api::dto::transaction_dto::{CreateTransactionDto, TransactionDto, TransactionQueryParams, UpdateTransactionDto};
 use crate::api::dto::response_dto::{ListResponse, SuccessResponse};
+use crate::api::dto::transaction_dto::{
+    CreateTransactionDto, TransactionDto, TransactionQueryParams, UpdateTransactionDto,
+};
 use crate::error::{AppError, JsonExtractor};
 use crate::services::auth_service::Claims;
-use crate::services::transaction_service::{TransactionListContext, TransactionOperationContext, TransactionService};
+use crate::services::transaction_service::{
+    TransactionCreateServiceParams, TransactionListContext, TransactionOperationContext,
+    TransactionService, TransactionUpdateServiceParams,
+};
 
 /// GET /tournaments/{tournament_id}/transactions
 /// Protected — requires valid Bearer token.
@@ -27,7 +32,7 @@ pub async fn list_transactions(
 
     // Check if user is superadmin
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
-    
+
     // Check if user is viewer
     let is_viewer = claims.roles.iter().any(|r| r == "viewer");
 
@@ -115,16 +120,16 @@ pub async fn create_transaction(
         is_superadmin,
     };
 
-    let transaction = transaction_service.create(
-        context,
-        dto.player_id,
-        dto.transaction_type,
-        dto.payment_method,
-        dto.amount,
-        dto.notes,
-        dto.transacted_at,
-        user_id,
-    ).await?;
+    let params = TransactionCreateServiceParams {
+        player_id: dto.player_id,
+        transaction_type: dto.transaction_type,
+        payment_method: dto.payment_method,
+        amount: dto.amount,
+        notes: dto.notes,
+        transacted_at: dto.transacted_at,
+        created_by: user_id,
+    };
+    let transaction = transaction_service.create(context, params).await?;
 
     Ok(Json(SuccessResponse::new(
         "Transaction created successfully",
@@ -158,16 +163,15 @@ pub async fn update_transaction(
         is_superadmin,
     };
 
-    let transaction = transaction_service.update(
-        id,
-        context,
-        dto.player_id,
-        dto.transaction_type,
-        dto.payment_method,
-        dto.amount,
-        dto.notes,
-        dto.transacted_at,
-    ).await?;
+    let params = TransactionUpdateServiceParams {
+        player_id: dto.player_id,
+        transaction_type: dto.transaction_type,
+        payment_method: dto.payment_method,
+        amount: dto.amount,
+        notes: dto.notes,
+        transacted_at: dto.transacted_at,
+    };
+    let transaction = transaction_service.update(id, context, params).await?;
 
     Ok(Json(SuccessResponse::new(
         "Transaction updated successfully",
