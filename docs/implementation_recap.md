@@ -13,11 +13,11 @@ This document provides a comprehensive recap of the implementation status, mappi
 | Communities & Players    | 4      | 4                      | ✅ Complete | None |
 | Groups & Standings       | 4      | 4                      | ✅ Complete | None |
 | Courts                   | 1      | 1                      | ✅ Complete | None |
-| Phases, Rounds & Matches | 4      | 4                      | ✅ Complete | None |
-| Financial Ledger         | 3      | 1                      | ⚠️ Partial  | 67%  |
+| Phases, Rounds & Matches | 4      | 2                      | ⚠️ Partial  | 50%  |
+| Financial Ledger         | 2      | 2                      | ✅ Complete | None |
 | Prizes                   | 1      | 0                      | ❌ Missing  | 100% |
 
-## **Overall Progress: 21/22 entities implemented (95.5%)**
+## **Overall Progress: 18/21 entities implemented (85.7%)**
 
 ## 🎯 Presentation Progress
 
@@ -51,12 +51,11 @@ This document provides a comprehensive recap of the implementation status, mappi
 - [x] Match scheduling and scoring
 - [x] Bracket progression
 
-### Phase 5: Financial Management (⚠️ Partial)
+### Phase 5: Financial Management (✅ Complete)
 
 - [x] Transaction type management (read-only)
-- [ ] Ledger period management
-- [ ] Transaction tracking
-- [ ] Running balance computation
+- [x] Transaction tracking
+- [x] Running balance computation
 
 ### Phase 6: Prize Distribution (❌ Not Started)
 
@@ -507,7 +506,6 @@ POST   /prize-ranks/:id/restore
 
 - No workflow for bracket generation
 - No workflow for match scheduling
-- No workflow for financial period locking
 - No workflow for prize calculation
 
 ---
@@ -539,9 +537,7 @@ POST   /prize-ranks/:id/restore
 
 4. **Financial Ledger** - Tournament financial tracking
    - Transaction types seeding
-   - Ledger period management
    - Transaction tracking
-   - Period locking
    - Running balance computation
 
 ### Priority 4: Prize Distribution (Important)
@@ -585,7 +581,6 @@ POST   /prize-ranks/:id/restore
 2. **ai_crud_guide.md**
    - Add guidance for "no delete" tables (matches, match_sets)
    - Add guidance for "update only" tables (group_standings, second_place_rankings)
-   - Add guidance for period-locked transactions
 
 3. **rbac_system.md**
    - Update permission matrix once new modules are implemented
@@ -599,9 +594,8 @@ POST   /prize-ranks/:id/restore
    - Match seeding
 
 2. **Create new workflow: manage-financials.md**
-   - Guide for ledger period management
-   - Transaction recording
-   - Period locking workflow
+   - Guide for transaction recording
+   - Running balance computation
 
 3. **Create new workflow: distribute-prizes.md**
    - Guide for prize rank management
@@ -623,9 +617,8 @@ POST   /prize-ranks/:id/restore
 ### Challenges Encountered
 
 1. **Complex Business Logic** - Match progression and bracket wiring requires careful design
-2. **Financial Locking** - Period locking needs both service-level and trigger enforcement
-3. **Tiebreaker Logic** - Group standings tiebreakers need clear rules
-4. **No Delete Tables** - Matches and match sets require different error handling
+2. **Tiebreaker Logic** - Group standings tiebreakers need clear rules
+3. **No Delete Tables** - Matches and match sets require different error handling
 
 ### Design Decisions to Carry Forward
 
@@ -652,7 +645,7 @@ POST   /prize-ranks/:id/restore
 
 ### Medium Term (Following Sprint)
 
-7. Implement Financial Ledger module
+7. Implement Financial Ledger module (transactions)
 8. Implement Prizes module
 9. Update documentation and workflows
 
