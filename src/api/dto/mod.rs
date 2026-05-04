@@ -14,5 +14,6 @@ pub mod role_dto;
 pub mod round_dto;
 pub mod second_place_ranking_dto;
 pub mod tournament_dto;
+pub mod transaction_dto;
 pub mod transaction_type_dto;
 pub mod user_dto;
