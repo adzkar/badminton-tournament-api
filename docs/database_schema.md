@@ -38,7 +38,6 @@ This document defines the full normalized PostgreSQL schema for the tournament m
 | `phases`                | ✅          | —           | —                   |
 | `rounds`                | ✅          | —           | —                   |
 | `matches`               | —           | —           | ✅ (no delete ever) |
-| `ledger_periods`        | ✅          | —           | —                   |
 | `transactions`          | ✅          | —           | —                   |
 | `prize_ranks`           | ✅          | —           | —                   |
 | `roles`                 | —           | —           | ✅ (seed only)      |
@@ -412,23 +411,6 @@ Lookup table for transaction categories. Seeded at migration time. No delete.
 | 4   | prize_payout     |
 | 5   | other            |
 
-### `ledger_periods`
-
-Groups transactions into lockable periods (e.g. by week or phase). Locking a period prevents any further edits to transactions within it — modeled after YNAB's period-locking approach.
-
-| Column          | Type         | Constraints                             | Notes                                                |
-| --------------- | ------------ | --------------------------------------- | ---------------------------------------------------- |
-| `id`            | UUID         | PK                                      |                                                      |
-| `tournament_id` | UUID         | FK → `tournaments.id` ON DELETE CASCADE |                                                      |
-| `name`          | VARCHAR(100) | NOT NULL                                | e.g. "Week 1 — Registration", "Post-Tournament"      |
-| `locked_at`     | TIMESTAMPTZ  | NULL                                    | NULL = unlocked. Non-null = locked, no edits allowed |
-| `locked_by`     | UUID         | FK → `users.id` NULL                    | Who locked the period                                |
-| `created_at`    | TIMESTAMPTZ  | NOT NULL, DEFAULT now()                 |                                                      |
-| `updated_at`    | TIMESTAMPTZ  | NOT NULL, DEFAULT now()                 |                                                      |
-| `deleted_at`    | TIMESTAMPTZ  | NULL                                    | Soft delete                                          |
-
-**Locking rule:** Before any INSERT, UPDATE, or soft DELETE on `transactions`, the service layer checks `ledger_periods.locked_at` for the target `period_id`. If non-null, the operation is rejected with a domain error. A Postgres trigger can be added as a secondary enforcement layer.
-
 ### `transactions`
 
 One row per financial event per player. `amount` is signed: positive = money in, negative = money out.
@@ -437,7 +419,6 @@ One row per financial event per player. `amount` is signed: positive = money in,
 | ------------------ | ----------- | --------------------------------------- | ------------------------------------------------------ |
 | `id`               | UUID        | PK                                      |                                                        |
 | `tournament_id`    | UUID        | FK → `tournaments.id` ON DELETE CASCADE |                                                        |
-| `period_id`        | UUID        | FK → `ledger_periods.id`                |                                                        |
 | `player_id`        | UUID        | FK → `players.id`                       |                                                        |
 | `transaction_type` | SMALLINT    | FK → `transaction_types.id`             |                                                        |
 | `payment_method`   | VARCHAR(20) | NOT NULL                                | `transfer`, `cash`                                     |
@@ -447,7 +428,7 @@ One row per financial event per player. `amount` is signed: positive = money in,
 | `created_by`       | UUID        | FK → `users.id`                         |                                                        |
 | `created_at`       | TIMESTAMPTZ | NOT NULL, DEFAULT now()                 |                                                        |
 | `updated_at`       | TIMESTAMPTZ | NOT NULL, DEFAULT now()                 |                                                        |
-| `deleted_at`       | TIMESTAMPTZ | NULL                                    | Soft delete — only allowed when period is unlocked     |
+| `deleted_at`       | TIMESTAMPTZ | NULL                                    | Soft delete                                            |
 
 **Running balance query (never stored, always computed):**
 
@@ -504,8 +485,6 @@ tournaments
   │   ├── player_pairs             (→ player1, player2)
   │   └── player_registrations    (one per registered player per tournament)
   ├── courts
-  ├── ledger_periods
-  │   └── transactions          (→ players, transaction_types)
   └── prize_ranks               (→ player_pairs)
 
 users
@@ -526,7 +505,6 @@ When generating migrations, queries, or Rust domain models from this schema, fol
 - **PD must stay in sync.** Whenever `pf` or `pa` is updated on `group_standings`, the service layer must also recompute and write `pd = pf - pa` in the same UPDATE statement.
 - **Scoring config lives on `matches` only.** `points_to_win` is the only scoring parameter in the schema. Do not add scoring fields to `tournaments`, `phases`, or `rounds`.
 - **Respect NULL semantics.** A NULL `pair_a_id` or `pair_b_id` on a match means the bracket slot is not yet filled — it is not an error. Do not add NOT NULL constraints to bracket slot columns.
-- **Locking check is mandatory.** Any write to `transactions` (including soft delete) must first verify `ledger_periods.locked_at IS NULL` for the target period. This check belongs in the service layer, not a handler.
 - **Bracket wiring is app-side.** The `next_match_id` chain is built by the service layer during bracket generation — not by database triggers or stored procedures.
 - **Tiebreakers are service-side.** Group standings position and second-place rankings are computed and written by the service layer after each group stage match completes. The DB stores the result, not the logic.
 - **Monetary values are INTEGER in IDR.** Never use DECIMAL or FLOAT for money columns.

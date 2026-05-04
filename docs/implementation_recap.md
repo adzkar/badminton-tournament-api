@@ -341,24 +341,13 @@ PUT    /matches/:id/assign-court
 **Schema Tables:**
 
 - `transaction_types` - Transaction categories (seed data, no delete)
-- `ledger_periods` - Lockable periods (soft delete)
-- `transactions` - Financial events (soft delete, period-locked)
+- `transactions` - Financial events (soft delete)
 
 **Required API Routes:**
 
 ```
 # Transaction Types
 GET    /transaction-types     (admin, superadmin)
-
-# Ledger Periods
-GET    /tournaments/:tournament_id/ledger-periods
-POST   /tournaments/:tournament_id/ledger-periods
-GET    /ledger-periods/:id
-PUT    /ledger-periods/:id
-DELETE /ledger-periods/:id
-POST   /ledger-periods/:id/restore
-POST   /ledger-periods/:id/lock
-POST   /ledger-periods/:id/unlock
 
 # Transactions
 GET    /tournaments/:tournament_id/transactions
@@ -373,11 +362,9 @@ GET    /players/:player_id/transactions
 **Implementation Requirements:**
 
 - Transaction types seeded at migration
-- Ledger periods can be locked (no edits allowed when locked)
 - Running balance computed via SQL window function (never stored)
 - Amount signed: positive = money in, negative = money out
 - Payment methods: transfer, cash
-- Soft delete only when period is unlocked
 
 **Seed Data for Transaction Types:**
 
@@ -393,7 +380,6 @@ INSERT INTO transaction_types (id, name) VALUES
 **Implementation Status:**
 
 - ⚠️ transaction_types - Routes implemented (read-only GET), missing service layer
-- ❌ ledger_periods - Not implemented
 - ❌ transactions - Not implemented
 
 **Gaps:** 67% - Only transaction types read-only endpoints implemented
@@ -456,7 +442,6 @@ POST   /prize-ranks/:id/restore
 | groups                | Soft delete        | ✅ Implemented           | ✅     |
 | phases                | Soft delete        | ❌ Not implemented       | ❌     |
 | rounds                | Soft delete        | ❌ Not implemented       | ❌     |
-| ledger_periods        | Soft delete        | ❌ Not implemented       | ❌     |
 | transactions          | Soft delete        | ❌ Not implemented       | ❌     |
 | prize_ranks           | Soft delete        | ❌ Not implemented       | ❌     |
 | user_roles            | Hard delete        | ✅ Implemented           | ✅     |

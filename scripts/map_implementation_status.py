@@ -49,7 +49,7 @@ MODULE_DEFINITIONS = {
     "Groups & Standings": ["groups", "group_members", "group_standings", "second_place_rankings"],
     "Courts": ["courts"],
     "Phases, Rounds & Matches": ["phases", "rounds", "matches", "match_sets"],
-    "Financial Ledger": ["transaction_types", "ledger_periods", "transactions"],
+    "Financial Ledger": ["transaction_types", "transactions"],
     "Prizes": ["prize_ranks"],
 }
 
@@ -83,7 +83,6 @@ TABLE_TO_ENTITY = {
     "MatchSets": "match_set",
     "TransactionTypes": "transaction_type",
     "TransactionType": "transaction_type",  # Handle singular
-    "LedgerPeriods": "ledger_period",
     "Transactions": "transaction",
     "PrizeRanks": "prize_rank",
     "TournamentAdmins": "tournament_admin",
@@ -251,8 +250,6 @@ def group_entities_by_module(entities: Dict[str, EntityStatus]) -> Dict[str, Lis
                     detected_entity = "match"
                 elif module_entity == "match_sets":
                     detected_entity = "match_set"
-                elif module_entity == "ledger_periods":
-                    detected_entity = "ledger_period"
                 elif module_entity == "transactions":
                     detected_entity = "transaction"
                 elif module_entity == "prize_ranks":

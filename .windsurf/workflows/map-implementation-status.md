@@ -39,12 +39,13 @@ The workflow recognizes these modules and their entities:
 - **Groups & Standings**: groups, group_members, group_standings, second_place_rankings
 - **Courts**: courts
 - **Phases, Rounds & Matches**: phases, rounds, matches, match_sets
-- **Financial Ledger**: transaction_types, ledger_periods, transactions
+- **Financial Ledger**: transaction_types, transactions
 - **Prizes**: prize_ranks
 
 ## Special Handling
 
 Some entities are consolidated into parent entities:
+
 - `user_roles` → handled in `user_repository`
 - `tournament_admins` → handled in `user_repository`
 - `group_members` → handled in `group_repository`
@@ -54,6 +55,7 @@ These consolidated entities don't require separate files and are considered impl
 ## Output
 
 The workflow prints a detailed report showing:
+
 - Tables found in migrations
 - Component detection status for each entity
 - Module grouping results
@@ -65,6 +67,7 @@ It then directly updates `docs/implementation_recap.md` with the new status.
 ## When to Run
 
 Run this workflow:
+
 - After completing implementation of a new module
 - After making significant changes to existing modules
 - Before presentations to verify current status

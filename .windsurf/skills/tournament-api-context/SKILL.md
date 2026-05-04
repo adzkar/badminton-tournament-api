@@ -133,29 +133,28 @@ When adding a new error variant, add the minimum typed variants: `<Entity>NotFou
 
 This is the most critical section. Before writing any repository method, look up the table here.
 
-| Table                   | Policy             | Notes                                                                              |
-| ----------------------- | ------------------ | ---------------------------------------------------------------------------------- |
-| `users`                 | Soft delete        | `UPDATE SET deleted_at = now()`                                                    |
-| `tournaments`           | Soft delete        |                                                                                    |
-| `communities`           | Soft delete        |                                                                                    |
-| `players`               | Soft delete        |                                                                                    |
-| `player_pairs`          | Soft delete        |                                                                                    |
-| `groups`                | Soft delete        |                                                                                    |
-| `courts`                | Soft delete        |                                                                                    |
-| `phases`                | Soft delete        |                                                                                    |
-| `rounds`                | Soft delete        |                                                                                    |
-| `ledger_periods`        | Soft delete        |                                                                                    |
-| `transactions`          | Soft delete        | **Also period-locked** — check `ledger_periods.locked_at IS NULL` before any write |
-| `prize_ranks`           | Soft delete        |                                                                                    |
-| `user_roles`            | Hard delete        | SQL `DELETE`; junction table, no audit trail needed                                |
-| `tournament_admins`     | Hard delete        | SQL `DELETE`; junction table                                                       |
-| `player_registrations`  | Hard delete        | Immutable event record; no `updated_at`; no `deleted_at`                           |
-| `group_members`         | Hard delete        | SQL `DELETE`; junction table                                                       |
-| `group_standings`       | No delete          | UPDATE only — never DELETE                                                         |
-| `second_place_rankings` | No delete          | UPDATE only — never DELETE                                                         |
-| `matches`               | **No delete ever** | Not soft, not hard. Corrections via UPDATE only. Do not generate any DELETE path.  |
-| `roles`                 | No delete          | Seed-only lookup table                                                             |
-| `transaction_types`     | No delete          | Seed-only lookup table                                                             |
+| Table                   | Policy             | Notes                                                                             |
+| ----------------------- | ------------------ | --------------------------------------------------------------------------------- |
+| `users`                 | Soft delete        | `UPDATE SET deleted_at = now()`                                                   |
+| `tournaments`           | Soft delete        |                                                                                   |
+| `communities`           | Soft delete        |                                                                                   |
+| `players`               | Soft delete        |                                                                                   |
+| `player_pairs`          | Soft delete        |                                                                                   |
+| `groups`                | Soft delete        |                                                                                   |
+| `courts`                | Soft delete        |                                                                                   |
+| `phases`                | Soft delete        |                                                                                   |
+| `rounds`                | Soft delete        |                                                                                   |
+| `transactions`          | Soft delete        |                                                                                   |
+| `prize_ranks`           | Soft delete        |                                                                                   |
+| `user_roles`            | Hard delete        | SQL `DELETE`; junction table, no audit trail needed                               |
+| `tournament_admins`     | Hard delete        | SQL `DELETE`; junction table                                                      |
+| `player_registrations`  | Hard delete        | Immutable event record; no `updated_at`; no `deleted_at`                          |
+| `group_members`         | Hard delete        | SQL `DELETE`; junction table                                                      |
+| `group_standings`       | No delete          | UPDATE only — never DELETE                                                        |
+| `second_place_rankings` | No delete          | UPDATE only — never DELETE                                                        |
+| `matches`               | **No delete ever** | Not soft, not hard. Corrections via UPDATE only. Do not generate any DELETE path. |
+| `roles`                 | No delete          | Seed-only lookup table                                                            |
+| `transaction_types`     | No delete          | Seed-only lookup table                                                            |
 
 **Soft delete rules for repository implementations:**
 
@@ -165,8 +164,6 @@ This is the most critical section. Before writing any repository method, look up
 - `delete()` — `UPDATE SET deleted_at = now()`. First check `deleted_at IS NULL`; if already set, return `AppError::<Entity>AlreadyDeleted(id)`.
 - `restore()` — `UPDATE SET deleted_at = NULL`. First check `deleted_at IS Some`; if already null, return `AppError::<Entity>NotFound(id)`.
 - `update()` — reject if `deleted_at IS Some`, return `AppError::<Entity>NotFound(id)`.
-
-**Period-lock check (transactions only):** Before any INSERT, UPDATE, or soft DELETE on `transactions`, the service layer must verify `ledger_periods.locked_at IS NULL` for the target `period_id`. If locked, reject with a domain error. This check belongs in the service, not the handler.
 
 **PD sync (group_standings only):** Whenever `pf` or `pa` is updated, the service must also recompute `pd = pf - pa` in the same UPDATE statement. Tiebreaker order (service-side, not DB): wins desc → PD desc → PF desc → head-to-head.
 
@@ -411,5 +408,4 @@ Create `scripts/gen_postman_<entity_plural>.py` that generates `postman/<entity_
 - Never add scoring config to `tournaments`, `phases`, or `rounds` — `points_to_win` lives on `matches` only.
 - Always use `JsonExtractor<T>` instead of `Json<T>` for request body extraction in handlers.
 - Always apply `WHERE deleted_at IS NULL` in repository queries for soft-delete tables (unless `include_deleted = true`).
-- Always check `ledger_periods.locked_at IS NULL` in the service layer before any write to `transactions`.
 - Always run `cargo build` before considering any step done — it must pass with zero errors and zero warnings.
