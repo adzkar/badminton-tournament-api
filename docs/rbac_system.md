@@ -107,7 +107,8 @@ The system defines three roles with different access levels:
 | `/tournaments/{tournament_id}/brackets/generate`                         | POST   | ✓          | ✓     | ✗      |
 | `/tournaments/{tournament_id}/groups/{group_id}/standings`               | GET    | ✓          | ✓     | ✗      |
 | `/tournaments/{tournament_id}/groups/standings`                          | GET    | ✓          | ✓     | ✗      |
-| `/tournaments/{tournament_id}/second-place-rankings`                     | GET    | ✓          | ✓     | ✗      |
+| `/tournaments/{tournament_id}/second-place-rankings`                     | GET    | ✓          | ✓     | ✓      |
+| `/tournaments/{tournament_id}/second-place-rankings/generate`            | POST   | ✓          | ✓     | ✓      |
 | `/tournaments/{tournament_id}/transactions`                              | GET    | ✓          | ✓     | ✗      |
 | `/tournaments/{tournament_id}/transactions/{id}`                         | GET    | ✓          | ✓     | ✗      |
 | `/tournaments/{tournament_id}/transactions`                              | POST   | ✓          | ✓     | ✗      |
