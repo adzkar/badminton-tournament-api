@@ -115,6 +115,7 @@
 - `POST /tournaments/{tournament_id}/matches/{id}/start` - Start match (authenticated, admin and superadmin)
 - `POST /tournaments/{tournament_id}/matches/{id}/complete` - Complete match (authenticated, admin and superadmin)
 - `POST /tournaments/{tournament_id}/matches/{id}/walkover` - Walkover match (authenticated, admin and superadmin)
+- `POST /tournaments/{tournament_id}/matches/{id}/correct-score` - Correct score of a completed match (authenticated, admin and superadmin)
 - `POST /tournaments/{tournament_id}/brackets/generate` - Generate bracket (authenticated, admin and superadmin)
 
 ## Group Standings
