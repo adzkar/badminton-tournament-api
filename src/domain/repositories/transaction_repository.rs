@@ -2,6 +2,7 @@ use crate::domain::models::transaction::Transaction;
 use crate::error::AppError;
 use async_trait::async_trait;
 use chrono::NaiveDate;
+use std::collections::HashMap;
 use uuid::Uuid;
 
 #[derive(Clone)]
@@ -55,4 +56,10 @@ pub trait TransactionRepository: Send + Sync {
         params: TransactionUpdateParams,
     ) -> Result<Transaction, AppError>;
     async fn delete(&self, id: Uuid) -> Result<(), AppError>;
+    async fn find_running_balance(&self, id: Uuid, tournament_id: Uuid) -> Result<i64, AppError>;
+    async fn find_running_balances_for_ids(
+        &self,
+        ids: &[Uuid],
+        tournament_id: Uuid,
+    ) -> Result<HashMap<Uuid, i64>, AppError>;
 }

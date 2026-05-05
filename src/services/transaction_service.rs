@@ -128,10 +128,12 @@ impl TransactionService {
             .get_transaction_type_name(transaction.transaction_type)
             .await;
 
-        // running_balance is computed via SQL window function - for now set to None
-        // This will need to be implemented with a custom query
         let running_balance = if include_running_balance {
-            Some(0) // TODO: Implement SQL window function query
+            let balance = self
+                .transaction_repo
+                .find_running_balance(transaction.id, transaction.tournament_id)
+                .await?;
+            Some(balance as i32)
         } else {
             None
         };
@@ -203,6 +205,13 @@ impl TransactionService {
             .map(|tt| (tt.id, tt))
             .collect();
 
+        // Batch compute running balances for the page
+        let transaction_ids: Vec<uuid::Uuid> = transactions.iter().map(|t| t.id).collect();
+        let running_balance_map = self
+            .transaction_repo
+            .find_running_balances_for_ids(&transaction_ids, ctx.tournament_id)
+            .await?;
+
         let mut result = Vec::new();
         for transaction in transactions {
             let player_name = player_map
@@ -215,8 +224,7 @@ impl TransactionService {
                 .map(|tt| tt.name.clone())
                 .unwrap_or_else(|| "Unknown".to_string());
 
-            // TODO: Implement running_balance computation with SQL window function
-            let running_balance = None;
+            let running_balance = running_balance_map.get(&transaction.id).map(|&b| b as i32);
 
             result.push(TransactionDto {
                 id: transaction.id,
@@ -290,7 +298,6 @@ impl TransactionService {
             }
         }
 
-        // TODO: Implement running_balance computation with SQL window function
         self.to_dto(transaction, true).await
     }
 

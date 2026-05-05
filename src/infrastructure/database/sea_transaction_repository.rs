@@ -1,10 +1,12 @@
 use async_trait::async_trait;
 use chrono::Utc;
 use sea_orm::sea_query::Expr;
+use sea_orm::Statement;
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, IntoActiveModel, Order,
-    PaginatorTrait, QueryFilter, QueryOrder, Set,
+    ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, FromQueryResult,
+    IntoActiveModel, Order, PaginatorTrait, QueryFilter, QueryOrder, Set,
 };
+use std::collections::HashMap;
 use std::sync::Arc;
 use uuid::Uuid;
 
@@ -14,6 +16,12 @@ use crate::domain::repositories::transaction_repository::{
 };
 use crate::error::AppError;
 use crate::infrastructure::database::entities::transaction;
+
+#[derive(Debug, FromQueryResult)]
+struct RunningBalanceRow {
+    id: Uuid,
+    running_balance: i64,
+}
 
 pub struct SeaTransactionRepository {
     db: Arc<DatabaseConnection>,
@@ -219,6 +227,88 @@ impl TransactionRepository for SeaTransactionRepository {
             .map_err(AppError::from_db_err)?;
 
         Ok(Self::to_domain(result))
+    }
+
+    async fn find_running_balance(&self, id: Uuid, tournament_id: Uuid) -> Result<i64, AppError> {
+        let sql = "
+            SELECT id, running_balance FROM (
+                SELECT
+                    id,
+                    SUM(amount) OVER (
+                        PARTITION BY tournament_id
+                        ORDER BY transacted_at ASC, created_at ASC
+                        ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+                    )::BIGINT AS running_balance
+                FROM transactions
+                WHERE tournament_id = $1
+                  AND deleted_at IS NULL
+            ) sub
+            WHERE id = $2
+        ";
+
+        let stmt = Statement::from_sql_and_values(
+            sea_orm::DatabaseBackend::Postgres,
+            sql,
+            vec![tournament_id.into(), id.into()],
+        );
+
+        let row = RunningBalanceRow::find_by_statement(stmt)
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(AppError::TransactionNotFound(id))?;
+
+        Ok(row.running_balance)
+    }
+
+    async fn find_running_balances_for_ids(
+        &self,
+        ids: &[Uuid],
+        tournament_id: Uuid,
+    ) -> Result<HashMap<Uuid, i64>, AppError> {
+        if ids.is_empty() {
+            return Ok(HashMap::new());
+        }
+
+        let sql = "
+            SELECT id, running_balance FROM (
+                SELECT
+                    id,
+                    SUM(amount) OVER (
+                        PARTITION BY tournament_id
+                        ORDER BY transacted_at ASC, created_at ASC
+                        ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+                    )::BIGINT AS running_balance
+                FROM transactions
+                WHERE tournament_id = $1
+                  AND deleted_at IS NULL
+            ) sub
+            WHERE id = ANY($2)
+        ";
+
+        let id_array: Vec<sea_orm::Value> = ids.iter().map(|id| (*id).into()).collect();
+
+        let stmt = Statement::from_sql_and_values(
+            sea_orm::DatabaseBackend::Postgres,
+            sql,
+            vec![
+                tournament_id.into(),
+                sea_orm::Value::Array(
+                    sea_orm::sea_query::ArrayType::Uuid,
+                    Some(Box::new(id_array)),
+                ),
+            ],
+        );
+
+        let rows = RunningBalanceRow::find_by_statement(stmt)
+            .all(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
+
+        Ok(rows
+            .into_iter()
+            .map(|r| (r.id, r.running_balance))
+            .collect())
     }
 
     async fn delete(&self, id: Uuid) -> Result<(), AppError> {
