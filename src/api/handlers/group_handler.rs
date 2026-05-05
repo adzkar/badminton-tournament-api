@@ -156,7 +156,6 @@ pub async fn create_group(
     // Check if user is superadmin
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
-    // TODO: Validate that all pair_ids belong to this tournament
     let (group, members) = group_service
         .create_with_enrichment(
             tournament_id,
@@ -219,7 +218,6 @@ pub async fn update_group(
     // Check if user is superadmin
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
-    // TODO: Validate that all pair_ids belong to this tournament
     let (group, members) = group_service
         .update_with_enrichment(id, dto.name, dto.pair_ids, Some(user_id), is_superadmin)
         .await?;
