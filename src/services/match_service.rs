@@ -7,6 +7,7 @@ use crate::domain::repositories::match_repository::{
     CompleteMatchParams, CorrectScoreParams, CreateMatchParams, MatchListParams, MatchRepository,
     SeedMatchParams, UpdateMatchParams, WalkoverMatchParams,
 };
+use crate::domain::repositories::player_pair_repository::PlayerPairRepository;
 use crate::error::AppError;
 use crate::services::group_standing_service::GroupStandingService;
 
@@ -18,6 +19,7 @@ pub struct MatchOperationContext {
 
 pub struct MatchService {
     match_repo: Arc<dyn MatchRepository>,
+    player_pair_repo: Arc<dyn PlayerPairRepository>,
     group_member_repo: Option<Arc<dyn GroupMemberRepository>>,
     group_standing_service: Option<Arc<GroupStandingService>>,
 }
@@ -25,11 +27,13 @@ pub struct MatchService {
 impl MatchService {
     pub fn new(
         match_repo: Arc<dyn MatchRepository>,
+        player_pair_repo: Arc<dyn PlayerPairRepository>,
         group_member_repo: Option<Arc<dyn GroupMemberRepository>>,
         group_standing_service: Option<Arc<GroupStandingService>>,
     ) -> Self {
         Self {
             match_repo,
+            player_pair_repo,
             group_member_repo,
             group_standing_service,
         }
@@ -228,11 +232,21 @@ impl MatchService {
         }
 
         // Validate that pairs belong to the tournament
-        if let Some(_pair_id) = params.pair_a_id {
-            // TODO: Validate pair belongs to tournament
-        }
-        if let Some(_pair_id) = params.pair_b_id {
-            // TODO: Validate pair belongs to tournament
+        let pair_ids_to_check: Vec<Uuid> = [params.pair_a_id, params.pair_b_id]
+            .into_iter()
+            .flatten()
+            .collect();
+
+        if !pair_ids_to_check.is_empty() {
+            let pairs_belong = self
+                .player_pair_repo
+                .check_pairs_belong_to_tournament(&pair_ids_to_check, match_.tournament_id)
+                .await?;
+            if !pairs_belong {
+                return Err(AppError::BadRequest(
+                    "One or more pairs do not belong to this tournament".to_string(),
+                ));
+            }
         }
 
         self.match_repo.seed(id, params).await

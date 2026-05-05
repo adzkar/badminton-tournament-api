@@ -113,6 +113,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     ));
     let match_service = Arc::new(MatchService::new(
         match_repo,
+        player_pair_repo.clone(),
         Some(group_member_repo.clone()),
         Some(group_standing_service.clone()),
     ));
