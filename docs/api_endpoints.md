@@ -1,141 +1,1547 @@
 # API Endpoints
 
+Legend:
+
+- `R` = Required field
+- `O` = Optional field
+- Query params with defaults are marked as `(default: X)`
+
+---
+
 ## Authentication
 
-- `POST /auth/login` - User login (public)
-- `POST /auth/register` - User registration (public)
-- `POST /auth/logout` - User logout (public)
-- `GET /auth/profile` - Get user profile (authenticated)
+### `POST /auth/login` - User login (public)
+
+**Request Payload:**
+
+```json
+{
+  "email": "string (R)",
+  "password": "string (R)"
+}
+```
+
+**Response:** `LoginResponseDto`
+
+```json
+{
+  "token": "string",
+  "user": {
+    "id": "uuid",
+    "name": "string",
+    "email": "string",
+    "roles": ["string"],
+    "created_at": "datetime",
+    "updated_at": "datetime"
+  }
+}
+```
+
+---
+
+### `POST /auth/register` - User registration (public)
+
+**Request Payload:**
+
+```json
+{
+  "email": "string (R)",
+  "password": "string (R)",
+  "name": "string (R)"
+}
+```
+
+**Response:** `LoginResponseDto` (same as login)
+
+---
+
+### `POST /auth/logout` - User logout (public)
+
+**Response:** Success message
+
+---
+
+### `GET /auth/profile` - Get user profile (authenticated)
+
+**Response:** `UserProfileDto`
+
+```json
+{
+  "id": "uuid",
+  "name": "string",
+  "email": "string",
+  "roles": ["string"],
+  "created_at": "datetime",
+  "updated_at": "datetime"
+}
+```
+
+---
 
 ## Users
 
-- `POST /users` - Create user (authenticated, superadmin only)
-- `GET /users` - List users (authenticated, superadmin only)
-- `GET /users/{id}` - Get user by ID (authenticated, superadmin only)
-- `PUT /users/{id}` - Update user (authenticated, superadmin only)
-- `DELETE /users/{id}` - Soft delete user (authenticated, superadmin only)
-- `POST /users/{id}/restore` - Restore deleted user (authenticated, superadmin only)
+### `GET /users` - List users (authenticated, superadmin only)
+
+**Query Parameters:**
+
+- `page` - number (O, default: 1)
+- `page_size` - number (O, default: 10)
+- `search` - string (O) - Search by name/email
+- `include_deleted` - boolean (O, default: false)
+
+**Response:** `ListResponse<UserDto>`
+
+```json
+{
+  "items": [
+    {
+      "id": "uuid",
+      "name": "string",
+      "email": "string",
+      "roles": ["string"],
+      "tournament_ids": ["uuid"],
+      "created_at": "datetime",
+      "updated_at": "datetime"
+    }
+  ],
+  "total": 0,
+  "page": 1,
+  "limit": 10
+}
+```
+
+---
+
+### `POST /users` - Create user (authenticated, superadmin only)
+
+**Request Payload:**
+
+```json
+{
+  "name": "string (R)",
+  "email": "string (R)",
+  "password": "string (R)",
+  "role_id": "number (R)",
+  "tournament_ids": ["uuid (O)"]
+}
+```
+
+**Response:** `UserDto`
+
+---
+
+### `GET /users/{id}` - Get user by ID (authenticated, superadmin only)
+
+**Response:** `UserDto`
+
+---
+
+### `PUT /users/{id}` - Update user (authenticated, superadmin only)
+
+**Request Payload:**
+
+```json
+{
+  "name": "string (O)",
+  "email": "string (O)",
+  "role_id": "number (O)",
+  "tournament_ids": ["uuid (O)"]
+}
+```
+
+**Response:** `UserDto`
+
+---
+
+### `DELETE /users/{id}` - Soft delete user (authenticated, superadmin only)
+
+**Response:** Success message
+
+---
+
+### `POST /users/{id}/restore` - Restore deleted user (authenticated, superadmin only)
+
+**Response:** `UserDto`
+
+---
 
 ## Roles
 
-- `GET /roles` - List roles (authenticated, superadmin only)
+### `GET /roles` - List roles (authenticated, superadmin only)
+
+**Query Parameters:**
+
+- `page` - number (O, default: 1)
+- `page_size` - number (O, default: 10)
+- `search` - string (O)
+
+**Response:** `ListResponse<RoleListDto>`
+
+```json
+{
+  "items": [
+    {
+      "id": 0,
+      "name": "string"
+    }
+  ],
+  "total": 0,
+  "page": 1,
+  "limit": 10
+}
+```
+
+---
 
 ## Transaction Types
 
-- `GET /transaction-types` - List transaction types (authenticated, admin and superadmin)
-- `GET /transaction-types/{id}` - Get transaction type by ID (authenticated, admin and superadmin)
+### `GET /transaction-types` - List transaction types (authenticated, admin and superadmin)
+
+**Query Parameters:**
+
+- `page` - number (O, default: 1)
+- `page_size` - number (O, default: 10)
+- `search` - string (O)
+
+**Response:** `ListResponse<TransactionTypeDto>`
+
+```json
+{
+  "items": [
+    {
+      "id": 0,
+      "name": "string"
+    }
+  ],
+  "total": 0,
+  "page": 1,
+  "limit": 10
+}
+```
+
+---
+
+### `GET /transaction-types/{id}` - Get transaction type by ID (authenticated, admin and superadmin)
+
+**Response:** `TransactionTypeDto`
+
+```json
+{
+  "id": 0,
+  "name": "string"
+}
+```
+
+---
 
 ## Tournaments
 
-- `GET /tournaments` - List tournaments (authenticated, admin and superadmin)
-- `GET /tournaments/{id}` - Get tournament by ID (authenticated, admin and superadmin)
-- `POST /tournaments` - Create tournament (authenticated, superadmin only)
-- `PUT /tournaments/{id}` - Update tournament (authenticated, superadmin only)
-- `DELETE /tournaments/{id}` - Soft delete tournament (authenticated, superadmin only)
-- `POST /tournaments/{id}/restore` - Restore tournament (authenticated, superadmin only)
+### `GET /tournaments` - List tournaments (authenticated, admin and superadmin)
+
+**Query Parameters:**
+
+- `page` - number (O, default: 1)
+- `page_size` - number (O, default: 10)
+- `search` - string (O) - Search by name
+- `include_deleted` - boolean (O, default: false)
+
+**Response:** `ListResponse<TournamentDto>`
+
+```json
+{
+  "items": [
+    {
+      "id": "uuid",
+      "name": "string",
+      "started_at": "date",
+      "ended_at": "date",
+      "registration_fee": 0,
+      "shuttle_deposit": 0,
+      "shuttle_price": 0,
+      "status": "string",
+      "created_by": "uuid",
+      "created_at": "datetime",
+      "updated_at": "datetime",
+      "deleted_at": "datetime"
+    }
+  ],
+  "total": 0,
+  "page": 1,
+  "limit": 10
+}
+```
+
+---
+
+### `POST /tournaments` - Create tournament (authenticated, superadmin only)
+
+**Request Payload:**
+
+```json
+{
+  "name": "string (R)",
+  "started_at": "date (O)",
+  "ended_at": "date (O)",
+  "registration_fee": "number (O, default: 0)",
+  "shuttle_deposit": "number (O, default: 0)",
+  "shuttle_price": "number (O, default: 0)",
+  "status": "string (O, default: 'draft')"
+}
+```
+
+**Response:** `TournamentDto`
+
+---
+
+### `GET /tournaments/{id}` - Get tournament by ID (authenticated, admin and superadmin)
+
+**Response:** `TournamentDto`
+
+---
+
+### `PUT /tournaments/{id}` - Update tournament (authenticated, superadmin only)
+
+**Request Payload:**
+
+```json
+{
+  "name": "string (O)",
+  "started_at": "date (O, null to clear)",
+  "ended_at": "date (O, null to clear)",
+  "registration_fee": "number (O)",
+  "shuttle_deposit": "number (O)",
+  "shuttle_price": "number (O)",
+  "status": "string (O)"
+}
+```
+
+**Response:** `TournamentDto`
+
+---
+
+### `DELETE /tournaments/{id}` - Soft delete tournament (authenticated, superadmin only)
+
+**Response:** Success message
+
+---
+
+### `POST /tournaments/{id}/restore` - Restore tournament (authenticated, superadmin only)
+
+**Response:** `TournamentDto`
+
+---
 
 ## Communities
 
-- `GET /tournaments/{tournament_id}/communities` - List communities (authenticated, admin and superadmin)
-- `POST /tournaments/{tournament_id}/communities` - Create community (authenticated, admin and superadmin)
-- `GET /tournaments/{tournament_id}/communities/{id}` - Get community by ID (authenticated, admin and superadmin)
-- `PUT /tournaments/{tournament_id}/communities/{id}` - Update community (authenticated, admin and superadmin)
-- `DELETE /tournaments/{tournament_id}/communities/{id}` - Soft delete community (authenticated, admin and superadmin)
-- `POST /tournaments/{tournament_id}/communities/{id}/restore` - Restore deleted community (authenticated, admin and superadmin)
+### `GET /tournaments/{tournament_id}/communities` - List communities (authenticated, admin and superadmin)
+
+**Query Parameters:**
+
+- `page` - number (O, default: 1)
+- `page_size` - number (O, default: 10)
+- `search` - string (O) - Search by name
+- `include_deleted` - boolean (O, default: false)
+
+**Response:** `ListResponse<CommunityDto>`
+
+```json
+{
+  "items": [
+    {
+      "id": "uuid",
+      "tournament_id": "uuid",
+      "name": "string",
+      "created_at": "datetime",
+      "updated_at": "datetime",
+      "deleted_at": "datetime"
+    }
+  ],
+  "total": 0,
+  "page": 1,
+  "limit": 10
+}
+```
+
+---
+
+### `POST /tournaments/{tournament_id}/communities` - Create community (authenticated, admin and superadmin)
+
+**Request Payload:**
+
+```json
+{
+  "name": "string (R)"
+}
+```
+
+**Response:** `CommunityDto`
+
+---
+
+### `GET /tournaments/{tournament_id}/communities/{id}` - Get community by ID (authenticated, admin and superadmin)
+
+**Response:** `CommunityDto`
+
+---
+
+### `PUT /tournaments/{tournament_id}/communities/{id}` - Update community (authenticated, admin and superadmin)
+
+**Request Payload:**
+
+```json
+{
+  "name": "string (O)"
+}
+```
+
+**Response:** `CommunityDto`
+
+---
+
+### `DELETE /tournaments/{tournament_id}/communities/{id}` - Soft delete community (authenticated, admin and superadmin)
+
+**Response:** Success message
+
+---
+
+### `POST /tournaments/{tournament_id}/communities/{id}/restore` - Restore deleted community (authenticated, admin and superadmin)
+
+**Response:** `CommunityDto`
+
+---
 
 ## Courts
 
-- `GET /tournaments/{tournament_id}/courts` - List courts (authenticated, admin and superadmin)
-- `POST /tournaments/{tournament_id}/courts` - Create court (authenticated, admin and superadmin)
-- `GET /tournaments/{tournament_id}/courts/{id}` - Get court by ID (authenticated, admin and superadmin)
-- `PUT /tournaments/{tournament_id}/courts/{id}` - Update court (authenticated, admin and superadmin)
-- `DELETE /tournaments/{tournament_id}/courts/{id}` - Soft delete court (authenticated, admin and superadmin)
-- `POST /tournaments/{tournament_id}/courts/{id}/restore` - Restore deleted court (authenticated, admin and superadmin)
+### `GET /tournaments/{tournament_id}/courts` - List courts (authenticated, admin and superadmin)
+
+**Query Parameters:**
+
+- `page` - number (O, default: 1)
+- `page_size` - number (O, default: 10)
+- `search` - string (O) - Search by name
+- `include_deleted` - boolean (O, default: false)
+
+**Response:** `ListResponse<CourtDto>`
+
+```json
+{
+  "items": [
+    {
+      "id": "uuid",
+      "tournament_id": "uuid",
+      "name": "string",
+      "deleted_at": "datetime"
+    }
+  ],
+  "total": 0,
+  "page": 1,
+  "limit": 10
+}
+```
+
+---
+
+### `POST /tournaments/{tournament_id}/courts` - Create court (authenticated, admin and superadmin)
+
+**Request Payload:**
+
+```json
+{
+  "name": "string (R)"
+}
+```
+
+**Response:** `CourtDto`
+
+---
+
+### `GET /tournaments/{tournament_id}/courts/{id}` - Get court by ID (authenticated, admin and superadmin)
+
+**Response:** `CourtDto`
+
+---
+
+### `PUT /tournaments/{tournament_id}/courts/{id}` - Update court (authenticated, admin and superadmin)
+
+**Request Payload:**
+
+```json
+{
+  "name": "string (O)"
+}
+```
+
+**Response:** `CourtDto`
+
+---
+
+### `DELETE /tournaments/{tournament_id}/courts/{id}` - Soft delete court (authenticated, admin and superadmin)
+
+**Response:** Success message
+
+---
+
+### `POST /tournaments/{tournament_id}/courts/{id}/restore` - Restore deleted court (authenticated, admin and superadmin)
+
+**Response:** `CourtDto`
+
+---
 
 ## Groups
 
-- `GET /tournaments/{tournament_id}/groups` - List groups (authenticated, admin and superadmin)
-- `POST /tournaments/{tournament_id}/groups` - Create group (authenticated, admin and superadmin)
-- `GET /tournaments/{tournament_id}/groups/{id}` - Get group by ID (authenticated, admin and superadmin)
-- `PUT /tournaments/{tournament_id}/groups/{id}` - Update group (authenticated, admin and superadmin)
-- `DELETE /tournaments/{tournament_id}/groups/{id}` - Soft delete group (authenticated, admin and superadmin)
-- `POST /tournaments/{tournament_id}/groups/{id}/restore` - Restore deleted group (authenticated, admin and superadmin)
+### `GET /tournaments/{tournament_id}/groups` - List groups (authenticated, admin and superadmin)
+
+**Query Parameters:**
+
+- `page` - number (O, default: 1)
+- `page_size` - number (O, default: 10)
+- `search` - string (O) - Search by name
+
+**Response:** `ListResponse<GroupDto>`
+
+```json
+{
+  "items": [
+    {
+      "id": "uuid",
+      "tournament_id": "uuid",
+      "name": "string",
+      "members": [
+        {
+          "id": "uuid",
+          "pair_id": "uuid",
+          "player1": {
+            "id": "uuid",
+            "name": "string",
+            "community": "string"
+          },
+          "player2": {
+            "id": "uuid",
+            "name": "string",
+            "community": "string"
+          }
+        }
+      ],
+      "created_at": "datetime",
+      "updated_at": "datetime",
+      "deleted_at": "datetime"
+    }
+  ],
+  "total": 0,
+  "page": 1,
+  "limit": 10
+}
+```
+
+---
+
+### `POST /tournaments/{tournament_id}/groups` - Create group (authenticated, admin and superadmin)
+
+**Request Payload:**
+
+```json
+{
+  "name": "string (R) - 1-10 characters",
+  "pair_ids": ["uuid (R) - non-empty, no duplicates"]
+}
+```
+
+**Response:** `GroupDto`
+
+---
+
+### `GET /tournaments/{tournament_id}/groups/{id}` - Get group by ID (authenticated, admin and superadmin)
+
+**Response:** `GroupDto`
+
+---
+
+### `PUT /tournaments/{tournament_id}/groups/{id}` - Update group (authenticated, admin and superadmin)
+
+**Request Payload:**
+
+```json
+{
+  "name": "string (O) - 1-10 characters",
+  "pair_ids": ["uuid (O) - if provided, replaces all existing members"]
+}
+```
+
+**Response:** `GroupDto`
+
+---
+
+### `DELETE /tournaments/{tournament_id}/groups/{id}` - Soft delete group (authenticated, admin and superadmin)
+
+**Response:** Success message
+
+---
+
+### `POST /tournaments/{tournament_id}/groups/{id}/restore` - Restore deleted group (authenticated, admin and superadmin)
+
+**Response:** `GroupDto`
+
+---
 
 ## Players
 
-- `GET /tournaments/{tournament_id}/players` - List players (authenticated, admin and superadmin)
-- `POST /tournaments/{tournament_id}/players` - Create player (authenticated, admin and superadmin)
-- `GET /tournaments/{tournament_id}/players/{id}` - Get player by ID (authenticated, admin and superadmin)
-- `PUT /tournaments/{tournament_id}/players/{id}` - Update player (authenticated, admin and superadmin)
-- `DELETE /tournaments/{tournament_id}/players/{id}` - Soft delete player (authenticated, admin and superadmin)
-- `POST /tournaments/{tournament_id}/players/{id}/restore` - Restore deleted player (authenticated, admin and superadmin)
+### `GET /tournaments/{tournament_id}/players` - List players (authenticated, admin and superadmin)
+
+**Query Parameters:**
+
+- `page` - number (O, default: 1)
+- `page_size` - number (O, default: 10)
+- `search` - string (O) - Search by name
+- `include_deleted` - boolean (O, default: false)
+- `community_id` - uuid (O) - Filter by community
+
+**Response:** `ListResponse<PlayerDto>`
+
+```json
+{
+  "items": [
+    {
+      "id": "uuid",
+      "tournament_id": "uuid",
+      "community": {
+        "id": "uuid",
+        "name": "string"
+      },
+      "name": "string",
+      "phone": "string",
+      "registration": {
+        "registered": true,
+        "registered_at": "datetime"
+      },
+      "created_at": "datetime",
+      "updated_at": "datetime",
+      "deleted_at": "datetime"
+    }
+  ],
+  "total": 0,
+  "page": 1,
+  "limit": 10
+}
+```
+
+---
+
+### `POST /tournaments/{tournament_id}/players` - Create player (authenticated, admin and superadmin)
+
+**Request Payload:**
+
+```json
+{
+  "community_id": "uuid (R)",
+  "name": "string (R)",
+  "phone": "string (O)"
+}
+```
+
+**Response:** `PlayerDto`
+
+---
+
+### `GET /tournaments/{tournament_id}/players/{id}` - Get player by ID (authenticated, admin and superadmin)
+
+**Response:** `PlayerDto`
+
+---
+
+### `PUT /tournaments/{tournament_id}/players/{id}` - Update player (authenticated, admin and superadmin)
+
+**Request Payload:**
+
+```json
+{
+  "community_id": "uuid (O)",
+  "name": "string (O)",
+  "phone": "string (O)"
+}
+```
+
+**Response:** `PlayerDto`
+
+---
+
+### `DELETE /tournaments/{tournament_id}/players/{id}` - Soft delete player (authenticated, admin and superadmin)
+
+**Response:** Success message
+
+---
+
+### `POST /tournaments/{tournament_id}/players/{id}/restore` - Restore deleted player (authenticated, admin and superadmin)
+
+**Response:** `PlayerDto`
+
+---
 
 ## Player Pairs
 
-- `GET /tournaments/{tournament_id}/player-pairs` - List player pairs (authenticated, admin and superadmin)
-- `POST /tournaments/{tournament_id}/player-pairs` - Create player pair (authenticated, admin and superadmin)
-- `GET /tournaments/{tournament_id}/player-pairs/{id}` - Get player pair by ID (authenticated, admin and superadmin)
-- `PUT /tournaments/{tournament_id}/player-pairs/{id}` - Update player pair (authenticated, admin and superadmin)
-- `DELETE /tournaments/{tournament_id}/player-pairs/{id}` - Soft delete player pair (authenticated, admin and superadmin)
-- `POST /tournaments/{tournament_id}/player-pairs/{id}/restore` - Restore deleted player pair (authenticated, admin and superadmin)
+### `GET /tournaments/{tournament_id}/player-pairs` - List player pairs (authenticated, admin and superadmin)
+
+**Query Parameters:**
+
+- `page` - number (O, default: 1)
+- `page_size` - number (O, default: 10)
+- `search` - string (O) - Search by player name
+- `include_deleted` - boolean (O, default: false)
+- `community_id` - uuid (O) - Filter by community
+
+**Response:** `ListResponse<PlayerPairDto>`
+
+```json
+{
+  "items": [
+    {
+      "id": "uuid",
+      "tournament_id": "uuid",
+      "player1": {
+        "id": "string",
+        "name": "string",
+        "registration": {
+          "registered": true,
+          "registered_at": "datetime"
+        },
+        "community": {
+          "id": "uuid",
+          "name": "string"
+        }
+      },
+      "player2": {
+        "id": "string",
+        "name": "string",
+        "registration": {
+          "registered": true,
+          "registered_at": "datetime"
+        },
+        "community": {
+          "id": "uuid",
+          "name": "string"
+        }
+      },
+      "status": "active | disqualified",
+      "notes": "string",
+      "created_at": "datetime",
+      "updated_at": "datetime",
+      "deleted_at": "datetime"
+    }
+  ],
+  "total": 0,
+  "page": 1,
+  "limit": 10
+}
+```
+
+---
+
+### `POST /tournaments/{tournament_id}/player-pairs` - Create player pair (authenticated, admin and superadmin)
+
+**Request Payload:**
+
+```json
+{
+  "player1_id": "uuid (R)",
+  "player2_id": "uuid (R)",
+  "status": "active | disqualified (R)",
+  "notes": "string (O)"
+}
+```
+
+**Response:** `PlayerPairDto`
+
+---
+
+### `GET /tournaments/{tournament_id}/player-pairs/{id}` - Get player pair by ID (authenticated, admin and superadmin)
+
+**Response:** `PlayerPairDto`
+
+---
+
+### `PUT /tournaments/{tournament_id}/player-pairs/{id}` - Update player pair (authenticated, admin and superadmin)
+
+**Request Payload:**
+
+```json
+{
+  "player1_id": "uuid (O)",
+  "player2_id": "uuid (O)",
+  "status": "active | disqualified (O)",
+  "notes": "string (O)"
+}
+```
+
+**Response:** `PlayerPairDto`
+
+---
+
+### `DELETE /tournaments/{tournament_id}/player-pairs/{id}` - Soft delete player pair (authenticated, admin and superadmin)
+
+**Response:** Success message
+
+---
+
+### `POST /tournaments/{tournament_id}/player-pairs/{id}/restore` - Restore deleted player pair (authenticated, admin and superadmin)
+
+**Response:** `PlayerPairDto`
+
+---
 
 ## Phases
 
-- `GET /tournaments/{tournament_id}/phases` - List phases (authenticated, admin and superadmin)
-- `POST /tournaments/{tournament_id}/phases` - Create phase (authenticated, admin and superadmin)
-- `GET /tournaments/{tournament_id}/phases/{id}` - Get phase by ID (authenticated, admin and superadmin)
-- `PUT /tournaments/{tournament_id}/phases/{id}` - Update phase (authenticated, admin and superadmin)
-- `DELETE /tournaments/{tournament_id}/phases/{id}` - Soft delete phase (authenticated, admin and superadmin)
-- `POST /tournaments/{tournament_id}/phases/{id}/restore` - Restore deleted phase (authenticated, admin and superadmin)
+### `GET /tournaments/{tournament_id}/phases` - List phases (authenticated, admin and superadmin)
+
+**Query Parameters:**
+
+- `page` - number (O, default: 1)
+- `page_size` - number (O, default: 10)
+- `search` - string (O) - Search by name
+
+**Response:** `ListResponse<PhaseDto>`
+
+```json
+{
+  "items": [
+    {
+      "id": "uuid",
+      "tournament_id": "uuid",
+      "phase_type": "group | knockout",
+      "name": "string",
+      "sequence": 0,
+      "created_at": "datetime",
+      "updated_at": "datetime",
+      "deleted_at": "datetime"
+    }
+  ],
+  "total": 0,
+  "page": 1,
+  "limit": 10
+}
+```
+
+---
+
+### `POST /tournaments/{tournament_id}/phases` - Create phase (authenticated, admin and superadmin)
+
+**Request Payload:**
+
+```json
+{
+  "phase_type": "group | knockout (R)",
+  "name": "string (R)",
+  "sequence": "number (R)"
+}
+```
+
+**Response:** `PhaseDto`
+
+---
+
+### `GET /tournaments/{tournament_id}/phases/{id}` - Get phase by ID (authenticated, admin and superadmin)
+
+**Response:** `PhaseDto`
+
+---
+
+### `PUT /tournaments/{tournament_id}/phases/{id}` - Update phase (authenticated, admin and superadmin)
+
+**Request Payload:**
+
+```json
+{
+  "phase_type": "group | knockout (O)",
+  "name": "string (O)",
+  "sequence": "number (O)",
+  "second_place_slots": "number (O)"
+}
+```
+
+**Response:** `PhaseDto`
+
+---
+
+### `DELETE /tournaments/{tournament_id}/phases/{id}` - Soft delete phase (authenticated, admin and superadmin)
+
+**Response:** Success message
+
+---
+
+### `POST /tournaments/{tournament_id}/phases/{id}/restore` - Restore deleted phase (authenticated, admin and superadmin)
+
+**Response:** `PhaseDto`
+
+---
 
 ## Rounds
 
-- `GET /phases/{phase_id}/rounds` - List rounds (authenticated, admin and superadmin)
-- `POST /phases/{phase_id}/rounds` - Create round (authenticated, admin and superadmin)
-- `GET /phases/{phase_id}/rounds/{id}` - Get round by ID (authenticated, admin and superadmin)
-- `PUT /phases/{phase_id}/rounds/{id}` - Update round (authenticated, admin and superadmin)
-- `DELETE /phases/{phase_id}/rounds/{id}` - Soft delete round (authenticated, admin and superadmin)
-- `POST /phases/{phase_id}/rounds/{id}/restore` - Restore deleted round (authenticated, admin and superadmin)
+### `GET /phases/{phase_id}/rounds` - List rounds (authenticated, admin and superadmin)
+
+**Query Parameters:**
+
+- `page` - number (O, default: 1)
+- `page_size` - number (O, default: 10)
+- `search` - string (O) - Search by name
+
+**Response:** `ListResponse<RoundDto>`
+
+```json
+{
+  "items": [
+    {
+      "id": "uuid",
+      "phase": {
+        "id": "uuid",
+        "name": "string"
+      },
+      "name": "string",
+      "sequence": 0,
+      "created_at": "datetime",
+      "updated_at": "datetime",
+      "deleted_at": "datetime"
+    }
+  ],
+  "total": 0,
+  "page": 1,
+  "limit": 10
+}
+```
+
+---
+
+### `POST /phases/{phase_id}/rounds` - Create round (authenticated, admin and superadmin)
+
+**Request Payload:**
+
+```json
+{
+  "name": "string (R)",
+  "sequence": "number (R)"
+}
+```
+
+**Response:** `RoundDto`
+
+---
+
+### `GET /phases/{phase_id}/rounds/{id}` - Get round by ID (authenticated, admin and superadmin)
+
+**Response:** `RoundDto`
+
+---
+
+### `PUT /phases/{phase_id}/rounds/{id}` - Update round (authenticated, admin and superadmin)
+
+**Request Payload:**
+
+```json
+{
+  "name": "string (O)",
+  "sequence": "number (O)"
+}
+```
+
+**Response:** `RoundDto`
+
+---
+
+### `DELETE /phases/{phase_id}/rounds/{id}` - Soft delete round (authenticated, admin and superadmin)
+
+**Response:** Success message
+
+---
+
+### `POST /phases/{phase_id}/rounds/{id}/restore` - Restore deleted round (authenticated, admin and superadmin)
+
+**Response:** `RoundDto`
+
+---
 
 ## Player Registration
 
-- `GET /tournaments/{tournament_id}/player-registrations/{player_id}` - Get tournament player (public)
-- `POST /tournaments/{tournament_id}/player-registrations/{player_id}/register` - Register player (public)
-- `GET /tournaments/{tournament_id}/player-registrations` - List tournament players (authenticated, admin and superadmin)
-- `DELETE /tournaments/{tournament_id}/player-registrations/{player_id}/register` - Delete registration (authenticated, admin and superadmin)
-- `GET /tournaments/{tournament_id}/player-registrations/summary` - Get registration summary (authenticated, admin and superadmin)
+### `GET /tournaments/{tournament_id}/player-registrations/{player_id}` - Get tournament player (public)
+
+**Response:** `TournamentPlayerDetailDto`
+
+```json
+{
+  "id": "uuid",
+  "name": "string",
+  "community": "string",
+  "tournament": {
+    "id": "uuid",
+    "name": "string"
+  },
+  "registration": {
+    "registered": true,
+    "registered_at": "datetime"
+  }
+}
+```
+
+---
+
+### `POST /tournaments/{tournament_id}/player-registrations/{player_id}/register` - Register player (public)
+
+**Request Payload:**
+
+```json
+{
+  "device_info": "string (O)"
+}
+```
+
+**Response:** `RegistrationDto`
+
+```json
+{
+  "player_id": "uuid",
+  "tournament_id": "uuid",
+  "registered_at": "datetime",
+  "registered_by": "string",
+  "device_info": "string"
+}
+```
+
+---
+
+### `GET /tournaments/{tournament_id}/player-registrations` - List tournament players (authenticated, admin and superadmin)
+
+**Query Parameters:**
+
+- `page` - number (O, default: 1)
+- `page_size` - number (O, default: 10)
+- `search` - string (O) - Search by name
+- `include_deleted` - boolean (O, default: false)
+
+**Response:** `ListResponse<TournamentPlayerDto>`
+
+```json
+{
+  "items": [
+    {
+      "id": "uuid",
+      "name": "string",
+      "community": "string",
+      "registration": {
+        "registered": true,
+        "registered_at": "datetime"
+      }
+    }
+  ],
+  "total": 0,
+  "page": 1,
+  "limit": 10
+}
+```
+
+---
+
+### `DELETE /tournaments/{tournament_id}/player-registrations/{player_id}/register` - Delete registration (authenticated, admin and superadmin)
+
+**Response:** Success message
+
+---
+
+### `GET /tournaments/{tournament_id}/player-registrations/summary` - Get registration summary (authenticated, admin and superadmin)
+
+**Response:** `RegistrationSummaryDto`
+
+```json
+{
+  "total_players": 0,
+  "registered": 0,
+  "unregistered": 0,
+  "registration_rate": 0.0
+}
+```
+
+---
 
 ## Matches
 
-- `GET /tournaments/{tournament_id}/matches` - List matches (authenticated, admin and superadmin)
-- `POST /tournaments/{tournament_id}/matches` - Create match (authenticated, admin and superadmin)
-- `GET /tournaments/{tournament_id}/matches/{id}` - Get match by ID (authenticated, admin and superadmin)
-- `PATCH /tournaments/{tournament_id}/matches/{id}` - Update match (authenticated, admin and superadmin)
-- `POST /tournaments/{tournament_id}/matches/{id}/seed` - Seed match (authenticated, admin and superadmin)
-- `POST /tournaments/{tournament_id}/matches/{id}/start` - Start match (authenticated, admin and superadmin)
-- `POST /tournaments/{tournament_id}/matches/{id}/complete` - Complete match (authenticated, admin and superadmin)
-- `POST /tournaments/{tournament_id}/matches/{id}/walkover` - Walkover match (authenticated, admin and superadmin)
-- `POST /tournaments/{tournament_id}/matches/{id}/correct-score` - Correct score of a completed match (authenticated, admin and superadmin)
-- `POST /tournaments/{tournament_id}/brackets/generate` - Generate bracket (authenticated, admin and superadmin)
+### `GET /tournaments/{tournament_id}/matches` - List matches (authenticated, admin and superadmin)
+
+**Query Parameters:**
+
+- `page` - number (O, default: 1)
+- `page_size` - number (O, default: 10)
+- `phase_id` - uuid (O) - Filter by phase
+- `round_id` - uuid (O) - Filter by round
+- `status` - string (O) - Filter by status
+- `court_id` - uuid (O) - Filter by court
+- `pair_id` - uuid (O) - Filter by pair (either A or B)
+- `player_id` - uuid (O) - Filter by player (any of the 4 positions)
+- `community_id` - uuid (O) - Filter by community
+- `date` - date (O) - Filter by scheduled date
+
+**Response:** `ListResponse<MatchListDto>`
+
+```json
+{
+  "items": [
+    {
+      "id": "uuid",
+      "tournament_id": "uuid",
+      "round_id": "uuid",
+      "pair_a_id": "uuid",
+      "pair_b_id": "uuid",
+      "winner_id": "uuid",
+      "loser_id": "uuid",
+      "winner_score": 0,
+      "loser_score": 0,
+      "next_match_id": "uuid",
+      "next_match_slot": "string",
+      "court_id": "uuid",
+      "points_to_win": 0,
+      "shuttles_used": 0,
+      "scheduled_at": "datetime",
+      "started_at": "datetime",
+      "completed_at": "datetime",
+      "status": "string",
+      "walkover_reason": "string",
+      "player_a_id": "uuid",
+      "player_a2_id": "uuid",
+      "player_b_id": "uuid",
+      "player_b2_id": "uuid",
+      "community_a_id": "uuid",
+      "community_b_id": "uuid",
+      "created_at": "datetime",
+      "updated_at": "datetime"
+    }
+  ],
+  "total": 0,
+  "page": 1,
+  "limit": 10
+}
+```
+
+---
+
+### `POST /tournaments/{tournament_id}/matches` - Create match (authenticated, admin and superadmin)
+
+**Request Payload:**
+
+```json
+{
+  "round_id": "uuid (R)",
+  "next_match_id": "uuid (O)",
+  "next_match_slot": "string (O)",
+  "pair_a_id": "uuid (O)",
+  "pair_b_id": "uuid (O)",
+  "court_id": "uuid (O)",
+  "points_to_win": "number (O)",
+  "scheduled_at": "datetime (O)",
+  "shuttles_used": "number (O)"
+}
+```
+
+**Response:** `MatchDto`
+
+```json
+{
+  "id": "uuid",
+  "tournament_id": "uuid",
+  "round_id": {
+    "id": "uuid",
+    "name": "string"
+  },
+  "pair_a": {
+    "id": "uuid",
+    "player_1": {
+      "id": "uuid",
+      "name": "string",
+      "community": {
+        "id": "uuid",
+        "name": "string"
+      }
+    },
+    "player_2": {
+      "id": "uuid",
+      "name": "string",
+      "community": {
+        "id": "uuid",
+        "name": "string"
+      }
+    },
+    "group": {
+      "id": "uuid",
+      "name": "string"
+    }
+  },
+  "pair_b": {
+    "id": "uuid",
+    "player_1": {
+      "id": "uuid",
+      "name": "string",
+      "community": {
+        "id": "uuid",
+        "name": "string"
+      }
+    },
+    "player_2": {
+      "id": "uuid",
+      "name": "string",
+      "community": {
+        "id": "uuid",
+        "name": "string"
+      }
+    },
+    "group": {
+      "id": "uuid",
+      "name": "string"
+    }
+  },
+  "winner_id": "uuid",
+  "loser_id": "uuid",
+  "winner_score": 0,
+  "loser_score": 0,
+  "next_match_id": "uuid",
+  "next_match_slot": "string",
+  "court": {
+    "id": "uuid",
+    "name": "string"
+  },
+  "points_to_win": 0,
+  "shuttles_used": 0,
+  "scheduled_at": "datetime",
+  "started_at": "datetime",
+  "completed_at": "datetime",
+  "status": "string",
+  "walkover_reason": "string",
+  "created_at": "datetime",
+  "updated_at": "datetime"
+}
+```
+
+---
+
+### `GET /tournaments/{tournament_id}/matches/{id}` - Get match by ID (authenticated, admin and superadmin)
+
+**Response:** `MatchDto`
+
+---
+
+### `PATCH /tournaments/{tournament_id}/matches/{id}` - Update match (authenticated, admin and superadmin)
+
+**Request Payload:**
+
+```json
+{
+  "court_id": "uuid (O)",
+  "scheduled_at": "datetime (O)",
+  "points_to_win": "number (O)",
+  "shuttles_used": "number (O)"
+}
+```
+
+**Response:** `MatchDto`
+
+---
+
+### `POST /tournaments/{tournament_id}/matches/{id}/seed` - Seed match (authenticated, admin and superadmin)
+
+**Request Payload:**
+
+```json
+{
+  "pair_a_id": "uuid (O)",
+  "pair_b_id": "uuid (O)"
+}
+```
+
+**Response:** `MatchDto`
+
+---
+
+### `POST /tournaments/{tournament_id}/matches/{id}/start` - Start match (authenticated, admin and superadmin)
+
+**Response:** `MatchDto`
+
+---
+
+### `POST /tournaments/{tournament_id}/matches/{id}/complete` - Complete match (authenticated, admin and superadmin)
+
+**Request Payload:**
+
+```json
+{
+  "winner_id": "uuid (R)",
+  "winner_score": "number (R)",
+  "loser_score": "number (R)",
+  "shuttles_used": "number (O)"
+}
+```
+
+**Response:** `MatchDto`
+
+---
+
+### `POST /tournaments/{tournament_id}/matches/{id}/walkover` - Walkover match (authenticated, admin and superadmin)
+
+**Request Payload:**
+
+```json
+{
+  "winner_id": "uuid (R)",
+  "walkover_reason": "string (R)"
+}
+```
+
+**Response:** `MatchDto`
+
+---
+
+### `POST /tournaments/{tournament_id}/matches/{id}/correct-score` - Correct score of a completed match (authenticated, admin and superadmin)
+
+**Request Payload:**
+
+```json
+{
+  "winner_id": "uuid (R)",
+  "winner_score": "number (R)",
+  "loser_score": "number (R)",
+  "shuttles_used": "number (O)"
+}
+```
+
+**Response:** `MatchDto`
+
+---
+
+### `POST /tournaments/{tournament_id}/brackets/generate` - Generate bracket (authenticated, admin and superadmin)
+
+**Request Payload:**
+
+```json
+{
+  "phase_id": "uuid (R)",
+  "rounds": [
+    {
+      "name": "string (R)",
+      "sequence": "number (R)",
+      "match_count": "number (R)",
+      "points_to_win": "number (R)"
+    }
+  ],
+  "second_place_slots": "number (R)",
+  "include_third_place_match": "boolean (R)"
+}
+```
+
+**Response:** `GeneratedBracketDto`
+
+```json
+{
+  "phase_id": "uuid",
+  "rounds_created": 0,
+  "matches_created": 0,
+  "rounds": [
+    {
+      "id": "uuid",
+      "name": "string",
+      "sequence": 0,
+      "matches": [
+        {
+          "id": "uuid",
+          "next_match_id": "uuid",
+          "next_match_slot": "string"
+        }
+      ]
+    }
+  ]
+}
+```
+
+---
 
 ## Group Standings
 
-- `GET /tournaments/{tournament_id}/groups/{group_id}/standings` - Get group standings (authenticated, admin and superadmin)
-- `GET /tournaments/{tournament_id}/groups/standings` - Get all group standings (authenticated, admin and superadmin)
+### `GET /tournaments/{tournament_id}/groups/{group_id}/standings` - Get group standings (authenticated, admin and superadmin)
+
+**Response:** `Array<GroupStandingDto>`
+
+```json
+[
+  {
+    "id": "uuid",
+    "group_id": "uuid",
+    "pair_id": "uuid",
+    "matches_played": 0,
+    "wins": 0,
+    "losses": 0,
+    "pf": 0,
+    "pa": 0,
+    "pd": 0,
+    "position": 0,
+    "tiebreak_method": "string",
+    "updated_at": "datetime"
+  }
+]
+```
+
+---
+
+### `GET /tournaments/{tournament_id}/groups/standings` - Get all group standings (authenticated, admin and superadmin)
+
+**Response:** `Array<AllGroupStandingsDto>`
+
+```json
+[
+  {
+    "group_id": "uuid",
+    "group_name": "string",
+    "standings": [
+      {
+        "id": "uuid",
+        "group_id": "uuid",
+        "pair_id": "uuid",
+        "matches_played": 0,
+        "wins": 0,
+        "losses": 0,
+        "pf": 0,
+        "pa": 0,
+        "pd": 0,
+        "position": 0,
+        "tiebreak_method": "string",
+        "updated_at": "datetime"
+      }
+    ]
+  }
+]
+```
+
+---
 
 ## Second Place Rankings
 
-- `GET /tournaments/{tournament_id}/second-place-rankings` - Get second place rankings (public)
-- `POST /tournaments/{tournament_id}/second-place-rankings/generate` - Generate second place rankings (authenticated)
+### `GET /tournaments/{tournament_id}/second-place-rankings` - Get second place rankings (public)
+
+**Response:** `Array<SecondPlaceRankingDto>`
+
+```json
+[
+  {
+    "id": "uuid",
+    "tournament_id": "uuid",
+    "pair_id": "uuid",
+    "group_id": "uuid",
+    "rank": 0,
+    "advancement": "string",
+    "updated_at": "datetime"
+  }
+]
+```
+
+---
+
+### `POST /tournaments/{tournament_id}/second-place-rankings/generate` - Generate second place rankings (authenticated)
+
+**Response:** `Array<SecondPlaceRankingDto>`
+
+---
 
 ## Transactions
 
-- `GET /tournaments/{tournament_id}/transactions` - List transactions (authenticated, admin and superadmin)
-- `GET /tournaments/{tournament_id}/transactions/{id}` - Get transaction by ID (authenticated, admin and superadmin)
-- `POST /tournaments/{tournament_id}/transactions` - Create transaction (authenticated, admin and superadmin)
-- `PUT /tournaments/{tournament_id}/transactions/{id}` - Update transaction (authenticated, admin and superadmin)
-- `DELETE /tournaments/{tournament_id}/transactions/{id}` - Soft delete transaction (authenticated, admin and superadmin)
+### `GET /tournaments/{tournament_id}/transactions` - List transactions (authenticated, admin and superadmin)
+
+**Query Parameters:**
+
+- `page` - number (O, default: 1)
+- `page_size` - number (O, default: 10)
+- `search` - string (O) - Search by player name
+- `include_deleted` - boolean (O, default: false)
+- `player_id` - uuid (O) - Filter by player
+- `transaction_type` - number (O) - Filter by transaction type ID
+
+**Response:** `ListResponse<TransactionDto>`
+
+```json
+{
+  "items": [
+    {
+      "id": "uuid",
+      "tournament_id": "uuid",
+      "player_id": "uuid",
+      "player_name": "string",
+      "transaction_type": 0,
+      "transaction_type_name": "string",
+      "payment_method": "string",
+      "amount": 0,
+      "running_balance": 0,
+      "notes": "string",
+      "transacted_at": "date",
+      "created_by": "uuid",
+      "created_at": "datetime",
+      "updated_at": "datetime",
+      "deleted_at": "datetime"
+    }
+  ],
+  "total": 0,
+  "page": 1,
+  "limit": 10
+}
+```
+
+---
+
+### `GET /tournaments/{tournament_id}/transactions/{id}` - Get transaction by ID (authenticated, admin and superadmin)
+
+**Response:** `TransactionDto`
+
+---
+
+### `POST /tournaments/{tournament_id}/transactions` - Create transaction (authenticated, admin and superadmin)
+
+**Request Payload:**
+
+```json
+{
+  "player_id": "uuid (R)",
+  "transaction_type": "number (R)",
+  "payment_method": "string (R)",
+  "amount": "number (R)",
+  "notes": "string (O)",
+  "transacted_at": "date (R)"
+}
+```
+
+**Response:** `TransactionDto`
+
+---
+
+### `PUT /tournaments/{tournament_id}/transactions/{id}` - Update transaction (authenticated, admin and superadmin)
+
+**Request Payload:**
+
+```json
+{
+  "player_id": "uuid (O)",
+  "transaction_type": "number (O)",
+  "payment_method": "string (O)",
+  "amount": "number (O)",
+  "notes": "string (O)",
+  "transacted_at": "date (O)"
+}
+```
+
+**Response:** `TransactionDto`
+
+---
+
+### `DELETE /tournaments/{tournament_id}/transactions/{id}` - Soft delete transaction (authenticated, admin and superadmin)
+
+**Response:** Success message
+
+---
 
 ## Health Check
 
-- `GET /` - API root message (public)
+### `GET /` - API root message (public)
+
+**Response:**
+
+```json
+{
+  "message": "Badminton Tournament API"
+}
+```
