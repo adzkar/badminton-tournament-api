@@ -136,7 +136,7 @@ POST   /tournaments/:id/restore (superadmin)
 
 ---
 
-### 3. Communities & Players (⚠️ Partial)
+### 3. Communities & Players (✅ Complete)
 
 **Schema Tables:**
 
