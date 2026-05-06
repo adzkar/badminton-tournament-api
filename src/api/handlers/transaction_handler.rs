@@ -42,6 +42,7 @@ pub async fn list_transactions(
         search: params.search.clone(),
         include_deleted: params.include_deleted,
         player_id: params.player_id,
+        community_id: params.community_id,
         transaction_type: params.transaction_type,
         tournament_id,
         user_id: Some(user_id),
