@@ -172,7 +172,7 @@ print(f"✔ Players created with IDs: {player1_id}, {player2_id}")
 
 print("🧪 Creating player pair for smoke test...")
 pair_create_body = {"player1_id": player1_id, "player2_id": player2_id, "status": "active"}
-status_pair, pair_res = make_http_call("POST", f"/tournaments/{tournament_id}/player_pairs", token, pair_create_body)
+status_pair, pair_res = make_http_call("POST", f"/tournaments/{tournament_id}/player-pairs", token, pair_create_body)
 if status_pair not in (200, 201):
     print(f"❌ Failed to create player pair. Status: {status_pair}, Response: {pair_res}")
     exit(1)
