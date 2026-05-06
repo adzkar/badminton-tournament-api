@@ -9,6 +9,7 @@ pub mod phase_dto;
 pub mod player_dto;
 pub mod player_pair_dto;
 pub mod player_registration_dto;
+pub mod prize_rank_dto;
 pub mod response_dto;
 pub mod role_dto;
 pub mod round_dto;
