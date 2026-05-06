@@ -1,4 +1,5 @@
 pub mod auth_dto;
+pub mod billing_dto;
 pub mod common_dto;
 pub mod community_dto;
 pub mod court_dto;
