@@ -1,10 +1,9 @@
 use async_trait::async_trait;
 use chrono::Utc;
 use sea_orm::sea_query::Expr;
-use sea_orm::Statement;
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, FromQueryResult,
-    IntoActiveModel, Order, PaginatorTrait, QueryFilter, QueryOrder, Set,
+    IntoActiveModel, Order, PaginatorTrait, QueryFilter, QueryOrder, QuerySelect, Set, Statement,
 };
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -67,6 +66,28 @@ impl TransactionRepository for SeaTransactionRepository {
             query = query.filter(transaction::Column::PlayerId.eq(player_id));
         }
 
+        // Apply community filter (optional) - need to join with players
+        if let Some(community_id) = params.community_id {
+            let player_ids = crate::infrastructure::database::entities::players::Entity::find()
+                .filter(
+                    crate::infrastructure::database::entities::players::Column::CommunityId
+                        .eq(community_id),
+                )
+                .select_only()
+                .column(crate::infrastructure::database::entities::players::Column::Id)
+                .into_tuple::<Uuid>()
+                .all(self.db.as_ref())
+                .await
+                .map_err(AppError::from_db_err)?;
+
+            if !player_ids.is_empty() {
+                query = query.filter(transaction::Column::PlayerId.is_in(player_ids));
+            } else {
+                // If no players in this community, return empty result
+                return Ok(vec![]);
+            }
+        }
+
         // Apply transaction type filter (optional)
         if let Some(transaction_type) = params.transaction_type {
             query = query.filter(transaction::Column::TransactionType.eq(transaction_type));
@@ -101,6 +122,7 @@ impl TransactionRepository for SeaTransactionRepository {
         tournament_id: Uuid,
         search: Option<&str>,
         player_id: Option<Uuid>,
+        community_id: Option<Uuid>,
         transaction_type: Option<i32>,
     ) -> Result<u64, AppError> {
         let mut query = transaction::Entity::find();
@@ -111,6 +133,28 @@ impl TransactionRepository for SeaTransactionRepository {
         // Apply player filter (optional)
         if let Some(player_id) = player_id {
             query = query.filter(transaction::Column::PlayerId.eq(player_id));
+        }
+
+        // Apply community filter (optional) - need to join with players
+        if let Some(community_id) = community_id {
+            let player_ids = crate::infrastructure::database::entities::players::Entity::find()
+                .filter(
+                    crate::infrastructure::database::entities::players::Column::CommunityId
+                        .eq(community_id),
+                )
+                .select_only()
+                .column(crate::infrastructure::database::entities::players::Column::Id)
+                .into_tuple::<Uuid>()
+                .all(self.db.as_ref())
+                .await
+                .map_err(AppError::from_db_err)?;
+
+            if !player_ids.is_empty() {
+                query = query.filter(transaction::Column::PlayerId.is_in(player_ids));
+            } else {
+                // If no players in this community, return 0 count
+                return Ok(0);
+            }
         }
 
         // Apply transaction type filter (optional)

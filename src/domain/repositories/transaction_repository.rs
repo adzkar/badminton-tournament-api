@@ -13,6 +13,7 @@ pub struct TransactionListParams {
     pub include_deleted: bool,
     pub tournament_id: Uuid,
     pub player_id: Option<Uuid>,
+    pub community_id: Option<Uuid>,
     pub transaction_type: Option<i32>,
 }
 
@@ -46,6 +47,7 @@ pub trait TransactionRepository: Send + Sync {
         tournament_id: Uuid,
         search: Option<&str>,
         player_id: Option<Uuid>,
+        community_id: Option<Uuid>,
         transaction_type: Option<i32>,
     ) -> Result<u64, AppError>;
     async fn find_by_id(&self, id: Uuid) -> Result<Transaction, AppError>;
