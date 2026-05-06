@@ -40,6 +40,8 @@ pub enum Relation {
         on_delete = "NoAction"
     )]
     Players1,
+    #[sea_orm(has_many = "super::prize_rank::Entity")]
+    PrizeRank,
     #[sea_orm(has_many = "super::second_place_ranking::Entity")]
     SecondPlaceRanking,
     #[sea_orm(
@@ -61,6 +63,12 @@ impl Related<super::group_members::Entity> for Entity {
 impl Related<super::group_standing::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::GroupStanding.def()
+    }
+}
+
+impl Related<super::prize_rank::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::PrizeRank.def()
     }
 }
 

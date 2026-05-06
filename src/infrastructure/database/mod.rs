@@ -9,6 +9,7 @@ pub mod sea_phase_repository;
 pub mod sea_player_pair_repository;
 pub mod sea_player_registration_repository;
 pub mod sea_player_repository;
+pub mod sea_prize_rank_repository;
 pub mod sea_role_repository;
 pub mod sea_round_repository;
 pub mod sea_second_place_ranking_repository;

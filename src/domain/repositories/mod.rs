@@ -8,6 +8,7 @@ pub mod phase_repository;
 pub mod player_pair_repository;
 pub mod player_registration_repository;
 pub mod player_repository;
+pub mod prize_rank_repository;
 pub mod role_repository;
 pub mod round_repository;
 pub mod second_place_ranking_repository;

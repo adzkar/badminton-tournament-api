@@ -12,6 +12,7 @@ pub mod phase;
 pub mod player_pairs;
 pub mod player_registration;
 pub mod players;
+pub mod prize_rank;
 pub mod roles;
 pub mod round;
 pub mod second_place_ranking;
