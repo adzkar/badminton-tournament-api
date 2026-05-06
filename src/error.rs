@@ -152,6 +152,28 @@ pub enum AppError {
     #[error("Transaction amount cannot be zero")]
     TransactionAmountZero,
 
+    // PrizeRank domain errors
+    #[error("Prize rank not found: {0}")]
+    PrizeRankNotFound(uuid::Uuid),
+
+    #[error("Prize rank already deleted: {0}")]
+    PrizeRankAlreadyDeleted(uuid::Uuid),
+
+    #[error("Pair already has an active prize rank entry")]
+    PrizeRankPairAlreadyExists,
+
+    #[error("Invalid rank: must be >= 1")]
+    PrizeRankInvalidRank,
+
+    #[error("Invalid gross amount: must be >= 0")]
+    PrizeRankInvalidGrossAmount,
+
+    #[error("Invalid shuttle deduction: must be >= 0")]
+    PrizeRankInvalidShuttleDeduction,
+
+    #[error("Shuttle deduction cannot exceed gross amount")]
+    PrizeRankShuttleDeductionExceedsGross,
+
     // Infrastructure errors
     #[error("Database error: {0}")]
     Database(String),
@@ -266,6 +288,13 @@ impl IntoResponse for AppError {
             AppError::TransactionInvalidType(_) => StatusCode::BAD_REQUEST,
             AppError::TransactionInvalidPaymentMethod(_) => StatusCode::BAD_REQUEST,
             AppError::TransactionAmountZero => StatusCode::BAD_REQUEST,
+            AppError::PrizeRankNotFound(_) => StatusCode::NOT_FOUND,
+            AppError::PrizeRankAlreadyDeleted(_) => StatusCode::CONFLICT,
+            AppError::PrizeRankPairAlreadyExists => StatusCode::CONFLICT,
+            AppError::PrizeRankInvalidRank => StatusCode::BAD_REQUEST,
+            AppError::PrizeRankInvalidGrossAmount => StatusCode::BAD_REQUEST,
+            AppError::PrizeRankInvalidShuttleDeduction => StatusCode::BAD_REQUEST,
+            AppError::PrizeRankShuttleDeductionExceedsGross => StatusCode::BAD_REQUEST,
             AppError::Database(_) => StatusCode::INTERNAL_SERVER_ERROR,
             AppError::PasswordHash => StatusCode::INTERNAL_SERVER_ERROR,
             AppError::BadRequest(_) => StatusCode::BAD_REQUEST,
