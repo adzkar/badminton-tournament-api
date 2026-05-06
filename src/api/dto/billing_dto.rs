@@ -4,21 +4,6 @@ use uuid::Uuid;
 
 // Player Billing DTOs
 
-#[derive(Deserialize)]
-pub struct PlayerBillingQueryParams {
-    pub page: Option<u64>,
-    pub page_size: Option<u64>,
-}
-
-impl Default for PlayerBillingQueryParams {
-    fn default() -> Self {
-        Self {
-            page: Some(1),
-            page_size: Some(20),
-        }
-    }
-}
-
 #[derive(Serialize)]
 pub struct PlayerOutstandingDto {
     pub player_id: Uuid,

@@ -15,7 +15,7 @@ use crate::services::billing_service::BillingService;
 pub async fn get_player_outstanding(
     State(billing_service): State<Arc<BillingService>>,
     Path((tournament_id, player_id)): Path<(Uuid, Uuid)>,
-    Extension(claims): Extension<Claims>,
+    Extension(_claims): Extension<Claims>,
 ) -> Result<Json<PlayerOutstandingResponse>, AppError> {
     // Validate player exists and belongs to tournament
     let player = billing_service
@@ -39,7 +39,7 @@ pub async fn get_player_outstanding(
 pub async fn get_player_receipts(
     State(billing_service): State<Arc<BillingService>>,
     Path((tournament_id, player_id)): Path<(Uuid, Uuid)>,
-    Extension(claims): Extension<Claims>,
+    Extension(_claims): Extension<Claims>,
 ) -> Result<Json<PlayerReceiptsResponse>, AppError> {
     // Validate player exists and belongs to tournament
     let player = billing_service
@@ -63,7 +63,7 @@ pub async fn get_player_receipts(
 pub async fn get_player_billing_summary(
     State(billing_service): State<Arc<BillingService>>,
     Path((tournament_id, player_id)): Path<(Uuid, Uuid)>,
-    Extension(claims): Extension<Claims>,
+    Extension(_claims): Extension<Claims>,
 ) -> Result<Json<PlayerBillingSummaryResponse>, AppError> {
     // Validate player exists and belongs to tournament
     let player = billing_service
@@ -90,10 +90,10 @@ pub async fn get_community_outstanding(
     State(billing_service): State<Arc<BillingService>>,
     Path((tournament_id, community_id)): Path<(Uuid, Uuid)>,
     Query(params): Query<CommunityBillingQueryParams>,
-    Extension(claims): Extension<Claims>,
+    Extension(_claims): Extension<Claims>,
 ) -> Result<Json<CommunityOutstandingResponse>, AppError> {
     // Validate community exists
-    let community = billing_service
+    let _community = billing_service
         .community_repo
         .find_by_id(community_id)
         .await
@@ -115,10 +115,10 @@ pub async fn get_community_receipts(
     State(billing_service): State<Arc<BillingService>>,
     Path((tournament_id, community_id)): Path<(Uuid, Uuid)>,
     Query(params): Query<CommunityBillingQueryParams>,
-    Extension(claims): Extension<Claims>,
+    Extension(_claims): Extension<Claims>,
 ) -> Result<Json<CommunityReceiptsResponse>, AppError> {
     // Validate community exists
-    let community = billing_service
+    let _community = billing_service
         .community_repo
         .find_by_id(community_id)
         .await
@@ -139,10 +139,10 @@ pub async fn get_community_receipts(
 pub async fn get_community_billing_summary(
     State(billing_service): State<Arc<BillingService>>,
     Path((tournament_id, community_id)): Path<(Uuid, Uuid)>,
-    Extension(claims): Extension<Claims>,
+    Extension(_claims): Extension<Claims>,
 ) -> Result<Json<CommunityBillingSummaryResponse>, AppError> {
     // Validate community exists
-    let community = billing_service
+    let _community = billing_service
         .community_repo
         .find_by_id(community_id)
         .await
