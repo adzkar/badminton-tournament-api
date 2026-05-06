@@ -19,6 +19,7 @@ pub struct TransactionListContext {
     pub search: Option<String>,
     pub include_deleted: bool,
     pub player_id: Option<uuid::Uuid>,
+    pub community_id: Option<uuid::Uuid>,
     pub transaction_type: Option<i32>,
     pub tournament_id: uuid::Uuid,
     pub user_id: Option<uuid::Uuid>,
@@ -183,6 +184,7 @@ impl TransactionService {
             include_deleted: ctx.include_deleted,
             tournament_id: ctx.tournament_id,
             player_id: ctx.player_id,
+            community_id: ctx.community_id,
             transaction_type: ctx.transaction_type,
         };
 
@@ -271,6 +273,7 @@ impl TransactionService {
                 ctx.tournament_id,
                 ctx.search.as_deref(),
                 ctx.player_id,
+                ctx.community_id,
                 ctx.transaction_type,
             )
             .await
