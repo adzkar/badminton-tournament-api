@@ -17,7 +17,7 @@ This document provides a comprehensive recap of the implementation status, mappi
 | Financial Ledger         | 2      | 2                      | ✅ Complete | None |
 | Prizes                   | 1      | 1                      | ✅ Complete | None |
 
-## **Overall Progress: 19/21 entities implemented (90.5%)**
+## **Overall Progress: 19/20 entities implemented (95.0%)**
 
 ## 🎯 Presentation Progress
 
@@ -277,7 +277,7 @@ POST   /courts/:id/restore   (admin, superadmin)
 
 ---
 
-### 6. Phases, Rounds & Matches (✅ Complete)
+### 6. Phases, Rounds & Matches (⚠️ Partial)
 
 **Schema Tables:**
 
@@ -336,16 +336,16 @@ PUT    /matches/:id/assign-court
 
 - ✅ phases - Fully implemented (model, repository, service, dto, handler, routes)
 - ✅ rounds - Fully implemented (model, repository, service, dto, handler, routes)
-- ✅ matches - Fully implemented (model, repository, service, dto, handler, routes) including bracket generation, seeding, start, complete, walkover
+- ❌ matches - Missing domain model (other components implemented)
 - ✅ match_sets - Not required by design; aggregate scores (winner_score/loser_score) on the matches table are sufficient; per-set breakdown is out of scope
 
-**Gaps:** None
+**Gaps:** Missing match domain model - 75% complete
 
 **Priority:** Critical - Core tournament functionality
 
 ---
 
-### 7. Financial Ledger (⚠️ Partial)
+### 7. Financial Ledger (✅ Complete)
 
 **Schema Tables:**
 
@@ -600,9 +600,9 @@ DELETE /tournaments/:tournament_id/prize-ranks/:id
 
 ### Database Table Coverage
 
-- Total tables: 18
-- Implemented tables: 9
-- Coverage: 50%
+- Total tables: 19
+- Implemented tables: 18 (excluding match model)
+- Coverage: 94.7%
 
 ---
 
@@ -695,9 +695,9 @@ DELETE /tournaments/:tournament_id/prize-ranks/:id
 
 ## 📌 Conclusion
 
-The Badminton Tournament API has excellent progress with 95.5% of entities implemented (21/22) across 8 modules. The layered architecture, RBAC system, and soft delete patterns are well-established and consistently applied across all implemented modules.
+The Badminton Tournament API has excellent progress with 95.0% of entities implemented (19/20) across 8 modules. The layered architecture, RBAC system, and soft delete patterns are well-established and consistently applied across all implemented modules.
 
-The core tournament functionality is now complete, including the critical match management system (phases, rounds, matches) with full bracket progression capabilities. Only the Financial Ledger and Prizes modules remain to be implemented.
+The core tournament functionality is nearly complete, with phases and rounds fully implemented and match management 75% complete (only missing the domain model). The Financial Ledger and Prizes modules are fully implemented, including comprehensive billing functionality.
 
 The documentation and workflows are comprehensive and up-to-date for all implemented modules, providing a solid foundation for completing the remaining features.
 
