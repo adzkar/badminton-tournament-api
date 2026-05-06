@@ -13,11 +13,11 @@ This document provides a comprehensive recap of the implementation status, mappi
 | Communities & Players    | 4      | 4                      | ✅ Complete | None |
 | Groups & Standings       | 4      | 4                      | ✅ Complete | None |
 | Courts                   | 1      | 1                      | ✅ Complete | None |
-| Phases, Rounds & Matches | 4      | 4                      | ✅ Complete | None |
+| Phases, Rounds & Matches | 4      | 2                      | ⚠️ Partial  | 50%  |
 | Financial Ledger         | 2      | 2                      | ✅ Complete | None |
-| Prizes                   | 1      | 0                      | ❌ Missing  | 100% |
+| Prizes                   | 1      | 1                      | ✅ Complete | None |
 
-## **Overall Progress: 20/21 entities implemented (95.2%)**
+## **Overall Progress: 19/21 entities implemented (90.5%)**
 
 ## 🎯 Presentation Progress
 
@@ -54,8 +54,11 @@ This document provides a comprehensive recap of the implementation status, mappi
 ### Phase 5: Financial Management (✅ Complete)
 
 - [x] Transaction type management (read-only)
-- [x] Transaction tracking
+- [x] Transaction tracking with CRUD operations
 - [x] Running balance computation
+- [x] Billing system with player and community financial insights
+- [x] Outstanding payment calculations and receipt tracking
+- [x] Comprehensive billing summaries with pagination
 
 ### Phase 6: Prize Distribution (✅ Completed)
 
@@ -385,12 +388,39 @@ INSERT INTO transaction_types (id, name) VALUES
 
 **Implementation Status:**
 
-- ⚠️ transaction_types - Routes implemented (read-only GET), missing service layer
-- ❌ transactions - Not implemented
+- ✅ transaction_types - Fully implemented with service layer
+- ✅ transactions - Fully implemented with CRUD operations
+- ✅ billing - Business logic layer implemented on top of transactions
 
-**Gaps:** 67% - Only transaction types read-only endpoints implemented
+**Business Logic Layer - Billing (✅ Complete):**
 
-**Priority:** Medium - Important for tournament financial management
+In addition to core transaction tracking, a comprehensive billing system provides financial insights:
+
+**Billing API Routes:**
+
+```
+# Player Billing
+GET /tournaments/:tournament_id/billing/players/:player_id/outstanding
+GET /tournaments/:tournament_id/billing/players/:player_id/receipts
+GET /tournaments/:tournament_id/billing/players/:player_id/summary
+
+# Community Billing (paginated)
+GET /tournaments/:tournament_id/billing/communities/:community_id/outstanding
+GET /tournaments/:tournament_id/billing/communities/:community_id/receipts
+GET /tournaments/:tournament_id/billing/communities/:community_id/summary
+```
+
+**Features:**
+
+- Outstanding payment calculations by player/community
+- Payment receipt tracking and aggregation
+- Comprehensive billing summaries with balances
+- Community-level billing with pagination
+- RBAC: Admin and superadmin access only
+
+**Gaps:** None
+
+**Priority:** Complete - Core financial management implemented
 
 ---
 
