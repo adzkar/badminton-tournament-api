@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Badminton Tournament API",
-    "description": "Auto-generated dynamically from live smoke tests.\nGenerated: 2026-05-04T17:03:31.092350Z",
+    "description": "Auto-generated dynamically from live smoke tests.\nGenerated: 2026-05-06T14:46:42.878539Z",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -62,6 +62,11 @@
     },
     {
       "key": "transaction_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "prize-rank_id",
       "value": "",
       "type": "string"
     }
@@ -11136,6 +11141,602 @@
                 }
               ],
               "body": "{\n  \"message\": \"Transaction deleted successfully\",\n  \"data\": {}\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "prize-ranks",
+      "item": [
+        {
+          "name": "List Prize Ranks (Default)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/tournaments/{{tournament_id}}/prize-ranks?page=1&page_size=10",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tournaments",
+                "{{tournament_id}}",
+                "prize-ranks"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "page_size",
+                  "value": "10"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK \u2014 Default",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/prize-ranks?page=1&page_size=10",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tournaments",
+                    "{{tournament_id}}",
+                    "prize-ranks"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "page_size",
+                      "value": "10"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Prize ranks fetched successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"37943107-d871-48bf-bbf2-7d39cd355527\",\n        \"tournament_id\": \"b9e92812-adef-4c08-a5f7-673709868efc\",\n        \"rank\": 1,\n        \"pair_id\": \"9ac0edaf-ca56-440f-838e-00a2862f693f\",\n        \"player1\": {\n          \"id\": \"4fd43f4e-2744-462c-b810-706bb1a1d014\",\n          \"name\": \"Player One\",\n          \"community\": \"Test Community\"\n        },\n        \"player2\": {\n          \"id\": \"3237b794-dc09-4aa3-b9c3-fd2466d207a2\",\n          \"name\": \"Player Two\",\n          \"community\": \"Test Community\"\n        },\n        \"gross_amount\": 3000000,\n        \"shuttle_deduction\": 150000,\n        \"net_amount\": 2850000,\n        \"created_at\": \"2026-05-06T14:46:42.805200Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 1,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Automatically extract and set prize-rank_id from successful response",
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "    try {",
+                  "        var jsonData = pm.response.json();",
+                  "var id = jsonData.data.items[0].id;",
+                  "        if (id) {",
+                  "            pm.collectionVariables.set('prize-rank_id', id);",
+                  "            console.log('prize-rank_id set successfully: ' + id);",
+                  "        }",
+                  "    } catch(e) {",
+                  "        console.log('Error extracting id: ' + e);",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List Prize Ranks (Include Deleted)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/tournaments/{{tournament_id}}/prize-ranks?page=1&page_size=10&include_deleted=true",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tournaments",
+                "{{tournament_id}}",
+                "prize-ranks"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "page_size",
+                  "value": "10"
+                },
+                {
+                  "key": "include_deleted",
+                  "value": "true"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK \u2014 Include Deleted",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/prize-ranks?page=1&page_size=10&include_deleted=true",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tournaments",
+                    "{{tournament_id}}",
+                    "prize-ranks"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "page_size",
+                      "value": "10"
+                    },
+                    {
+                      "key": "include_deleted",
+                      "value": "true"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Prize ranks fetched successfully\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"37943107-d871-48bf-bbf2-7d39cd355527\",\n        \"tournament_id\": \"b9e92812-adef-4c08-a5f7-673709868efc\",\n        \"rank\": 1,\n        \"pair_id\": \"9ac0edaf-ca56-440f-838e-00a2862f693f\",\n        \"player1\": {\n          \"id\": \"4fd43f4e-2744-462c-b810-706bb1a1d014\",\n          \"name\": \"Player One\",\n          \"community\": \"Test Community\"\n        },\n        \"player2\": {\n          \"id\": \"3237b794-dc09-4aa3-b9c3-fd2466d207a2\",\n          \"name\": \"Player Two\",\n          \"community\": \"Test Community\"\n        },\n        \"gross_amount\": 3000000,\n        \"shuttle_deduction\": 150000,\n        \"net_amount\": 2850000,\n        \"created_at\": \"2026-05-06T14:46:42.805200Z\",\n        \"deleted_at\": null\n      }\n    ],\n    \"total\": 1,\n    \"page\": 1,\n    \"limit\": 10\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Create Prize Rank",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/tournaments/{{tournament_id}}/prize-ranks",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tournaments",
+                "{{tournament_id}}",
+                "prize-ranks"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rank\": 1,\n  \"pair_id\": \"{{pair_id}}\",\n  \"gross_amount\": 3000000,\n  \"shuttle_deduction\": 150000\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "201 Created",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/prize-ranks",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tournaments",
+                    "{{tournament_id}}",
+                    "prize-ranks"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"rank\": 1,\n  \"pair_id\": \"{{pair_id}}\",\n  \"gross_amount\": 3000000,\n  \"shuttle_deduction\": 150000\n}"
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Prize rank created successfully\",\n  \"data\": {\n    \"id\": \"37943107-d871-48bf-bbf2-7d39cd355527\",\n    \"tournament_id\": \"b9e92812-adef-4c08-a5f7-673709868efc\",\n    \"rank\": 1,\n    \"pair_id\": \"9ac0edaf-ca56-440f-838e-00a2862f693f\",\n    \"player1\": {\n      \"id\": \"4fd43f4e-2744-462c-b810-706bb1a1d014\",\n      \"name\": \"Player One\",\n      \"community\": \"Test Community\"\n    },\n    \"player2\": {\n      \"id\": \"3237b794-dc09-4aa3-b9c3-fd2466d207a2\",\n      \"name\": \"Player Two\",\n      \"community\": \"Test Community\"\n    },\n    \"gross_amount\": 3000000,\n    \"shuttle_deduction\": 150000,\n    \"net_amount\": 2850000,\n    \"created_at\": \"2026-05-06T14:46:42.805200Z\",\n    \"deleted_at\": null\n  }\n}"
+            },
+            {
+              "name": "400 Bad Request",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/prize-ranks",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tournaments",
+                    "{{tournament_id}}",
+                    "prize-ranks"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"rank\": 0,\n  \"pair_id\": \"{{pair_id}}\",\n  \"gross_amount\": -1000\n}"
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Invalid rank: must be >= 1\",\n  \"error\": {}\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Automatically extract and set prize-rank_id from successful response",
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "    try {",
+                  "        var jsonData = pm.response.json();",
+                  "var id = jsonData.data.id;",
+                  "        if (id) {",
+                  "            pm.collectionVariables.set('prize-rank_id', id);",
+                  "            console.log('prize-rank_id set successfully: ' + id);",
+                  "        }",
+                  "    } catch(e) {",
+                  "        console.log('Error extracting id: ' + e);",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Prize Rank by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/tournaments/{{tournament_id}}/prize-ranks/{{prize-rank_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tournaments",
+                "{{tournament_id}}",
+                "prize-ranks",
+                "{{prize-rank_id}}"
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/prize-ranks/{{prize-rank_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tournaments",
+                    "{{tournament_id}}",
+                    "prize-ranks",
+                    "{{prize-rank_id}}"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Prize rank created successfully\",\n  \"data\": {\n    \"id\": \"37943107-d871-48bf-bbf2-7d39cd355527\",\n    \"tournament_id\": \"b9e92812-adef-4c08-a5f7-673709868efc\",\n    \"rank\": 1,\n    \"pair_id\": \"9ac0edaf-ca56-440f-838e-00a2862f693f\",\n    \"player1\": {\n      \"id\": \"4fd43f4e-2744-462c-b810-706bb1a1d014\",\n      \"name\": \"Player One\",\n      \"community\": \"Test Community\"\n    },\n    \"player2\": {\n      \"id\": \"3237b794-dc09-4aa3-b9c3-fd2466d207a2\",\n      \"name\": \"Player Two\",\n      \"community\": \"Test Community\"\n    },\n    \"gross_amount\": 3000000,\n    \"shuttle_deduction\": 150000,\n    \"net_amount\": 2850000,\n    \"created_at\": \"2026-05-06T14:46:42.805200Z\",\n    \"deleted_at\": null\n  }\n}"
+            },
+            {
+              "name": "404 Not Found",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/prize-ranks/{{prize-rank_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tournaments",
+                    "{{tournament_id}}",
+                    "prize-ranks",
+                    "{{prize-rank_id}}"
+                  ]
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": \"prize-rank with id 999999 not found\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Update Prize Rank",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/tournaments/{{tournament_id}}/prize-ranks/{{prize-rank_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tournaments",
+                "{{tournament_id}}",
+                "prize-ranks",
+                "{{prize-rank_id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rank\": 2,\n  \"gross_amount\": 3500000,\n  \"shuttle_deduction\": 150000\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/prize-ranks/{{prize-rank_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tournaments",
+                    "{{tournament_id}}",
+                    "prize-ranks",
+                    "{{prize-rank_id}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"rank\": 2,\n  \"gross_amount\": 3500000,\n  \"shuttle_deduction\": 150000\n}"
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Prize rank created successfully\",\n  \"data\": {\n    \"id\": \"37943107-d871-48bf-bbf2-7d39cd355527\",\n    \"tournament_id\": \"b9e92812-adef-4c08-a5f7-673709868efc\",\n    \"rank\": 1,\n    \"pair_id\": \"9ac0edaf-ca56-440f-838e-00a2862f693f\",\n    \"player1\": {\n      \"id\": \"4fd43f4e-2744-462c-b810-706bb1a1d014\",\n      \"name\": \"Player One\",\n      \"community\": \"Test Community\"\n    },\n    \"player2\": {\n      \"id\": \"3237b794-dc09-4aa3-b9c3-fd2466d207a2\",\n      \"name\": \"Player Two\",\n      \"community\": \"Test Community\"\n    },\n    \"gross_amount\": 3000000,\n    \"shuttle_deduction\": 150000,\n    \"net_amount\": 2850000,\n    \"created_at\": \"2026-05-06T14:46:42.805200Z\",\n    \"deleted_at\": null\n  },\n  \"rank\": 2,\n  \"gross_amount\": 3500000,\n  \"shuttle_deduction\": 150000\n}"
+            }
+          ]
+        },
+        {
+          "name": "Delete Prize Rank",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/tournaments/{{tournament_id}}/prize-ranks/{{prize-rank_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tournaments",
+                "{{tournament_id}}",
+                "prize-ranks",
+                "{{prize-rank_id}}"
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "204 No Content",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tournaments/{{tournament_id}}/prize-ranks/{{prize-rank_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tournaments",
+                    "{{tournament_id}}",
+                    "prize-ranks",
+                    "{{prize-rank_id}}"
+                  ]
+                }
+              },
+              "status": "No Content",
+              "code": 204,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": ""
             }
           ]
         }
