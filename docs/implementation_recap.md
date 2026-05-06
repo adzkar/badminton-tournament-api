@@ -57,11 +57,11 @@ This document provides a comprehensive recap of the implementation status, mappi
 - [x] Transaction tracking
 - [x] Running balance computation
 
-### Phase 6: Prize Distribution (❌ Not Started)
+### Phase 6: Prize Distribution (✅ Completed)
 
-- [ ] Prize rank management
-- [ ] Shuttle deduction calculation
-- [ ] Net amount computation
+- [x] Prize rank management
+- [x] Shuttle deduction calculation
+- [x] Net amount computation
 
 ---
 
@@ -405,10 +405,9 @@ INSERT INTO transaction_types (id, name) VALUES
 ```
 GET    /tournaments/:tournament_id/prize-ranks
 POST   /tournaments/:tournament_id/prize-ranks
-GET    /prize-ranks/:id
-PUT   /prize-ranks/:id
-DELETE /prize-ranks/:id
-POST   /prize-ranks/:id/restore
+GET    /tournaments/:tournament_id/prize-ranks/:id
+PUT    /tournaments/:tournament_id/prize-ranks/:id
+DELETE /tournaments/:tournament_id/prize-ranks/:id
 ```
 
 **Implementation Requirements:**
@@ -418,7 +417,7 @@ POST   /prize-ranks/:id/restore
 - Net amount = gross_amount - shuttle_deduction
 - Populated when Final match completes
 
-**Gaps:** 100% - No implementation exists
+**Implementation Status:** ✅ Complete - All endpoints implemented with RBAC
 
 **Priority:** Medium - Required for tournament completion
 
@@ -449,7 +448,7 @@ POST   /prize-ranks/:id/restore
 | phases                | Soft delete        | ❌ Not implemented       | ❌     |
 | rounds                | Soft delete        | ❌ Not implemented       | ❌     |
 | transactions          | Soft delete        | ❌ Not implemented       | ❌     |
-| prize_ranks           | Soft delete        | ❌ Not implemented       | ❌     |
+| prize_ranks           | Soft delete        | ✅ Implemented           | ✅     |
 | user_roles            | Hard delete        | ✅ Implemented           | ✅     |
 | tournament_admins     | Hard delete        | ✅ Implemented           | ✅     |
 | player_registrations  | Hard delete        | ✅ Implemented           | ✅     |
