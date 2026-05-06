@@ -1,4 +1,5 @@
 pub mod auth_handler;
+pub mod billing_handler;
 pub mod community_handler;
 pub mod court_handler;
 pub mod group_handler;
