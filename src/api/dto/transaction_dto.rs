@@ -16,6 +16,8 @@ pub struct TransactionQueryParams {
     #[serde(default)]
     pub player_id: Option<Uuid>,
     #[serde(default)]
+    pub community_id: Option<Uuid>,
+    #[serde(default)]
     pub transaction_type: Option<i32>,
 }
 
