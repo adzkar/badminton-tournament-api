@@ -58,6 +58,7 @@ CONSOLIDATED_ENTITIES = {
     "user_roles": "user",  # user_roles handled in user_repository
     "tournament_admins": "user",  # tournament_admins handled in user_repository
     "group_members": "group",  # group_members handled in group_repository
+    "match_sets": "match",  # match_sets handled within matches (aggregate scores)
 }
 
 # Entity name mappings (table name to entity name for file lookups)
@@ -86,6 +87,11 @@ TABLE_TO_ENTITY = {
     "Transactions": "transaction",
     "PrizeRanks": "prize_rank",
     "TournamentAdmins": "tournament_admin",
+}
+
+# Special model name mappings (some entities use different model file names)
+MODEL_NAME_MAPPINGS = {
+    "match": "match_model",
 }
 
 # Special service name mappings (some entities use different service names)
@@ -135,9 +141,10 @@ def check_component_exists(project_root: Path, entity: str, component_type: Comp
     # Use special mappings for service and handler names
     service_name = SERVICE_NAME_MAPPINGS.get(entity, entity)
     handler_name = HANDLER_NAME_MAPPINGS.get(entity, entity)
+    model_name = MODEL_NAME_MAPPINGS.get(entity, entity)
     
     if component_type == ComponentType.MODEL:
-        return (src_dir / "domain" / "models" / f"{entity}.rs").exists()
+        return (src_dir / "domain" / "models" / f"{model_name}.rs").exists()
     
     elif component_type == ComponentType.REPOSITORY_TRAIT:
         return (src_dir / "domain" / "repositories" / f"{entity}_repository.rs").exists()
