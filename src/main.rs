@@ -21,6 +21,7 @@ use infrastructure::database::sea_phase_repository::SeaPhaseRepository;
 use infrastructure::database::sea_player_pair_repository::SeaPlayerPairRepository;
 use infrastructure::database::sea_player_registration_repository::SeaPlayerRegistrationRepository;
 use infrastructure::database::sea_player_repository::SeaPlayerRepository;
+use infrastructure::database::sea_prize_rank_repository::SeaPrizeRankRepository;
 use infrastructure::database::sea_role_repository::SeaRoleRepository;
 use infrastructure::database::sea_round_repository::SeaRoundRepository;
 use infrastructure::database::sea_second_place_ranking_repository::SeaSecondPlaceRankingRepository;
@@ -38,6 +39,7 @@ use services::phase_service::PhaseService;
 use services::player_pair_service::PlayerPairService;
 use services::player_registration_service::PlayerRegistrationService;
 use services::player_service::PlayerService;
+use services::prize_rank_service::PrizeRankService;
 use services::round_service::RoundService;
 use services::second_place_ranking_service::SecondPlaceRankingService;
 use services::tournament_service::TournamentService;
@@ -85,6 +87,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let round_repo = Arc::new(SeaRoundRepository::new(db_arc.clone()));
     let second_place_ranking_repo = Arc::new(SeaSecondPlaceRankingRepository::new(db_arc.clone()));
     let transaction_repo = Arc::new(SeaTransactionRepository::new(db_arc.clone()));
+    let prize_rank_repo = Arc::new(SeaPrizeRankRepository::new(db_arc.clone()));
     let auth_service = Arc::new(AuthService::new(user_repo.clone(), config.jwt_secret));
     let tournament_service = Arc::new(TournamentService::new(tournament_repo.clone()));
     let community_service = Arc::new(CommunityService::new(community_repo.clone()));
@@ -126,6 +129,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         transaction_repo,
         player_repo.clone(),
         transaction_type_repo.clone(),
+    ));
+    let prize_rank_service = Arc::new(PrizeRankService::new(
+        prize_rank_repo,
+        player_pair_repo.clone(),
+        tournament_repo.clone(),
     ));
 
     // 5. Router
@@ -180,8 +188,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         ))
         .merge(router::transaction_routes(
             transaction_service,
-            auth_service,
+            auth_service.clone(),
         ))
+        .merge(router::prize_rank_routes(prize_rank_service, auth_service))
         .layer(CorsLayer::permissive().allow_origin(Any))
         .route(
             "/health",

@@ -8,6 +8,7 @@ use super::handlers::phase_handler;
 use super::handlers::player_handler;
 use super::handlers::player_pair_handler::{PlayerPairState, *};
 use super::handlers::player_registration_handler::{PlayerRegistrationState, *};
+use super::handlers::prize_rank_handler;
 use super::handlers::role_handler;
 use super::handlers::round_handler;
 use super::handlers::second_place_ranking_handler;
@@ -29,6 +30,7 @@ use crate::services::match_service::MatchService;
 use crate::services::phase_service::PhaseService;
 use crate::services::player_pair_service::PlayerPairService;
 use crate::services::player_service::PlayerService;
+use crate::services::prize_rank_service::PrizeRankService;
 use crate::services::round_service::RoundService;
 use crate::services::second_place_ranking_service::SecondPlaceRankingService;
 use crate::services::tournament_service::TournamentService;
@@ -594,4 +596,38 @@ pub fn transaction_routes(
         .with_state(transaction_service);
 
     read_routes.merge(write_routes)
+}
+
+pub fn prize_rank_routes(
+    prize_rank_service: Arc<PrizeRankService>,
+    auth_service: Arc<AuthService>,
+) -> Router {
+    // All prize rank routes - admin and superadmin can access (viewers have no access)
+    Router::new()
+        .route(
+            "/tournaments/{tournament_id}/prize-ranks",
+            get(prize_rank_handler::list_prize_ranks),
+        )
+        .route(
+            "/tournaments/{tournament_id}/prize-ranks",
+            post(prize_rank_handler::create_prize_rank),
+        )
+        .route(
+            "/tournaments/{tournament_id}/prize-ranks/{id}",
+            get(prize_rank_handler::get_prize_rank),
+        )
+        .route(
+            "/tournaments/{tournament_id}/prize-ranks/{id}",
+            put(prize_rank_handler::update_prize_rank),
+        )
+        .route(
+            "/tournaments/{tournament_id}/prize-ranks/{id}",
+            delete(prize_rank_handler::delete_prize_rank),
+        )
+        .route_layer(axum::middleware::from_fn(require_admin_or_superadmin))
+        .route_layer(axum::middleware::from_fn_with_state(
+            auth_service,
+            auth_middleware,
+        ))
+        .with_state(prize_rank_service)
 }
