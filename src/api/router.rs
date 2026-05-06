@@ -1,4 +1,5 @@
 use super::handlers::auth_handler;
+use super::handlers::billing_handler;
 use super::handlers::community_handler;
 use super::handlers::court_handler;
 use super::handlers::group_handler;
@@ -22,6 +23,7 @@ use crate::domain::repositories::role_repository::RoleRepository;
 use crate::domain::repositories::transaction_type_repository::TransactionTypeRepository;
 use crate::domain::repositories::user_repository::UserRepository;
 use crate::services::auth_service::AuthService;
+use crate::services::billing_service::BillingService;
 use crate::services::community_service::CommunityService;
 use crate::services::court_service::CourtService;
 use crate::services::group_service::GroupService;
@@ -630,4 +632,44 @@ pub fn prize_rank_routes(
             auth_middleware,
         ))
         .with_state(prize_rank_service)
+}
+
+pub fn billing_routes(
+    billing_service: std::sync::Arc<BillingService>,
+    auth_service: std::sync::Arc<AuthService>,
+) -> Router {
+    // All billing routes - admin and superadmin can access (viewers have no access)
+    Router::new()
+        // Player billing routes
+        .route(
+            "/tournaments/{tournament_id}/billing/players/{player_id}/outstanding",
+            get(billing_handler::get_player_outstanding),
+        )
+        .route(
+            "/tournaments/{tournament_id}/billing/players/{player_id}/receipts",
+            get(billing_handler::get_player_receipts),
+        )
+        .route(
+            "/tournaments/{tournament_id}/billing/players/{player_id}/summary",
+            get(billing_handler::get_player_billing_summary),
+        )
+        // Community billing routes
+        .route(
+            "/tournaments/{tournament_id}/billing/communities/{community_id}/outstanding",
+            get(billing_handler::get_community_outstanding),
+        )
+        .route(
+            "/tournaments/{tournament_id}/billing/communities/{community_id}/receipts",
+            get(billing_handler::get_community_receipts),
+        )
+        .route(
+            "/tournaments/{tournament_id}/billing/communities/{community_id}/summary",
+            get(billing_handler::get_community_billing_summary),
+        )
+        .route_layer(axum::middleware::from_fn(require_admin_or_superadmin))
+        .route_layer(axum::middleware::from_fn_with_state(
+            auth_service,
+            auth_middleware,
+        ))
+        .with_state(billing_service)
 }
