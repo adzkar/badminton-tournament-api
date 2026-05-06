@@ -30,6 +30,7 @@ use infrastructure::database::sea_transaction_repository::SeaTransactionReposito
 use infrastructure::database::sea_transaction_type_repository::SeaTransactionTypeRepository;
 use infrastructure::database::sea_user_repository::SeaUserRepository;
 use services::auth_service::AuthService;
+use services::billing_service::BillingService;
 use services::community_service::CommunityService;
 use services::court_service::CourtService;
 use services::group_service::GroupService;
@@ -126,13 +127,19 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         phase_repo,
     ));
     let transaction_service = Arc::new(TransactionService::new(
-        transaction_repo,
+        transaction_repo.clone(),
         player_repo.clone(),
         transaction_type_repo.clone(),
     ));
     let prize_rank_service = Arc::new(PrizeRankService::new(
         prize_rank_repo,
         player_pair_repo.clone(),
+    ));
+    let billing_service = Arc::new(BillingService::new(
+        transaction_repo.clone(),
+        player_repo.clone(),
+        community_repo.clone(),
+        transaction_type_repo.clone(),
     ));
 
     // 5. Router
@@ -189,7 +196,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             transaction_service,
             auth_service.clone(),
         ))
-        .merge(router::prize_rank_routes(prize_rank_service, auth_service))
+        .merge(router::prize_rank_routes(
+            prize_rank_service,
+            auth_service.clone(),
+        ))
+        .merge(router::billing_routes(billing_service, auth_service))
         .layer(CorsLayer::permissive().allow_origin(Any))
         .route(
             "/health",
