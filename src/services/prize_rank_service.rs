@@ -8,7 +8,6 @@ use crate::domain::repositories::player_pair_repository::PlayerPairRepository;
 use crate::domain::repositories::prize_rank_repository::{
     PrizeRankCreateParams, PrizeRankListParams, PrizeRankRepository, PrizeRankUpdateParams,
 };
-use crate::domain::repositories::tournament_repository::TournamentRepository;
 use crate::error::AppError;
 
 #[derive(Clone)]
@@ -30,19 +29,16 @@ pub struct PrizeRankOperationContext {
 pub struct PrizeRankService {
     prize_rank_repo: Arc<dyn PrizeRankRepository>,
     pair_repo: Arc<dyn PlayerPairRepository>,
-    tournament_repo: Arc<dyn TournamentRepository>,
 }
 
 impl PrizeRankService {
     pub fn new(
         prize_rank_repo: Arc<dyn PrizeRankRepository>,
         pair_repo: Arc<dyn PlayerPairRepository>,
-        tournament_repo: Arc<dyn TournamentRepository>,
     ) -> Self {
         Self {
             prize_rank_repo,
             pair_repo,
-            tournament_repo,
         }
     }
 
