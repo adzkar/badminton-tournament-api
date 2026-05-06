@@ -11741,6 +11741,288 @@
           ]
         }
       ]
+    },
+    {
+      "name": "billing",
+      "description": "Billing and payment management endpoints for players and communities",
+      "item": [
+        {
+          "name": "GET /tournaments/{tournament_id}/billing/players/{player_id}/outstanding",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{auth_token}}"
+              }
+            ],
+            "url": {
+              "raw": "http://localhost:3000/tournaments/{tournament_id}/billing/players/{player_id}/outstanding",
+              "host": [
+                "localhost:3000"
+              ],
+              "path": [
+                "tournaments",
+                "{tournament_id}",
+                "billing",
+                "players",
+                "{player_id}",
+                "outstanding"
+              ],
+              "variable": [
+                {
+                  "key": "tournament_id",
+                  "value": "123e4567-e89b-12d3-a456-426614174000"
+                },
+                {
+                  "key": "player_id",
+                  "value": "123e4567-e89b-12d3-a456-426614174001"
+                },
+                {
+                  "key": "community_id",
+                  "value": "123e4567-e89b-12d3-a456-426614174002"
+                }
+              ]
+            },
+            "description": "Get player outstanding payments\n\nRetrieves all outstanding charges for a specific player in a tournament, including registration fees, shuttle deposits, and other unpaid items."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /tournaments/{tournament_id}/billing/players/{player_id}/receipts",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{auth_token}}"
+              }
+            ],
+            "url": {
+              "raw": "http://localhost:3000/tournaments/{tournament_id}/billing/players/{player_id}/receipts",
+              "host": [
+                "localhost:3000"
+              ],
+              "path": [
+                "tournaments",
+                "{tournament_id}",
+                "billing",
+                "players",
+                "{player_id}",
+                "receipts"
+              ],
+              "variable": [
+                {
+                  "key": "tournament_id",
+                  "value": "123e4567-e89b-12d3-a456-426614174000"
+                },
+                {
+                  "key": "player_id",
+                  "value": "123e4567-e89b-12d3-a456-426614174001"
+                },
+                {
+                  "key": "community_id",
+                  "value": "123e4567-e89b-12d3-a456-426614174002"
+                }
+              ]
+            },
+            "description": "Get player payment receipts\n\nRetrieves all payment receipts for a specific player in a tournament, showing transaction details, payment methods, and timestamps."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /tournaments/{tournament_id}/billing/players/{player_id}/summary",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{auth_token}}"
+              }
+            ],
+            "url": {
+              "raw": "http://localhost:3000/tournaments/{tournament_id}/billing/players/{player_id}/summary",
+              "host": [
+                "localhost:3000"
+              ],
+              "path": [
+                "tournaments",
+                "{tournament_id}",
+                "billing",
+                "players",
+                "{player_id}",
+                "summary"
+              ],
+              "variable": [
+                {
+                  "key": "tournament_id",
+                  "value": "123e4567-e89b-12d3-a456-426614174000"
+                },
+                {
+                  "key": "player_id",
+                  "value": "123e4567-e89b-12d3-a456-426614174001"
+                },
+                {
+                  "key": "community_id",
+                  "value": "123e4567-e89b-12d3-a456-426614174002"
+                }
+              ]
+            },
+            "description": "Get player billing summary\n\nProvides a comprehensive billing summary for a specific player, including registration fees, shuttle cock usage, overall balance, and payment status."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /tournaments/{tournament_id}/billing/communities/{community_id}/outstanding",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{auth_token}}"
+              }
+            ],
+            "url": {
+              "raw": "http://localhost:3000/tournaments/{tournament_id}/billing/communities/{community_id}/outstanding",
+              "host": [
+                "localhost:3000"
+              ],
+              "path": [
+                "tournaments",
+                "{tournament_id}",
+                "billing",
+                "communities",
+                "{community_id}",
+                "outstanding"
+              ],
+              "variable": [
+                {
+                  "key": "tournament_id",
+                  "value": "123e4567-e89b-12d3-a456-426614174000"
+                },
+                {
+                  "key": "player_id",
+                  "value": "123e4567-e89b-12d3-a456-426614174001"
+                },
+                {
+                  "key": "community_id",
+                  "value": "123e4567-e89b-12d3-a456-426614174002"
+                }
+              ]
+            },
+            "description": "Get community outstanding payments (paginated)\n\nRetrieves outstanding payment information for all players in a community, with pagination support. Each player's outstanding items and totals are included."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /tournaments/{tournament_id}/billing/communities/{community_id}/receipts",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{auth_token}}"
+              }
+            ],
+            "url": {
+              "raw": "http://localhost:3000/tournaments/{tournament_id}/billing/communities/{community_id}/receipts",
+              "host": [
+                "localhost:3000"
+              ],
+              "path": [
+                "tournaments",
+                "{tournament_id}",
+                "billing",
+                "communities",
+                "{community_id}",
+                "receipts"
+              ],
+              "variable": [
+                {
+                  "key": "tournament_id",
+                  "value": "123e4567-e89b-12d3-a456-426614174000"
+                },
+                {
+                  "key": "player_id",
+                  "value": "123e4567-e89b-12d3-a456-426614174001"
+                },
+                {
+                  "key": "community_id",
+                  "value": "123e4567-e89b-12d3-a456-426614174002"
+                }
+              ]
+            },
+            "description": "Get community payment receipts (paginated)\n\nRetrieves payment receipt information for all players in a community, with pagination support. Shows all payment transactions made by community members."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /tournaments/{tournament_id}/billing/communities/{community_id}/summary",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{auth_token}}"
+              }
+            ],
+            "url": {
+              "raw": "http://localhost:3000/tournaments/{tournament_id}/billing/communities/{community_id}/summary",
+              "host": [
+                "localhost:3000"
+              ],
+              "path": [
+                "tournaments",
+                "{tournament_id}",
+                "billing",
+                "communities",
+                "{community_id}",
+                "summary"
+              ],
+              "variable": [
+                {
+                  "key": "tournament_id",
+                  "value": "123e4567-e89b-12d3-a456-426614174000"
+                },
+                {
+                  "key": "player_id",
+                  "value": "123e4567-e89b-12d3-a456-426614174001"
+                },
+                {
+                  "key": "community_id",
+                  "value": "123e4567-e89b-12d3-a456-426614174002"
+                }
+              ]
+            },
+            "description": "Get community billing summary\n\nProvides a comprehensive billing summary for an entire community, including total registration fees, shuttle deposits, and overall financial status across all players."
+          },
+          "response": []
+        }
+      ]
     }
   ]
 }
