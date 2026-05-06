@@ -7,7 +7,7 @@ This document provides a comprehensive recap of the implementation status, mappi
 ## 📊 Executive Summary
 
 | Schema Module            | Tables | API Routes Implemented | Status      | Gap  |
-| ------------------------ | ------ | ---------------------- | ----------- | ---- | ------------------------------------------------------------ |
+| ------------------------ | ------ | ---------------------- | ----------- | ---- |
 | Users & Roles            | 4      | 4                      | ✅ Complete | None |
 | Tournaments              | 1      | 1                      | ✅ Complete | None |
 | Communities & Players    | 4      | 4                      | ✅ Complete | None |
@@ -15,7 +15,9 @@ This document provides a comprehensive recap of the implementation status, mappi
 | Courts                   | 1      | 1                      | ✅ Complete | None |
 | Phases, Rounds & Matches | 4      | 4                      | ✅ Complete | None |
 | Financial Ledger         | 2      | 2                      | ✅ Complete | None |
-| Prizes                   | 1      | 1                      | ✅ Complete | None | ## **Overall Progress: 21/21 entities implemented (100.0%)** |
+| Prizes                   | 1      | 1                      | ✅ Complete | None |
+
+## **Overall Progress: 21/21 entities implemented (100.0%)** |
 
 ## 🎯 Presentation Progress
 
