@@ -2,7 +2,9 @@ use chrono::Utc;
 use std::sync::Arc;
 use uuid::Uuid;
 
-use crate::domain::models::second_place_ranking::{Advancement, SecondPlaceRanking};
+use crate::domain::models::second_place_ranking::{
+    Advancement, SecondPlaceRanking, SecondPlaceRankingWithEnrichment,
+};
 use crate::domain::repositories::group_standing_repository::GroupStandingRepository;
 use crate::domain::repositories::phase_repository::PhaseRepository;
 use crate::domain::repositories::second_place_ranking_repository::SecondPlaceRankingRepository;
@@ -32,9 +34,11 @@ impl SecondPlaceRankingService {
         tournament_id: Uuid,
         _user_id: Option<Uuid>,
         _is_superadmin: bool,
-    ) -> Result<Vec<SecondPlaceRanking>, AppError> {
+    ) -> Result<Vec<SecondPlaceRankingWithEnrichment>, AppError> {
         // TODO: Add RBAC check for tournament access
-        self.ranking_repo.list_by_tournament(tournament_id).await
+        self.ranking_repo
+            .list_by_tournament_enriched(tournament_id)
+            .await
     }
 
     pub async fn generate(

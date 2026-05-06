@@ -44,5 +44,27 @@ pub struct SecondPlaceRanking {
     pub group_id: Uuid,
     pub rank: Option<i16>,
     pub advancement: Option<Advancement>,
+    #[allow(dead_code)]
+    pub updated_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone)]
+pub struct PlayerInfo {
+    pub id: Uuid,
+    pub name: String,
+    pub community: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct SecondPlaceRankingWithEnrichment {
+    pub id: Uuid,
+    pub tournament_id: Uuid,
+    pub pair_id: Uuid,
+    pub group_id: Uuid,
+    pub group_name: String,
+    pub rank: Option<i16>,
+    pub advancement: Option<Advancement>,
+    pub player1: PlayerInfo,
+    pub player2: PlayerInfo,
     pub updated_at: DateTime<Utc>,
 }
