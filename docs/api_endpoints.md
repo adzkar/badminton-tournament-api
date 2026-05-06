@@ -1534,6 +1534,96 @@ Legend:
 
 ---
 
+## Billing
+
+### `GET /tournaments/{tournament_id}/billing/players/{player_id}/outstanding` - Get player outstanding payments (authenticated, admin and superadmin)
+
+Retrieves all outstanding charges for a specific player in a tournament, including registration fees, shuttle deposits, and other unpaid items.
+
+**Path Parameters:**
+
+- `tournament_id` (R): Tournament UUID
+- `player_id` (R): Player UUID
+
+**Response:** `PlayerOutstandingResponse`
+
+---
+
+### `GET /tournaments/{tournament_id}/billing/players/{player_id}/receipts` - Get player payment receipts (authenticated, admin and superadmin)
+
+Retrieves all payment receipts for a specific player in a tournament, showing transaction details, payment methods, and timestamps.
+
+**Path Parameters:**
+
+- `tournament_id` (R): Tournament UUID
+- `player_id` (R): Player UUID
+
+**Response:** `PlayerReceiptsResponse`
+
+---
+
+### `GET /tournaments/{tournament_id}/billing/players/{player_id}/summary` - Get player billing summary (authenticated, admin and superadmin)
+
+Provides a comprehensive billing summary for a specific player, including registration fees, shuttle cock usage, overall balance, and payment status.
+
+**Path Parameters:**
+
+- `tournament_id` (R): Tournament UUID
+- `player_id` (R): Player UUID
+
+**Response:** `PlayerBillingSummaryResponse`
+
+---
+
+### `GET /tournaments/{tournament_id}/billing/communities/{community_id}/outstanding` - Get community outstanding payments (authenticated, admin and superadmin)
+
+Retrieves outstanding payment information for all players in a community, with pagination support. Each player's outstanding items and totals are included.
+
+**Path Parameters:**
+
+- `tournament_id` (R): Tournament UUID
+- `community_id` (R): Community UUID
+
+**Query Parameters:**
+
+- `page` (O, default: 1): Page number for pagination
+- `page_size` (O, default: 20, max: 100): Number of items per page
+
+**Response:** `CommunityOutstandingResponse`
+
+---
+
+### `GET /tournaments/{tournament_id}/billing/communities/{community_id}/receipts` - Get community payment receipts (authenticated, admin and superadmin)
+
+Retrieves payment receipt information for all players in a community, with pagination support. Shows all payment transactions made by community members.
+
+**Path Parameters:**
+
+- `tournament_id` (R): Tournament UUID
+- `community_id` (R): Community UUID
+
+**Query Parameters:**
+
+- `page` (O, default: 1): Page number for pagination
+- `page_size` (O, default: 20, max: 100): Number of items per page
+
+**Response:** `CommunityReceiptsResponse`
+
+---
+
+### `GET /tournaments/{tournament_id}/billing/communities/{community_id}/summary` - Get community billing summary (authenticated, admin and superadmin)
+
+Provides a comprehensive billing summary for an entire community, including total registration fees, shuttle deposits, and overall financial status across all players.
+
+**Path Parameters:**
+
+- `tournament_id` (R): Tournament UUID
+- `community_id` (R): Community UUID
+
+**Response:** `CommunityBillingSummaryResponse`
+
+---
+
 ## Health Check
 
 ### `GET /` - API root message (public)
