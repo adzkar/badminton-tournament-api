@@ -25,12 +25,12 @@ pub async fn list_prize_ranks(
     Path(tournament_id): Path<Uuid>,
     Query(params): Query<PrizeRankQueryParams>,
 ) -> Result<Json<SuccessResponse<ListResponse<PrizeRankDto>>>, AppError> {
-    // Extract user_id from claims
-    let user_id = uuid::Uuid::parse_str(&claims.sub)
+    // Extract user_id from claims (for potential future use)
+    let _user_id = uuid::Uuid::parse_str(&claims.sub)
         .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
 
-    // Check if user is superadmin
-    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
+    // Check if user is superadmin (for potential future use)
+    let _is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
     // Check if user is viewer
     let is_viewer = claims.roles.iter().any(|r| r == "viewer");
@@ -162,7 +162,9 @@ pub async fn delete_prize_rank(
     // Check if user is viewer
     let is_viewer = claims.roles.iter().any(|r| r == "viewer");
 
-    prize_rank_service.delete(id, tournament_id, is_viewer).await?;
+    prize_rank_service
+        .delete(id, tournament_id, is_viewer)
+        .await?;
 
     Ok(Json(SuccessResponse::new(
         "Prize rank deleted successfully",

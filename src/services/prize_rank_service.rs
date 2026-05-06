@@ -83,7 +83,7 @@ impl PrizeRankService {
         pair_id: uuid::Uuid,
         tournament_id: uuid::Uuid,
     ) -> Result<(), AppError> {
-        let pair = self.pair_repo.find_by_id(pair_id).await?;
+        let pair = self.pair_repo.find_by_id_with_players(pair_id).await?;
         if pair.tournament_id != tournament_id {
             return Err(AppError::PlayerPairNotFound(pair_id));
         }
@@ -115,15 +115,9 @@ impl PrizeRankService {
     }
 
     async fn to_dto(&self, prize_rank: PrizeRank) -> Result<PrizeRankDto, AppError> {
-        let pair = self.pair_repo.find_by_id(prize_rank.pair_id).await?;
-
-        let player1 = self
+        let pair = self
             .pair_repo
-            .get_player_info(prize_rank.pair_id, true)
-            .await?;
-        let player2 = self
-            .pair_repo
-            .get_player_info(prize_rank.pair_id, false)
+            .find_by_id_with_players(prize_rank.pair_id)
             .await?;
 
         Ok(PrizeRankDto {
@@ -132,14 +126,14 @@ impl PrizeRankService {
             rank: prize_rank.rank,
             pair_id: prize_rank.pair_id,
             player1: PlayerInfoDto {
-                id: player1.id,
-                name: player1.name,
-                community: player1.community,
+                id: pair.player1_id,
+                name: pair.player1_name,
+                community: pair.player1_community_name,
             },
             player2: PlayerInfoDto {
-                id: player2.id,
-                name: player2.name,
-                community: player2.community,
+                id: pair.player2_id,
+                name: pair.player2_name,
+                community: pair.player2_community_name,
             },
             gross_amount: prize_rank.gross_amount,
             shuttle_deduction: prize_rank.shuttle_deduction,
