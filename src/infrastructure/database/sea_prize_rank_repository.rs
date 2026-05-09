@@ -44,7 +44,6 @@ impl PrizeRankRepository for SeaPrizeRankRepository {
     async fn list(&self, params: PrizeRankListParams) -> Result<Vec<PrizeRank>, AppError> {
         let page = params.page.max(1);
         let page_size = params.page_size.clamp(1, 100);
-        let offset = (page - 1) * page_size;
 
         let mut query = prize_rank::Entity::find()
             .filter(prize_rank::Column::TournamentId.eq(params.tournament_id));
@@ -57,7 +56,7 @@ impl PrizeRankRepository for SeaPrizeRankRepository {
         let results = query
             .order_by(prize_rank::Column::Rank, Order::Asc)
             .paginate(self.db.as_ref(), page_size)
-            .fetch_page(offset)
+            .fetch_page(page - 1)
             .await
             .map_err(AppError::from_db_err)?;
 

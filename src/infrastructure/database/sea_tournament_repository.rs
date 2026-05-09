@@ -30,7 +30,6 @@ impl TournamentRepository for SeaTournamentRepository {
     async fn list(&self, params: TournamentListParams) -> Result<Vec<Tournament>, AppError> {
         let page = params.page.max(1);
         let page_size = params.page_size.clamp(1, 100);
-        let offset = (page - 1) * page_size;
 
         let mut query = tournaments::Entity::find();
 
@@ -66,7 +65,7 @@ impl TournamentRepository for SeaTournamentRepository {
         let results = query
             .order_by(tournaments::Column::CreatedAt, Order::Desc)
             .paginate(self.db.as_ref(), page_size)
-            .fetch_page(offset)
+            .fetch_page(page - 1)
             .await
             .map_err(AppError::from_db_err)?;
 

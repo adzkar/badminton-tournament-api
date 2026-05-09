@@ -54,7 +54,6 @@ impl TransactionRepository for SeaTransactionRepository {
     async fn list(&self, params: TransactionListParams) -> Result<Vec<Transaction>, AppError> {
         let page = params.page.max(1);
         let page_size = params.page_size.clamp(1, 100);
-        let offset = (page - 1) * page_size;
 
         let mut query = transaction::Entity::find();
 
@@ -110,7 +109,7 @@ impl TransactionRepository for SeaTransactionRepository {
             .order_by(transaction::Column::TransactedAt, Order::Asc)
             .order_by(transaction::Column::CreatedAt, Order::Asc)
             .paginate(self.db.as_ref(), page_size)
-            .fetch_page(offset)
+            .fetch_page(page - 1)
             .await
             .map_err(AppError::from_db_err)?;
 

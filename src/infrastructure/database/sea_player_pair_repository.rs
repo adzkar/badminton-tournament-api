@@ -96,7 +96,6 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
     ) -> Result<Vec<PlayerPairWithPlayers>, AppError> {
         let page = params.page.max(1);
         let page_size = params.page_size.clamp(1, 100);
-        let offset = (page - 1) * page_size;
 
         // Use custom query with JOINs for better performance when searching
         let mut query = player_pairs::Entity::find();
@@ -154,7 +153,7 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
         let results = query
             .order_by(player_pairs::Column::CreatedAt, Order::Desc)
             .paginate(self.db.as_ref(), page_size)
-            .fetch_page(offset)
+            .fetch_page(page - 1)
             .await
             .map_err(AppError::from_db_err)?;
 
