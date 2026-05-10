@@ -21,6 +21,8 @@ pub trait CourtRepository: Send + Sync {
         &self,
         search: Option<&str>,
         tournament_id: Option<Uuid>,
+        user_id: Option<Uuid>,
+        is_superadmin: bool,
     ) -> Result<u64, AppError>;
     async fn find_by_id(&self, id: Uuid) -> Result<Court, AppError>;
     async fn find_by_id_including_deleted(&self, id: Uuid) -> Result<Court, AppError>;

@@ -40,7 +40,12 @@ pub struct TournamentUpdateParams {
 #[async_trait]
 pub trait TournamentRepository: Send + Sync {
     async fn list(&self, params: TournamentListParams) -> Result<Vec<Tournament>, AppError>;
-    async fn count(&self, search: Option<&str>) -> Result<u64, AppError>;
+    async fn count(
+        &self,
+        search: Option<&str>,
+        user_id: Option<Uuid>,
+        is_superadmin: bool,
+    ) -> Result<u64, AppError>;
     async fn find_by_id(&self, id: Uuid) -> Result<Tournament, AppError>;
     async fn create(&self, params: TournamentCreateParams) -> Result<Tournament, AppError>;
     async fn update(&self, params: TournamentUpdateParams) -> Result<Tournament, AppError>;

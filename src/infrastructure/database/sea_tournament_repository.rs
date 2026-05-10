@@ -88,8 +88,27 @@ impl TournamentRepository for SeaTournamentRepository {
             .collect())
     }
 
-    async fn count(&self, search: Option<&str>) -> Result<u64, AppError> {
+    async fn count(
+        &self,
+        search: Option<&str>,
+        user_id: Option<Uuid>,
+        is_superadmin: bool,
+    ) -> Result<u64, AppError> {
         let mut query = tournaments::Entity::find();
+
+        // Apply contextual filtering: non-superadmin only count their assigned tournaments
+        if !is_superadmin {
+            if let Some(uid) = user_id {
+                query = query
+                    .join(
+                        JoinType::InnerJoin,
+                        tournaments::Relation::TournamentAdmins.def(),
+                    )
+                    .filter(tournament_admins::Column::UserId.eq(uid));
+            } else {
+                query = query.filter(tournaments::Column::Id.eq(Uuid::nil()));
+            }
+        }
 
         // Apply soft delete filter (consistent with list default behavior)
         query = query.filter(tournaments::Column::DeletedAt.is_null());

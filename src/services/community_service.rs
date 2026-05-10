@@ -84,9 +84,11 @@ impl CommunityService {
         &self,
         search: Option<String>,
         tournament_id: Option<uuid::Uuid>,
+        user_id: Option<uuid::Uuid>,
+        is_superadmin: bool,
     ) -> Result<u64, AppError> {
         self.community_repo
-            .count(search.as_deref(), tournament_id)
+            .count(search.as_deref(), tournament_id, user_id, is_superadmin)
             .await
     }
 
