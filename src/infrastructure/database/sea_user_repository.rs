@@ -28,7 +28,6 @@ impl UserRepository for SeaUserRepository {
     async fn list(&self, params: UserListParams) -> Result<Vec<User>, AppError> {
         let page = params.page.max(1);
         let page_size = params.page_size.clamp(1, 100);
-        let offset = (page - 1) * page_size;
 
         let mut query = users::Entity::find();
 
@@ -51,7 +50,7 @@ impl UserRepository for SeaUserRepository {
         let results = query
             .order_by(users::Column::CreatedAt, Order::Desc)
             .paginate(self.db.as_ref(), page_size)
-            .fetch_page(offset)
+            .fetch_page(page - 1)
             .await
             .map_err(AppError::from_db_err)?;
 

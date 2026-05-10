@@ -42,7 +42,6 @@ impl PlayerRepository for SeaPlayerRepository {
     async fn list(&self, params: PlayerListParams) -> Result<Vec<Player>, AppError> {
         let page = params.page.max(1);
         let page_size = params.page_size.clamp(1, 100);
-        let offset = (page - 1) * page_size;
 
         let mut query = players::Entity::find();
 
@@ -72,7 +71,7 @@ impl PlayerRepository for SeaPlayerRepository {
         let results = query
             .order_by(players::Column::CreatedAt, Order::Desc)
             .paginate(self.db.as_ref(), page_size)
-            .fetch_page(offset)
+            .fetch_page(page - 1)
             .await
             .map_err(AppError::from_db_err)?;
 

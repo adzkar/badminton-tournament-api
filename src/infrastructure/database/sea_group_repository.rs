@@ -28,7 +28,6 @@ impl GroupRepository for SeaGroupRepository {
     async fn list(&self, params: GroupListParams) -> Result<Vec<Group>, AppError> {
         let page = params.page.max(1);
         let page_size = params.page_size.clamp(1, 100);
-        let offset = (page - 1) * page_size;
 
         let mut query = groups::Entity::find();
 
@@ -173,7 +172,7 @@ impl GroupRepository for SeaGroupRepository {
         let results = query
             .order_by(groups::Column::CreatedAt, Order::Desc)
             .paginate(self.db.as_ref(), page_size)
-            .fetch_page(offset)
+            .fetch_page(page - 1)
             .await
             .map_err(AppError::from_db_err)?;
 
