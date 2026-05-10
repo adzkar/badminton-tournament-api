@@ -72,7 +72,7 @@ Register the new entity module in `src/infrastructure/database/entities/mod.rs` 
   ```rust
   // For soft delete tables (most tables):
   async fn list(&self, params: <Entity>ListParams) -> Result<Vec<<Entity>>, AppError>;
-  async fn count(&self, search: Option<&str>) -> Result<u64, AppError>;
+  async fn count(&self, search: Option<&str>, user_id: Option<Uuid>, is_superadmin: bool) -> Result<u64, AppError>;
   async fn find_by_id(&self, id: i32) -> Result<<Entity>, AppError>;
   async fn create(&self, ...) -> Result<<Entity>, AppError>;
   async fn update(&self, id: i32, ...) -> Result<<Entity>, AppError>;
@@ -81,7 +81,7 @@ Register the new entity module in `src/infrastructure/database/entities/mod.rs` 
 
   // For hard delete tables (junction tables, immutable events):
   async fn list(&self, params: <Entity>ListParams) -> Result<Vec<<Entity>>, AppError>;
-  async fn count(&self, search: Option<&str>) -> Result<u64, AppError>;
+  async fn count(&self, search: Option<&str>, user_id: Option<Uuid>, is_superadmin: bool) -> Result<u64, AppError>;
   async fn find_by_id(&self, id: i32) -> Result<<Entity>, AppError>;
   async fn create(&self, ...) -> Result<<Entity>, AppError>;
   async fn delete(&self, id: i32) -> Result<(), AppError>;      // hard delete (SQL DELETE)
@@ -89,12 +89,14 @@ Register the new entity module in `src/infrastructure/database/entities/mod.rs` 
 
   // For no delete tables (permanent records, update only):
   async fn list(&self, params: <Entity>ListParams) -> Result<Vec<<Entity>>, AppError>;
-  async fn count(&self, search: Option<&str>) -> Result<u64, AppError>;
+  async fn count(&self, search: Option<&str>, user_id: Option<Uuid>, is_superadmin: bool) -> Result<u64, AppError>;
   async fn find_by_id(&self, id: i32) -> Result<<Entity>, AppError>;
   async fn create(&self, ...) -> Result<<Entity>, AppError>;
   async fn update(&self, id: i32, ...) -> Result<<Entity>, AppError>;
   // No delete() or restore() methods for no delete tables
   ```
+
+> ⚠️ **RBAC rule:** `count()` **must always receive `user_id` and `is_superadmin`** — even for tournament-scoped resources. Omitting RBAC context from `count()` causes `total` to reflect the global table count instead of what the caller is actually allowed to see, producing wrong pagination metadata.
 
 - Define `<Entity>ListParams` as a plain struct in the same file:
   ```rust
@@ -195,62 +197,79 @@ To eliminate the risk of developers forgetting the `WHERE deleted_at IS NULL` cl
 - For `list()`: apply case-insensitive filtering using PostgreSQL's ILIKE operator on the `title` / `name` field when `search` is `Some`. Apply `.offset()` and `.limit()` for pagination. Offset is calculated as `(page - 1) * page_size`.
 - For any mutating method: validate that required string fields are not blank before hitting the database; return the appropriate typed `AppError` variant if they are.
 
-**Performance Optimization for RBAC-Filtered Queries:**
+**RBAC in `count()` — Critical Rule:**
 
-For resources that use RBAC with contextual access control (e.g., courts, communities, groups, players scoped to tournaments), apply the following optimization to avoid duplicate database joins:
+> ⚠️ **`count()` must apply the same RBAC filter as `list()`**. Failure to do so causes `total` to reflect the global table count, not what the caller can see — producing misleading pagination metadata (e.g., an admin assigned to 1 tournament seeing `"total": 81` instead of `"total": 1`).
 
-**Problem:** When admin users query resources, both `list()` and `count()` methods perform the same expensive joins with `tournament_admins` table to enforce access control. This doubles the database load for every paginated request.
+This bug has been observed in production. It is easy to miss because `list()` visually returns the correct filtered rows, masking the incorrect `total`.
 
-**Solution:** Pre-filter at the service layer using `check_tournament_access()`, then pass the pre-filtered `tournament_id` to both repository methods:
+**Pattern for tournament-scoped resources (e.g., `/tournaments/{id}/courts`):**
+
+The repository `count()` receives `user_id` and `is_superadmin` and performs the access check before counting:
 
 ```rust
-// Service layer
-pub async fn list(&self, request: CourtListRequest) -> Result<Vec<CourtDto>, AppError> {
-    // Pre-filter tournament_id at service layer
-    let filtered_tournament_id = if request.is_superadmin {
-        request.tournament_id
-    } else if let Some(uid) = request.user_id {
-        if let Some(tid) = request.tournament_id {
-            let has_access = self.court_repo.check_tournament_access(uid, tid).await?;
-            if has_access {
-                Some(tid)
-            } else {
-                return Ok(vec![]); // No access
+// Repository impl
+async fn count(
+    &self,
+    search: Option<&str>,
+    tournament_id: Option<Uuid>,
+    user_id: Option<Uuid>,
+    is_superadmin: bool,
+) -> Result<u64, AppError> {
+    // RBAC check: non-superadmin without access returns 0
+    if !is_superadmin {
+        match (user_id, tournament_id) {
+            (Some(uid), Some(tid)) => {
+                let has_access = self.check_tournament_access(uid, tid).await?;
+                if !has_access {
+                    return Ok(0);
+                }
             }
-        } else {
-            return Ok(vec![]); // No tournament specified
+            _ => return Ok(0),
         }
-    } else {
-        return Ok(vec![]); // No user_id
-    };
-
-    // Pass pre-filtered tournament_id to repository
-    let courts = self.court_repo.list(CourtListParams {
-        tournament_id: filtered_tournament_id,
-        // ... other params
-    }).await?;
-
-    // Count uses simple tournament_id filter (no joins)
-    let total = self.court_repo.count(request.search, filtered_tournament_id).await?;
+    }
+    // ... rest of count query
 }
 ```
 
-**Repository layer:**
+The service forwards the RBAC context:
 
-- `list()`: Still performs joins for admin access control when needed
-- `count()`: Uses simple `tournament_id` filter only (no joins)
+```rust
+pub async fn count(
+    &self,
+    search: Option<String>,
+    tournament_id: Option<uuid::Uuid>,
+    user_id: Option<uuid::Uuid>,
+    is_superadmin: bool,
+) -> Result<u64, AppError> {
+    self.repo.count(search.as_deref(), tournament_id, user_id, is_superadmin).await
+}
+```
 
-**Benefits:**
+**Pattern for the top-level tournaments list (`/tournaments`):**
 
-- ~50% reduction in database load for admin queries
-- Better scalability as tournament_admins table grows
-- Same security guarantees maintained
+Use an `INNER JOIN` on `tournament_admins` in both `list()` and `count()` — not just `list()`:
 
-**When to apply:** Use this pattern for any resource that:
+```rust
+if !is_superadmin {
+    if let Some(uid) = user_id {
+        query = query
+            .join(JoinType::InnerJoin, tournaments::Relation::TournamentAdmins.def())
+            .filter(tournament_admins::Column::UserId.eq(uid));
+    } else {
+        query = query.filter(tournaments::Column::Id.eq(Uuid::nil()));
+    }
+}
+```
 
-- Is scoped to tournaments (e.g., `/tournaments/{tournament_id}/courts`)
-- Uses RBAC with `tournament_admins` for access control
-- Has both `list()` and `count()` methods for pagination
+**Handler checklist — always pass RBAC context to both `list()` and `count()`:**
+
+```rust
+let tournaments = service.list(context).await?;
+let total = service.count(params.search, Some(user_id), is_superadmin).await?;
+//                                        ^^^^^^^^^^^  ^^^^^^^^^^^^^^
+//                                        must be present — never omit
+```
 
 Register the new module in `src/infrastructure/database/mod.rs`.
 
@@ -310,7 +329,7 @@ pub struct <Entity>Dto {
 
 - Import the custom extractor: `use crate::error::{AppError, JsonExtractor};`
 - For POST/PUT handlers that accept JSON bodies, use `JsonExtractor(dto): JsonExtractor<CreateDto>` instead of `Json(dto): Json<CreateDto>`.
-- `list_<entities>` extracts `Query<<Entity>QueryParams>`, builds a `<Entity>ListParams` (applying defaults: page defaults to 1, page_size defaults to 10, include_deleted defaults to false), calls both `service.list()` and `service.count()` concurrently with `tokio::join!`, and returns `Paginated<Entity>ResponseDto`. **Crucially: Add an inline comment in this handler warning that `service.count()` may become a performance bottleneck on large tables and might need to be cached or made optional in the future.**
+- `list_<entities>` extracts `Query<<Entity>QueryParams>`, builds a `<Entity>ListParams` (applying defaults: page defaults to 1, page_size defaults to 10, include_deleted defaults to false), calls both `service.list()` and `service.count()` concurrently with `tokio::join!`, and returns `Paginated<Entity>ResponseDto`. **Crucially: Add an inline comment in this handler warning that `service.count()` may become a performance bottleneck on large tables and might need to be cached or made optional in the future.** ⚠️ **Always pass `user_id` and `is_superadmin` to `service.count()` — identical to what you pass to `service.list()`. Never call `count()` without RBAC context on a protected resource.**
 - `create_<entity>` returns `StatusCode::CREATED` on success.
 - `delete_<entity>` returns `StatusCode::NO_CONTENT` on success (soft delete — record is still in DB).
 - `restore_<entity>` returns the restored resource with `StatusCode::OK`.
