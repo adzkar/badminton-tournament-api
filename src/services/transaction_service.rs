@@ -2,9 +2,11 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::api::dto::transaction_dto::TransactionDto;
+use crate::domain::models::community::Community;
 use crate::domain::models::player::Player;
 use crate::domain::models::transaction::Transaction;
 use crate::domain::models::transaction_type::TransactionType;
+use crate::domain::repositories::community_repository::CommunityRepository;
 use crate::domain::repositories::player_repository::PlayerRepository;
 use crate::domain::repositories::transaction_repository::{
     TransactionCreateParams, TransactionListParams, TransactionRepository, TransactionUpdateParams,
@@ -59,6 +61,7 @@ pub struct TransactionService {
     transaction_repo: Arc<dyn TransactionRepository>,
     player_repo: Arc<dyn PlayerRepository>,
     transaction_type_repo: Arc<dyn TransactionTypeRepository>,
+    community_repo: Arc<dyn CommunityRepository>,
 }
 
 impl TransactionService {
@@ -66,11 +69,13 @@ impl TransactionService {
         transaction_repo: Arc<dyn TransactionRepository>,
         player_repo: Arc<dyn PlayerRepository>,
         transaction_type_repo: Arc<dyn TransactionTypeRepository>,
+        community_repo: Arc<dyn CommunityRepository>,
     ) -> Self {
         Self {
             transaction_repo,
             player_repo,
             transaction_type_repo,
+            community_repo,
         }
     }
 
@@ -120,9 +125,16 @@ impl TransactionService {
         include_running_balance: bool,
     ) -> Result<TransactionDto, AppError> {
         let player = self.player_repo.find_by_id(transaction.player_id).await;
-        let player_name = match player {
-            Ok(p) => p.name,
-            Err(_) => "Unknown".to_string(),
+        let (player_name, community_name) = match &player {
+            Ok(p) => {
+                let community = self.community_repo.find_by_id(p.community_id).await;
+                let community_name = match community {
+                    Ok(c) => c.name,
+                    Err(_) => "Unknown".to_string(),
+                };
+                (p.name.clone(), community_name)
+            }
+            Err(_) => ("Unknown".to_string(), "Unknown".to_string()),
         };
 
         let transaction_type_name = self
@@ -144,6 +156,7 @@ impl TransactionService {
             tournament_id: transaction.tournament_id,
             player_id: transaction.player_id,
             player_name,
+            community_name,
             transaction_type: transaction.transaction_type,
             transaction_type_name,
             payment_method: transaction.payment_method,
@@ -196,6 +209,17 @@ impl TransactionService {
         let player_map: HashMap<uuid::Uuid, Player> =
             players.into_iter().map(|p| (p.id, p)).collect();
 
+        // Batch fetch all unique communities from players
+        let community_ids: Vec<uuid::Uuid> = player_map
+            .values()
+            .map(|p| p.community_id)
+            .collect::<std::collections::HashSet<_>>()
+            .into_iter()
+            .collect();
+        let communities = self.community_repo.find_by_ids(community_ids).await?;
+        let community_map: HashMap<uuid::Uuid, Community> =
+            communities.into_iter().map(|c| (c.id, c)).collect();
+
         // Batch fetch all unique transaction types
         let type_ids: Vec<i16> = transactions
             .iter()
@@ -221,6 +245,12 @@ impl TransactionService {
                 .map(|p| p.name.clone())
                 .unwrap_or_else(|| "Unknown".to_string());
 
+            let community_name = player_map
+                .get(&transaction.player_id)
+                .and_then(|p| community_map.get(&p.community_id))
+                .map(|c| c.name.clone())
+                .unwrap_or_else(|| "Unknown".to_string());
+
             let transaction_type_name = type_map
                 .get(&(transaction.transaction_type as i16))
                 .map(|tt| tt.name.clone())
@@ -233,6 +263,7 @@ impl TransactionService {
                 tournament_id: transaction.tournament_id,
                 player_id: transaction.player_id,
                 player_name,
+                community_name,
                 transaction_type: transaction.transaction_type,
                 transaction_type_name,
                 payment_method: transaction.payment_method,
