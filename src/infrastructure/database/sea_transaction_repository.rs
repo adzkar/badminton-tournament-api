@@ -282,7 +282,7 @@ impl TransactionRepository for SeaTransactionRepository {
                         ORDER BY transacted_at ASC, created_at ASC
                         ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
                     )::BIGINT AS running_balance
-                FROM transactions
+                FROM transaction
                 WHERE tournament_id = $1
                   AND deleted_at IS NULL
             ) sub
@@ -322,7 +322,7 @@ impl TransactionRepository for SeaTransactionRepository {
                         ORDER BY transacted_at ASC, created_at ASC
                         ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
                     )::BIGINT AS running_balance
-                FROM transactions
+                FROM transaction
                 WHERE tournament_id = $1
                   AND deleted_at IS NULL
             ) sub
