@@ -35,10 +35,10 @@ pub async fn list_matches(
         .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
-    let status = params
-        .status
-        .as_ref()
-        .and_then(|s| MatchStatus::from_str(s).ok());
+    let status = match params.status.as_ref() {
+        Some(s) => Some(MatchStatus::from_str(s).map_err(|e| AppError::BadRequest(e))?),
+        None => None,
+    };
 
     let list_params = MatchListParams {
         page: params.page,
