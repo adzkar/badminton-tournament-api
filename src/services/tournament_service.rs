@@ -59,8 +59,15 @@ impl TournamentService {
             .collect())
     }
 
-    pub async fn count(&self, search: Option<String>) -> Result<u64, AppError> {
-        self.tournament_repo.count(search.as_deref()).await
+    pub async fn count(
+        &self,
+        search: Option<String>,
+        user_id: Option<uuid::Uuid>,
+        is_superadmin: bool,
+    ) -> Result<u64, AppError> {
+        self.tournament_repo
+            .count(search.as_deref(), user_id, is_superadmin)
+            .await
     }
 
     pub async fn find_by_id(&self, id: uuid::Uuid) -> Result<TournamentDto, AppError> {

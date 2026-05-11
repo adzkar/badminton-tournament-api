@@ -291,6 +291,7 @@ sea-orm-cli generate entity \
 - Methods depend on delete policy (see Section 6). For soft-delete tables: `list`, `count`, `find_by_id`, `create`, `update`, `delete`, `restore`. For hard-delete: same but no `restore`. For no-delete: `list`, `count`, `find_by_id`, `create`, `update` only.
 - Define `<Entity>ListParams` in the same file: `page: u64` (1-based), `page_size: u64`, `search: Option<String>`, `include_deleted: bool`.
 - Trait must be `Send + Sync`.
+- **`count()` signature must always include `user_id: Option<Uuid>` and `is_superadmin: bool`** — even for tournament-scoped resources. This ensures `total` in paginated responses reflects what the caller is allowed to see, not the global table count.
 
 **3c.** Register new modules in `src/domain/models/mod.rs` and `src/domain/repositories/mod.rs`.
 
@@ -316,6 +317,7 @@ Create `src/infrastructure/database/<entity>_repo_impl.rs`:
 - Apply soft-delete filtering rules from Section 6.
 - For `list()`: use `ILIKE` for case-insensitive search on name/title. Apply `.offset((page-1) * page_size).limit(page_size)` for pagination.
 - Validate required string fields before hitting the DB; return typed `AppError` if blank.
+- **For `count()`:** apply the exact same RBAC filtering as `list()`. For tournament-scoped resources, check `tournament_admins` access and return `0` early if denied. For the top-level `/tournaments` list, apply the same `INNER JOIN tournament_admins` filter used in `list()`. **Never implement `count()` without RBAC context** — an admin seeing `"total": 81` when they only have access to 1 tournament is a real bug that has occurred in this codebase.
 
 Register in `src/infrastructure/database/mod.rs`.
 
@@ -363,7 +365,7 @@ pub struct <Entity>Dto {                                      // Serialize
 | `delete_<entity>`  | DELETE | `/<entities>/{id}`         |
 | `restore_<entity>` | POST   | `/<entities>/{id}/restore` |
 
-- `list`: extract `Query<<Entity>QueryParams>`, call `service.list()` and `service.count()` concurrently with `tokio::join!`, return paginated response `{ results, page, page_size, total }`. Add inline comment: `// TODO: service.count() may become a bottleneck on large tables — consider caching or making optional`.
+- `list`: extract `Query<<Entity>QueryParams>`, call `service.list()` and `service.count()` concurrently with `tokio::join!`, return paginated response `{ results, page, page_size, total }`. Add inline comment: `// TODO: service.count() may become a bottleneck on large tables — consider caching or making optional`. **Pass `user_id` and `is_superadmin` to both `service.list()` and `service.count()` — they must receive identical RBAC context. Never call `count()` with fewer arguments than `list()`.**
 - `create`: return `StatusCode::CREATED`.
 - `delete`: return `StatusCode::NO_CONTENT`.
 - `restore`: return restored resource with `StatusCode::OK`.
@@ -409,3 +411,4 @@ Create `scripts/gen_postman_<entity_plural>.py` that generates `postman/<entity_
 - Always use `JsonExtractor<T>` instead of `Json<T>` for request body extraction in handlers.
 - Always apply `WHERE deleted_at IS NULL` in repository queries for soft-delete tables (unless `include_deleted = true`).
 - Always run `cargo build` before considering any step done — it must pass with zero errors and zero warnings.
+- **Never implement `count()` without RBAC context (`user_id`, `is_superadmin`).** `list()` and `count()` must apply identical access filters — mismatched filtering produces a wrong `total` in paginated responses while `results` looks correct, making the bug invisible without inspecting the metadata.

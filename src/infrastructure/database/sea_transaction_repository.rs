@@ -2,7 +2,7 @@ use async_trait::async_trait;
 use chrono::Utc;
 use sea_orm::sea_query::Expr;
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, FromQueryResult,
+    ActiveModelTrait, ColumnTrait, Condition, DatabaseConnection, EntityTrait, FromQueryResult,
     IntoActiveModel, Order, PaginatorTrait, QueryFilter, QueryOrder, QuerySelect, Set, Statement,
 };
 use std::collections::HashMap;
@@ -14,7 +14,7 @@ use crate::domain::repositories::transaction_repository::{
     TransactionCreateParams, TransactionListParams, TransactionRepository, TransactionUpdateParams,
 };
 use crate::error::AppError;
-use crate::infrastructure::database::entities::transaction;
+use crate::infrastructure::database::entities::{players, transaction};
 
 #[derive(Debug, FromQueryResult)]
 struct RunningBalanceRow {
@@ -97,12 +97,33 @@ impl TransactionRepository for SeaTransactionRepository {
             query = query.filter(transaction::Column::DeletedAt.is_null());
         }
 
-        // Apply search filter (case-insensitive on notes)
+        // Apply search filter (case-insensitive on notes OR player name)
         if let Some(search) = &params.search {
-            query = query.filter(Expr::cust(format!(
-                "notes ILIKE '%{}%'",
-                search.replace("'", "''")
-            )));
+            let escaped_search = search.replace("'", "''");
+
+            // Find player IDs matching the search name within this tournament
+            let matching_player_ids: Vec<Uuid> = players::Entity::find()
+                .filter(Expr::cust(format!(
+                    "name ILIKE '%{}%'",
+                    escaped_search.clone()
+                )))
+                .filter(players::Column::TournamentId.eq(params.tournament_id))
+                .select_only()
+                .column(players::Column::Id)
+                .into_tuple::<Uuid>()
+                .all(self.db.as_ref())
+                .await
+                .map_err(AppError::from_db_err)?;
+
+            if !matching_player_ids.is_empty() {
+                query = query.filter(
+                    Condition::any()
+                        .add(transaction::Column::PlayerId.is_in(matching_player_ids))
+                        .add(Expr::cust(format!("notes ILIKE '%{}%'", escaped_search))),
+                );
+            } else {
+                query = query.filter(Expr::cust(format!("notes ILIKE '%{}%'", escaped_search)));
+            }
         }
 
         let results = query
@@ -164,12 +185,33 @@ impl TransactionRepository for SeaTransactionRepository {
         // Apply soft delete filter (consistent with list default behavior)
         query = query.filter(transaction::Column::DeletedAt.is_null());
 
-        // Apply search filter (case-insensitive on notes)
+        // Apply search filter (case-insensitive on notes OR player name)
         if let Some(search) = search {
-            query = query.filter(Expr::cust(format!(
-                "notes ILIKE '%{}%'",
-                search.replace("'", "''")
-            )));
+            let escaped_search = search.replace("'", "''");
+
+            // Find player IDs matching the search name within this tournament
+            let matching_player_ids: Vec<Uuid> = players::Entity::find()
+                .filter(Expr::cust(format!(
+                    "name ILIKE '%{}%'",
+                    escaped_search.clone()
+                )))
+                .filter(players::Column::TournamentId.eq(tournament_id))
+                .select_only()
+                .column(players::Column::Id)
+                .into_tuple::<Uuid>()
+                .all(self.db.as_ref())
+                .await
+                .map_err(AppError::from_db_err)?;
+
+            if !matching_player_ids.is_empty() {
+                query = query.filter(
+                    Condition::any()
+                        .add(transaction::Column::PlayerId.is_in(matching_player_ids))
+                        .add(Expr::cust(format!("notes ILIKE '%{}%'", escaped_search))),
+                );
+            } else {
+                query = query.filter(Expr::cust(format!("notes ILIKE '%{}%'", escaped_search)));
+            }
         }
 
         let count = query
@@ -282,7 +324,7 @@ impl TransactionRepository for SeaTransactionRepository {
                         ORDER BY transacted_at ASC, created_at ASC
                         ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
                     )::BIGINT AS running_balance
-                FROM transactions
+                FROM transaction
                 WHERE tournament_id = $1
                   AND deleted_at IS NULL
             ) sub
@@ -322,7 +364,7 @@ impl TransactionRepository for SeaTransactionRepository {
                         ORDER BY transacted_at ASC, created_at ASC
                         ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
                     )::BIGINT AS running_balance
-                FROM transactions
+                FROM transaction
                 WHERE tournament_id = $1
                   AND deleted_at IS NULL
             ) sub

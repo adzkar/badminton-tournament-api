@@ -39,7 +39,9 @@ pub async fn list_tournaments(
     };
 
     let tournaments = tournament_service.list(context).await?;
-    let total = tournament_service.count(params.search).await?;
+    let total = tournament_service
+        .count(params.search, Some(user_id), is_superadmin)
+        .await?;
 
     let response = ListResponse::new(
         tournaments,

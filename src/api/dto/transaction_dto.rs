@@ -27,6 +27,7 @@ pub struct TransactionDto {
     pub tournament_id: Uuid,
     pub player_id: Uuid,
     pub player_name: String,
+    pub community_name: String,
     pub transaction_type: i32,
     pub transaction_type_name: String,
     pub payment_method: String,

@@ -40,7 +40,12 @@ pub async fn list_courts(
 
     let courts = court_service.list(request).await?;
     let total = court_service
-        .count(params.search, Some(tournament_id))
+        .count(
+            params.search,
+            Some(tournament_id),
+            Some(user_id),
+            is_superadmin,
+        )
         .await?;
 
     let response = ListResponse::new(

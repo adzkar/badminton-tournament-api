@@ -130,6 +130,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         transaction_repo.clone(),
         player_repo.clone(),
         transaction_type_repo.clone(),
+        community_repo.clone(),
     ));
     let prize_rank_service = Arc::new(PrizeRankService::new(
         prize_rank_repo,

@@ -75,7 +75,22 @@ impl CommunityRepository for SeaCommunityRepository {
         &self,
         search: Option<&str>,
         tournament_id: Option<Uuid>,
+        user_id: Option<Uuid>,
+        is_superadmin: bool,
     ) -> Result<u64, AppError> {
+        // RBAC check: non-superadmin without tournament access returns 0
+        if !is_superadmin {
+            match (user_id, tournament_id) {
+                (Some(uid), Some(tid)) => {
+                    let has_access = self.check_tournament_access(uid, tid).await?;
+                    if !has_access {
+                        return Ok(0);
+                    }
+                }
+                _ => return Ok(0),
+            }
+        }
+
         let mut query = communities::Entity::find();
 
         // Apply tournament filter
