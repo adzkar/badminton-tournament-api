@@ -166,19 +166,23 @@ pub fn community_routes(
     community_service: Arc<CommunityService>,
     auth_service: Arc<AuthService>,
 ) -> Router {
-    // All community routes - admin and superadmin can access
-    Router::new()
+    // Public GET routes - no auth required
+    let public_routes = Router::new()
         .route(
             "/tournaments/{tournament_id}/communities",
             get(community_handler::list_communities),
         )
         .route(
-            "/tournaments/{tournament_id}/communities",
-            post(community_handler::create_community),
-        )
-        .route(
             "/tournaments/{tournament_id}/communities/{id}",
             get(community_handler::get_community),
+        )
+        .with_state(community_service.clone());
+
+    // Protected mutation routes - admin and superadmin can access
+    let protected_routes = Router::new()
+        .route(
+            "/tournaments/{tournament_id}/communities",
+            post(community_handler::create_community),
         )
         .route(
             "/tournaments/{tournament_id}/communities/{id}",
@@ -197,23 +201,29 @@ pub fn community_routes(
             auth_service,
             auth_middleware,
         ))
-        .with_state(community_service)
+        .with_state(community_service);
+
+    public_routes.merge(protected_routes)
 }
 
 pub fn court_routes(court_service: Arc<CourtService>, auth_service: Arc<AuthService>) -> Router {
-    // All court routes - admin and superadmin can access
-    Router::new()
+    // Public GET routes - no auth required
+    let public_routes = Router::new()
         .route(
             "/tournaments/{tournament_id}/courts",
             get(court_handler::list_courts),
         )
         .route(
-            "/tournaments/{tournament_id}/courts",
-            post(court_handler::create_court),
-        )
-        .route(
             "/tournaments/{tournament_id}/courts/{id}",
             get(court_handler::get_court),
+        )
+        .with_state(court_service.clone());
+
+    // Protected mutation routes - admin and superadmin can access
+    let protected_routes = Router::new()
+        .route(
+            "/tournaments/{tournament_id}/courts",
+            post(court_handler::create_court),
         )
         .route(
             "/tournaments/{tournament_id}/courts/{id}",
@@ -232,23 +242,29 @@ pub fn court_routes(court_service: Arc<CourtService>, auth_service: Arc<AuthServ
             auth_service,
             auth_middleware,
         ))
-        .with_state(court_service)
+        .with_state(court_service);
+
+    public_routes.merge(protected_routes)
 }
 
 pub fn group_routes(group_service: Arc<GroupService>, auth_service: Arc<AuthService>) -> Router {
-    // All group routes - admin and superadmin can access
-    Router::new()
+    // Public GET routes - no auth required
+    let public_routes = Router::new()
         .route(
             "/tournaments/{tournament_id}/groups",
             get(group_handler::list_groups),
         )
         .route(
-            "/tournaments/{tournament_id}/groups",
-            post(group_handler::create_group),
-        )
-        .route(
             "/tournaments/{tournament_id}/groups/{id}",
             get(group_handler::get_group),
+        )
+        .with_state(group_service.clone());
+
+    // Protected mutation routes - admin and superadmin can access
+    let protected_routes = Router::new()
+        .route(
+            "/tournaments/{tournament_id}/groups",
+            post(group_handler::create_group),
         )
         .route(
             "/tournaments/{tournament_id}/groups/{id}",
@@ -267,23 +283,29 @@ pub fn group_routes(group_service: Arc<GroupService>, auth_service: Arc<AuthServ
             auth_service,
             auth_middleware,
         ))
-        .with_state(group_service)
+        .with_state(group_service);
+
+    public_routes.merge(protected_routes)
 }
 
 pub fn phase_routes(phase_service: Arc<PhaseService>, auth_service: Arc<AuthService>) -> Router {
-    // All phase routes - admin and superadmin can access
-    Router::new()
+    // Public GET routes - no auth required
+    let public_routes = Router::new()
         .route(
             "/tournaments/{tournament_id}/phases",
             get(phase_handler::list_phases),
         )
         .route(
-            "/tournaments/{tournament_id}/phases",
-            post(phase_handler::create_phase),
-        )
-        .route(
             "/tournaments/{tournament_id}/phases/{id}",
             get(phase_handler::get_phase),
+        )
+        .with_state(phase_service.clone());
+
+    // Protected mutation routes - admin and superadmin can access
+    let protected_routes = Router::new()
+        .route(
+            "/tournaments/{tournament_id}/phases",
+            post(phase_handler::create_phase),
         )
         .route(
             "/tournaments/{tournament_id}/phases/{id}",
@@ -302,20 +324,26 @@ pub fn phase_routes(phase_service: Arc<PhaseService>, auth_service: Arc<AuthServ
             auth_service,
             auth_middleware,
         ))
-        .with_state(phase_service)
+        .with_state(phase_service);
+
+    public_routes.merge(protected_routes)
 }
 
 pub fn round_routes(round_service: Arc<RoundService>, auth_service: Arc<AuthService>) -> Router {
-    // All round routes - admin and superadmin can access
-    Router::new()
+    // Public GET routes - no auth required
+    let public_routes = Router::new()
         .route("/phases/{phase_id}/rounds", get(round_handler::list_rounds))
-        .route(
-            "/phases/{phase_id}/rounds",
-            post(round_handler::create_round),
-        )
         .route(
             "/phases/{phase_id}/rounds/{id}",
             get(round_handler::get_round),
+        )
+        .with_state(round_service.clone());
+
+    // Protected mutation routes - admin and superadmin can access
+    let protected_routes = Router::new()
+        .route(
+            "/phases/{phase_id}/rounds",
+            post(round_handler::create_round),
         )
         .route(
             "/phases/{phase_id}/rounds/{id}",
@@ -334,7 +362,9 @@ pub fn round_routes(round_service: Arc<RoundService>, auth_service: Arc<AuthServ
             auth_service,
             auth_middleware,
         ))
-        .with_state(round_service)
+        .with_state(round_service);
+
+    public_routes.merge(protected_routes)
 }
 
 pub fn player_routes(player_service: Arc<PlayerService>, auth_service: Arc<AuthService>) -> Router {
@@ -376,24 +406,28 @@ pub fn player_pair_routes(
     player_pair_service: Arc<PlayerPairService>,
     auth_service: Arc<AuthService>,
 ) -> Router {
-    // All player pair routes - admin and superadmin can access
     // RBAC: Delete requires superadmin or admin with tournament access (enforced at service layer)
     let state = PlayerPairState {
         player_pair_service,
     };
 
-    Router::new()
+    // Public GET routes - no auth required
+    let public_routes = Router::new()
         .route(
             "/tournaments/{tournament_id}/player-pairs",
             get(list_player_pairs),
         )
         .route(
-            "/tournaments/{tournament_id}/player-pairs",
-            post(create_player_pair),
-        )
-        .route(
             "/tournaments/{tournament_id}/player-pairs/{id}",
             get(get_player_pair),
+        )
+        .with_state(state.clone());
+
+    // Protected mutation routes - admin and superadmin can access
+    let protected_routes = Router::new()
+        .route(
+            "/tournaments/{tournament_id}/player-pairs",
+            post(create_player_pair),
         )
         .route(
             "/tournaments/{tournament_id}/player-pairs/{id}",
@@ -412,7 +446,9 @@ pub fn player_pair_routes(
             auth_service,
             auth_middleware,
         ))
-        .with_state(state)
+        .with_state(state);
+
+    public_routes.merge(protected_routes)
 }
 
 pub fn player_registration_routes(
@@ -456,19 +492,23 @@ pub fn player_registration_routes(
 }
 
 pub fn match_routes(match_service: Arc<MatchService>, auth_service: Arc<AuthService>) -> Router {
-    // All match routes - admin and superadmin can access
-    Router::new()
+    // Public GET routes - no auth required
+    let public_routes = Router::new()
         .route(
             "/tournaments/{tournament_id}/matches",
             get(match_handler::list_matches),
         )
         .route(
-            "/tournaments/{tournament_id}/matches",
-            post(match_handler::create_match),
-        )
-        .route(
             "/tournaments/{tournament_id}/matches/{id}",
             get(match_handler::get_match),
+        )
+        .with_state(match_service.clone());
+
+    // Protected mutation routes - admin and superadmin can access
+    let protected_routes = Router::new()
+        .route(
+            "/tournaments/{tournament_id}/matches",
+            post(match_handler::create_match),
         )
         .route(
             "/tournaments/{tournament_id}/matches/{id}",
@@ -503,7 +543,9 @@ pub fn match_routes(match_service: Arc<MatchService>, auth_service: Arc<AuthServ
             auth_service,
             auth_middleware,
         ))
-        .with_state(match_service)
+        .with_state(match_service);
+
+    public_routes.merge(protected_routes)
 }
 
 pub fn group_standing_routes(
