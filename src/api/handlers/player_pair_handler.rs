@@ -62,21 +62,24 @@ fn to_dto(player_pair: PlayerPairWithPlayers) -> PlayerPairDto {
 }
 
 /// GET /tournaments/{tournament_id}/player_pairs
-/// Protected — requires valid Bearer token.
+/// Public — no authentication required.
 /// Returns a paginated list of player pairs for a specific tournament.
-/// Contextual filtering: superadmin see all player pairs, admins only see player pairs from their assigned tournaments.
 pub async fn list_player_pairs(
     State(state): State<PlayerPairState>,
-    Extension(claims): Extension<Claims>,
+    claims: Option<Extension<Claims>>,
     Path(tournament_id): Path<Uuid>,
     Query(params): Query<PlayerPairQueryParams>,
 ) -> Result<Json<SuccessResponse<ListResponse<PlayerPairDto>>>, AppError> {
-    // Extract user_id from claims
-    let user_id = uuid::Uuid::parse_str(&claims.sub)
-        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
-
-    // Check if user is superadmin
-    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
+    // Extract user_id and is_superadmin from claims if available (public access = no auth context)
+    let (user_id, is_superadmin) = match claims {
+        Some(Extension(c)) => {
+            let uid = uuid::Uuid::parse_str(&c.sub)
+                .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
+            let superadmin = c.roles.iter().any(|r| r == "superadmin");
+            (Some(uid), superadmin)
+        }
+        None => (None, false),
+    };
 
     let player_pairs = state
         .player_pair_service
@@ -86,7 +89,7 @@ pub async fn list_player_pairs(
             search: params.search.clone(),
             include_deleted: params.include_deleted,
             tournament_id: Some(tournament_id),
-            user_id: Some(user_id),
+            user_id,
             is_superadmin,
             community_id: params.community_id,
         })
@@ -96,7 +99,7 @@ pub async fn list_player_pairs(
         .count(CountPlayerPairsContext {
             search: params.search,
             tournament_id: Some(tournament_id),
-            user_id: Some(user_id),
+            user_id,
             is_superadmin,
             community_id: params.community_id,
         })
@@ -117,26 +120,30 @@ pub async fn list_player_pairs(
 }
 
 /// GET /tournaments/{tournament_id}/player_pairs/:id
-/// Protected — requires valid Bearer token.
+/// Public — no authentication required.
 /// Returns a single player pair by ID.
 pub async fn get_player_pair(
     State(state): State<PlayerPairState>,
-    Extension(claims): Extension<Claims>,
+    claims: Option<Extension<Claims>>,
     Path((tournament_id, id)): Path<(Uuid, String)>,
 ) -> Result<Json<SuccessResponse<PlayerPairDto>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
 
-    // Extract user_id from claims
-    let user_id = uuid::Uuid::parse_str(&claims.sub)
-        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
-
-    // Check if user is superadmin
-    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
+    // Extract user_id and is_superadmin from claims if available (public access = no auth context)
+    let (user_id, is_superadmin) = match claims {
+        Some(Extension(c)) => {
+            let uid = uuid::Uuid::parse_str(&c.sub)
+                .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
+            let superadmin = c.roles.iter().any(|r| r == "superadmin");
+            (Some(uid), superadmin)
+        }
+        None => (None, false),
+    };
 
     let player_pair = state
         .player_pair_service
-        .find_by_id_with_players(id, Some(user_id), is_superadmin)
+        .find_by_id_with_players(id, user_id, is_superadmin)
         .await?;
 
     // Validate that the tournament_id from URL matches the player pair's tournament_id

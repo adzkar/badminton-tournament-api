@@ -17,7 +17,7 @@ use super::handlers::tournament_handler;
 use super::handlers::transaction_handler;
 use super::handlers::transaction_type_handler;
 use super::handlers::user_handler;
-use super::middleware::auth::auth_middleware;
+use super::middleware::auth::{auth_middleware, optional_auth_middleware};
 use super::middleware::rbac::{require_admin_or_superadmin, require_superadmin};
 use crate::domain::repositories::role_repository::RoleRepository;
 use crate::domain::repositories::transaction_type_repository::TransactionTypeRepository;
@@ -166,7 +166,7 @@ pub fn community_routes(
     community_service: Arc<CommunityService>,
     auth_service: Arc<AuthService>,
 ) -> Router {
-    // Public GET routes - no auth required
+    // Public GET routes - optional auth (works with or without token)
     let public_routes = Router::new()
         .route(
             "/tournaments/{tournament_id}/communities",
@@ -176,6 +176,10 @@ pub fn community_routes(
             "/tournaments/{tournament_id}/communities/{id}",
             get(community_handler::get_community),
         )
+        .route_layer(axum::middleware::from_fn_with_state(
+            auth_service.clone(),
+            optional_auth_middleware,
+        ))
         .with_state(community_service.clone());
 
     // Protected mutation routes - admin and superadmin can access
@@ -207,7 +211,7 @@ pub fn community_routes(
 }
 
 pub fn court_routes(court_service: Arc<CourtService>, auth_service: Arc<AuthService>) -> Router {
-    // Public GET routes - no auth required
+    // Public GET routes - optional auth (works with or without token)
     let public_routes = Router::new()
         .route(
             "/tournaments/{tournament_id}/courts",
@@ -217,6 +221,10 @@ pub fn court_routes(court_service: Arc<CourtService>, auth_service: Arc<AuthServ
             "/tournaments/{tournament_id}/courts/{id}",
             get(court_handler::get_court),
         )
+        .route_layer(axum::middleware::from_fn_with_state(
+            auth_service.clone(),
+            optional_auth_middleware,
+        ))
         .with_state(court_service.clone());
 
     // Protected mutation routes - admin and superadmin can access
@@ -248,7 +256,7 @@ pub fn court_routes(court_service: Arc<CourtService>, auth_service: Arc<AuthServ
 }
 
 pub fn group_routes(group_service: Arc<GroupService>, auth_service: Arc<AuthService>) -> Router {
-    // Public GET routes - no auth required
+    // Public GET routes - optional auth (works with or without token)
     let public_routes = Router::new()
         .route(
             "/tournaments/{tournament_id}/groups",
@@ -258,6 +266,10 @@ pub fn group_routes(group_service: Arc<GroupService>, auth_service: Arc<AuthServ
             "/tournaments/{tournament_id}/groups/{id}",
             get(group_handler::get_group),
         )
+        .route_layer(axum::middleware::from_fn_with_state(
+            auth_service.clone(),
+            optional_auth_middleware,
+        ))
         .with_state(group_service.clone());
 
     // Protected mutation routes - admin and superadmin can access
@@ -289,7 +301,7 @@ pub fn group_routes(group_service: Arc<GroupService>, auth_service: Arc<AuthServ
 }
 
 pub fn phase_routes(phase_service: Arc<PhaseService>, auth_service: Arc<AuthService>) -> Router {
-    // Public GET routes - no auth required
+    // Public GET routes - optional auth (works with or without token)
     let public_routes = Router::new()
         .route(
             "/tournaments/{tournament_id}/phases",
@@ -299,6 +311,10 @@ pub fn phase_routes(phase_service: Arc<PhaseService>, auth_service: Arc<AuthServ
             "/tournaments/{tournament_id}/phases/{id}",
             get(phase_handler::get_phase),
         )
+        .route_layer(axum::middleware::from_fn_with_state(
+            auth_service.clone(),
+            optional_auth_middleware,
+        ))
         .with_state(phase_service.clone());
 
     // Protected mutation routes - admin and superadmin can access
@@ -330,13 +346,17 @@ pub fn phase_routes(phase_service: Arc<PhaseService>, auth_service: Arc<AuthServ
 }
 
 pub fn round_routes(round_service: Arc<RoundService>, auth_service: Arc<AuthService>) -> Router {
-    // Public GET routes - no auth required
+    // Public GET routes - optional auth (works with or without token)
     let public_routes = Router::new()
         .route("/phases/{phase_id}/rounds", get(round_handler::list_rounds))
         .route(
             "/phases/{phase_id}/rounds/{id}",
             get(round_handler::get_round),
         )
+        .route_layer(axum::middleware::from_fn_with_state(
+            auth_service.clone(),
+            optional_auth_middleware,
+        ))
         .with_state(round_service.clone());
 
     // Protected mutation routes - admin and superadmin can access
@@ -411,7 +431,7 @@ pub fn player_pair_routes(
         player_pair_service,
     };
 
-    // Public GET routes - no auth required
+    // Public GET routes - optional auth (works with or without token)
     let public_routes = Router::new()
         .route(
             "/tournaments/{tournament_id}/player-pairs",
@@ -421,6 +441,10 @@ pub fn player_pair_routes(
             "/tournaments/{tournament_id}/player-pairs/{id}",
             get(get_player_pair),
         )
+        .route_layer(axum::middleware::from_fn_with_state(
+            auth_service.clone(),
+            optional_auth_middleware,
+        ))
         .with_state(state.clone());
 
     // Protected mutation routes - admin and superadmin can access
@@ -492,7 +516,7 @@ pub fn player_registration_routes(
 }
 
 pub fn match_routes(match_service: Arc<MatchService>, auth_service: Arc<AuthService>) -> Router {
-    // Public GET routes - no auth required
+    // Public GET routes - optional auth (works with or without token)
     let public_routes = Router::new()
         .route(
             "/tournaments/{tournament_id}/matches",
@@ -502,6 +526,10 @@ pub fn match_routes(match_service: Arc<MatchService>, auth_service: Arc<AuthServ
             "/tournaments/{tournament_id}/matches/{id}",
             get(match_handler::get_match),
         )
+        .route_layer(axum::middleware::from_fn_with_state(
+            auth_service.clone(),
+            optional_auth_middleware,
+        ))
         .with_state(match_service.clone());
 
     // Protected mutation routes - admin and superadmin can access

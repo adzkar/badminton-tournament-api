@@ -21,19 +21,26 @@ use crate::services::auth_service::Claims;
 use crate::services::match_service::{MatchOperationContext, MatchService};
 
 /// GET /tournaments/{tournament_id}/matches
-/// Protected — requires valid Bearer token.
+/// Public — no authentication required.
 /// Returns a paginated list of matches for a specific tournament.
 pub async fn list_matches(
     State(match_service): State<Arc<MatchService>>,
-    Extension(claims): Extension<Claims>,
+    claims: Option<Extension<Claims>>,
     Path(tournament_id): Path<Uuid>,
     Query(params): Query<MatchQueryParams>,
 ) -> Result<Json<SuccessResponse<ListResponse<MatchDto>>>, AppError> {
     use crate::api::dto::match_dto::{CommunityDto, CourtDto, PairDto, PlayerDto, RoundDto};
 
-    let user_id = uuid::Uuid::parse_str(&claims.sub)
-        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
-    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
+    // Extract user_id and is_superadmin from claims if available (public access = no auth context)
+    let (user_id, is_superadmin) = match claims {
+        Some(Extension(c)) => {
+            let uid = uuid::Uuid::parse_str(&c.sub)
+                .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
+            let superadmin = c.roles.iter().any(|r| r == "superadmin");
+            (Some(uid), superadmin)
+        }
+        None => (None, false),
+    };
 
     let status = match params.status.as_ref() {
         Some(s) => Some(MatchStatus::from_str(s).map_err(|e| AppError::BadRequest(e))?),
@@ -55,7 +62,7 @@ pub async fn list_matches(
     };
 
     let context = MatchOperationContext {
-        user_id: Some(user_id),
+        user_id,
         is_superadmin,
     };
 
@@ -177,21 +184,28 @@ pub async fn list_matches(
 }
 
 /// GET /tournaments/{tournament_id}/matches/{id}
-/// Protected — requires valid Bearer token.
+/// Public — no authentication required.
 /// Returns a single match by ID with nested details.
 pub async fn get_match(
     State(match_service): State<Arc<MatchService>>,
     Path((_tournament_id, id)): Path<(Uuid, Uuid)>,
-    Extension(claims): Extension<Claims>,
+    claims: Option<Extension<Claims>>,
 ) -> Result<Json<SuccessResponse<MatchDto>>, AppError> {
     use crate::api::dto::match_dto::{CommunityDto, CourtDto, PairDto, PlayerDto, RoundDto};
 
-    let user_id = uuid::Uuid::parse_str(&claims.sub)
-        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
-    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
+    // Extract user_id and is_superadmin from claims if available (public access = no auth context)
+    let (user_id, is_superadmin) = match claims {
+        Some(Extension(c)) => {
+            let uid = uuid::Uuid::parse_str(&c.sub)
+                .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
+            let superadmin = c.roles.iter().any(|r| r == "superadmin");
+            (Some(uid), superadmin)
+        }
+        None => (None, false),
+    };
 
     let context = MatchOperationContext {
-        user_id: Some(user_id),
+        user_id,
         is_superadmin,
     };
 
