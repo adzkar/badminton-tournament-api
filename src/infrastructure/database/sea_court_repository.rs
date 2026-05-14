@@ -59,8 +59,10 @@ impl CourtRepository for SeaCourtRepository {
                     query = query.filter(courts::Column::TournamentId.eq(tournament_id));
                 }
             } else {
-                // Non-superadmin without user_id sees no courts
-                query = query.filter(courts::Column::Id.eq(Uuid::nil()));
+                // Unauthenticated callers (user_id = None) are allowed public read access
+                if let Some(tournament_id) = params.tournament_id {
+                    query = query.filter(courts::Column::TournamentId.eq(tournament_id));
+                }
             }
         } else {
             // Superadmin - apply tournament filter if specified
