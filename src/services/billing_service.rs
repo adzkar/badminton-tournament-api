@@ -2,18 +2,23 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::api::dto::billing_dto::*;
+use crate::domain::models::transaction::Transaction;
 use crate::domain::models::transaction_type::TransactionType;
 use crate::domain::repositories::community_repository::CommunityRepository;
+use crate::domain::repositories::match_repository::MatchRepository;
 use crate::domain::repositories::player_repository::PlayerRepository;
 use crate::domain::repositories::transaction_repository::TransactionRepository;
 use crate::domain::repositories::transaction_type_repository::TransactionTypeRepository;
 use crate::error::AppError;
+use crate::services::tournament_service::TournamentService;
 
 pub struct BillingService {
     pub transaction_repo: Arc<dyn TransactionRepository>,
     pub player_repo: Arc<dyn PlayerRepository>,
     pub community_repo: Arc<dyn CommunityRepository>,
     pub transaction_type_repo: Arc<dyn TransactionTypeRepository>,
+    pub tournament_service: Arc<TournamentService>,
+    pub match_repo: Arc<dyn MatchRepository>,
 }
 
 impl BillingService {
@@ -22,144 +27,92 @@ impl BillingService {
         player_repo: Arc<dyn PlayerRepository>,
         community_repo: Arc<dyn CommunityRepository>,
         transaction_type_repo: Arc<dyn TransactionTypeRepository>,
+        tournament_service: Arc<TournamentService>,
+        match_repo: Arc<dyn MatchRepository>,
     ) -> Self {
         Self {
             transaction_repo,
             player_repo,
             community_repo,
             transaction_type_repo,
+            tournament_service,
+            match_repo,
         }
     }
 
     // Player Billing Methods
 
-    pub async fn get_player_outstanding(
+    fn compute_player_outstanding(
         &self,
-        tournament_id: uuid::Uuid,
         player_id: uuid::Uuid,
+        player_name: &str,
         community_id: uuid::Uuid,
-    ) -> Result<PlayerOutstandingDto, AppError> {
-        let player = self.player_repo.find_by_id(player_id).await?;
-        let community = self.community_repo.find_by_id(community_id).await?;
-
-        // Get all transactions for this player
-        let transactions = self
-            .transaction_repo
-            .list(
-                crate::domain::repositories::transaction_repository::TransactionListParams {
-                    page: 1,
-                    page_size: 1000,
-                    search: None,
-                    include_deleted: false,
-                    tournament_id,
-                    player_id: Some(player_id),
-                    community_id: Some(community_id),
-                    transaction_type: None,
-                },
-            )
-            .await?;
-
-        // Get transaction types for mapping
-        let type_ids: Vec<i16> = transactions
-            .iter()
-            .map(|t| t.transaction_type as i16)
-            .collect();
-        let transaction_types = self.transaction_type_repo.find_by_ids(type_ids).await?;
-        let _type_map: HashMap<i16, TransactionType> = transaction_types
-            .into_iter()
-            .map(|tt| (tt.id, tt))
-            .collect();
-
+        community_name: &str,
+        transactions: &[Transaction],
+        registration_fee_required: i32,
+        shuttle_deposit_required: i32,
+        shuttle_usage_cost: i32,
+    ) -> PlayerOutstandingDto {
         let mut outstanding_items = Vec::new();
         let mut total_outstanding = 0;
 
-        // Check registration fee (type 1)
-        let has_registration_fee = transactions
+        let registration_fee_paid: i32 = transactions
             .iter()
-            .any(|t| t.transaction_type == 1 && t.amount > 0);
-
-        if !has_registration_fee {
-            let registration_fee = 50000; // Default tournament fee
+            .filter(|t| t.transaction_type == 1 && t.amount > 0)
+            .map(|t| t.amount)
+            .sum();
+        let registration_outstanding = (registration_fee_required - registration_fee_paid).max(0);
+        if registration_outstanding > 0 {
             outstanding_items.push(OutstandingItemDto {
                 item_type: "registration_fee".to_string(),
-                amount: registration_fee,
+                amount: registration_outstanding,
                 description: "Tournament registration fee".to_string(),
                 due_date: Some(chrono::Utc::now().date_naive()),
             });
-            total_outstanding += registration_fee;
+            total_outstanding += registration_outstanding;
         }
 
-        // Check shuttle deposit (type 2)
-        let shuttle_deposits: i32 = transactions
+        let shuttle_deposits_paid: i32 = transactions
             .iter()
             .filter(|t| t.transaction_type == 2 && t.amount > 0)
             .map(|t| t.amount)
             .sum();
-
-        if shuttle_deposits < 20000 {
-            let outstanding_deposit = 20000 - shuttle_deposits;
+        let shuttle_net_outstanding =
+            (shuttle_deposit_required + shuttle_usage_cost - shuttle_deposits_paid).max(0);
+        if shuttle_net_outstanding > 0 {
             outstanding_items.push(OutstandingItemDto {
                 item_type: "shuttle_deposit".to_string(),
-                amount: outstanding_deposit,
+                amount: shuttle_net_outstanding,
                 description: "Shuttle cock deposit".to_string(),
                 due_date: Some(chrono::Utc::now().date_naive()),
             });
-            total_outstanding += outstanding_deposit;
+            total_outstanding += shuttle_net_outstanding;
         }
 
-        Ok(PlayerOutstandingDto {
-            player_id: player.id,
-            player_name: player.name.clone(),
-            community_id: community.id,
-            community_name: community.name,
+        PlayerOutstandingDto {
+            player_id,
+            player_name: player_name.to_string(),
+            community_id,
+            community_name: community_name.to_string(),
             outstanding_items,
             total_outstanding,
-        })
+        }
     }
 
-    pub async fn get_player_receipts(
+    fn compute_player_receipts(
         &self,
-        tournament_id: uuid::Uuid,
         player_id: uuid::Uuid,
+        player_name: &str,
         community_id: uuid::Uuid,
-    ) -> Result<PlayerReceiptsDto, AppError> {
-        let player = self.player_repo.find_by_id(player_id).await?;
-        let community = self.community_repo.find_by_id(community_id).await?;
-
-        // Get all transactions for this player
-        let transactions = self
-            .transaction_repo
-            .list(
-                crate::domain::repositories::transaction_repository::TransactionListParams {
-                    page: 1,
-                    page_size: 1000,
-                    search: None,
-                    include_deleted: false,
-                    tournament_id,
-                    player_id: Some(player_id),
-                    community_id: Some(community_id),
-                    transaction_type: None,
-                },
-            )
-            .await?;
-
-        // Get transaction types for mapping
-        let type_ids: Vec<i16> = transactions
-            .iter()
-            .map(|t| t.transaction_type as i16)
-            .collect();
-        let transaction_types = self.transaction_type_repo.find_by_ids(type_ids).await?;
-        let type_map: HashMap<i16, TransactionType> = transaction_types
-            .into_iter()
-            .map(|tt| (tt.id, tt))
-            .collect();
-
+        community_name: &str,
+        transactions: &[Transaction],
+        type_map: &HashMap<i16, TransactionType>,
+    ) -> PlayerReceiptsDto {
         let mut receipts = Vec::new();
         let mut total_paid = 0;
 
         for transaction in transactions {
             if transaction.amount > 0 {
-                // Only positive amounts are receipts
                 let transaction_type_name = type_map
                     .get(&(transaction.transaction_type as i16))
                     .map(|tt| tt.name.clone())
@@ -177,49 +130,33 @@ impl BillingService {
             }
         }
 
-        Ok(PlayerReceiptsDto {
-            player_id: player.id,
-            player_name: player.name.clone(),
-            community_id: community.id,
-            community_name: community.name,
+        PlayerReceiptsDto {
+            player_id,
+            player_name: player_name.to_string(),
+            community_id,
+            community_name: community_name.to_string(),
             receipts,
             total_paid,
-        })
+        }
     }
 
-    pub async fn get_player_billing_summary(
+    fn compute_player_summary(
         &self,
-        tournament_id: uuid::Uuid,
         player_id: uuid::Uuid,
+        player_name: &str,
         community_id: uuid::Uuid,
-    ) -> Result<PlayerBillingSummaryDto, AppError> {
-        let player = self.player_repo.find_by_id(player_id).await?;
-        let community = self.community_repo.find_by_id(community_id).await?;
-
-        // Get all transactions for this player
-        let transactions = self
-            .transaction_repo
-            .list(
-                crate::domain::repositories::transaction_repository::TransactionListParams {
-                    page: 1,
-                    page_size: 1000,
-                    search: None,
-                    include_deleted: false,
-                    tournament_id,
-                    player_id: Some(player_id),
-                    community_id: Some(community_id),
-                    transaction_type: None,
-                },
-            )
-            .await?;
-
-        // Calculate registration fee
+        community_name: &str,
+        transactions: &[Transaction],
+        registration_fee_required: i32,
+        shuttle_deposit_required: i32,
+        shuttles_used_count: i32,
+        shuttle_usage_cost: i32,
+    ) -> PlayerBillingSummaryDto {
         let registration_fee_paid: i32 = transactions
             .iter()
             .filter(|t| t.transaction_type == 1 && t.amount > 0)
             .map(|t| t.amount)
             .sum();
-        let registration_fee_required = 50000;
         let registration_fee_outstanding = registration_fee_required - registration_fee_paid;
         let registration_fee_status = if registration_fee_outstanding <= 0 {
             "paid".to_string()
@@ -229,33 +166,20 @@ impl BillingService {
             "unpaid".to_string()
         };
 
-        // Calculate shuttle cock usage
         let shuttle_deposit_paid: i32 = transactions
             .iter()
             .filter(|t| t.transaction_type == 2 && t.amount > 0)
             .map(|t| t.amount)
             .sum();
-        let shuttle_deposit_used: i32 = transactions
-            .iter()
-            .filter(|t| t.transaction_type == 5 && t.amount < 0) // Usage deductions
-            .map(|t| t.amount.abs())
-            .sum();
-        let overflow_payment: i32 = transactions
-            .iter()
-            .filter(|t| t.transaction_type == 5 && t.amount > 0) // Overflow payments
-            .map(|t| t.amount)
-            .sum();
-        let shuttle_deposit_required = 20000;
-        let remaining_deposit = shuttle_deposit_paid - shuttle_deposit_used;
+        let remaining_deposit = shuttle_deposit_paid - shuttle_usage_cost;
         let shuttle_status = if remaining_deposit >= 0 {
             "active".to_string()
         } else {
             "insufficient".to_string()
         };
 
-        // Calculate overall balance
         let total_required = registration_fee_required + shuttle_deposit_required;
-        let total_paid = registration_fee_paid + shuttle_deposit_paid + overflow_payment;
+        let total_paid = registration_fee_paid + shuttle_deposit_paid;
         let total_outstanding = total_required - total_paid;
         let overall_status = if total_outstanding <= 0 {
             "fully_paid".to_string()
@@ -265,11 +189,11 @@ impl BillingService {
             "unpaid".to_string()
         };
 
-        Ok(PlayerBillingSummaryDto {
-            player_id: player.id,
-            player_name: player.name.clone(),
-            community_id: community.id,
-            community_name: community.name,
+        PlayerBillingSummaryDto {
+            player_id,
+            player_name: player_name.to_string(),
+            community_id,
+            community_name: community_name.to_string(),
             registration_fee: RegistrationFeeDto {
                 required: registration_fee_required,
                 paid: registration_fee_paid,
@@ -279,8 +203,9 @@ impl BillingService {
             shuttle_cock_usage: ShuttleCockUsageDto {
                 deposit_required: shuttle_deposit_required,
                 deposit_paid: shuttle_deposit_paid,
-                deposit_used: shuttle_deposit_used,
-                overflow_payment,
+                shuttles_used: shuttles_used_count,
+                deposit_used: shuttle_usage_cost,
+                overflow_payment: 0,
                 remaining_deposit,
                 status: shuttle_status,
             },
@@ -290,7 +215,111 @@ impl BillingService {
                 total_outstanding,
                 status: overall_status,
             },
-        })
+        }
+    }
+
+    pub async fn get_player_outstanding(
+        &self,
+        tournament_id: uuid::Uuid,
+        player_id: uuid::Uuid,
+        community_id: uuid::Uuid,
+    ) -> Result<PlayerOutstandingDto, AppError> {
+        let tournament = self.tournament_service.find_by_id(tournament_id).await?;
+        let player = self.player_repo.find_by_id(player_id).await?;
+        let community = self.community_repo.find_by_id(community_id).await?;
+
+        let ids = [player_id];
+        let (transactions, shuttles_map) = tokio::join!(
+            self.transaction_repo
+                .list_by_player_ids(&ids, tournament_id),
+            self.match_repo
+                .sum_shuttles_used_by_player_ids(&ids, tournament_id),
+        );
+        let transactions = transactions?;
+        let shuttles_map = shuttles_map?;
+        let shuttle_usage_cost =
+            shuttles_map.get(&player_id).copied().unwrap_or(0) * tournament.shuttle_price;
+
+        Ok(self.compute_player_outstanding(
+            player.id,
+            &player.name,
+            community.id,
+            &community.name,
+            &transactions,
+            tournament.registration_fee,
+            tournament.shuttle_deposit,
+            shuttle_usage_cost,
+        ))
+    }
+
+    pub async fn get_player_receipts(
+        &self,
+        tournament_id: uuid::Uuid,
+        player_id: uuid::Uuid,
+        community_id: uuid::Uuid,
+    ) -> Result<PlayerReceiptsDto, AppError> {
+        let player = self.player_repo.find_by_id(player_id).await?;
+        let community = self.community_repo.find_by_id(community_id).await?;
+
+        let ids = [player_id];
+        let transactions = self
+            .transaction_repo
+            .list_by_player_ids(&ids, tournament_id)
+            .await?;
+
+        let type_ids: Vec<i16> = transactions
+            .iter()
+            .map(|t| t.transaction_type as i16)
+            .collect();
+        let transaction_types = self.transaction_type_repo.find_by_ids(type_ids).await?;
+        let type_map: HashMap<i16, TransactionType> = transaction_types
+            .into_iter()
+            .map(|tt| (tt.id, tt))
+            .collect();
+
+        Ok(self.compute_player_receipts(
+            player.id,
+            &player.name,
+            community.id,
+            &community.name,
+            &transactions,
+            &type_map,
+        ))
+    }
+
+    pub async fn get_player_billing_summary(
+        &self,
+        tournament_id: uuid::Uuid,
+        player_id: uuid::Uuid,
+        community_id: uuid::Uuid,
+    ) -> Result<PlayerBillingSummaryDto, AppError> {
+        let tournament = self.tournament_service.find_by_id(tournament_id).await?;
+        let player = self.player_repo.find_by_id(player_id).await?;
+        let community = self.community_repo.find_by_id(community_id).await?;
+
+        let ids = [player_id];
+        let (transactions, shuttles_map) = tokio::join!(
+            self.transaction_repo
+                .list_by_player_ids(&ids, tournament_id),
+            self.match_repo
+                .sum_shuttles_used_by_player_ids(&ids, tournament_id),
+        );
+        let transactions = transactions?;
+        let shuttles_map = shuttles_map?;
+        let shuttles_used_count = shuttles_map.get(&player_id).copied().unwrap_or(0);
+        let shuttle_usage_cost = shuttles_used_count * tournament.shuttle_price;
+
+        Ok(self.compute_player_summary(
+            player.id,
+            &player.name,
+            community.id,
+            &community.name,
+            &transactions,
+            tournament.registration_fee,
+            tournament.shuttle_deposit,
+            shuttles_used_count,
+            shuttle_usage_cost,
+        ))
     }
 
     // Community Billing Methods
@@ -302,9 +331,9 @@ impl BillingService {
         page: u64,
         page_size: u64,
     ) -> Result<CommunityOutstandingDto, AppError> {
+        let tournament = self.tournament_service.find_by_id(tournament_id).await?;
         let community = self.community_repo.find_by_id(community_id).await?;
 
-        // Get all players in this community
         let players = self
             .player_repo
             .list(
@@ -324,14 +353,42 @@ impl BillingService {
             .count(None, Some(community_id), Some(tournament_id))
             .await?;
 
+        let player_ids: Vec<uuid::Uuid> = players.iter().map(|p| p.id).collect();
+        let (all_transactions, shuttles_map) = tokio::join!(
+            self.transaction_repo
+                .list_by_player_ids(&player_ids, tournament_id),
+            self.match_repo
+                .sum_shuttles_used_by_player_ids(&player_ids, tournament_id),
+        );
+        let all_transactions = all_transactions?;
+        let shuttles_map = shuttles_map?;
+
+        let mut tx_by_player: HashMap<uuid::Uuid, Vec<Transaction>> = HashMap::new();
+        for tx in all_transactions {
+            tx_by_player.entry(tx.player_id).or_default().push(tx);
+        }
+
         let mut player_outstanding_items = Vec::new();
         let mut players_with_outstanding = 0;
         let mut total_outstanding_amount = 0;
 
         for player in &players {
-            let outstanding = self
-                .get_player_outstanding(tournament_id, player.id, community_id)
-                .await?;
+            let player_txs = tx_by_player
+                .get(&player.id)
+                .map(Vec::as_slice)
+                .unwrap_or(&[]);
+            let shuttle_usage_cost =
+                shuttles_map.get(&player.id).copied().unwrap_or(0) * tournament.shuttle_price;
+            let outstanding = self.compute_player_outstanding(
+                player.id,
+                &player.name,
+                community.id,
+                &community.name,
+                player_txs,
+                tournament.registration_fee,
+                tournament.shuttle_deposit,
+                shuttle_usage_cost,
+            );
 
             if outstanding.total_outstanding > 0 {
                 players_with_outstanding += 1;
@@ -375,7 +432,6 @@ impl BillingService {
     ) -> Result<CommunityReceiptsDto, AppError> {
         let community = self.community_repo.find_by_id(community_id).await?;
 
-        // Get all players in this community
         let players = self
             .player_repo
             .list(
@@ -395,14 +451,45 @@ impl BillingService {
             .count(None, Some(community_id), Some(tournament_id))
             .await?;
 
+        let player_ids: Vec<uuid::Uuid> = players.iter().map(|p| p.id).collect();
+        let all_transactions = self
+            .transaction_repo
+            .list_by_player_ids(&player_ids, tournament_id)
+            .await?;
+
+        let type_ids: Vec<i16> = all_transactions
+            .iter()
+            .map(|t| t.transaction_type as i16)
+            .collect();
+        let transaction_types = self.transaction_type_repo.find_by_ids(type_ids).await?;
+        let type_map: HashMap<i16, TransactionType> = transaction_types
+            .into_iter()
+            .map(|tt| (tt.id, tt))
+            .collect();
+
+        let mut tx_by_player: HashMap<uuid::Uuid, Vec<Transaction>> = HashMap::new();
+        for tx in all_transactions {
+            tx_by_player.entry(tx.player_id).or_default().push(tx);
+        }
+        // Receipts endpoint doesn't need shuttle usage — no match_repo call here
+
         let mut player_receipts_items = Vec::new();
         let mut players_with_payments = 0;
         let mut total_paid_amount = 0;
 
         for player in &players {
-            let receipts = self
-                .get_player_receipts(tournament_id, player.id, community_id)
-                .await?;
+            let player_txs = tx_by_player
+                .get(&player.id)
+                .map(Vec::as_slice)
+                .unwrap_or(&[]);
+            let receipts = self.compute_player_receipts(
+                player.id,
+                &player.name,
+                community.id,
+                &community.name,
+                player_txs,
+                &type_map,
+            );
 
             if receipts.total_paid > 0 {
                 players_with_payments += 1;
@@ -424,8 +511,8 @@ impl BillingService {
             community_name: community.name,
             summary: CommunitySummaryDto {
                 total_players: total_players as i32,
-                players_with_outstanding: players_with_payments, // Reuse for payments
-                total_outstanding_amount: total_paid_amount,     // Reuse for paid amount
+                players_with_outstanding: players_with_payments,
+                total_outstanding_amount: total_paid_amount,
             },
             players: player_receipts_items,
             pagination: BillingPaginationDto {
@@ -442,9 +529,9 @@ impl BillingService {
         tournament_id: uuid::Uuid,
         community_id: uuid::Uuid,
     ) -> Result<CommunityBillingSummaryDto, AppError> {
+        let tournament = self.tournament_service.find_by_id(tournament_id).await?;
         let community = self.community_repo.find_by_id(community_id).await?;
 
-        // Get all players in this community
         let players = self
             .player_repo
             .list(
@@ -459,6 +546,21 @@ impl BillingService {
             )
             .await?;
 
+        let player_ids: Vec<uuid::Uuid> = players.iter().map(|p| p.id).collect();
+        let (all_transactions, shuttles_map) = tokio::join!(
+            self.transaction_repo
+                .list_by_player_ids(&player_ids, tournament_id),
+            self.match_repo
+                .sum_shuttles_used_by_player_ids(&player_ids, tournament_id),
+        );
+        let all_transactions = all_transactions?;
+        let shuttles_map = shuttles_map?;
+
+        let mut tx_by_player: HashMap<uuid::Uuid, Vec<Transaction>> = HashMap::new();
+        for tx in all_transactions {
+            tx_by_player.entry(tx.player_id).or_default().push(tx);
+        }
+
         let mut player_summary_items = Vec::new();
         let mut total_registration_required = 0;
         let mut total_registration_paid = 0;
@@ -466,9 +568,23 @@ impl BillingService {
         let mut total_shuttle_deposits_used = 0;
 
         for player in &players {
-            let summary = self
-                .get_player_billing_summary(tournament_id, player.id, community_id)
-                .await?;
+            let player_txs = tx_by_player
+                .get(&player.id)
+                .map(Vec::as_slice)
+                .unwrap_or(&[]);
+            let shuttles_used_count = shuttles_map.get(&player.id).copied().unwrap_or(0);
+            let shuttle_usage_cost = shuttles_used_count * tournament.shuttle_price;
+            let summary = self.compute_player_summary(
+                player.id,
+                &player.name,
+                community.id,
+                &community.name,
+                player_txs,
+                tournament.registration_fee,
+                tournament.shuttle_deposit,
+                shuttles_used_count,
+                shuttle_usage_cost,
+            );
 
             total_registration_required += summary.registration_fee.required;
             total_registration_paid += summary.registration_fee.paid;
@@ -486,7 +602,8 @@ impl BillingService {
 
         let total_registration_outstanding = total_registration_required - total_registration_paid;
         let total_shuttle_remaining = total_shuttle_deposits_paid - total_shuttle_deposits_used;
-        let total_required = total_registration_required + 20000 * players.len() as i32; // Shuttle deposit per player
+        let total_required = total_registration_required
+            + shuttles_map.values().sum::<i32>() * tournament.shuttle_price;
         let total_paid = total_registration_paid + total_shuttle_deposits_paid;
         let total_outstanding = total_required - total_paid;
 

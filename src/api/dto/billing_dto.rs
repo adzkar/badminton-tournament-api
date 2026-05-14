@@ -112,6 +112,7 @@ pub struct RegistrationFeeDto {
 pub struct ShuttleCockUsageDto {
     pub deposit_required: i32,
     pub deposit_paid: i32,
+    pub shuttles_used: i32,
     pub deposit_used: i32,
     pub overflow_payment: i32,
     pub remaining_deposit: i32,

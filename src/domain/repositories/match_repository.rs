@@ -110,6 +110,11 @@ pub trait MatchRepository: Send + Sync {
                                                                                                 // TODO: Method will be used for phase type validation in future implementations
     #[allow(dead_code)]
     async fn find_phase_type_by_id(&self, phase_id: Uuid) -> Result<String, AppError>;
+    async fn sum_shuttles_used_by_player_ids(
+        &self,
+        player_ids: &[Uuid],
+        tournament_id: Uuid,
+    ) -> Result<std::collections::HashMap<Uuid, i32>, AppError>;
     async fn update_denormalized_fields(&self, match_id: Uuid) -> Result<(), AppError>;
     async fn generate_bracket(
         &self,

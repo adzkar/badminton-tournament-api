@@ -116,7 +116,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         match_repo.clone(),
     ));
     let match_service = Arc::new(MatchService::new(
-        match_repo,
+        match_repo.clone(),
         player_pair_repo.clone(),
         Some(group_member_repo.clone()),
         Some(group_standing_service.clone()),
@@ -141,6 +141,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         player_repo.clone(),
         community_repo.clone(),
         transaction_type_repo.clone(),
+        tournament_service.clone(),
+        match_repo.clone(),
     ));
 
     // 5. Router
