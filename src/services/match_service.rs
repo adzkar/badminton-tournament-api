@@ -54,9 +54,8 @@ impl MatchService {
                 if !has_access {
                     return Err(AppError::Forbidden);
                 }
-            } else {
-                return Err(AppError::Forbidden);
             }
+            // unauthenticated callers (user_id = None) are allowed public read access
         }
 
         self.match_repo.list_with_details(params).await
@@ -77,9 +76,8 @@ impl MatchService {
                 if !has_access {
                     return Err(AppError::Forbidden);
                 }
-            } else {
-                return Err(AppError::Forbidden);
             }
+            // unauthenticated callers (user_id = None) are allowed public read access
         }
 
         self.match_repo.count(params).await
@@ -129,9 +127,8 @@ impl MatchService {
                 if !has_access {
                     return Err(AppError::Forbidden);
                 }
-            } else {
-                return Err(AppError::Forbidden);
             }
+            // unauthenticated callers (user_id = None) are allowed public read access
         }
 
         Ok(match_)

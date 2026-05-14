@@ -54,9 +54,8 @@ impl PhaseService {
                 if !has_access {
                     return Err(AppError::Forbidden);
                 }
-            } else {
-                return Err(AppError::Forbidden);
             }
+            // unauthenticated callers (user_id = None) are allowed public read access
         }
 
         self.phase_repo
@@ -82,9 +81,8 @@ impl PhaseService {
                 if !has_access {
                     return Err(AppError::Forbidden);
                 }
-            } else {
-                return Err(AppError::Forbidden);
             }
+            // unauthenticated callers (user_id = None) are allowed public read access
         }
 
         Ok(phase)
@@ -101,9 +99,8 @@ impl PhaseService {
                 if !has_access {
                     return Err(AppError::Forbidden);
                 }
-            } else {
-                return Err(AppError::Forbidden);
             }
+            // unauthenticated callers (user_id = None) are allowed public read access
         }
 
         let list_params = PhaseListParams {

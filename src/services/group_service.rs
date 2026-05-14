@@ -57,9 +57,8 @@ impl GroupService {
                 if !has_access {
                     return Err(AppError::Forbidden);
                 }
-            } else {
-                return Err(AppError::Forbidden);
             }
+            // unauthenticated callers (user_id = None) are allowed public read access
         }
 
         self.group_repo
@@ -85,9 +84,8 @@ impl GroupService {
                 if !has_access {
                     return Err(AppError::Forbidden);
                 }
-            } else {
-                return Err(AppError::Forbidden);
             }
+            // unauthenticated callers (user_id = None) are allowed public read access
         }
 
         let members = self
@@ -112,9 +110,8 @@ impl GroupService {
                 if !has_access {
                     return Err(AppError::Forbidden);
                 }
-            } else {
-                return Err(AppError::Forbidden);
             }
+            // unauthenticated callers (user_id = None) are allowed public read access
         }
 
         let group_list_params = GroupListParams {
