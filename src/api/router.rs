@@ -126,10 +126,18 @@ pub fn tournament_routes(
     tournament_service: Arc<TournamentService>,
     auth_service: Arc<AuthService>,
 ) -> Router {
-    // Read-only routes - admin and superadmin can access
+    // Public GET routes - optional auth (works with or without token)
+    let public_routes = Router::new()
+        .route("/tournaments/{id}", get(tournament_handler::get_tournament))
+        .route_layer(axum::middleware::from_fn_with_state(
+            auth_service.clone(),
+            optional_auth_middleware,
+        ))
+        .with_state(tournament_service.clone());
+
+    // Read-only list route - admin and superadmin can access
     let read_routes = Router::new()
         .route("/tournaments", get(tournament_handler::list_tournaments))
-        .route("/tournaments/{id}", get(tournament_handler::get_tournament))
         .route_layer(axum::middleware::from_fn(require_admin_or_superadmin))
         .route_layer(axum::middleware::from_fn_with_state(
             auth_service.clone(),
@@ -159,7 +167,7 @@ pub fn tournament_routes(
         ))
         .with_state(tournament_service);
 
-    read_routes.merge(mutation_routes)
+    public_routes.merge(read_routes).merge(mutation_routes)
 }
 
 pub fn community_routes(
@@ -580,8 +588,8 @@ pub fn group_standing_routes(
     standing_service: Arc<GroupStandingService>,
     auth_service: Arc<AuthService>,
 ) -> Router {
-    // All group standing routes - admin and superadmin can access
-    Router::new()
+    // Public GET routes - optional auth (works with or without token)
+    let public_routes = Router::new()
         .route(
             "/tournaments/{tournament_id}/groups/{group_id}/standings",
             get(group_standing_handler::get_group_standings),
@@ -590,12 +598,13 @@ pub fn group_standing_routes(
             "/tournaments/{tournament_id}/groups/standings",
             get(group_standing_handler::get_all_group_standings),
         )
-        .route_layer(axum::middleware::from_fn(require_admin_or_superadmin))
         .route_layer(axum::middleware::from_fn_with_state(
             auth_service,
-            auth_middleware,
+            optional_auth_middleware,
         ))
-        .with_state(standing_service)
+        .with_state(standing_service);
+
+    public_routes
 }
 
 pub fn second_place_ranking_routes(
