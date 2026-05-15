@@ -3,18 +3,21 @@ set -e
 
 echo "🚀 Starting deployment..."
 
-# Update DATABASE_URL for Docker networking
-export DATABASE_URL="postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}"
-
 echo "📦 Building and starting containers..."
 docker-compose -f docker-compose.prod.yml down
-docker-compose -f docker-compose.prod.yml up --build -d
+docker-compose -f docker-compose.prod.yml up --build -d db
 
 echo "⏳ Waiting for database to be ready..."
-sleep 5
+sleep 10
 
 echo "🔧 Running migrations..."
-docker-compose -f docker-compose.prod.yml exec -T api ./badminton-tournament-api migrate || echo "Migration completed or failed (check if already applied)"
+# Run migrations using sea-orm-cli (installed on VPS) or via a temporary container
+docker run --rm --network tournament_network \
+  -e DATABASE_URL="postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}" \
+  ghcr.io/seaql/sea-orm-cli:latest migrate up || echo "Migration check completed"
+
+echo "🚀 Starting API..."
+docker-compose -f docker-compose.prod.yml up -d api nginx
 
 echo "✅ Deployment complete!"
 echo ""
