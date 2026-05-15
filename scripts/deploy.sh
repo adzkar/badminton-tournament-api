@@ -11,9 +11,7 @@ echo "⏳ Waiting for database to be ready..."
 sleep 10
  
 echo "🔧 Running migrations..."
-docker run --rm --network tournament_network \
-  -e DATABASE_URL="postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}" \
-  ghcr.io/seaql/sea-orm-cli:latest migrate up || echo "Migration check completed"
+docker compose -f docker-compose.prod.yml run --rm api ./migration up || echo "Migration check completed"
  
 echo "🚀 Starting API..."
 docker compose -f docker-compose.prod.yml up -d api nginx
