@@ -9,13 +9,8 @@ RUN apt-get update && apt-get install -y \
     libssl-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# Copy manifests
-COPY Cargo.toml Cargo.lock ./
-COPY migration/Cargo.toml ./migration/
-
-# Copy source code
-COPY src ./src
-COPY migration/src ./migration/src
+# Copy all source code
+COPY . .
 
 # Build release binary
 RUN cargo build --release
