@@ -396,19 +396,27 @@ pub fn round_routes(round_service: Arc<RoundService>, auth_service: Arc<AuthServ
 }
 
 pub fn player_routes(player_service: Arc<PlayerService>, auth_service: Arc<AuthService>) -> Router {
-    // All player routes - admin and superadmin can access
-    Router::new()
+    // Public GET routes - optional auth (works with or without token)
+    let public_routes = Router::new()
         .route(
             "/tournaments/{tournament_id}/players",
             get(player_handler::list_players),
         )
         .route(
-            "/tournaments/{tournament_id}/players",
-            post(player_handler::create_player),
-        )
-        .route(
             "/tournaments/{tournament_id}/players/{id}",
             get(player_handler::get_player),
+        )
+        .route_layer(axum::middleware::from_fn_with_state(
+            auth_service.clone(),
+            optional_auth_middleware,
+        ))
+        .with_state(player_service.clone());
+
+    // Protected mutation routes - admin and superadmin can access
+    let protected_routes = Router::new()
+        .route(
+            "/tournaments/{tournament_id}/players",
+            post(player_handler::create_player),
         )
         .route(
             "/tournaments/{tournament_id}/players/{id}",
@@ -427,7 +435,9 @@ pub fn player_routes(player_service: Arc<PlayerService>, auth_service: Arc<AuthS
             auth_service,
             auth_middleware,
         ))
-        .with_state(player_service)
+        .with_state(player_service);
+
+    public_routes.merge(protected_routes)
 }
 
 pub fn player_pair_routes(
