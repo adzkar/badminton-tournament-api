@@ -557,10 +557,6 @@ pub fn match_routes(match_service: Arc<MatchService>, auth_service: Arc<AuthServ
             post(match_handler::create_match),
         )
         .route(
-            "/tournaments/{tournament_id}/matches/{id}",
-            patch(match_handler::update_match),
-        )
-        .route(
             "/tournaments/{tournament_id}/matches/{id}/seed",
             post(match_handler::seed_match),
         )
@@ -579,6 +575,10 @@ pub fn match_routes(match_service: Arc<MatchService>, auth_service: Arc<AuthServ
         .route(
             "/tournaments/{tournament_id}/matches/{id}/correct-score",
             post(match_handler::correct_score_match),
+        )
+        .route(
+            "/tournaments/{tournament_id}/matches/{id}",
+            patch(match_handler::update_match),
         )
         .route(
             "/tournaments/{tournament_id}/brackets/generate",
