@@ -591,7 +591,7 @@ pub fn match_routes(match_service: Arc<MatchService>, auth_service: Arc<AuthServ
         ))
         .with_state(match_service);
 
-    public_routes.merge(protected_routes)
+    protected_routes.merge(public_routes)
 }
 
 pub fn group_standing_routes(
