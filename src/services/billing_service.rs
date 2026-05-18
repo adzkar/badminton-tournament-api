@@ -58,7 +58,7 @@ impl BillingService {
 
         let registration_fee_paid: i32 = transactions
             .iter()
-            .filter(|t| t.transaction_type == 1 && t.amount > 0)
+            .filter(|t| t.transaction_type == 1)
             .map(|t| t.amount)
             .sum();
         let registration_outstanding = (registration_fee_required - registration_fee_paid).max(0);
@@ -74,7 +74,7 @@ impl BillingService {
 
         let shuttle_deposits_paid: i32 = transactions
             .iter()
-            .filter(|t| t.transaction_type == 2 && t.amount > 0)
+            .filter(|t| t.transaction_type == 2)
             .map(|t| t.amount)
             .sum();
         let shuttle_net_outstanding =
@@ -154,7 +154,7 @@ impl BillingService {
     ) -> PlayerBillingSummaryDto {
         let registration_fee_paid: i32 = transactions
             .iter()
-            .filter(|t| t.transaction_type == 1 && t.amount > 0)
+            .filter(|t| t.transaction_type == 1)
             .map(|t| t.amount)
             .sum();
         let registration_fee_outstanding = registration_fee_required - registration_fee_paid;
@@ -168,7 +168,7 @@ impl BillingService {
 
         let shuttle_deposit_paid: i32 = transactions
             .iter()
-            .filter(|t| t.transaction_type == 2 && t.amount > 0)
+            .filter(|t| t.transaction_type == 2)
             .map(|t| t.amount)
             .sum();
         let remaining_deposit = shuttle_deposit_paid - shuttle_usage_cost;
@@ -178,7 +178,8 @@ impl BillingService {
             "insufficient".to_string()
         };
 
-        let total_required = registration_fee_required + shuttle_deposit_required;
+        let total_required =
+            registration_fee_required + shuttle_deposit_required + shuttle_usage_cost;
         let total_paid = registration_fee_paid + shuttle_deposit_paid;
         let total_outstanding = total_required - total_paid;
         let overall_status = if total_outstanding <= 0 {
