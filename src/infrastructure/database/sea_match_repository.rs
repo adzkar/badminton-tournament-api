@@ -863,6 +863,82 @@ impl MatchRepository for SeaMatchRepository {
         })
     }
 
+    async fn unseed_slot(&self, id: Uuid, slot: char) -> Result<Match, AppError> {
+        let match_entity = match_entity::Entity::find_by_id(id)
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(AppError::MatchNotFound(id))?;
+
+        let mut match_active: match_entity::ActiveModel = match_entity.into_active_model();
+
+        match slot {
+            'a' => match_active.pair_a_id = Set(None),
+            'b' => match_active.pair_b_id = Set(None),
+            _ => {
+                return Err(AppError::BadRequest(
+                    "Invalid slot. Must be 'a' or 'b'".to_string(),
+                ))
+            }
+        }
+        match_active.updated_at = Set(Utc::now().into());
+
+        let result = match_active
+            .update(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
+
+        // Update denormalized fields
+        self.update_denormalized_fields(id).await?;
+
+        // If status was pending and now one slot is empty, revert to created
+        let final_status = if result.status == "pending"
+            && (result.pair_a_id.is_none() || result.pair_b_id.is_none())
+        {
+            let mut match_active: match_entity::ActiveModel = result.into_active_model();
+            match_active.status = Set("created".to_string());
+            let result = match_active
+                .update(self.db.as_ref())
+                .await
+                .map_err(AppError::from_db_err)?;
+            result
+        } else {
+            result
+        };
+
+        Ok(Match {
+            id: final_status.id,
+            tournament_id: final_status.tournament_id,
+            round_id: final_status.round_id,
+            pair_a_id: final_status.pair_a_id,
+            pair_b_id: final_status.pair_b_id,
+            winner_id: final_status.winner_id,
+            loser_id: final_status.loser_id,
+            winner_score: final_status.winner_score,
+            loser_score: final_status.loser_score,
+            next_match_id: final_status.next_match_id,
+            next_match_slot: final_status
+                .next_match_slot
+                .and_then(|s| NextMatchSlot::from_str(&s).ok()),
+            court_id: final_status.court_id,
+            points_to_win: final_status.points_to_win,
+            shuttles_used: final_status.shuttles_used,
+            scheduled_at: final_status.scheduled_at.map(|dt| dt.to_utc()),
+            started_at: final_status.started_at.map(|dt| dt.to_utc()),
+            completed_at: final_status.completed_at.map(|dt| dt.to_utc()),
+            status: MatchStatus::from_str(&final_status.status).unwrap_or(MatchStatus::Pending),
+            walkover_reason: final_status.walkover_reason,
+            player_a_id: final_status.player_a_id,
+            player_a2_id: final_status.player_a2_id,
+            player_b_id: final_status.player_b_id,
+            player_b2_id: final_status.player_b2_id,
+            community_a_id: final_status.community_a_id,
+            community_b_id: final_status.community_b_id,
+            created_at: final_status.created_at.to_utc(),
+            updated_at: final_status.updated_at.to_utc(),
+        })
+    }
+
     async fn start(&self, id: Uuid) -> Result<Match, AppError> {
         let match_entity = match_entity::Entity::find_by_id(id)
             .one(self.db.as_ref())

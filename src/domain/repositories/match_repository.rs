@@ -86,6 +86,7 @@ pub trait MatchRepository: Send + Sync {
     ) -> Result<Match, AppError>;
     async fn update(&self, id: Uuid, params: UpdateMatchParams) -> Result<Match, AppError>;
     async fn seed(&self, id: Uuid, params: SeedMatchParams) -> Result<Match, AppError>;
+    async fn unseed_slot(&self, id: Uuid, slot: char) -> Result<Match, AppError>;
     async fn start(&self, id: Uuid) -> Result<Match, AppError>;
     async fn complete(&self, id: Uuid, params: CompleteMatchParams) -> Result<Match, AppError>;
     async fn walkover(&self, id: Uuid, params: WalkoverMatchParams) -> Result<Match, AppError>;

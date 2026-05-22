@@ -561,6 +561,14 @@ pub fn match_routes(match_service: Arc<MatchService>, auth_service: Arc<AuthServ
             post(match_handler::seed_match),
         )
         .route(
+            "/tournaments/{tournament_id}/matches/{id}/seed/a",
+            delete(match_handler::unseed_match_a),
+        )
+        .route(
+            "/tournaments/{tournament_id}/matches/{id}/seed/b",
+            delete(match_handler::unseed_match_b),
+        )
+        .route(
             "/tournaments/{tournament_id}/matches/{id}/start",
             post(match_handler::start_match),
         )

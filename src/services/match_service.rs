@@ -249,6 +249,46 @@ impl MatchService {
         self.match_repo.seed(id, params).await
     }
 
+    pub async fn unseed_slot(
+        &self,
+        id: Uuid,
+        slot: char,
+        context: MatchOperationContext,
+    ) -> Result<Match, AppError> {
+        let match_ = self.match_repo.find_by_id(id).await?;
+
+        // RBAC check: non-superadmin must have tournament access
+        if !context.is_superadmin {
+            if let Some(uid) = context.user_id {
+                let has_access = self
+                    .match_repo
+                    .check_tournament_access(uid, match_.tournament_id)
+                    .await?;
+                if !has_access {
+                    return Err(AppError::Forbidden);
+                }
+            } else {
+                return Err(AppError::Forbidden);
+            }
+        }
+
+        // Cannot unseed completed or walkover matches
+        if match_.status == MatchStatus::Completed || match_.status == MatchStatus::Walkover {
+            return Err(AppError::BadRequest(
+                "Cannot unseed a completed or walkover match".to_string(),
+            ));
+        }
+
+        // Cannot unseed ongoing matches
+        if match_.status == MatchStatus::Ongoing {
+            return Err(AppError::BadRequest(
+                "Cannot unseed an ongoing match".to_string(),
+            ));
+        }
+
+        self.match_repo.unseed_slot(id, slot).await
+    }
+
     pub async fn start(&self, id: Uuid, context: MatchOperationContext) -> Result<Match, AppError> {
         let match_ = self.match_repo.find_by_id(id).await?;
 
