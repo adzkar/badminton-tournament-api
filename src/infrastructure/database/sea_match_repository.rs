@@ -711,8 +711,32 @@ impl MatchRepository for SeaMatchRepository {
 
         let mut match_active = match_entity::ActiveModel {
             id: sea_orm::ActiveValue::Unchanged(match_entity.id),
+            tournament_id: sea_orm::ActiveValue::Unchanged(match_entity.tournament_id),
+            round_id: sea_orm::ActiveValue::Unchanged(match_entity.round_id),
+            pair_a_id: sea_orm::ActiveValue::Unchanged(match_entity.pair_a_id),
+            pair_b_id: sea_orm::ActiveValue::Unchanged(match_entity.pair_b_id),
+            winner_id: sea_orm::ActiveValue::Unchanged(match_entity.winner_id),
+            loser_id: sea_orm::ActiveValue::Unchanged(match_entity.loser_id),
+            winner_score: sea_orm::ActiveValue::Unchanged(match_entity.winner_score),
+            loser_score: sea_orm::ActiveValue::Unchanged(match_entity.loser_score),
+            next_match_id: sea_orm::ActiveValue::Unchanged(match_entity.next_match_id),
+            next_match_slot: sea_orm::ActiveValue::Unchanged(match_entity.next_match_slot),
+            court_id: sea_orm::ActiveValue::Unchanged(match_entity.court_id),
+            points_to_win: sea_orm::ActiveValue::Unchanged(match_entity.points_to_win),
+            shuttles_used: sea_orm::ActiveValue::Unchanged(match_entity.shuttles_used),
+            scheduled_at: sea_orm::ActiveValue::Unchanged(match_entity.scheduled_at),
+            started_at: sea_orm::ActiveValue::Unchanged(match_entity.started_at),
+            completed_at: sea_orm::ActiveValue::Unchanged(match_entity.completed_at),
+            status: sea_orm::ActiveValue::Unchanged(match_entity.status),
+            walkover_reason: sea_orm::ActiveValue::Unchanged(match_entity.walkover_reason),
+            player_a_id: sea_orm::ActiveValue::Unchanged(match_entity.player_a_id),
+            player_a2_id: sea_orm::ActiveValue::Unchanged(match_entity.player_a2_id),
+            player_b_id: sea_orm::ActiveValue::Unchanged(match_entity.player_b_id),
+            player_b2_id: sea_orm::ActiveValue::Unchanged(match_entity.player_b2_id),
+            community_a_id: sea_orm::ActiveValue::Unchanged(match_entity.community_a_id),
+            community_b_id: sea_orm::ActiveValue::Unchanged(match_entity.community_b_id),
+            created_at: sea_orm::ActiveValue::Unchanged(match_entity.created_at),
             updated_at: Set(Utc::now().into()),
-            ..Default::default()
         };
 
         if let Some(court_id) = params.court_id {
@@ -775,8 +799,32 @@ impl MatchRepository for SeaMatchRepository {
 
         let mut match_active = match_entity::ActiveModel {
             id: sea_orm::ActiveValue::Unchanged(match_entity.id),
+            tournament_id: sea_orm::ActiveValue::Unchanged(match_entity.tournament_id),
+            round_id: sea_orm::ActiveValue::Unchanged(match_entity.round_id),
+            pair_a_id: sea_orm::ActiveValue::Unchanged(match_entity.pair_a_id),
+            pair_b_id: sea_orm::ActiveValue::Unchanged(match_entity.pair_b_id),
+            winner_id: sea_orm::ActiveValue::Unchanged(match_entity.winner_id),
+            loser_id: sea_orm::ActiveValue::Unchanged(match_entity.loser_id),
+            winner_score: sea_orm::ActiveValue::Unchanged(match_entity.winner_score),
+            loser_score: sea_orm::ActiveValue::Unchanged(match_entity.loser_score),
+            next_match_id: sea_orm::ActiveValue::Unchanged(match_entity.next_match_id),
+            next_match_slot: sea_orm::ActiveValue::Unchanged(match_entity.next_match_slot),
+            court_id: sea_orm::ActiveValue::Unchanged(match_entity.court_id),
+            points_to_win: sea_orm::ActiveValue::Unchanged(match_entity.points_to_win),
+            shuttles_used: sea_orm::ActiveValue::Unchanged(match_entity.shuttles_used),
+            scheduled_at: sea_orm::ActiveValue::Unchanged(match_entity.scheduled_at),
+            started_at: sea_orm::ActiveValue::Unchanged(match_entity.started_at),
+            completed_at: sea_orm::ActiveValue::Unchanged(match_entity.completed_at),
+            status: sea_orm::ActiveValue::Unchanged(match_entity.status),
+            walkover_reason: sea_orm::ActiveValue::Unchanged(match_entity.walkover_reason),
+            player_a_id: sea_orm::ActiveValue::Unchanged(match_entity.player_a_id),
+            player_a2_id: sea_orm::ActiveValue::Unchanged(match_entity.player_a2_id),
+            player_b_id: sea_orm::ActiveValue::Unchanged(match_entity.player_b_id),
+            player_b2_id: sea_orm::ActiveValue::Unchanged(match_entity.player_b2_id),
+            community_a_id: sea_orm::ActiveValue::Unchanged(match_entity.community_a_id),
+            community_b_id: sea_orm::ActiveValue::Unchanged(match_entity.community_b_id),
+            created_at: sea_orm::ActiveValue::Unchanged(match_entity.created_at),
             updated_at: Set(Utc::now().into()),
-            ..Default::default()
         };
 
         if let Some(pair_a_id) = params.pair_a_id {
@@ -892,8 +940,32 @@ impl MatchRepository for SeaMatchRepository {
 
         let mut match_active = match_entity::ActiveModel {
             id: sea_orm::ActiveValue::Unchanged(match_entity.id),
+            tournament_id: sea_orm::ActiveValue::Unchanged(match_entity.tournament_id),
+            round_id: sea_orm::ActiveValue::Unchanged(match_entity.round_id),
+            pair_a_id: sea_orm::ActiveValue::Unchanged(match_entity.pair_a_id),
+            pair_b_id: sea_orm::ActiveValue::Unchanged(match_entity.pair_b_id),
+            winner_id: sea_orm::ActiveValue::Unchanged(match_entity.winner_id),
+            loser_id: sea_orm::ActiveValue::Unchanged(match_entity.loser_id),
+            winner_score: sea_orm::ActiveValue::Unchanged(match_entity.winner_score),
+            loser_score: sea_orm::ActiveValue::Unchanged(match_entity.loser_score),
+            next_match_id: sea_orm::ActiveValue::Unchanged(match_entity.next_match_id),
+            next_match_slot: sea_orm::ActiveValue::Unchanged(match_entity.next_match_slot),
+            court_id: sea_orm::ActiveValue::Unchanged(match_entity.court_id),
+            points_to_win: sea_orm::ActiveValue::Unchanged(match_entity.points_to_win),
+            shuttles_used: sea_orm::ActiveValue::Unchanged(match_entity.shuttles_used),
+            scheduled_at: sea_orm::ActiveValue::Unchanged(match_entity.scheduled_at),
+            started_at: sea_orm::ActiveValue::Unchanged(match_entity.started_at),
+            completed_at: sea_orm::ActiveValue::Unchanged(match_entity.completed_at),
+            status: sea_orm::ActiveValue::Unchanged(match_entity.status),
+            walkover_reason: sea_orm::ActiveValue::Unchanged(match_entity.walkover_reason),
+            player_a_id: sea_orm::ActiveValue::Unchanged(match_entity.player_a_id),
+            player_a2_id: sea_orm::ActiveValue::Unchanged(match_entity.player_a2_id),
+            player_b_id: sea_orm::ActiveValue::Unchanged(match_entity.player_b_id),
+            player_b2_id: sea_orm::ActiveValue::Unchanged(match_entity.player_b2_id),
+            community_a_id: sea_orm::ActiveValue::Unchanged(match_entity.community_a_id),
+            community_b_id: sea_orm::ActiveValue::Unchanged(match_entity.community_b_id),
+            created_at: sea_orm::ActiveValue::Unchanged(match_entity.created_at),
             updated_at: Set(Utc::now().into()),
-            ..Default::default()
         };
 
         match slot_field {
@@ -971,10 +1043,32 @@ impl MatchRepository for SeaMatchRepository {
 
         let match_active = match_entity::ActiveModel {
             id: sea_orm::ActiveValue::Unchanged(match_entity.id),
+            tournament_id: sea_orm::ActiveValue::Unchanged(match_entity.tournament_id),
+            round_id: sea_orm::ActiveValue::Unchanged(match_entity.round_id),
+            pair_a_id: sea_orm::ActiveValue::Unchanged(match_entity.pair_a_id),
+            pair_b_id: sea_orm::ActiveValue::Unchanged(match_entity.pair_b_id),
+            winner_id: sea_orm::ActiveValue::Unchanged(match_entity.winner_id),
+            loser_id: sea_orm::ActiveValue::Unchanged(match_entity.loser_id),
+            winner_score: sea_orm::ActiveValue::Unchanged(match_entity.winner_score),
+            loser_score: sea_orm::ActiveValue::Unchanged(match_entity.loser_score),
+            next_match_id: sea_orm::ActiveValue::Unchanged(match_entity.next_match_id),
+            next_match_slot: sea_orm::ActiveValue::Unchanged(match_entity.next_match_slot),
+            court_id: sea_orm::ActiveValue::Unchanged(match_entity.court_id),
+            points_to_win: sea_orm::ActiveValue::Unchanged(match_entity.points_to_win),
+            shuttles_used: sea_orm::ActiveValue::Unchanged(match_entity.shuttles_used),
+            scheduled_at: sea_orm::ActiveValue::Unchanged(match_entity.scheduled_at),
             status: Set("ongoing".to_string()),
             started_at: Set(Some(Utc::now().into())),
+            completed_at: sea_orm::ActiveValue::Unchanged(match_entity.completed_at),
+            walkover_reason: sea_orm::ActiveValue::Unchanged(match_entity.walkover_reason),
+            player_a_id: sea_orm::ActiveValue::Unchanged(match_entity.player_a_id),
+            player_a2_id: sea_orm::ActiveValue::Unchanged(match_entity.player_a2_id),
+            player_b_id: sea_orm::ActiveValue::Unchanged(match_entity.player_b_id),
+            player_b2_id: sea_orm::ActiveValue::Unchanged(match_entity.player_b2_id),
+            community_a_id: sea_orm::ActiveValue::Unchanged(match_entity.community_a_id),
+            community_b_id: sea_orm::ActiveValue::Unchanged(match_entity.community_b_id),
+            created_at: sea_orm::ActiveValue::Unchanged(match_entity.created_at),
             updated_at: Set(Utc::now().into()),
-            ..Default::default()
         };
 
         let result = match_active
@@ -1040,15 +1134,32 @@ impl MatchRepository for SeaMatchRepository {
 
         let match_active = match_entity::ActiveModel {
             id: sea_orm::ActiveValue::Unchanged(match_entity.id),
+            tournament_id: sea_orm::ActiveValue::Unchanged(match_entity.tournament_id),
+            round_id: sea_orm::ActiveValue::Unchanged(match_entity.round_id),
+            pair_a_id: sea_orm::ActiveValue::Unchanged(match_entity.pair_a_id),
+            pair_b_id: sea_orm::ActiveValue::Unchanged(match_entity.pair_b_id),
             winner_id: Set(Some(params.winner_id)),
             loser_id: Set(loser_id),
             winner_score: Set(Some(params.winner_score)),
             loser_score: Set(Some(params.loser_score)),
+            next_match_id: sea_orm::ActiveValue::Unchanged(match_entity.next_match_id),
+            next_match_slot: sea_orm::ActiveValue::Unchanged(match_entity.next_match_slot),
+            court_id: sea_orm::ActiveValue::Unchanged(match_entity.court_id),
+            points_to_win: sea_orm::ActiveValue::Unchanged(match_entity.points_to_win),
             shuttles_used: Set(params.shuttles_used),
+            scheduled_at: sea_orm::ActiveValue::Unchanged(match_entity.scheduled_at),
+            started_at: sea_orm::ActiveValue::Unchanged(match_entity.started_at),
             completed_at: Set(Some(Utc::now().into())),
             status: Set("completed".to_string()),
+            walkover_reason: sea_orm::ActiveValue::Unchanged(match_entity.walkover_reason),
+            player_a_id: sea_orm::ActiveValue::Unchanged(match_entity.player_a_id),
+            player_a2_id: sea_orm::ActiveValue::Unchanged(match_entity.player_a2_id),
+            player_b_id: sea_orm::ActiveValue::Unchanged(match_entity.player_b_id),
+            player_b2_id: sea_orm::ActiveValue::Unchanged(match_entity.player_b2_id),
+            community_a_id: sea_orm::ActiveValue::Unchanged(match_entity.community_a_id),
+            community_b_id: sea_orm::ActiveValue::Unchanged(match_entity.community_b_id),
+            created_at: sea_orm::ActiveValue::Unchanged(match_entity.created_at),
             updated_at: Set(Utc::now().into()),
-            ..Default::default()
         };
 
         let result = match_active
@@ -1122,16 +1233,32 @@ impl MatchRepository for SeaMatchRepository {
 
         let match_active = match_entity::ActiveModel {
             id: sea_orm::ActiveValue::Unchanged(match_entity.id),
+            tournament_id: sea_orm::ActiveValue::Unchanged(match_entity.tournament_id),
+            round_id: sea_orm::ActiveValue::Unchanged(match_entity.round_id),
+            pair_a_id: sea_orm::ActiveValue::Unchanged(match_entity.pair_a_id),
+            pair_b_id: sea_orm::ActiveValue::Unchanged(match_entity.pair_b_id),
             winner_id: Set(Some(params.winner_id)),
             loser_id: Set(loser_id),
             winner_score: Set(Some(params.winner_score)),
             loser_score: Set(Some(params.loser_score)),
+            next_match_id: sea_orm::ActiveValue::Unchanged(match_entity.next_match_id),
+            next_match_slot: sea_orm::ActiveValue::Unchanged(match_entity.next_match_slot),
+            court_id: sea_orm::ActiveValue::Unchanged(match_entity.court_id),
+            points_to_win: sea_orm::ActiveValue::Unchanged(match_entity.points_to_win),
             shuttles_used: Set(Some(0)),
+            scheduled_at: sea_orm::ActiveValue::Unchanged(match_entity.scheduled_at),
+            started_at: sea_orm::ActiveValue::Unchanged(match_entity.started_at),
             completed_at: Set(Some(Utc::now().into())),
             status: Set("walkover".to_string()),
             walkover_reason: Set(Some(params.walkover_reason)),
+            player_a_id: sea_orm::ActiveValue::Unchanged(match_entity.player_a_id),
+            player_a2_id: sea_orm::ActiveValue::Unchanged(match_entity.player_a2_id),
+            player_b_id: sea_orm::ActiveValue::Unchanged(match_entity.player_b_id),
+            player_b2_id: sea_orm::ActiveValue::Unchanged(match_entity.player_b2_id),
+            community_a_id: sea_orm::ActiveValue::Unchanged(match_entity.community_a_id),
+            community_b_id: sea_orm::ActiveValue::Unchanged(match_entity.community_b_id),
+            created_at: sea_orm::ActiveValue::Unchanged(match_entity.created_at),
             updated_at: Set(Utc::now().into()),
-            ..Default::default()
         };
 
         let result = match_active
@@ -1271,16 +1398,32 @@ impl MatchRepository for SeaMatchRepository {
 
         let match_active = match_entity::ActiveModel {
             id: sea_orm::ActiveValue::Unchanged(match_entity.id),
-            status: Set("pending".to_string()),
+            tournament_id: sea_orm::ActiveValue::Unchanged(match_entity.tournament_id),
+            round_id: sea_orm::ActiveValue::Unchanged(match_entity.round_id),
+            pair_a_id: sea_orm::ActiveValue::Unchanged(match_entity.pair_a_id),
+            pair_b_id: sea_orm::ActiveValue::Unchanged(match_entity.pair_b_id),
             winner_id: Set(None),
             loser_id: Set(None),
             winner_score: Set(None),
             loser_score: Set(None),
+            next_match_id: sea_orm::ActiveValue::Unchanged(match_entity.next_match_id),
+            next_match_slot: sea_orm::ActiveValue::Unchanged(match_entity.next_match_slot),
+            court_id: sea_orm::ActiveValue::Unchanged(match_entity.court_id),
+            points_to_win: sea_orm::ActiveValue::Unchanged(match_entity.points_to_win),
+            shuttles_used: sea_orm::ActiveValue::Unchanged(match_entity.shuttles_used),
+            scheduled_at: sea_orm::ActiveValue::Unchanged(match_entity.scheduled_at),
             started_at: Set(None),
             completed_at: Set(None),
+            status: Set("pending".to_string()),
             walkover_reason: Set(None),
+            player_a_id: sea_orm::ActiveValue::Unchanged(match_entity.player_a_id),
+            player_a2_id: sea_orm::ActiveValue::Unchanged(match_entity.player_a2_id),
+            player_b_id: sea_orm::ActiveValue::Unchanged(match_entity.player_b_id),
+            player_b2_id: sea_orm::ActiveValue::Unchanged(match_entity.player_b2_id),
+            community_a_id: sea_orm::ActiveValue::Unchanged(match_entity.community_a_id),
+            community_b_id: sea_orm::ActiveValue::Unchanged(match_entity.community_b_id),
+            created_at: sea_orm::ActiveValue::Unchanged(match_entity.created_at),
             updated_at: Set(Utc::now().into()),
-            ..Default::default()
         };
 
         let result = match_active
@@ -1330,10 +1473,32 @@ impl MatchRepository for SeaMatchRepository {
 
         let match_active = match_entity::ActiveModel {
             id: sea_orm::ActiveValue::Unchanged(match_entity.id),
-            scheduled_at: Set(None),
+            tournament_id: sea_orm::ActiveValue::Unchanged(match_entity.tournament_id),
+            round_id: sea_orm::ActiveValue::Unchanged(match_entity.round_id),
+            pair_a_id: sea_orm::ActiveValue::Unchanged(match_entity.pair_a_id),
+            pair_b_id: sea_orm::ActiveValue::Unchanged(match_entity.pair_b_id),
+            winner_id: sea_orm::ActiveValue::Unchanged(match_entity.winner_id),
+            loser_id: sea_orm::ActiveValue::Unchanged(match_entity.loser_id),
+            winner_score: sea_orm::ActiveValue::Unchanged(match_entity.winner_score),
+            loser_score: sea_orm::ActiveValue::Unchanged(match_entity.loser_score),
+            next_match_id: sea_orm::ActiveValue::Unchanged(match_entity.next_match_id),
+            next_match_slot: sea_orm::ActiveValue::Unchanged(match_entity.next_match_slot),
             court_id: Set(None),
+            points_to_win: sea_orm::ActiveValue::Unchanged(match_entity.points_to_win),
+            shuttles_used: sea_orm::ActiveValue::Unchanged(match_entity.shuttles_used),
+            scheduled_at: Set(None),
+            started_at: sea_orm::ActiveValue::Unchanged(match_entity.started_at),
+            completed_at: sea_orm::ActiveValue::Unchanged(match_entity.completed_at),
+            status: sea_orm::ActiveValue::Unchanged(match_entity.status),
+            walkover_reason: sea_orm::ActiveValue::Unchanged(match_entity.walkover_reason),
+            player_a_id: sea_orm::ActiveValue::Unchanged(match_entity.player_a_id),
+            player_a2_id: sea_orm::ActiveValue::Unchanged(match_entity.player_a2_id),
+            player_b_id: sea_orm::ActiveValue::Unchanged(match_entity.player_b_id),
+            player_b2_id: sea_orm::ActiveValue::Unchanged(match_entity.player_b2_id),
+            community_a_id: sea_orm::ActiveValue::Unchanged(match_entity.community_a_id),
+            community_b_id: sea_orm::ActiveValue::Unchanged(match_entity.community_b_id),
+            created_at: sea_orm::ActiveValue::Unchanged(match_entity.created_at),
             updated_at: Set(Utc::now().into()),
-            ..Default::default()
         };
 
         let result = match_active
