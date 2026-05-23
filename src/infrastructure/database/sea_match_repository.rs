@@ -709,7 +709,11 @@ impl MatchRepository for SeaMatchRepository {
             .map_err(AppError::from_db_err)?
             .ok_or(AppError::MatchNotFound(id))?;
 
-        let mut match_active: match_entity::ActiveModel = match_entity.into_active_model();
+        let mut match_active = match_entity::ActiveModel {
+            id: sea_orm::ActiveValue::Unchanged(match_entity.id),
+            updated_at: Set(Utc::now().into()),
+            ..Default::default()
+        };
 
         if let Some(court_id) = params.court_id {
             match_active.court_id = Set(Some(court_id));
@@ -723,7 +727,6 @@ impl MatchRepository for SeaMatchRepository {
         if let Some(shuttles_used) = params.shuttles_used {
             match_active.shuttles_used = Set(Some(shuttles_used));
         }
-        match_active.updated_at = Set(Utc::now().into());
 
         let result = match_active
             .update(self.db.as_ref())
@@ -770,7 +773,11 @@ impl MatchRepository for SeaMatchRepository {
             .map_err(AppError::from_db_err)?
             .ok_or(AppError::MatchNotFound(id))?;
 
-        let mut match_active: match_entity::ActiveModel = match_entity.into_active_model();
+        let mut match_active = match_entity::ActiveModel {
+            id: sea_orm::ActiveValue::Unchanged(match_entity.id),
+            updated_at: Set(Utc::now().into()),
+            ..Default::default()
+        };
 
         if let Some(pair_a_id) = params.pair_a_id {
             match_active.pair_a_id = Set(Some(pair_a_id));
@@ -778,7 +785,6 @@ impl MatchRepository for SeaMatchRepository {
         if let Some(pair_b_id) = params.pair_b_id {
             match_active.pair_b_id = Set(Some(pair_b_id));
         }
-        match_active.updated_at = Set(Utc::now().into());
 
         let result = match_active
             .update(self.db.as_ref())
@@ -790,8 +796,12 @@ impl MatchRepository for SeaMatchRepository {
 
         // Check if both slots are now filled, transition to pending
         if result.pair_a_id.is_some() && result.pair_b_id.is_some() {
-            let mut match_active: match_entity::ActiveModel = result.into_active_model();
-            match_active.status = Set("pending".to_string());
+            let match_active = match_entity::ActiveModel {
+                id: sea_orm::ActiveValue::Unchanged(result.id),
+                status: Set("pending".to_string()),
+                updated_at: Set(Utc::now().into()),
+                ..Default::default()
+            };
             let result = match_active
                 .update(self.db.as_ref())
                 .await
@@ -870,18 +880,27 @@ impl MatchRepository for SeaMatchRepository {
             .map_err(AppError::from_db_err)?
             .ok_or(AppError::MatchNotFound(id))?;
 
-        let mut match_active: match_entity::ActiveModel = match_entity.into_active_model();
-
-        match slot {
-            'a' => match_active.pair_a_id = Set(None),
-            'b' => match_active.pair_b_id = Set(None),
+        let slot_field = match slot {
+            'a' => Some(match_entity::Column::PairAId),
+            'b' => Some(match_entity::Column::PairBId),
             _ => {
                 return Err(AppError::BadRequest(
                     "Invalid slot. Must be 'a' or 'b'".to_string(),
                 ))
             }
+        };
+
+        let mut match_active = match_entity::ActiveModel {
+            id: sea_orm::ActiveValue::Unchanged(match_entity.id),
+            updated_at: Set(Utc::now().into()),
+            ..Default::default()
+        };
+
+        match slot_field {
+            Some(match_entity::Column::PairAId) => match_active.pair_a_id = Set(None),
+            Some(match_entity::Column::PairBId) => match_active.pair_b_id = Set(None),
+            _ => {}
         }
-        match_active.updated_at = Set(Utc::now().into());
 
         let result = match_active
             .update(self.db.as_ref())
@@ -895,8 +914,12 @@ impl MatchRepository for SeaMatchRepository {
         let final_status = if result.status == "pending"
             && (result.pair_a_id.is_none() || result.pair_b_id.is_none())
         {
-            let mut match_active: match_entity::ActiveModel = result.into_active_model();
-            match_active.status = Set("created".to_string());
+            let match_active = match_entity::ActiveModel {
+                id: sea_orm::ActiveValue::Unchanged(result.id),
+                status: Set("created".to_string()),
+                updated_at: Set(Utc::now().into()),
+                ..Default::default()
+            };
             let result = match_active
                 .update(self.db.as_ref())
                 .await
@@ -946,10 +969,13 @@ impl MatchRepository for SeaMatchRepository {
             .map_err(AppError::from_db_err)?
             .ok_or(AppError::MatchNotFound(id))?;
 
-        let mut match_active: match_entity::ActiveModel = match_entity.into_active_model();
-        match_active.status = Set("ongoing".to_string());
-        match_active.started_at = Set(Some(Utc::now().into()));
-        match_active.updated_at = Set(Utc::now().into());
+        let match_active = match_entity::ActiveModel {
+            id: sea_orm::ActiveValue::Unchanged(match_entity.id),
+            status: Set("ongoing".to_string()),
+            started_at: Set(Some(Utc::now().into())),
+            updated_at: Set(Utc::now().into()),
+            ..Default::default()
+        };
 
         let result = match_active
             .update(self.db.as_ref())
@@ -1012,15 +1038,18 @@ impl MatchRepository for SeaMatchRepository {
             ));
         };
 
-        let mut match_active: match_entity::ActiveModel = match_entity.into_active_model();
-        match_active.winner_id = Set(Some(params.winner_id));
-        match_active.loser_id = Set(loser_id);
-        match_active.winner_score = Set(Some(params.winner_score));
-        match_active.loser_score = Set(Some(params.loser_score));
-        match_active.shuttles_used = Set(params.shuttles_used);
-        match_active.completed_at = Set(Some(Utc::now().into()));
-        match_active.status = Set("completed".to_string());
-        match_active.updated_at = Set(Utc::now().into());
+        let match_active = match_entity::ActiveModel {
+            id: sea_orm::ActiveValue::Unchanged(match_entity.id),
+            winner_id: Set(Some(params.winner_id)),
+            loser_id: Set(loser_id),
+            winner_score: Set(Some(params.winner_score)),
+            loser_score: Set(Some(params.loser_score)),
+            shuttles_used: Set(params.shuttles_used),
+            completed_at: Set(Some(Utc::now().into())),
+            status: Set("completed".to_string()),
+            updated_at: Set(Utc::now().into()),
+            ..Default::default()
+        };
 
         let result = match_active
             .update(self.db.as_ref())
@@ -1091,16 +1120,19 @@ impl MatchRepository for SeaMatchRepository {
             ));
         };
 
-        let mut match_active: match_entity::ActiveModel = match_entity.into_active_model();
-        match_active.winner_id = Set(Some(params.winner_id));
-        match_active.loser_id = Set(loser_id);
-        match_active.winner_score = Set(Some(params.winner_score));
-        match_active.loser_score = Set(Some(params.loser_score));
-        match_active.shuttles_used = Set(Some(0));
-        match_active.completed_at = Set(Some(Utc::now().into()));
-        match_active.status = Set("walkover".to_string());
-        match_active.walkover_reason = Set(Some(params.walkover_reason));
-        match_active.updated_at = Set(Utc::now().into());
+        let match_active = match_entity::ActiveModel {
+            id: sea_orm::ActiveValue::Unchanged(match_entity.id),
+            winner_id: Set(Some(params.winner_id)),
+            loser_id: Set(loser_id),
+            winner_score: Set(Some(params.winner_score)),
+            loser_score: Set(Some(params.loser_score)),
+            shuttles_used: Set(Some(0)),
+            completed_at: Set(Some(Utc::now().into())),
+            status: Set("walkover".to_string()),
+            walkover_reason: Set(Some(params.walkover_reason)),
+            updated_at: Set(Utc::now().into()),
+            ..Default::default()
+        };
 
         let result = match_active
             .update(self.db.as_ref())
@@ -1171,15 +1203,18 @@ impl MatchRepository for SeaMatchRepository {
             ));
         };
 
-        let mut match_active: match_entity::ActiveModel = match_entity.into_active_model();
-        match_active.winner_id = Set(Some(params.winner_id));
-        match_active.loser_id = Set(loser_id);
-        match_active.winner_score = Set(Some(params.winner_score));
-        match_active.loser_score = Set(Some(params.loser_score));
+        let mut match_active = match_entity::ActiveModel {
+            id: sea_orm::ActiveValue::Unchanged(match_entity.id),
+            winner_id: Set(Some(params.winner_id)),
+            loser_id: Set(loser_id),
+            winner_score: Set(Some(params.winner_score)),
+            loser_score: Set(Some(params.loser_score)),
+            updated_at: Set(Utc::now().into()),
+            ..Default::default()
+        };
         if params.shuttles_used.is_some() {
             match_active.shuttles_used = Set(params.shuttles_used);
         }
-        match_active.updated_at = Set(Utc::now().into());
 
         let result = match_active
             .update(self.db.as_ref())
@@ -1234,23 +1269,19 @@ impl MatchRepository for SeaMatchRepository {
             .map_err(AppError::from_db_err)?
             .ok_or(AppError::MatchNotFound(id))?;
 
-        let mut match_active: match_entity::ActiveModel = match_entity.into_active_model();
-
-        // Reset status to pending
-        match_active.status = Set("pending".to_string());
-
-        // Clear result fields
-        match_active.winner_id = Set(None);
-        match_active.loser_id = Set(None);
-        match_active.winner_score = Set(None);
-        match_active.loser_score = Set(None);
-
-        // Clear timestamps
-        match_active.started_at = Set(None);
-        match_active.completed_at = Set(None);
-        match_active.walkover_reason = Set(None);
-
-        match_active.updated_at = Set(Utc::now().into());
+        let match_active = match_entity::ActiveModel {
+            id: sea_orm::ActiveValue::Unchanged(match_entity.id),
+            status: Set("pending".to_string()),
+            winner_id: Set(None),
+            loser_id: Set(None),
+            winner_score: Set(None),
+            loser_score: Set(None),
+            started_at: Set(None),
+            completed_at: Set(None),
+            walkover_reason: Set(None),
+            updated_at: Set(Utc::now().into()),
+            ..Default::default()
+        };
 
         let result = match_active
             .update(self.db.as_ref())
@@ -1297,13 +1328,13 @@ impl MatchRepository for SeaMatchRepository {
             .map_err(AppError::from_db_err)?
             .ok_or(AppError::MatchNotFound(id))?;
 
-        let mut match_active: match_entity::ActiveModel = match_entity.into_active_model();
-
-        // Clear schedule fields
-        match_active.scheduled_at = Set(None);
-        match_active.court_id = Set(None);
-
-        match_active.updated_at = Set(Utc::now().into());
+        let match_active = match_entity::ActiveModel {
+            id: sea_orm::ActiveValue::Unchanged(match_entity.id),
+            scheduled_at: Set(None),
+            court_id: Set(None),
+            updated_at: Set(Utc::now().into()),
+            ..Default::default()
+        };
 
         let result = match_active
             .update(self.db.as_ref())
@@ -1372,14 +1403,16 @@ impl MatchRepository for SeaMatchRepository {
             .map_err(AppError::from_db_err)?
             .ok_or(AppError::MatchNotFound(next_match_id))?;
 
-        let mut next_match_active: match_entity::ActiveModel = next_match.into_active_model();
+        let mut next_match_active = match_entity::ActiveModel {
+            id: sea_orm::ActiveValue::Unchanged(next_match.id),
+            updated_at: Set(Utc::now().into()),
+            ..Default::default()
+        };
 
         match next_match_slot {
             NextMatchSlot::PairA => next_match_active.pair_a_id = Set(Some(winner_id)),
             NextMatchSlot::PairB => next_match_active.pair_b_id = Set(Some(winner_id)),
         }
-
-        next_match_active.updated_at = Set(Utc::now().into());
 
         let result = next_match_active
             .update(self.db.as_ref())
@@ -1391,8 +1424,12 @@ impl MatchRepository for SeaMatchRepository {
 
         // Check if both slots are now filled, transition to pending
         if result.pair_a_id.is_some() && result.pair_b_id.is_some() {
-            let mut match_active: match_entity::ActiveModel = result.into_active_model();
-            match_active.status = Set("pending".to_string());
+            let match_active = match_entity::ActiveModel {
+                id: sea_orm::ActiveValue::Unchanged(result.id),
+                status: Set("pending".to_string()),
+                updated_at: Set(Utc::now().into()),
+                ..Default::default()
+            };
             let result = match_active
                 .update(self.db.as_ref())
                 .await
@@ -1517,15 +1554,16 @@ impl MatchRepository for SeaMatchRepository {
             return Ok(None);
         };
 
-        let mut third_place_active: match_entity::ActiveModel =
-            third_place_match.into_active_model();
+        let mut third_place_active = match_entity::ActiveModel {
+            id: sea_orm::ActiveValue::Unchanged(third_place_match.id),
+            updated_at: Set(Utc::now().into()),
+            ..Default::default()
+        };
 
         match target_slot {
             NextMatchSlot::PairA => third_place_active.pair_a_id = Set(Some(loser_id)),
             NextMatchSlot::PairB => third_place_active.pair_b_id = Set(Some(loser_id)),
         }
-
-        third_place_active.updated_at = Set(Utc::now().into());
 
         let result = third_place_active
             .update(self.db.as_ref())
@@ -1537,8 +1575,12 @@ impl MatchRepository for SeaMatchRepository {
 
         // Check if both slots are now filled, transition to pending
         if result.pair_a_id.is_some() && result.pair_b_id.is_some() {
-            let mut match_active: match_entity::ActiveModel = result.into_active_model();
-            match_active.status = Set("pending".to_string());
+            let match_active = match_entity::ActiveModel {
+                id: sea_orm::ActiveValue::Unchanged(result.id),
+                status: Set("pending".to_string()),
+                updated_at: Set(Utc::now().into()),
+                ..Default::default()
+            };
             let result = match_active
                 .update(self.db.as_ref())
                 .await
@@ -1766,15 +1808,20 @@ impl MatchRepository for SeaMatchRepository {
             }
         }
 
-        // Update the match with denormalized fields
-        let mut match_active: match_entity::ActiveModel = match_entity.into_active_model();
-        match_active.player_a_id = Set(player_a_id);
-        match_active.player_a2_id = Set(player_a2_id);
-        match_active.player_b_id = Set(player_b_id);
-        match_active.player_b2_id = Set(player_b2_id);
-        match_active.community_a_id = Set(community_a_id);
-        match_active.community_b_id = Set(community_b_id);
-        match_active.updated_at = Set(Utc::now().into());
+        // Update only the denormalized fields — never touch next_match_id, next_match_slot,
+        // or any other field. Using a partial ActiveModel with NotSet on all other columns
+        // prevents SeaORM from overwriting fields it should not own here.
+        let match_active = match_entity::ActiveModel {
+            id: sea_orm::ActiveValue::Unchanged(match_entity.id),
+            player_a_id: Set(player_a_id),
+            player_a2_id: Set(player_a2_id),
+            player_b_id: Set(player_b_id),
+            player_b2_id: Set(player_b2_id),
+            community_a_id: Set(community_a_id),
+            community_b_id: Set(community_b_id),
+            updated_at: Set(Utc::now().into()),
+            ..Default::default()
+        };
 
         match_active
             .update(self.db.as_ref())
