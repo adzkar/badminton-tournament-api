@@ -589,6 +589,10 @@ pub fn match_routes(match_service: Arc<MatchService>, auth_service: Arc<AuthServ
             post(match_handler::reset_match),
         )
         .route(
+            "/tournaments/{tournament_id}/matches/{id}/clear-schedule",
+            post(match_handler::clear_schedule_match),
+        )
+        .route(
             "/tournaments/{tournament_id}/matches/{id}",
             patch(match_handler::update_match),
         )

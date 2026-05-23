@@ -92,6 +92,7 @@ pub trait MatchRepository: Send + Sync {
     async fn walkover(&self, id: Uuid, params: WalkoverMatchParams) -> Result<Match, AppError>;
     async fn correct_score(&self, id: Uuid, params: CorrectScoreParams) -> Result<Match, AppError>;
     async fn reset(&self, id: Uuid) -> Result<Match, AppError>;
+    async fn clear_schedule(&self, id: Uuid) -> Result<Match, AppError>;
     async fn advance_winner(
         &self,
         match_id: Uuid,
