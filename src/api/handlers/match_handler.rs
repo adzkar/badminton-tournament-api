@@ -967,3 +967,61 @@ pub async fn unseed_match_b(
         match_dto,
     )))
 }
+
+/// POST /tournaments/{tournament_id}/matches/{id}/reset
+/// Protected — requires valid Bearer token.
+/// Resets a match to pending status, clearing all results.
+pub async fn reset_match(
+    State(match_service): State<Arc<MatchService>>,
+    Extension(claims): Extension<Claims>,
+    Path((_tournament_id, id)): Path<(Uuid, String)>,
+) -> Result<Json<SuccessResponse<MatchListDto>>, AppError> {
+    let id = Uuid::parse_str(&id)
+        .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
+
+    let user_id = uuid::Uuid::parse_str(&claims.sub)
+        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
+    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
+
+    let context = MatchOperationContext {
+        user_id: Some(user_id),
+        is_superadmin,
+    };
+
+    let match_ = match_service.reset(id, context).await?;
+
+    let match_dto = MatchListDto {
+        id: match_.id,
+        tournament_id: match_.tournament_id,
+        round_id: match_.round_id,
+        pair_a_id: match_.pair_a_id,
+        pair_b_id: match_.pair_b_id,
+        winner_id: match_.winner_id,
+        loser_id: match_.loser_id,
+        winner_score: match_.winner_score,
+        loser_score: match_.loser_score,
+        next_match_id: match_.next_match_id,
+        next_match_slot: match_.next_match_slot.map(|s| s.as_str().to_string()),
+        court_id: match_.court_id,
+        points_to_win: match_.points_to_win,
+        shuttles_used: match_.shuttles_used,
+        scheduled_at: match_.scheduled_at,
+        started_at: match_.started_at,
+        completed_at: match_.completed_at,
+        status: match_.status.as_str().to_string(),
+        walkover_reason: match_.walkover_reason,
+        player_a_id: match_.player_a_id,
+        player_a2_id: match_.player_a2_id,
+        player_b_id: match_.player_b_id,
+        player_b2_id: match_.player_b2_id,
+        community_a_id: match_.community_a_id,
+        community_b_id: match_.community_b_id,
+        created_at: match_.created_at,
+        updated_at: match_.updated_at,
+    };
+
+    Ok(Json(SuccessResponse::new(
+        "Match reset successfully",
+        match_dto,
+    )))
+}

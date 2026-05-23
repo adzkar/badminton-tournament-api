@@ -545,6 +545,34 @@ impl MatchService {
         Ok(result)
     }
 
+    pub async fn reset(&self, id: Uuid, context: MatchOperationContext) -> Result<Match, AppError> {
+        let match_ = self.match_repo.find_by_id(id).await?;
+
+        // RBAC check: non-superadmin must have tournament access
+        if !context.is_superadmin {
+            if let Some(uid) = context.user_id {
+                let has_access = self
+                    .match_repo
+                    .check_tournament_access(uid, match_.tournament_id)
+                    .await?;
+                if !has_access {
+                    return Err(AppError::Forbidden);
+                }
+            } else {
+                return Err(AppError::Forbidden);
+            }
+        }
+
+        // Can only reset ongoing, completed, or walkover matches
+        if match_.status == MatchStatus::Pending {
+            return Err(AppError::BadRequest(
+                "Cannot reset a match that is already pending".to_string(),
+            ));
+        }
+
+        self.match_repo.reset(id).await
+    }
+
     pub async fn generate_bracket(
         &self,
         tournament_id: Uuid,

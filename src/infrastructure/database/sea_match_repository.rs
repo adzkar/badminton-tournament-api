@@ -1227,6 +1227,69 @@ impl MatchRepository for SeaMatchRepository {
         })
     }
 
+    async fn reset(&self, id: Uuid) -> Result<Match, AppError> {
+        let match_entity = match_entity::Entity::find_by_id(id)
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(AppError::MatchNotFound(id))?;
+
+        let mut match_active: match_entity::ActiveModel = match_entity.into_active_model();
+
+        // Reset status to pending
+        match_active.status = Set("pending".to_string());
+
+        // Clear result fields
+        match_active.winner_id = Set(None);
+        match_active.loser_id = Set(None);
+        match_active.winner_score = Set(None);
+        match_active.loser_score = Set(None);
+
+        // Clear timestamps
+        match_active.started_at = Set(None);
+        match_active.completed_at = Set(None);
+        match_active.walkover_reason = Set(None);
+
+        match_active.updated_at = Set(Utc::now().into());
+
+        let result = match_active
+            .update(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
+
+        Ok(Match {
+            id: result.id,
+            tournament_id: result.tournament_id,
+            round_id: result.round_id,
+            pair_a_id: result.pair_a_id,
+            pair_b_id: result.pair_b_id,
+            winner_id: result.winner_id,
+            loser_id: result.loser_id,
+            winner_score: result.winner_score,
+            loser_score: result.loser_score,
+            next_match_id: result.next_match_id,
+            next_match_slot: result
+                .next_match_slot
+                .and_then(|s| NextMatchSlot::from_str(&s).ok()),
+            court_id: result.court_id,
+            points_to_win: result.points_to_win,
+            shuttles_used: result.shuttles_used,
+            scheduled_at: result.scheduled_at.map(|dt| dt.to_utc()),
+            started_at: result.started_at.map(|dt| dt.to_utc()),
+            completed_at: result.completed_at.map(|dt| dt.to_utc()),
+            status: MatchStatus::from_str(&result.status).unwrap_or(MatchStatus::Pending),
+            walkover_reason: result.walkover_reason,
+            player_a_id: result.player_a_id,
+            player_a2_id: result.player_a2_id,
+            player_b_id: result.player_b_id,
+            player_b2_id: result.player_b2_id,
+            community_a_id: result.community_a_id,
+            community_b_id: result.community_b_id,
+            created_at: result.created_at.to_utc(),
+            updated_at: result.updated_at.to_utc(),
+        })
+    }
+
     async fn advance_winner(
         &self,
         match_id: Uuid,
