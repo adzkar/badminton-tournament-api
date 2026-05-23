@@ -221,13 +221,6 @@ impl MatchService {
             }
         }
 
-        // Can only seed matches that are not completed or walkover
-        if match_.status == MatchStatus::Completed || match_.status == MatchStatus::Walkover {
-            return Err(AppError::BadRequest(
-                "Cannot seed a completed or walkover match".to_string(),
-            ));
-        }
-
         // Validate that pairs belong to the tournament
         let pair_ids_to_check: Vec<Uuid> = [params.pair_a_id, params.pair_b_id]
             .into_iter()
