@@ -72,7 +72,7 @@ cargo run -p migration
 ### 5. Generate Sea-ORM Entities
 
 ```bash
-sea-orm-cli generate entity -o src/entities
+sea-orm-cli generate entity -o src/infrastructure/database/entities
 ```
 
 ### 6. Start the API Server
@@ -150,9 +150,13 @@ For detailed schema information, see [docs/database_schema.md](docs/database_sch
 
 ### Running Tests
 
+Unit tests can run without a database. Integration tests require `TEST_DATABASE_URL` pointing to a PostgreSQL database dedicated to testing. The test account must be allowed to create and drop schemas in that database. Each integration test creates a unique `badminton_test_*` schema, runs the real migrations in that schema, and drops the schema after the test.
+
 ```bash
-cargo test
+TEST_DATABASE_URL=postgresql://tournament_user:tournament_pass@localhost:5432/tournament_test_db cargo test --workspace
 ```
+
+Never point `TEST_DATABASE_URL` at production data or at a database containing data you need to keep.
 
 ### Development Server
 
@@ -177,7 +181,7 @@ cargo run -p migration
 Regenerate entities after schema changes:
 
 ```bash
-sea-orm-cli generate entity -o src/entities
+sea-orm-cli generate entity -o src/infrastructure/database/entities
 ```
 
 ## Configuration
@@ -213,7 +217,7 @@ badminton-tournament-api/
 ├── src/                    # Source code
 │   ├── api/               # HTTP handlers and routing
 │   ├── domain/            # Business logic and models
-│   ├── entities/          # Sea-ORM generated entities
+│   ├── infrastructure/database/entities/ # Sea-ORM generated entities
 │   ├── infrastructure/    # Database and external services
 │   └── services/          # Application services
 ├── migration/             # Database migrations
