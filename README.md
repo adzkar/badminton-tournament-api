@@ -184,15 +184,19 @@ sea-orm-cli generate entity -o src/entities
 
 ### Environment Variables
 
-| Variable            | Description                  | Default  |
-| ------------------- | ---------------------------- | -------- |
-| `POSTGRES_USER`     | PostgreSQL username          | Required |
-| `POSTGRES_PASSWORD` | PostgreSQL password          | Required |
-| `POSTGRES_DB`       | PostgreSQL database name     | Required |
-| `DATABASE_URL`      | PostgreSQL connection string | Required |
-| `JWT_SECRET`        | Secret for JWT token signing | Required |
+| Variable            | Description                                                   | Default                          |
+| ------------------- | ------------------------------------------------------------- | -------------------------------- |
+| `DATABASE_URL`      | PostgreSQL connection string; takes precedence when set       | Unset                            |
+| `POSTGRES_USER`     | PostgreSQL username                                           | Required when `DATABASE_URL` unset |
+| `POSTGRES_PASSWORD` | PostgreSQL password                                           | Required when `DATABASE_URL` unset |
+| `POSTGRES_DB`       | PostgreSQL database name                                      | Required when `DATABASE_URL` unset |
+| `POSTGRES_HOST`     | PostgreSQL host used with component variables                 | `localhost`                      |
+| `POSTGRES_PORT`     | PostgreSQL port used with component variables                 | `5432`                           |
+| `HOST`              | HTTP server bind host                                         | `0.0.0.0`                        |
+| `PORT`              | HTTP server bind port                                         | `3000`                           |
+| `JWT_SECRET`        | Secret for JWT token signing                                  | Required                         |
 
-Note: The `DATABASE_URL` is automatically constructed from the PostgreSQL variables if not explicitly provided.
+`DATABASE_URL` is the preferred database configuration form and takes precedence when both configuration styles are present. When it is unset, the application constructs a PostgreSQL URL from the `POSTGRES_*` component variables. The migration CLI and application both honor `DATABASE_URL`, so the same documented environment points both tools at the same database, including non-localhost database hosts.
 
 ### Docker Configuration
 
@@ -264,8 +268,8 @@ If migrations fail, check:
 
 ### Port Conflicts
 
-Default port is 3000. If occupied, modify in `src/main.rs`:
+Default port is 3000. If occupied, set `PORT` in `.env` or the process environment:
 
-```rust
-let listener = tokio::net::TcpListener::bind("0.0.0.0:3001").await?;
+```bash
+PORT=3001 cargo run
 ```
