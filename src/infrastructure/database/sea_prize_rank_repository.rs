@@ -64,8 +64,8 @@ impl PrizeRankRepository for SeaPrizeRankRepository {
     }
 
     async fn count(&self, tournament_id: Uuid, include_deleted: bool) -> Result<u64, AppError> {
-        let mut query = prize_rank::Entity::find()
-            .filter(prize_rank::Column::TournamentId.eq(tournament_id));
+        let mut query =
+            prize_rank::Entity::find().filter(prize_rank::Column::TournamentId.eq(tournament_id));
 
         // Apply soft delete filter (consistent with list default behavior)
         if !include_deleted {
@@ -128,11 +128,7 @@ impl PrizeRankRepository for SeaPrizeRankRepository {
         Ok(Self::to_domain(result))
     }
 
-    async fn update(
-        &self,
-        id: Uuid,
-        params: PrizeRankUpdateParams,
-    ) -> Result<PrizeRank, AppError> {
+    async fn update(&self, id: Uuid, params: PrizeRankUpdateParams) -> Result<PrizeRank, AppError> {
         // Find the prize rank first to check if it exists and is not deleted
         let prize_rank_model = prize_rank::Entity::find_by_id(id)
             .filter(prize_rank::Column::DeletedAt.is_null())

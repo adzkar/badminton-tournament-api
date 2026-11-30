@@ -7,7 +7,8 @@ impl AppConfig {
     pub fn from_env() -> Self {
         dotenvy::dotenv().ok();
         let postgres_user = std::env::var("POSTGRES_USER").expect("POSTGRES_USER must be set");
-        let postgres_password = std::env::var("POSTGRES_PASSWORD").expect("POSTGRES_PASSWORD must be set");
+        let postgres_password =
+            std::env::var("POSTGRES_PASSWORD").expect("POSTGRES_PASSWORD must be set");
         let postgres_db = std::env::var("POSTGRES_DB").expect("POSTGRES_DB must be set");
         let database_url = format!(
             "postgres://{}:{}@localhost:5432/{}",

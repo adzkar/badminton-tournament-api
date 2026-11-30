@@ -83,10 +83,7 @@ impl AuthService {
     }
 
     pub async fn get_profile(&self, user_id: Uuid) -> Result<UserProfileDto, AppError> {
-        let user = self
-            .user_repo
-            .find_by_id(user_id)
-            .await?;
+        let user = self.user_repo.find_by_id(user_id).await?;
 
         let roles = self.user_repo.find_roles_by_user_id(user.id).await?;
         let role_names: Vec<String> = roles.iter().map(|r| r.name.clone()).collect();
