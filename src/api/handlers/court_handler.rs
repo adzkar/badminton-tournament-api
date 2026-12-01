@@ -12,21 +12,24 @@ use crate::services::auth_service::Claims;
 use crate::services::court_service::{CourtListRequest, CourtService};
 
 /// GET /tournaments/{tournament_id}/courts
-/// Protected — requires valid Bearer token.
+/// Public — no authentication required.
 /// Returns a paginated list of courts for a specific tournament.
-/// Contextual filtering: superadmin see all courts, admins only see courts from their assigned tournaments.
 pub async fn list_courts(
     State(court_service): State<Arc<CourtService>>,
-    Extension(claims): Extension<Claims>,
+    claims: Option<Extension<Claims>>,
     Path(tournament_id): Path<Uuid>,
     Query(params): Query<CourtQueryParams>,
 ) -> Result<Json<SuccessResponse<ListResponse<CourtDto>>>, AppError> {
-    // Extract user_id from claims
-    let user_id = uuid::Uuid::parse_str(&claims.sub)
-        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
-
-    // Check if user is superadmin
-    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
+    // Extract user_id and is_superadmin from claims if available (public access = no auth context)
+    let (user_id, is_superadmin) = match claims {
+        Some(Extension(c)) => {
+            let uid = uuid::Uuid::parse_str(&c.sub)
+                .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
+            let superadmin = c.roles.iter().any(|r| r == "superadmin");
+            (Some(uid), superadmin)
+        }
+        None => (None, false),
+    };
 
     let request = CourtListRequest {
         page: params.page,
@@ -34,18 +37,13 @@ pub async fn list_courts(
         search: params.search.clone(),
         include_deleted: params.include_deleted,
         tournament_id: Some(tournament_id),
-        user_id: Some(user_id),
+        user_id,
         is_superadmin,
     };
 
     let courts = court_service.list(request).await?;
     let total = court_service
-        .count(
-            params.search,
-            Some(tournament_id),
-            Some(user_id),
-            is_superadmin,
-        )
+        .count(params.search, Some(tournament_id), user_id, is_superadmin)
         .await?;
 
     let response = ListResponse::new(
@@ -61,25 +59,29 @@ pub async fn list_courts(
 }
 
 /// GET /tournaments/{tournament_id}/courts/:id
-/// Protected — requires valid Bearer token.
+/// Public — no authentication required.
 /// Returns a single court by ID.
 pub async fn get_court(
     State(court_service): State<Arc<CourtService>>,
-    Extension(claims): Extension<Claims>,
+    claims: Option<Extension<Claims>>,
     Path((tournament_id, id)): Path<(Uuid, String)>,
 ) -> Result<Json<SuccessResponse<CourtDto>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
 
-    // Extract user_id from claims
-    let user_id = uuid::Uuid::parse_str(&claims.sub)
-        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
-
-    // Check if user is superadmin
-    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
+    // Extract user_id and is_superadmin from claims if available (public access = no auth context)
+    let (user_id, is_superadmin) = match claims {
+        Some(Extension(c)) => {
+            let uid = uuid::Uuid::parse_str(&c.sub)
+                .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
+            let superadmin = c.roles.iter().any(|r| r == "superadmin");
+            (Some(uid), superadmin)
+        }
+        None => (None, false),
+    };
 
     let court = court_service
-        .find_by_id(id, tournament_id, Some(user_id), is_superadmin)
+        .find_by_id(id, tournament_id, user_id, is_superadmin)
         .await?;
 
     Ok(Json(SuccessResponse::new(

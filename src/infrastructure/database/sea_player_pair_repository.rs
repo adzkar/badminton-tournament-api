@@ -115,10 +115,8 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
                     )",
                     user_id
                 )));
-            } else {
-                // Non-superadmin without user_id sees no player pairs
-                query = query.filter(player_pairs::Column::TournamentId.eq(uuid::Uuid::nil()));
             }
+            // unauthenticated callers (user_id = None) are allowed public read access
         }
 
         // Apply soft delete filter
@@ -269,10 +267,8 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
                     )",
                     user_id
                 )));
-            } else {
-                // Non-superadmin without user_id sees no player pairs
-                query = query.filter(player_pairs::Column::TournamentId.eq(uuid::Uuid::nil()));
             }
+            // unauthenticated callers (user_id = None) are allowed public read access
         }
 
         // Apply soft delete filter (consistent with list default behavior)

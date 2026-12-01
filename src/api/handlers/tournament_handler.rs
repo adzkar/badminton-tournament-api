@@ -56,11 +56,11 @@ pub async fn list_tournaments(
 }
 
 /// GET /tournaments/:id
-/// Protected — requires valid Bearer token.
+/// Public — works with or without Bearer token.
 /// Returns a single tournament by ID.
 pub async fn get_tournament(
     State(tournament_service): State<Arc<TournamentService>>,
-    Extension(_claims): Extension<Claims>,
+    _claims: Option<Extension<Claims>>,
     Path(id): Path<String>,
 ) -> Result<Json<SuccessResponse<TournamentDto>>, AppError> {
     let id = Uuid::parse_str(&id)

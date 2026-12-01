@@ -396,6 +396,28 @@ impl TransactionRepository for SeaTransactionRepository {
             .collect())
     }
 
+    async fn list_by_player_ids(
+        &self,
+        player_ids: &[Uuid],
+        tournament_id: Uuid,
+    ) -> Result<Vec<Transaction>, AppError> {
+        if player_ids.is_empty() {
+            return Ok(vec![]);
+        }
+
+        let results = transaction::Entity::find()
+            .filter(transaction::Column::TournamentId.eq(tournament_id))
+            .filter(transaction::Column::PlayerId.is_in(player_ids.to_vec()))
+            .filter(transaction::Column::DeletedAt.is_null())
+            .order_by(transaction::Column::TransactedAt, Order::Asc)
+            .order_by(transaction::Column::CreatedAt, Order::Asc)
+            .all(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
+
+        Ok(results.into_iter().map(Self::to_domain).collect())
+    }
+
     async fn delete(&self, id: Uuid) -> Result<(), AppError> {
         // Check if transaction exists and is not already deleted
         let transaction_model = transaction::Entity::find_by_id(id)

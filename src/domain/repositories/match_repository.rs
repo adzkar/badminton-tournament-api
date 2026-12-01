@@ -86,10 +86,13 @@ pub trait MatchRepository: Send + Sync {
     ) -> Result<Match, AppError>;
     async fn update(&self, id: Uuid, params: UpdateMatchParams) -> Result<Match, AppError>;
     async fn seed(&self, id: Uuid, params: SeedMatchParams) -> Result<Match, AppError>;
+    async fn unseed_slot(&self, id: Uuid, slot: char) -> Result<Match, AppError>;
     async fn start(&self, id: Uuid) -> Result<Match, AppError>;
     async fn complete(&self, id: Uuid, params: CompleteMatchParams) -> Result<Match, AppError>;
     async fn walkover(&self, id: Uuid, params: WalkoverMatchParams) -> Result<Match, AppError>;
     async fn correct_score(&self, id: Uuid, params: CorrectScoreParams) -> Result<Match, AppError>;
+    async fn reset(&self, id: Uuid) -> Result<Match, AppError>;
+    async fn clear_schedule(&self, id: Uuid) -> Result<Match, AppError>;
     async fn advance_winner(
         &self,
         match_id: Uuid,
@@ -110,6 +113,11 @@ pub trait MatchRepository: Send + Sync {
                                                                                                 // TODO: Method will be used for phase type validation in future implementations
     #[allow(dead_code)]
     async fn find_phase_type_by_id(&self, phase_id: Uuid) -> Result<String, AppError>;
+    async fn sum_shuttles_used_by_player_ids(
+        &self,
+        player_ids: &[Uuid],
+        tournament_id: Uuid,
+    ) -> Result<std::collections::HashMap<Uuid, i32>, AppError>;
     async fn update_denormalized_fields(&self, match_id: Uuid) -> Result<(), AppError>;
     async fn generate_bracket(
         &self,

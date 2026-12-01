@@ -87,7 +87,7 @@ pub fn build_app(db: DatabaseConnection, jwt_secret: String) -> Router {
         match_repo.clone(),
     ));
     let match_service = Arc::new(MatchService::new(
-        match_repo,
+        match_repo.clone(),
         player_pair_repo.clone(),
         Some(group_member_repo.clone()),
         Some(group_standing_service.clone()),
@@ -112,6 +112,8 @@ pub fn build_app(db: DatabaseConnection, jwt_secret: String) -> Router {
         player_repo.clone(),
         community_repo.clone(),
         transaction_type_repo.clone(),
+        tournament_service.clone(),
+        match_repo.clone(),
     ));
 
     let player_registration_state =

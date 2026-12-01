@@ -16,21 +16,24 @@ use crate::services::community_service::{
 };
 
 /// GET /tournaments/{tournament_id}/communities
-/// Protected — requires valid Bearer token.
+/// Public — no authentication required.
 /// Returns a paginated list of communities for a specific tournament.
-/// Contextual filtering: superadmins see all communities, admins only see communities from their assigned tournaments.
 pub async fn list_communities(
     State(community_service): State<Arc<CommunityService>>,
-    Extension(claims): Extension<Claims>,
+    claims: Option<Extension<Claims>>,
     Path(tournament_id): Path<Uuid>,
     Query(params): Query<CommunityQueryParams>,
 ) -> Result<Json<SuccessResponse<ListResponse<CommunityDto>>>, AppError> {
-    // Extract user_id from claims
-    let user_id = uuid::Uuid::parse_str(&claims.sub)
-        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
-
-    // Check if user is superadmin
-    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
+    // Extract user_id and is_superadmin from claims if available (public access = no auth context)
+    let (user_id, is_superadmin) = match claims {
+        Some(Extension(c)) => {
+            let uid = uuid::Uuid::parse_str(&c.sub)
+                .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
+            let superadmin = c.roles.iter().any(|r| r == "superadmin");
+            (Some(uid), superadmin)
+        }
+        None => (None, false),
+    };
 
     let context = CommunityListContext {
         page: params.page,
@@ -38,18 +41,13 @@ pub async fn list_communities(
         search: params.search.clone(),
         include_deleted: params.include_deleted,
         tournament_id: Some(tournament_id),
-        user_id: Some(user_id),
+        user_id,
         is_superadmin,
     };
 
     let communities = community_service.list(context).await?;
     let total = community_service
-        .count(
-            params.search,
-            Some(tournament_id),
-            Some(user_id),
-            is_superadmin,
-        )
+        .count(params.search, Some(tournament_id), user_id, is_superadmin)
         .await?;
 
     let response = ListResponse::new(
@@ -65,26 +63,30 @@ pub async fn list_communities(
 }
 
 /// GET /tournaments/{tournament_id}/communities/:id
-/// Protected — requires valid Bearer token.
+/// Public — no authentication required.
 /// Returns a single community by ID.
 pub async fn get_community(
     State(community_service): State<Arc<CommunityService>>,
-    Extension(claims): Extension<Claims>,
+    claims: Option<Extension<Claims>>,
     Path((tournament_id, id)): Path<(Uuid, String)>,
 ) -> Result<Json<SuccessResponse<CommunityDto>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
 
-    // Extract user_id from claims
-    let user_id = uuid::Uuid::parse_str(&claims.sub)
-        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
-
-    // Check if user is superadmin
-    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
+    // Extract user_id and is_superadmin from claims if available (public access = no auth context)
+    let (user_id, is_superadmin) = match claims {
+        Some(Extension(c)) => {
+            let uid = uuid::Uuid::parse_str(&c.sub)
+                .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
+            let superadmin = c.roles.iter().any(|r| r == "superadmin");
+            (Some(uid), superadmin)
+        }
+        None => (None, false),
+    };
 
     let context = CommunityOperationContext {
         tournament_id,
-        user_id: Some(user_id),
+        user_id,
         is_superadmin,
     };
 
