@@ -44,8 +44,8 @@ impl CourtService {
                 return Ok(vec![]);
             }
         } else {
-            // Non-superadmin without user_id sees no courts
-            return Ok(vec![]);
+            // Unauthenticated callers (user_id = None) are allowed public read access
+            request.tournament_id
         };
 
         let params = CourtListParams {
@@ -107,9 +107,8 @@ impl CourtService {
                 if !has_access {
                     return Err(AppError::Forbidden);
                 }
-            } else {
-                return Err(AppError::Forbidden);
             }
+            // unauthenticated callers (user_id = None) are allowed public read access
         }
 
         Ok(CourtDto {

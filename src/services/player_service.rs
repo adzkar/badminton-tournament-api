@@ -99,8 +99,11 @@ impl PlayerService {
                 // If no tournament_id specified, we can't filter - return empty for non-superadmin
                 return Ok(Vec::new());
             }
+        } else if let Some(tid) = ctx.tournament_id {
+            // Public access - no user_id but tournament_id specified, allow viewing this tournament
+            Some(tid)
         } else {
-            // Non-superadmin without user_id sees no players
+            // No user_id and no tournament_id - cannot determine what to show
             return Ok(Vec::new());
         };
 
@@ -166,8 +169,11 @@ impl PlayerService {
                 // If no tournament_id specified, return 0 for non-superadmin
                 return Ok(0);
             }
+        } else if let Some(tid) = ctx.tournament_id {
+            // Public access - no user_id but tournament_id specified, allow counting this tournament
+            Some(tid)
         } else {
-            // Non-superadmin without user_id returns 0
+            // No user_id and no tournament_id - cannot determine what to count
             return Ok(0);
         };
 
@@ -188,6 +194,7 @@ impl PlayerService {
         let player = self.player_repo.find_by_id(id).await?;
 
         // RBAC check: non-superadmins must have tournament access
+        // Public access (no user_id) is allowed for viewing players
         if !context.is_superadmin {
             if let Some(uid) = context.user_id {
                 let has_access = self
@@ -197,9 +204,8 @@ impl PlayerService {
                 if !has_access {
                     return Err(AppError::Forbidden);
                 }
-            } else {
-                return Err(AppError::Forbidden);
             }
+            // If no user_id, allow public read access
         }
 
         let registration = self

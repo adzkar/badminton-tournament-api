@@ -54,9 +54,8 @@ impl MatchService {
                 if !has_access {
                     return Err(AppError::Forbidden);
                 }
-            } else {
-                return Err(AppError::Forbidden);
             }
+            // unauthenticated callers (user_id = None) are allowed public read access
         }
 
         self.match_repo.list_with_details(params).await
@@ -77,9 +76,8 @@ impl MatchService {
                 if !has_access {
                     return Err(AppError::Forbidden);
                 }
-            } else {
-                return Err(AppError::Forbidden);
             }
+            // unauthenticated callers (user_id = None) are allowed public read access
         }
 
         self.match_repo.count(params).await
@@ -129,9 +127,8 @@ impl MatchService {
                 if !has_access {
                     return Err(AppError::Forbidden);
                 }
-            } else {
-                return Err(AppError::Forbidden);
             }
+            // unauthenticated callers (user_id = None) are allowed public read access
         }
 
         Ok(match_)
@@ -224,13 +221,6 @@ impl MatchService {
             }
         }
 
-        // Can only seed matches that are not completed or walkover
-        if match_.status == MatchStatus::Completed || match_.status == MatchStatus::Walkover {
-            return Err(AppError::BadRequest(
-                "Cannot seed a completed or walkover match".to_string(),
-            ));
-        }
-
         // Validate that pairs belong to the tournament
         let pair_ids_to_check: Vec<Uuid> = [params.pair_a_id, params.pair_b_id]
             .into_iter()
@@ -250,6 +240,46 @@ impl MatchService {
         }
 
         self.match_repo.seed(id, params).await
+    }
+
+    pub async fn unseed_slot(
+        &self,
+        id: Uuid,
+        slot: char,
+        context: MatchOperationContext,
+    ) -> Result<Match, AppError> {
+        let match_ = self.match_repo.find_by_id(id).await?;
+
+        // RBAC check: non-superadmin must have tournament access
+        if !context.is_superadmin {
+            if let Some(uid) = context.user_id {
+                let has_access = self
+                    .match_repo
+                    .check_tournament_access(uid, match_.tournament_id)
+                    .await?;
+                if !has_access {
+                    return Err(AppError::Forbidden);
+                }
+            } else {
+                return Err(AppError::Forbidden);
+            }
+        }
+
+        // Cannot unseed completed or walkover matches
+        if match_.status == MatchStatus::Completed || match_.status == MatchStatus::Walkover {
+            return Err(AppError::BadRequest(
+                "Cannot unseed a completed or walkover match".to_string(),
+            ));
+        }
+
+        // Cannot unseed ongoing matches
+        if match_.status == MatchStatus::Ongoing {
+            return Err(AppError::BadRequest(
+                "Cannot unseed an ongoing match".to_string(),
+            ));
+        }
+
+        self.match_repo.unseed_slot(id, slot).await
     }
 
     pub async fn start(&self, id: Uuid, context: MatchOperationContext) -> Result<Match, AppError> {
@@ -506,6 +536,59 @@ impl MatchService {
         }
 
         Ok(result)
+    }
+
+    pub async fn reset(&self, id: Uuid, context: MatchOperationContext) -> Result<Match, AppError> {
+        let match_ = self.match_repo.find_by_id(id).await?;
+
+        // RBAC check: non-superadmin must have tournament access
+        if !context.is_superadmin {
+            if let Some(uid) = context.user_id {
+                let has_access = self
+                    .match_repo
+                    .check_tournament_access(uid, match_.tournament_id)
+                    .await?;
+                if !has_access {
+                    return Err(AppError::Forbidden);
+                }
+            } else {
+                return Err(AppError::Forbidden);
+            }
+        }
+
+        // Can only reset ongoing, completed, or walkover matches
+        if match_.status == MatchStatus::Pending {
+            return Err(AppError::BadRequest(
+                "Cannot reset a match that is already pending".to_string(),
+            ));
+        }
+
+        self.match_repo.reset(id).await
+    }
+
+    pub async fn clear_schedule(
+        &self,
+        id: Uuid,
+        context: MatchOperationContext,
+    ) -> Result<Match, AppError> {
+        let match_ = self.match_repo.find_by_id(id).await?;
+
+        // RBAC check: non-superadmin must have tournament access
+        if !context.is_superadmin {
+            if let Some(uid) = context.user_id {
+                let has_access = self
+                    .match_repo
+                    .check_tournament_access(uid, match_.tournament_id)
+                    .await?;
+                if !has_access {
+                    return Err(AppError::Forbidden);
+                }
+            } else {
+                return Err(AppError::Forbidden);
+            }
+        }
+
+        self.match_repo.clear_schedule(id).await
     }
 
     pub async fn generate_bracket(

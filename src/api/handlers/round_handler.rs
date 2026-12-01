@@ -14,21 +14,24 @@ use crate::services::auth_service::Claims;
 use crate::services::round_service::{RoundListWithPhaseParams, RoundService};
 
 /// GET /phases/{phase_id}/rounds
-/// Protected — requires valid Bearer token.
+/// Public — no authentication required.
 /// Returns a paginated list of rounds for a specific phase.
-/// Contextual filtering: superadmins see all rounds, admins only see rounds from their assigned tournaments.
 pub async fn list_rounds(
     State(round_service): State<Arc<RoundService>>,
-    Extension(claims): Extension<Claims>,
+    claims: Option<Extension<Claims>>,
     Path(phase_id): Path<Uuid>,
     Query(params): Query<RoundQueryParams>,
 ) -> Result<Json<SuccessResponse<ListResponse<RoundDto>>>, AppError> {
-    // Extract user_id from claims
-    let user_id = uuid::Uuid::parse_str(&claims.sub)
-        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
-
-    // Check if user is superadmin
-    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
+    // Extract user_id and is_superadmin from claims if available (public access = no auth context)
+    let (user_id, is_superadmin) = match claims {
+        Some(Extension(c)) => {
+            let uid = uuid::Uuid::parse_str(&c.sub)
+                .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
+            let superadmin = c.roles.iter().any(|r| r == "superadmin");
+            (Some(uid), superadmin)
+        }
+        None => (None, false),
+    };
 
     let search = params.search.clone();
     let list_params = RoundListWithPhaseParams {
@@ -37,12 +40,12 @@ pub async fn list_rounds(
         phase_id,
         include_deleted: false,
         search: search.clone(),
-        user_id: Some(user_id),
+        user_id,
         is_superadmin,
     };
     let rounds = round_service.list_with_phase(list_params).await?;
     let total = round_service
-        .count(phase_id, false, search, Some(user_id), is_superadmin)
+        .count(phase_id, false, search, user_id, is_superadmin)
         .await?;
 
     // Convert to DTOs
@@ -75,25 +78,29 @@ pub async fn list_rounds(
 }
 
 /// GET /phases/{phase_id}/rounds/:id
-/// Protected — requires valid Bearer token.
+/// Public — no authentication required.
 /// Returns a single round by ID.
 pub async fn get_round(
     State(round_service): State<Arc<RoundService>>,
-    Extension(claims): Extension<Claims>,
+    claims: Option<Extension<Claims>>,
     Path((_phase_id, id)): Path<(Uuid, String)>,
 ) -> Result<Json<SuccessResponse<RoundDto>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
 
-    // Extract user_id from claims
-    let user_id = uuid::Uuid::parse_str(&claims.sub)
-        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
-
-    // Check if user is superadmin
-    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
+    // Extract user_id and is_superadmin from claims if available (public access = no auth context)
+    let (user_id, is_superadmin) = match claims {
+        Some(Extension(c)) => {
+            let uid = uuid::Uuid::parse_str(&c.sub)
+                .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
+            let superadmin = c.roles.iter().any(|r| r == "superadmin");
+            (Some(uid), superadmin)
+        }
+        None => (None, false),
+    };
 
     let round = round_service
-        .find_by_id_with_phase(id, Some(user_id), is_superadmin)
+        .find_by_id_with_phase(id, user_id, is_superadmin)
         .await?;
 
     // Convert to DTO
