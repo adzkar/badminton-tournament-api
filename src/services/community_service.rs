@@ -53,8 +53,8 @@ impl CommunityService {
                 None
             }
         } else {
-            // Non-superadmin without user_id sees no communities
-            None
+            // Unauthenticated callers (user_id = None) are allowed public read access
+            context.tournament_id
         };
 
         let params = CommunityListParams {
@@ -116,9 +116,8 @@ impl CommunityService {
                 if !has_access {
                     return Err(AppError::Forbidden);
                 }
-            } else {
-                return Err(AppError::Forbidden);
             }
+            // unauthenticated callers (user_id = None) are allowed public read access
         }
 
         Ok(CommunityDto {

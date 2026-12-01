@@ -12,21 +12,25 @@ use crate::services::auth_service::Claims;
 use crate::services::player_service::{PlayerListContext, PlayerOperationContext, PlayerService};
 
 /// GET /tournaments/{tournament_id}/players
-/// Protected — requires valid Bearer token.
+/// Public — works with or without Bearer token.
 /// Returns a paginated list of players for a specific tournament.
 /// Contextual filtering: superadmin see all players, admins only see players from their assigned tournaments.
 pub async fn list_players(
     State(player_service): State<Arc<PlayerService>>,
-    Extension(claims): Extension<Claims>,
+    claims: Option<Extension<Claims>>,
     Path(tournament_id): Path<Uuid>,
     Query(params): Query<PlayerQueryParams>,
 ) -> Result<Json<SuccessResponse<ListResponse<PlayerDto>>>, AppError> {
-    // Extract user_id from claims
-    let user_id = uuid::Uuid::parse_str(&claims.sub)
-        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
-
-    // Check if user is superadmin
-    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
+    // Extract user_id and is_superadmin from claims if available (public access = no auth context)
+    let (user_id, is_superadmin) = match claims {
+        Some(Extension(c)) => {
+            let uid = uuid::Uuid::parse_str(&c.sub)
+                .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
+            let is_admin = c.roles.iter().any(|r| r == "superadmin");
+            (Some(uid), is_admin)
+        }
+        None => (None, false),
+    };
 
     let ctx = PlayerListContext {
         page: params.page,
@@ -35,7 +39,7 @@ pub async fn list_players(
         include_deleted: params.include_deleted,
         community_id: params.community_id,
         tournament_id: Some(tournament_id),
-        user_id: Some(user_id),
+        user_id,
         is_superadmin,
     };
 
@@ -55,26 +59,30 @@ pub async fn list_players(
 }
 
 /// GET /tournaments/{tournament_id}/players/:id
-/// Protected — requires valid Bearer token.
+/// Public — works with or without Bearer token.
 /// Returns a single player by ID.
 pub async fn get_player(
     State(player_service): State<Arc<PlayerService>>,
-    Extension(claims): Extension<Claims>,
+    claims: Option<Extension<Claims>>,
     Path((tournament_id, id)): Path<(Uuid, String)>,
 ) -> Result<Json<SuccessResponse<PlayerDto>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
 
-    // Extract user_id from claims
-    let user_id = uuid::Uuid::parse_str(&claims.sub)
-        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
-
-    // Check if user is superadmin
-    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
+    // Extract user_id and is_superadmin from claims if available (public access = no auth context)
+    let (user_id, is_superadmin) = match claims {
+        Some(Extension(c)) => {
+            let uid = uuid::Uuid::parse_str(&c.sub)
+                .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
+            let is_admin = c.roles.iter().any(|r| r == "superadmin");
+            (Some(uid), is_admin)
+        }
+        None => (None, false),
+    };
 
     let context = PlayerOperationContext {
         tournament_id,
-        user_id: Some(user_id),
+        user_id,
         is_superadmin,
     };
 

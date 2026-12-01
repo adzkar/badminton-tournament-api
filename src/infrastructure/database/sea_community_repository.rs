@@ -87,6 +87,7 @@ impl CommunityRepository for SeaCommunityRepository {
                         return Ok(0);
                     }
                 }
+                (None, _) => {} // public access — allow count to proceed
                 _ => return Ok(0),
             }
         }
