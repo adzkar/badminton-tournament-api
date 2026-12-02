@@ -1,0 +1,10 @@
+[advisories]
+# The sqlx 0.8 dependency graph records optional MySQL/SQLite backend crates in
+# Cargo.lock even though this application enables only sqlx-postgres. Neither
+# rsa nor libsqlite3-sys is compiled into the shipped PostgreSQL API. Ignore
+# only those exact backend advisories until the project can undertake a
+# validated SeaORM/sqlx major upgrade.
+ignore = [
+  "RUSTSEC-2023-0071", # rsa, optional sqlx-mysql backend only
+  "RUSTSEC-2026-0459", # libsqlite3-sys, optional sqlx-sqlite backend only
+]
