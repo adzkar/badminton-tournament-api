@@ -615,7 +615,7 @@ pub fn group_standing_routes(
     auth_service: Arc<AuthService>,
 ) -> Router {
     // Public GET routes - optional auth (works with or without token)
-    let public_routes = Router::new()
+    Router::new()
         .route(
             "/tournaments/{tournament_id}/groups/{group_id}/standings",
             get(group_standing_handler::get_group_standings),
@@ -628,9 +628,7 @@ pub fn group_standing_routes(
             auth_service,
             optional_auth_middleware,
         ))
-        .with_state(standing_service);
-
-    public_routes
+        .with_state(standing_service)
 }
 
 pub fn second_place_ranking_routes(

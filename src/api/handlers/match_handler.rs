@@ -43,7 +43,7 @@ pub async fn list_matches(
     };
 
     let status = match params.status.as_ref() {
-        Some(s) => Some(MatchStatus::from_str(s).map_err(|e| AppError::BadRequest(e))?),
+        Some(s) => Some(MatchStatus::from_str(s).map_err(AppError::BadRequest)?),
         None => None,
     };
 
