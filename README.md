@@ -196,7 +196,9 @@ sea-orm-cli generate entity -o src/entities
 | `PORT`              | HTTP server bind port                                         | `3000`                           |
 | `JWT_SECRET`        | Secret for JWT token signing                                  | Required                         |
 
-`DATABASE_URL` is the preferred database configuration form and takes precedence when both configuration styles are present. When it is unset, the application constructs a PostgreSQL URL from the `POSTGRES_*` component variables. The migration CLI and application both honor `DATABASE_URL`, so the same documented environment points both tools at the same database, including non-localhost database hosts.
+`DATABASE_URL` is the preferred database configuration form and takes precedence when both configuration styles are present. When it is unset, the application constructs a PostgreSQL URL from the `POSTGRES_*` component variables. The migration CLI and application both honor `DATABASE_URL`, so the same documented environment points both tools at the same database, including non-localhost database hosts. Unix-socket PostgreSQL URLs are supported when they explicitly include a `host` query parameter, such as `postgres:///tournament_db?host=/var/run/postgresql`.
+
+When running the application in Docker Compose, keep the `PORT` environment variable and the compose port mapping aligned. The application binds to `PORT` inside the container, while the compose file controls which host/container ports are published.
 
 ### Docker Configuration
 
