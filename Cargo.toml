@@ -5,6 +5,7 @@ members = ["migration"]
 name = "badminton-tournament-api"
 version = "0.1.0"
 edition = "2021"
+rust-version = "1.87"
 
 [dependencies]
 async-trait = "0.1.89"
@@ -19,7 +20,7 @@ thiserror = "2.0.18"
 tokio = { version = "1.52.1", features = ["full"] }
 tower-http = { version = "0.6.8", features = ["cors", "trace"] }
 tracing = "0.1.44"
-tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+tracing-subscriber = { version = "0.3.23", features = ["env-filter", "json"] }
 
 # Add these — not in the original but required for auth
 jsonwebtoken = "9"

@@ -1,6 +1,7 @@
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
+use sea_orm::{DbErr, RuntimeErr};
 use serde::de::DeserializeOwned;
 use thiserror::Error;
 
@@ -28,8 +29,8 @@ pub enum AppError {
     #[error("User not found: {0}")]
     UserNotFound(uuid::Uuid),
 
-    #[error("Email already taken: {0}")]
-    EmailAlreadyTaken(String),
+    #[error("Email already taken")]
+    EmailAlreadyTaken,
 
     #[error("User already deleted: {0}")]
     UserAlreadyDeleted(uuid::Uuid),
@@ -175,8 +176,8 @@ pub enum AppError {
     PrizeRankShuttleDeductionExceedsGross,
 
     // Infrastructure errors
-    #[error("Database error: {0}")]
-    Database(String),
+    #[error("Database operation failed")]
+    Database,
 
     #[error("Password hashing error")]
     PasswordHash,
@@ -188,59 +189,182 @@ pub enum AppError {
 impl AppError {
     /// Converts sea_orm::DbErr to AppError with human-friendly messages
     pub fn from_db_err(err: sea_orm::DbErr) -> Self {
-        let err_msg = err.to_string();
+        let details = DatabaseErrorDetails::from(&err);
+        log_database_error(&details);
 
-        // Parse database constraint violations and return friendly messages
-        if err_msg.contains("duplicate key value violates unique constraint") {
-            if err_msg.contains("users_email_key") {
-                return AppError::EmailAlreadyTaken("email".to_string());
+        if details.is_unique_violation() {
+            match details.constraint.as_deref() {
+                Some("users_email_key") => return AppError::EmailAlreadyTaken,
+                Some("users_pkey") => return AppError::BadRequest("Invalid user ID".to_string()),
+                Some("idx_player_registrations_unique") => {
+                    return AppError::PlayerAlreadyRegistered
+                }
+                _ => {
+                    return AppError::BadRequest(
+                        "A record with this value already exists".to_string(),
+                    )
+                }
             }
-            if err_msg.contains("users_pkey") {
-                return AppError::BadRequest("Invalid user ID".to_string());
-            }
-            if err_msg.contains("idx_player_registrations_unique") {
-                return AppError::PlayerAlreadyRegistered;
-            }
-            // Generic duplicate key error
-            return AppError::BadRequest("A record with this value already exists".to_string());
         }
 
-        if err_msg.contains("violates foreign key constraint") {
-            if err_msg.contains("user_role_assignments_role_id_fkey") {
-                return AppError::BadRequest("Invalid role ID".to_string());
+        if details.is_foreign_key_violation() {
+            match details.constraint.as_deref() {
+                Some("user_roles_role_id_fkey") => {
+                    return AppError::BadRequest("Invalid role ID".to_string())
+                }
+                Some("user_roles_user_id_fkey") => return AppError::UserNotFound(uuid::Uuid::nil()),
+                Some("fk_tournament_admins_tournament") => {
+                    return AppError::TournamentNotFound(uuid::Uuid::nil())
+                }
+                Some("fk_tournament_admins_user") => {
+                    return AppError::UserNotFound(uuid::Uuid::nil())
+                }
+                Some("fk_players_tournament_id") => {
+                    return AppError::TournamentNotFound(uuid::Uuid::nil())
+                }
+                Some("fk_players_community_id") => {
+                    return AppError::CommunityNotFound(uuid::Uuid::nil())
+                }
+                Some("fk_player_registrations_tournament_id") => {
+                    return AppError::TournamentNotFound(uuid::Uuid::nil())
+                }
+                Some("fk_player_registrations_player_id") => {
+                    return AppError::PlayerNotFound(uuid::Uuid::nil())
+                }
+                _ => return AppError::BadRequest("Referenced record does not exist".to_string()),
             }
-            if err_msg.contains("user_role_assignments_user_id_fkey") {
-                return AppError::UserNotFound(uuid::Uuid::nil());
-            }
-            if err_msg.contains("tournament_admins_tournament_id_fkey") {
-                return AppError::TournamentNotFound(uuid::Uuid::nil());
-            }
-            if err_msg.contains("tournament_admins_user_id_fkey") {
-                return AppError::UserNotFound(uuid::Uuid::nil());
-            }
-            if err_msg.contains("players_tournament_id_fkey") {
-                return AppError::TournamentNotFound(uuid::Uuid::nil());
-            }
-            if err_msg.contains("players_community_id_fkey") {
-                return AppError::CommunityNotFound(uuid::Uuid::nil());
-            }
-            if err_msg.contains("player_registrations_tournament_id_fkey") {
-                return AppError::TournamentNotFound(uuid::Uuid::nil());
-            }
-            if err_msg.contains("player_registrations_player_id_fkey") {
-                return AppError::PlayerNotFound(uuid::Uuid::nil());
-            }
-            // Generic foreign key error
-            return AppError::BadRequest("Referenced record does not exist".to_string());
         }
 
-        if err_msg.contains("violates not null constraint") {
+        if details.is_not_null_violation() {
             return AppError::BadRequest("Required field cannot be empty".to_string());
         }
 
-        // Default: return the original error message
-        AppError::Database(format!("Database operation failed: {}", err_msg))
+        AppError::Database
     }
+}
+
+#[derive(Debug, Default)]
+struct DatabaseErrorDetails {
+    error_kind: &'static str,
+    sqlstate: Option<String>,
+    message: Option<String>,
+    constraint: Option<String>,
+    table: Option<String>,
+}
+
+impl DatabaseErrorDetails {
+    fn from(err: &DbErr) -> Self {
+        let error_kind = match err {
+            DbErr::ConnectionAcquire(_) => "connection_acquire",
+            DbErr::Conn(_) => "connection",
+            DbErr::Exec(_) => "execution",
+            DbErr::Query(_) => "query",
+            DbErr::RecordNotFound(_) => "record_not_found",
+            _ => "other",
+        };
+
+        let mut details = Self {
+            error_kind,
+            ..Self::default()
+        };
+
+        let runtime_error = match err {
+            DbErr::Conn(runtime) | DbErr::Exec(runtime) | DbErr::Query(runtime) => Some(runtime),
+            _ => None,
+        };
+
+        if let Some(RuntimeErr::SqlxError(sqlx_error)) = runtime_error {
+            if let Some(database_error) = sqlx_error.as_database_error() {
+                details.sqlstate = database_error.code().map(|code| code.into_owned());
+                details.message = Some(database_error.message().to_string());
+                details.constraint = database_error.constraint().map(str::to_string);
+                details.table = database_error.table().map(str::to_string);
+            }
+        }
+
+        details
+    }
+
+    fn is_unique_violation(&self) -> bool {
+        self.sqlstate.as_deref() == Some("23505")
+    }
+
+    fn is_foreign_key_violation(&self) -> bool {
+        self.sqlstate.as_deref() == Some("23503")
+    }
+
+    fn is_not_null_violation(&self) -> bool {
+        self.sqlstate.as_deref() == Some("23502")
+    }
+
+    fn maps_to_client_error(&self) -> bool {
+        self.is_unique_violation()
+            || self.is_foreign_key_violation()
+            || self.is_not_null_violation()
+    }
+}
+
+fn log_database_error(details: &DatabaseErrorDetails) {
+    let database_message = details.message.as_deref().map(redact_quoted_literals);
+
+    if details.maps_to_client_error() {
+        tracing::warn!(
+            error_kind = details.error_kind,
+            sqlstate = details.sqlstate.as_deref().unwrap_or("unavailable"),
+            database_message = database_message.as_deref().unwrap_or("unavailable"),
+            constraint = details.constraint.as_deref().unwrap_or("unavailable"),
+            table = details.table.as_deref().unwrap_or("unavailable"),
+            "database operation failed"
+        );
+    } else {
+        tracing::error!(
+            error_kind = details.error_kind,
+            sqlstate = details.sqlstate.as_deref().unwrap_or("unavailable"),
+            database_message = database_message.as_deref().unwrap_or("unavailable"),
+            constraint = details.constraint.as_deref().unwrap_or("unavailable"),
+            table = details.table.as_deref().unwrap_or("unavailable"),
+            "database operation failed"
+        );
+    }
+}
+
+fn redact_quoted_literals(message: &str) -> String {
+    let mut redacted = String::with_capacity(message.len());
+    let mut remaining = message;
+
+    loop {
+        let double_quote = remaining.find('"');
+        let single_quote = remaining.find('\'');
+        let Some((quote_start, quote)) = [(double_quote, '"'), (single_quote, '\'')]
+            .into_iter()
+            .filter_map(|(index, quote)| index.map(|index| (index, quote)))
+            .min_by_key(|(index, _)| *index)
+        else {
+            break;
+        };
+
+        redacted.push_str(&remaining[..quote_start]);
+        redacted.push_str("[redacted]");
+        let after_quote = &remaining[quote_start + quote.len_utf8()..];
+        if let Some(closing_offset) = after_quote.rfind(quote) {
+            remaining = &after_quote[closing_offset + quote.len_utf8()..];
+        } else {
+            remaining = "";
+            break;
+        }
+    }
+
+    redacted.push_str(remaining);
+    redacted
+        .chars()
+        .map(|character| {
+            if character.is_control() {
+                ' '
+            } else {
+                character
+            }
+        })
+        .collect()
 }
 
 impl IntoResponse for AppError {
@@ -251,7 +375,7 @@ impl IntoResponse for AppError {
             AppError::Forbidden => StatusCode::FORBIDDEN,
             AppError::TokenCreation => StatusCode::INTERNAL_SERVER_ERROR,
             AppError::UserNotFound(_) => StatusCode::NOT_FOUND,
-            AppError::EmailAlreadyTaken(_) => StatusCode::CONFLICT,
+            AppError::EmailAlreadyTaken => StatusCode::CONFLICT,
             AppError::UserAlreadyDeleted(_) => StatusCode::CONFLICT,
             AppError::TournamentNotFound(_) => StatusCode::NOT_FOUND,
             AppError::TournamentEmptyRequiredField(_) => StatusCode::BAD_REQUEST,
@@ -295,7 +419,7 @@ impl IntoResponse for AppError {
             AppError::PrizeRankInvalidGrossAmount => StatusCode::BAD_REQUEST,
             AppError::PrizeRankInvalidShuttleDeduction => StatusCode::BAD_REQUEST,
             AppError::PrizeRankShuttleDeductionExceedsGross => StatusCode::BAD_REQUEST,
-            AppError::Database(_) => StatusCode::INTERNAL_SERVER_ERROR,
+            AppError::Database => StatusCode::INTERNAL_SERVER_ERROR,
             AppError::PasswordHash => StatusCode::INTERNAL_SERVER_ERROR,
             AppError::BadRequest(_) => StatusCode::BAD_REQUEST,
         };
@@ -353,5 +477,71 @@ where
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn unexpected_database_errors_use_generic_external_message() {
+        let sensitive_detail = "secret_table sensitive-user@example.com SQLSTATE XX999";
+        let error = AppError::from_db_err(sea_orm::DbErr::Custom(format!(
+            "database internals exposed: {sensitive_detail}"
+        )));
+
+        assert!(matches!(error, AppError::Database));
+        let response = error.into_response();
+        assert_eq!(StatusCode::INTERNAL_SERVER_ERROR, response.status());
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .expect("response body should collect");
+        let body = String::from_utf8(body.to_vec()).expect("response body should be utf8");
+
+        assert!(body.contains("Database operation failed"));
+        assert!(!body.contains("secret_table"));
+        assert!(!body.contains("sensitive-user@example.com"));
+        assert!(!body.contains("SQLSTATE"));
+    }
+
+    #[test]
+    fn database_log_message_redacts_quoted_literals() {
+        assert_eq!(
+            redact_quoted_literals(
+                "invalid input value for enum status: \"sensitive-value\"; detail: 'hidden'"
+            ),
+            "invalid input value for enum status: [redacted]; detail: [redacted]"
+        );
+        assert_eq!(
+            redact_quoted_literals("value: \"quoted\" injected\nnewline"),
+            "value: [redacted] injected newline"
+        );
+    }
+
+    #[test]
+    fn client_error_sqlstates_are_identified_for_log_severity() {
+        for sqlstate in ["23505", "23503", "23502"] {
+            let details = DatabaseErrorDetails {
+                sqlstate: Some(sqlstate.to_string()),
+                ..DatabaseErrorDetails::default()
+            };
+            assert!(details.maps_to_client_error());
+        }
+
+        let unexpected = DatabaseErrorDetails {
+            sqlstate: Some("XX999".to_string()),
+            ..DatabaseErrorDetails::default()
+        };
+        assert!(!unexpected.maps_to_client_error());
+    }
+
+    #[test]
+    fn unexpected_database_error_display_is_generic() {
+        let error = AppError::from_db_err(sea_orm::DbErr::Custom(
+            "relation private_schema.private_table does not exist".to_string(),
+        ));
+
+        assert_eq!(error.to_string(), "Database operation failed");
     }
 }

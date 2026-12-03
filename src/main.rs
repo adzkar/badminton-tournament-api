@@ -1,35 +1,55 @@
-use badminton_tournament_api::{build_app, config::AppConfig};
+use badminton_tournament_api::{
+    build_app,
+    config::{AppConfig, AppEnv},
+};
+use tracing_subscriber::EnvFilter;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    tracing_subscriber::fmt::init();
-
     let config = AppConfig::from_env()?;
+    init_tracing(config.app_env);
     let database_target = config.redacted_database_url();
 
     let db = sea_orm::Database::connect(&config.database_url)
         .await
         .map_err(|e| {
             tracing::error!(
-                "❌ Failed to connect to database at {}: {}",
-                database_target,
-                e
+                database_target = %database_target,
+                error = %e,
+                "failed to connect to database"
             );
             e
         })?;
 
     db.ping().await.map_err(|e| {
-        tracing::error!("❌ Database ping failed: {}", e);
+        tracing::error!(error = %e, "database ping failed");
         e
     })?;
-    tracing::info!("✅ Database connection established successfully");
+    tracing::info!("database connection established successfully");
 
     let app = build_app(db, config.jwt_secret.clone());
 
     let bind_address = format!("{}:{}", config.host, config.port);
-    tracing::info!("🚀 Badminton Tournament API listening on {}", bind_address);
+    tracing::info!(
+        bind_address = %bind_address,
+        "badminton tournament api listening"
+    );
     let listener = tokio::net::TcpListener::bind(&bind_address).await?;
     axum::serve(listener, app).await?;
 
     Ok(())
+}
+
+fn init_tracing(app_env: AppEnv) {
+    let filter = EnvFilter::try_from_default_env()
+        .unwrap_or_else(|_| EnvFilter::new("badminton_tournament_api=info,tower_http=info"));
+
+    if app_env.is_production() {
+        tracing_subscriber::fmt()
+            .json()
+            .with_env_filter(filter)
+            .init();
+    } else {
+        tracing_subscriber::fmt().with_env_filter(filter).init();
+    }
 }

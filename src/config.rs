@@ -9,6 +9,21 @@ const DEFAULT_POSTGRES_PORT: u16 = 5432;
 const DEFAULT_SERVER_HOST: &str = "0.0.0.0";
 const DEFAULT_SERVER_PORT: u16 = 3000;
 
+/// Deployment environment controlling production safeguards and diagnostics.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AppEnv {
+    Development,
+    Test,
+    Production,
+}
+
+impl AppEnv {
+    /// Whether production-only security safeguards apply.
+    pub fn is_production(self) -> bool {
+        matches!(self, Self::Production)
+    }
+}
+
 /// Runtime configuration loaded from the process environment.
 #[derive(Debug, Clone)]
 pub struct AppConfig {
@@ -16,10 +31,11 @@ pub struct AppConfig {
     pub jwt_secret: String,
     pub host: String,
     pub port: u16,
+    pub app_env: AppEnv,
 }
 
 /// Configuration validation failure that never echoes secret values.
-#[derive(Debug, Error, PartialEq, Eq)]
+#[derive(Error, PartialEq, Eq)]
 pub enum ConfigError {
     #[error("missing required environment variable {variable}")]
     MissingRequired { variable: &'static str },
@@ -35,6 +51,18 @@ pub enum ConfigError {
         variable: &'static str,
         reason: &'static str,
     },
+
+    #[error("environment variable APP_ENV must be one of development, test, or production")]
+    InvalidAppEnv,
+
+    #[error("JWT_SECRET is not strong enough: {reason}")]
+    WeakJwtSecret { reason: &'static str },
+}
+
+impl std::fmt::Debug for ConfigError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self, formatter)
+    }
 }
 
 impl AppConfig {
@@ -51,7 +79,8 @@ impl AppConfig {
         let vars: HashMap<String, String> = entries.into_iter().collect();
 
         let database_url = resolve_database_url(&vars)?;
-        let jwt_secret = required_value(&vars, "JWT_SECRET")?;
+        let app_env = parse_app_env(&vars)?;
+        let jwt_secret = validate_jwt_secret(required_value(&vars, "JWT_SECRET")?, app_env)?;
         let host =
             optional_value(&vars, "HOST")?.unwrap_or_else(|| DEFAULT_SERVER_HOST.to_string());
         let port = parse_port(&vars, "PORT", DEFAULT_SERVER_PORT)?;
@@ -61,6 +90,7 @@ impl AppConfig {
             jwt_secret,
             host,
             port,
+            app_env,
         })
     }
 
@@ -71,11 +101,181 @@ impl AppConfig {
                 if url.password().is_some() {
                     let _ = url.set_password(Some("***"));
                 }
+
+                let query_pairs: Vec<(String, String)> = url
+                    .query_pairs()
+                    .map(|(key, value)| {
+                        if is_sensitive_query_key(&key) {
+                            (key.into_owned(), "***".to_string())
+                        } else {
+                            (key.into_owned(), value.into_owned())
+                        }
+                    })
+                    .collect();
+                if !query_pairs.is_empty() {
+                    let mut pairs = url.query_pairs_mut();
+                    pairs.clear();
+                    pairs.extend_pairs(
+                        query_pairs
+                            .iter()
+                            .map(|(key, value)| (key.as_str(), value.as_str())),
+                    );
+                }
+
                 url.into()
             }
             Err(_) => "<invalid database url>".to_string(),
         }
     }
+}
+
+fn is_sensitive_query_key(key: &str) -> bool {
+    matches!(
+        key.to_ascii_lowercase().as_str(),
+        "api_key"
+            | "apikey"
+            | "key"
+            | "pass"
+            | "password"
+            | "pwd"
+            | "secret"
+            | "sslcert"
+            | "sslcrl"
+            | "sslcrldir"
+            | "sslkey"
+            | "sslrootcert"
+            | "sslpassword"
+            | "token"
+    )
+}
+
+fn parse_app_env(vars: &HashMap<String, String>) -> Result<AppEnv, ConfigError> {
+    match required_value(vars, "APP_ENV")?
+        .to_ascii_lowercase()
+        .as_str()
+    {
+        "development" => Ok(AppEnv::Development),
+        "test" => Ok(AppEnv::Test),
+        "production" => Ok(AppEnv::Production),
+        _ => Err(ConfigError::InvalidAppEnv),
+    }
+}
+
+fn validate_jwt_secret(secret: String, app_env: AppEnv) -> Result<String, ConfigError> {
+    if secret.trim() != secret {
+        return Err(ConfigError::WeakJwtSecret {
+            reason: "must not have leading or trailing whitespace",
+        });
+    }
+    if secret.len() < 32 {
+        return Err(ConfigError::WeakJwtSecret {
+            reason: "must be at least 32 bytes",
+        });
+    }
+
+    if app_env.is_production() {
+        let normalized = secret.to_ascii_lowercase();
+        if normalized == "replace_with_a_long_random_secret"
+            || ["password", "secret", "changeme"]
+                .iter()
+                .any(|weak| normalized.contains(weak))
+        {
+            return Err(ConfigError::WeakJwtSecret {
+                reason: "must not use an example or commonly guessed value",
+            });
+        }
+        if is_trivially_repeated(secret.as_bytes()) || is_simple_ordered_sequence(&secret) {
+            return Err(ConfigError::WeakJwtSecret {
+                reason: "must not be a trivial repeated or ordered sequence",
+            });
+        }
+        if shannon_entropy_bits(secret.as_bytes()) < 128.0 {
+            return Err(ConfigError::WeakJwtSecret {
+                reason: "must contain high-entropy random material",
+            });
+        }
+    }
+
+    Ok(secret)
+}
+
+fn is_trivially_repeated(bytes: &[u8]) -> bool {
+    if bytes.len() < 2 {
+        return true;
+    }
+
+    (1..=bytes.len() / 2).any(|period| {
+        bytes.len().is_multiple_of(period)
+            && bytes.chunks(period).all(|chunk| chunk == &bytes[..period])
+    })
+}
+
+fn is_simple_ordered_sequence(secret: &str) -> bool {
+    const SEQUENCE_ALPHABETS: &[&str] = &[
+        "abcdefghijklmnopqrstuvwxyz",
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+        "0123456789",
+        "qwertyuiop",
+        "asdfghjkl",
+        "zxcvbnm",
+    ];
+    const ORDERED_RUN_THRESHOLD: usize = 8;
+
+    let chars: Vec<char> = secret.chars().collect();
+    let alphabet_sequence = SEQUENCE_ALPHABETS.iter().any(|alphabet| {
+        let alphabet_chars: Vec<char> = alphabet.chars().collect();
+        let positions: Option<Vec<usize>> = chars
+            .iter()
+            .map(|character| {
+                alphabet_chars
+                    .iter()
+                    .position(|candidate| candidate == character)
+            })
+            .collect();
+
+        positions.is_some_and(|positions| {
+            let alphabet_len = alphabet_chars.len();
+            positions.windows(2).all(|window| {
+                (window[0] + 1) % alphabet_len == window[1]
+                    || (window[1] + 1) % alphabet_len == window[0]
+            })
+        })
+    });
+    if alphabet_sequence {
+        return true;
+    }
+
+    let mut longest_ordered_run = 1usize;
+    let mut current_ordered_run = 1usize;
+    for window in chars.windows(2) {
+        if u32::abs_diff(window[0] as u32, window[1] as u32) == 1 {
+            current_ordered_run += 1;
+            longest_ordered_run = longest_ordered_run.max(current_ordered_run);
+        } else {
+            current_ordered_run = 1;
+        }
+    }
+
+    longest_ordered_run >= ORDERED_RUN_THRESHOLD
+}
+
+fn shannon_entropy_bits(bytes: &[u8]) -> f64 {
+    let mut counts = [0usize; 256];
+    for byte in bytes {
+        counts[*byte as usize] += 1;
+    }
+
+    let len = bytes.len() as f64;
+    let entropy_per_byte = counts
+        .into_iter()
+        .filter(|count| *count > 0)
+        .map(|count| {
+            let probability = count as f64 / len;
+            -probability * probability.log2()
+        })
+        .sum::<f64>();
+
+    entropy_per_byte * len
 }
 
 fn unicode_env_entries() -> impl Iterator<Item = (String, String)> {
@@ -226,7 +426,8 @@ mod tests {
             ("POSTGRES_USER", "tournament_user"),
             ("POSTGRES_PASSWORD", "tournament_pass"),
             ("POSTGRES_DB", "tournament_db"),
-            ("JWT_SECRET", "test-secret"),
+            ("JWT_SECRET", "test-jwt-secret-with-at-least-32-bytes"),
+            ("APP_ENV", "development"),
         ])
     }
 
@@ -271,7 +472,8 @@ mod tests {
             ("POSTGRES_USER", "user@example.com"),
             ("POSTGRES_PASSWORD", "p@ss/word"),
             ("POSTGRES_DB", "tournament_db"),
-            ("JWT_SECRET", "test-secret"),
+            ("JWT_SECRET", "test-jwt-secret-with-at-least-32-bytes"),
+            ("APP_ENV", "development"),
         ]);
 
         let config = AppConfig::from_entries(vars).expect("config should parse");
@@ -298,7 +500,8 @@ mod tests {
         let vars = entries(&[
             ("POSTGRES_PASSWORD", "tournament_pass"),
             ("POSTGRES_DB", "tournament_db"),
-            ("JWT_SECRET", "test-secret"),
+            ("JWT_SECRET", "test-jwt-secret-with-at-least-32-bytes"),
+            ("APP_ENV", "development"),
         ]);
 
         let error = AppConfig::from_entries(vars).expect_err("config should fail");
@@ -354,6 +557,97 @@ mod tests {
     }
 
     #[test]
+    fn app_env_is_required_and_validated() {
+        let mut vars = component_entries();
+        vars.retain(|(key, _)| key != "APP_ENV");
+        let error = AppConfig::from_entries(vars).expect_err("missing APP_ENV should fail");
+        assert_eq!(
+            error,
+            ConfigError::MissingRequired {
+                variable: "APP_ENV"
+            }
+        );
+        assert_eq!(
+            format!("{error:?}"),
+            "missing required environment variable APP_ENV"
+        );
+
+        let mut vars = component_entries();
+        vars.extend(entries(&[("APP_ENV", "staging")]));
+        let error = AppConfig::from_entries(vars).expect_err("invalid APP_ENV should fail");
+        assert_eq!(error, ConfigError::InvalidAppEnv);
+    }
+
+    #[test]
+    fn jwt_secret_requires_32_bytes_in_every_environment() {
+        for app_env in ["development", "test", "production"] {
+            let mut vars = component_entries();
+            vars.extend(entries(&[
+                ("APP_ENV", app_env),
+                ("JWT_SECRET", "short-secret"),
+            ]));
+
+            let error = AppConfig::from_entries(vars).expect_err("short secret should fail");
+            assert_eq!(
+                error,
+                ConfigError::WeakJwtSecret {
+                    reason: "must be at least 32 bytes"
+                }
+            );
+            assert!(!error.to_string().contains("short-secret"));
+        }
+    }
+
+    #[test]
+    fn production_rejects_weak_example_repeated_and_low_entropy_secrets() {
+        for secret in [
+            "replace_with_a_long_random_secret",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "abcdabcdabcdabcdabcdabcdabcdabcd",
+            "aaaaaaaaaaaaaaaabbbbbbbbbbbbbbbc",
+            "abcdefghijklmnopqrstuvwxyzabcdef",
+            "abcdefghijklmnopqrstuvwxyz012345",
+            "production-secret-production-secret",
+        ] {
+            let mut vars = component_entries();
+            vars.extend(entries(&[
+                ("APP_ENV", "production"),
+                ("JWT_SECRET", secret),
+            ]));
+
+            let error =
+                AppConfig::from_entries(vars).expect_err("weak production secret should fail");
+            assert!(matches!(error, ConfigError::WeakJwtSecret { .. }));
+            assert!(!error.to_string().contains(secret));
+        }
+    }
+
+    #[test]
+    fn production_accepts_high_entropy_secret() {
+        let secret = "K9v$2mQ!xZ7#pL4&sD8@fG6*hJ3%rT5^yU1";
+        let mut vars = component_entries();
+        vars.extend(entries(&[
+            ("APP_ENV", "production"),
+            ("JWT_SECRET", secret),
+        ]));
+
+        let config = AppConfig::from_entries(vars).expect("production config should parse");
+        assert_eq!(config.app_env, AppEnv::Production);
+        assert_eq!(config.jwt_secret, secret);
+    }
+
+    #[test]
+    fn jwt_secret_rejects_surrounding_whitespace_without_echoing_it() {
+        let secret = " test-jwt-secret-with-at-least-32-bytes ";
+        let mut vars = component_entries();
+        vars.extend(entries(&[("JWT_SECRET", secret)]));
+
+        let error = AppConfig::from_entries(vars).expect_err("whitespace secret should fail");
+        assert!(matches!(error, ConfigError::WeakJwtSecret { .. }));
+        assert!(!error.to_string().contains(secret));
+    }
+
+    #[test]
     fn redacted_database_url_hides_password() {
         let mut vars = component_entries();
         vars.extend(entries(&[(
@@ -365,6 +659,24 @@ mod tests {
         let redacted = config.redacted_database_url();
 
         assert!(!redacted.contains("super-secret"));
+        assert!(redacted.contains("db.example.com"));
+    }
+
+    #[test]
+    fn redacted_database_url_hides_sensitive_query_parameters() {
+        let mut vars = component_entries();
+        vars.extend(entries(&[(
+            "DATABASE_URL",
+            "postgres://tournament_user:super-secret@db.example.com:5432/tournament_db?password=query-secret&token=query-token&sslmode=require",
+        )]));
+
+        let config = AppConfig::from_entries(vars).expect("config should parse");
+        let redacted = config.redacted_database_url();
+
+        assert!(!redacted.contains("super-secret"));
+        assert!(!redacted.contains("query-secret"));
+        assert!(!redacted.contains("query-token"));
+        assert!(redacted.contains("sslmode=require"));
         assert!(redacted.contains("db.example.com"));
     }
 }

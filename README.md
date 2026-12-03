@@ -21,7 +21,7 @@ A comprehensive tournament management system built with Rust, Axum, and PostgreS
 
 ## Prerequisites
 
-- Rust 1.70+
+- Rust 1.87+
 - Docker & Docker Compose
 - PostgreSQL 16 (if running locally)
 
@@ -45,6 +45,7 @@ cp .env.example .env
 Edit `.env` with your configuration:
 
 ```env
+APP_ENV=development
 JWT_SECRET=replace_with_a_long_random_secret
 
 POSTGRES_USER=tournament_user
@@ -73,7 +74,7 @@ The migration chain disables and anonymizes the obsolete `superadmin@test.com`, 
 
 ### 5. Bootstrap the First Superadmin
 
-Public self-registration is disabled. Create the initial superadmin explicitly with operator-chosen credentials:
+Public self-registration is disabled. Create the initial superadmin explicitly with operator-chosen credentials. The seed command uses the same typed application configuration, so `APP_ENV` and a valid `JWT_SECRET` must also be present in the environment:
 
 ```bash
 SEED_SUPERADMIN_EMAIL=admin@example.com \
@@ -232,11 +233,17 @@ sea-orm-cli generate entity -o src/infrastructure/database/entities
 | `POSTGRES_PORT`     | PostgreSQL port used with component variables                 | `5432`                           |
 | `HOST`              | HTTP server bind host                                         | `0.0.0.0`                        |
 | `PORT`              | HTTP server bind port                                         | `3000`                           |
+| `APP_ENV`           | Deployment mode: `development`, `test`, or `production`        | Required                         |
 | `JWT_SECRET`        | Secret for JWT token signing                                  | Required                         |
+| `RUST_LOG`          | Optional tracing filter                                        | `badminton_tournament_api=info,tower_http=info` |
 
 `DATABASE_URL` is the preferred database configuration form and takes precedence when both configuration styles are present. When it is unset, the application constructs a PostgreSQL URL from the `POSTGRES_*` component variables. The migration CLI and application both honor `DATABASE_URL`, so the same documented environment points both tools at the same database, including non-localhost database hosts. Unix-socket PostgreSQL URLs are supported when they explicitly include a `host` query parameter, such as `postgres:///tournament_db?host=/var/run/postgresql`.
 
 When running the application in Docker Compose, keep the `PORT` environment variable and the compose port mapping aligned. The application binds to `PORT` inside the container, while the compose file controls which host/container ports are published.
+
+`APP_ENV` is required and has no implicit default. Use `APP_ENV=production` deliberately for deployed environments. `JWT_SECRET` must contain at least 32 bytes in every environment; production additionally rejects the `.env.example` placeholder, values containing obvious weak words such as `password`, `secret`, or `changeme`, trivial repeated or ordered sequences, and low-entropy values. Generate production secrets with a command such as `openssl rand -base64 48`, store them in the deployment secret manager, and never commit or log them.
+
+Unexpected database errors are returned to clients only as the generic `Database operation failed` message. Detailed diagnostics are written to structured server-side logs without database credentials, tokens, passwords, complete DSNs, or sensitive parameter values. Production logs use JSON format; local development uses human-readable output. Set `RUST_LOG` to override the default tracing filter.
 
 ### Docker Configuration
 

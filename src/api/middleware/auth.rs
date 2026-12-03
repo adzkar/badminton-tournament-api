@@ -29,7 +29,7 @@ pub async fn auth_middleware(
         &Validation::default(),
     )
     .map_err(|e| {
-        eprintln!("DEBUG: Token decode error: {:?}", e);
+        tracing::debug!(error = %e, "authentication token rejected");
         AppError::Unauthorized
     })?;
 
