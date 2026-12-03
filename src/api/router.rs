@@ -256,8 +256,8 @@ pub fn court_routes(court_service: Arc<CourtService>, auth_service: Arc<AuthServ
 }
 
 pub fn group_routes(group_service: Arc<GroupService>, auth_service: Arc<AuthService>) -> Router {
-    // Public GET routes - optional auth (works with or without token)
-    let public_routes = Router::new()
+    // Protected GET routes - admin or superadmin required
+    let read_routes = Router::new()
         .route(
             "/tournaments/{tournament_id}/groups",
             get(group_handler::list_groups),
@@ -266,9 +266,10 @@ pub fn group_routes(group_service: Arc<GroupService>, auth_service: Arc<AuthServ
             "/tournaments/{tournament_id}/groups/{id}",
             get(group_handler::get_group),
         )
+        .route_layer(axum::middleware::from_fn(require_admin_or_superadmin))
         .route_layer(axum::middleware::from_fn_with_state(
             auth_service.clone(),
-            optional_auth_middleware,
+            auth_middleware,
         ))
         .with_state(group_service.clone());
 
@@ -297,12 +298,12 @@ pub fn group_routes(group_service: Arc<GroupService>, auth_service: Arc<AuthServ
         ))
         .with_state(group_service);
 
-    public_routes.merge(protected_routes)
+    read_routes.merge(protected_routes)
 }
 
 pub fn phase_routes(phase_service: Arc<PhaseService>, auth_service: Arc<AuthService>) -> Router {
-    // Public GET routes - optional auth (works with or without token)
-    let public_routes = Router::new()
+    // Protected GET routes - admin or superadmin required
+    let read_routes = Router::new()
         .route(
             "/tournaments/{tournament_id}/phases",
             get(phase_handler::list_phases),
@@ -311,9 +312,10 @@ pub fn phase_routes(phase_service: Arc<PhaseService>, auth_service: Arc<AuthServ
             "/tournaments/{tournament_id}/phases/{id}",
             get(phase_handler::get_phase),
         )
+        .route_layer(axum::middleware::from_fn(require_admin_or_superadmin))
         .route_layer(axum::middleware::from_fn_with_state(
             auth_service.clone(),
-            optional_auth_middleware,
+            auth_middleware,
         ))
         .with_state(phase_service.clone());
 
@@ -342,20 +344,21 @@ pub fn phase_routes(phase_service: Arc<PhaseService>, auth_service: Arc<AuthServ
         ))
         .with_state(phase_service);
 
-    public_routes.merge(protected_routes)
+    read_routes.merge(protected_routes)
 }
 
 pub fn round_routes(round_service: Arc<RoundService>, auth_service: Arc<AuthService>) -> Router {
-    // Public GET routes - optional auth (works with or without token)
-    let public_routes = Router::new()
+    // Protected GET routes - admin or superadmin required
+    let read_routes = Router::new()
         .route("/phases/{phase_id}/rounds", get(round_handler::list_rounds))
         .route(
             "/phases/{phase_id}/rounds/{id}",
             get(round_handler::get_round),
         )
+        .route_layer(axum::middleware::from_fn(require_admin_or_superadmin))
         .route_layer(axum::middleware::from_fn_with_state(
             auth_service.clone(),
-            optional_auth_middleware,
+            auth_middleware,
         ))
         .with_state(round_service.clone());
 
@@ -384,7 +387,7 @@ pub fn round_routes(round_service: Arc<RoundService>, auth_service: Arc<AuthServ
         ))
         .with_state(round_service);
 
-    public_routes.merge(protected_routes)
+    read_routes.merge(protected_routes)
 }
 
 pub fn player_routes(player_service: Arc<PlayerService>, auth_service: Arc<AuthService>) -> Router {
@@ -441,8 +444,8 @@ pub fn player_pair_routes(
         player_pair_service,
     };
 
-    // Public GET routes - optional auth (works with or without token)
-    let public_routes = Router::new()
+    // Protected GET routes - admin or superadmin required
+    let read_routes = Router::new()
         .route(
             "/tournaments/{tournament_id}/player-pairs",
             get(list_player_pairs),
@@ -451,9 +454,10 @@ pub fn player_pair_routes(
             "/tournaments/{tournament_id}/player-pairs/{id}",
             get(get_player_pair),
         )
+        .route_layer(axum::middleware::from_fn(require_admin_or_superadmin))
         .route_layer(axum::middleware::from_fn_with_state(
             auth_service.clone(),
-            optional_auth_middleware,
+            auth_middleware,
         ))
         .with_state(state.clone());
 
@@ -482,7 +486,7 @@ pub fn player_pair_routes(
         ))
         .with_state(state);
 
-    public_routes.merge(protected_routes)
+    read_routes.merge(protected_routes)
 }
 
 pub fn player_registration_routes(
@@ -526,8 +530,8 @@ pub fn player_registration_routes(
 }
 
 pub fn match_routes(match_service: Arc<MatchService>, auth_service: Arc<AuthService>) -> Router {
-    // Public GET routes - optional auth (works with or without token)
-    let public_routes = Router::new()
+    // Protected GET routes - admin or superadmin required
+    let read_routes = Router::new()
         .route(
             "/tournaments/{tournament_id}/matches",
             get(match_handler::list_matches),
@@ -536,9 +540,10 @@ pub fn match_routes(match_service: Arc<MatchService>, auth_service: Arc<AuthServ
             "/tournaments/{tournament_id}/matches/{id}",
             get(match_handler::get_match),
         )
+        .route_layer(axum::middleware::from_fn(require_admin_or_superadmin))
         .route_layer(axum::middleware::from_fn_with_state(
             auth_service.clone(),
-            optional_auth_middleware,
+            auth_middleware,
         ))
         .with_state(match_service.clone());
 
@@ -599,14 +604,14 @@ pub fn match_routes(match_service: Arc<MatchService>, auth_service: Arc<AuthServ
         ))
         .with_state(match_service);
 
-    protected_routes.merge(public_routes)
+    protected_routes.merge(read_routes)
 }
 
 pub fn group_standing_routes(
     standing_service: Arc<GroupStandingService>,
     auth_service: Arc<AuthService>,
 ) -> Router {
-    // Public GET routes - optional auth (works with or without token)
+    // Protected GET routes - admin or superadmin required
     Router::new()
         .route(
             "/tournaments/{tournament_id}/groups/{group_id}/standings",
@@ -616,9 +621,10 @@ pub fn group_standing_routes(
             "/tournaments/{tournament_id}/groups/standings",
             get(group_standing_handler::get_all_group_standings),
         )
+        .route_layer(axum::middleware::from_fn(require_admin_or_superadmin))
         .route_layer(axum::middleware::from_fn_with_state(
             auth_service,
-            optional_auth_middleware,
+            auth_middleware,
         ))
         .with_state(standing_service)
 }
@@ -641,6 +647,7 @@ pub fn second_place_ranking_routes(
             "/tournaments/{tournament_id}/second-place-rankings/generate",
             post(second_place_ranking_handler::generate_second_place_rankings),
         )
+        .route_layer(axum::middleware::from_fn(require_admin_or_superadmin))
         .route_layer(axum::middleware::from_fn_with_state(
             auth_service,
             auth_middleware,

@@ -215,6 +215,12 @@ The system implements resource-level permissions for tournament management throu
 - **Courts** - Full CRUD access
 - **Players** - Full CRUD access
 - **Player Pairs** - Full CRUD access
+- **Groups** - Full CRUD access
+- **Phases and Rounds** - Full CRUD access
+- **Matches and Bracket Generation** - Full mutation access
+- **Transactions and Prize Ranks** - Scoped read and mutation access
+- **Billing** - Scoped read access
+- **Protected Player Registration Deletion** - Scoped admin access
 
 **Implementation:**
 
@@ -224,10 +230,10 @@ A service-level `TournamentAccessPolicy` wraps the shared `check_tournament_acce
 2. **Fail Closed**: Missing or malformed user context is rejected before authorization.
 3. **Superadmin Check**: Superadmins bypass tournament-assignment filtering explicitly.
 4. **Admin Assignment Check**: Non-superadmins must have a `tournament_admins` row for the effective tournament.
-5. **Path Binding**: For nested routes, the tournament in the URL must equal the tournament that owns the resource being read or mutated. Callers without access to the path tournament receive `403 Forbidden` before resource lookup. On direct community, transaction, prize-rank, and billing party routes, missing and cross-tournament resources both return `404 Not Found` so authorized callers cannot probe whether an out-of-scope UUID exists.
+5. **Path Binding**: For nested routes, the tournament in the URL must equal the tournament that owns the resource being read or mutated. Callers without access to the path tournament receive `403 Forbidden` before resource lookup. On direct nested resource routes, missing and cross-tournament resources both return `404 Not Found` so authorized callers cannot probe whether an out-of-scope UUID exists.
 6. **Derived Tournaments**: Routes without a tournament ID derive the effective tournament from the parent resource, then apply the same policy.
 
-The shared policy currently protects tournament detail, communities, transactions, prize ranks, and billing. Other tournament resources use equivalent service-level checks and are being consolidated onto the same policy.
+The shared policy protects tournament detail, communities, courts, players, player pairs, groups, phases, rounds, matches, bracket generation, group standings, transactions, prize ranks, billing, and protected player-registration deletion. Tournament-scoped IDs supplied in request bodies must belong to the same effective tournament; cross-tournament references are rejected before mutation.
 
 ### Permission Check Function
 
@@ -243,7 +249,7 @@ The authorization logic checks:
 5. **For player-pairs endpoints**:
    - Superadmin: Full access to all player pairs
    - Admin: Contextual access to player pairs in assigned tournaments only
-   - Delete operations: Superadmin or admin with tournament access (enforced at handler/service layer)
+   - Delete operations: Superadmin or admin with tournament access (enforced at the service layer)
    - Viewer: No access
 
 ### Error Responses

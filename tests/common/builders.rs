@@ -282,6 +282,29 @@ impl<'a> FixtureBuilder<'a> {
         .expect("failed to insert phase")
     }
 
+    /// Insert a knockout phase with a caller-controlled number of second-place slots.
+    pub async fn knockout_phase(
+        &mut self,
+        tournament_id: Uuid,
+        second_place_slots: i16,
+    ) -> phase::Model {
+        let sequence = self.next_sequence();
+        phase::ActiveModel {
+            id: Set(Uuid::new_v4()),
+            tournament_id: Set(tournament_id),
+            r#type: Set("knockout".to_string()),
+            name: Set(format!("Knockout Phase {sequence}")),
+            sequence: Set(sequence as i16),
+            deleted_at: Set(None),
+            created_at: Set(now()),
+            updated_at: Set(now()),
+            second_place_slots: Set(Some(second_place_slots)),
+        }
+        .insert(self.db)
+        .await
+        .expect("failed to insert knockout phase")
+    }
+
     /// Insert a round in a phase.
     pub async fn round(&mut self, phase_id: Uuid) -> round::Model {
         let sequence = self.next_sequence();

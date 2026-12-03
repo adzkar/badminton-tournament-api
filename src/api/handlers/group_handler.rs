@@ -12,24 +12,21 @@ use crate::services::auth_service::Claims;
 use crate::services::group_service::{GroupListWithEnrichmentParams, GroupService};
 
 /// GET /tournaments/{tournament_id}/groups
-/// Public — no authentication required.
+/// Protected — requires valid Bearer token.
 /// Returns a paginated list of groups for a specific tournament.
+/// Contextual filtering: superadmins see all groups, admins only see groups from their assigned tournaments.
 pub async fn list_groups(
     State(group_service): State<Arc<GroupService>>,
-    claims: Option<Extension<Claims>>,
+    Extension(claims): Extension<Claims>,
     Path(tournament_id): Path<Uuid>,
     Query(params): Query<GroupQueryParams>,
 ) -> Result<Json<SuccessResponse<ListResponse<GroupDto>>>, AppError> {
-    // Extract user_id and is_superadmin from claims if available (public access = no auth context)
-    let (user_id, is_superadmin) = match claims {
-        Some(Extension(c)) => {
-            let uid = uuid::Uuid::parse_str(&c.sub)
-                .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
-            let superadmin = c.roles.iter().any(|r| r == "superadmin");
-            (Some(uid), superadmin)
-        }
-        None => (None, false),
-    };
+    // Extract user_id from claims
+    let user_id = uuid::Uuid::parse_str(&claims.sub)
+        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
+
+    // Check if user is superadmin
+    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
     let search = params.search.clone();
     let list_params = GroupListWithEnrichmentParams {
@@ -38,12 +35,12 @@ pub async fn list_groups(
         tournament_id,
         include_deleted: false,
         search: search.clone(),
-        user_id,
+        user_id: Some(user_id),
         is_superadmin,
     };
     let groups = group_service.list_with_enrichment(list_params).await?;
     let total = group_service
-        .count(tournament_id, false, search, user_id, is_superadmin)
+        .count(tournament_id, false, search, Some(user_id), is_superadmin)
         .await?;
 
     // Convert to DTOs with member enrichment
@@ -89,29 +86,25 @@ pub async fn list_groups(
 }
 
 /// GET /tournaments/{tournament_id}/groups/:id
-/// Public — no authentication required.
+/// Protected — requires valid Bearer token.
 /// Returns a single group by ID with its members.
 pub async fn get_group(
     State(group_service): State<Arc<GroupService>>,
-    claims: Option<Extension<Claims>>,
-    Path((_tournament_id, id)): Path<(Uuid, String)>,
+    Extension(claims): Extension<Claims>,
+    Path((tournament_id, id)): Path<(Uuid, String)>,
 ) -> Result<Json<SuccessResponse<GroupDto>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
 
-    // Extract user_id and is_superadmin from claims if available (public access = no auth context)
-    let (user_id, is_superadmin) = match claims {
-        Some(Extension(c)) => {
-            let uid = uuid::Uuid::parse_str(&c.sub)
-                .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
-            let superadmin = c.roles.iter().any(|r| r == "superadmin");
-            (Some(uid), superadmin)
-        }
-        None => (None, false),
-    };
+    // Extract user_id from claims
+    let user_id = uuid::Uuid::parse_str(&claims.sub)
+        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
+
+    // Check if user is superadmin
+    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
     let (group, members) = group_service
-        .find_by_id_with_enrichment(id, user_id, is_superadmin)
+        .find_by_id_with_enrichment(id, tournament_id, Some(user_id), is_superadmin)
         .await?;
 
     // Convert to DTO with member enrichment
@@ -212,7 +205,7 @@ pub async fn create_group(
 pub async fn update_group(
     State(group_service): State<Arc<GroupService>>,
     Extension(claims): Extension<Claims>,
-    Path((_tournament_id, id)): Path<(Uuid, String)>,
+    Path((tournament_id, id)): Path<(Uuid, String)>,
     JsonExtractor(dto): JsonExtractor<UpdateGroupDto>,
 ) -> Result<Json<SuccessResponse<GroupDto>>, AppError> {
     let id = Uuid::parse_str(&id)
@@ -226,7 +219,14 @@ pub async fn update_group(
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
     let (group, members) = group_service
-        .update_with_enrichment(id, dto.name, dto.pair_ids, Some(user_id), is_superadmin)
+        .update_with_enrichment(
+            id,
+            tournament_id,
+            dto.name,
+            dto.pair_ids,
+            Some(user_id),
+            is_superadmin,
+        )
         .await?;
 
     // Convert to DTO with member enrichment
@@ -268,7 +268,7 @@ pub async fn update_group(
 pub async fn delete_group(
     State(group_service): State<Arc<GroupService>>,
     Extension(claims): Extension<Claims>,
-    Path((_tournament_id, id)): Path<(Uuid, String)>,
+    Path((tournament_id, id)): Path<(Uuid, String)>,
 ) -> Result<Json<SuccessResponse<serde_json::Value>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
@@ -281,7 +281,7 @@ pub async fn delete_group(
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
     group_service
-        .delete(id, Some(user_id), is_superadmin)
+        .delete(id, tournament_id, Some(user_id), is_superadmin)
         .await?;
 
     Ok(Json(SuccessResponse::new(
@@ -296,7 +296,7 @@ pub async fn delete_group(
 pub async fn restore_group(
     State(group_service): State<Arc<GroupService>>,
     Extension(claims): Extension<Claims>,
-    Path((_tournament_id, id)): Path<(Uuid, String)>,
+    Path((tournament_id, id)): Path<(Uuid, String)>,
 ) -> Result<Json<SuccessResponse<GroupDto>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
@@ -309,7 +309,7 @@ pub async fn restore_group(
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
     let (group, members) = group_service
-        .restore_with_enrichment(id, Some(user_id), is_superadmin)
+        .restore_with_enrichment(id, tournament_id, Some(user_id), is_superadmin)
         .await?;
 
     // Convert to DTO with member enrichment

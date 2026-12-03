@@ -13,8 +13,9 @@ Unless an endpoint is explicitly documented as public, endpoints marked for admi
 - Superadmins may access every tournament.
 - Admins may access only tournaments to which they are assigned in `tournament_admins`; a broad `admin` role alone is not sufficient.
 - Viewers have no access to transactions, billing, or prize-rank data.
-- For nested routes, the `{tournament_id}` in the path must match the tournament that owns the nested resource. Callers without access to the path tournament receive `403 Forbidden` before resource lookup. On direct community, transaction, prize-rank, and billing party routes, a missing resource and a resource owned by another tournament both return `404 Not Found` so resource existence is not disclosed.
+- For nested routes, the `{tournament_id}` in the path must match the tournament that owns the nested resource. Callers without access to the path tournament receive `403 Forbidden` before resource lookup. On direct nested resource routes, a missing resource and a resource owned by another tournament both return `404 Not Found` so resource existence is not disclosed.
 - Routes that do not include a tournament ID derive the effective tournament from their parent resource before applying the same authorization policy.
+- Tournament-scoped IDs supplied in request bodies (for example players, communities, pairs, rounds, courts, phases, or matches) must belong to the same effective tournament. Cross-tournament references are rejected before any mutation.
 
 ---
 

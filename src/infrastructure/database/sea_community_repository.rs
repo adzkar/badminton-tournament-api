@@ -128,6 +128,16 @@ impl CommunityRepository for SeaCommunityRepository {
         Ok(Self::to_domain(result))
     }
 
+    async fn find_by_id_including_deleted(&self, id: Uuid) -> Result<Community, AppError> {
+        let result = communities::Entity::find_by_id(id)
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(crate::error::AppError::CommunityNotFound(id))?;
+
+        Ok(Self::to_domain(result))
+    }
+
     async fn find_by_ids(&self, ids: Vec<Uuid>) -> Result<Vec<Community>, AppError> {
         if ids.is_empty() {
             return Ok(Vec::new());

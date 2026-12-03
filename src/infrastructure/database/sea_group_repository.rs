@@ -358,6 +358,23 @@ impl GroupRepository for SeaGroupRepository {
         })
     }
 
+    async fn find_by_id_including_deleted(&self, id: Uuid) -> Result<Group, AppError> {
+        let result = groups::Entity::find_by_id(id)
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(crate::error::AppError::GroupNotFound(id))?;
+
+        Ok(Group {
+            id: result.id,
+            tournament_id: result.tournament_id,
+            name: result.name,
+            created_at: result.created_at.to_utc(),
+            updated_at: result.updated_at.to_utc(),
+            deleted_at: result.deleted_at.map(|dt| dt.to_utc()),
+        })
+    }
+
     async fn create(&self, tournament_id: Uuid, name: String) -> Result<Group, AppError> {
         let new_group = groups::ActiveModel {
             id: Set(Uuid::new_v4()),

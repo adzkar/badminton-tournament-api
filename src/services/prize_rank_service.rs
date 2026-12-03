@@ -82,8 +82,11 @@ impl PrizeRankService {
         pair_id: uuid::Uuid,
         tournament_id: uuid::Uuid,
     ) -> Result<(), AppError> {
-        let pair = self.pair_repo.find_by_id_with_players(pair_id).await?;
-        if pair.tournament_id != tournament_id {
+        let pair = self
+            .pair_repo
+            .find_by_id_with_players_including_deleted(pair_id)
+            .await?;
+        if pair.tournament_id != tournament_id || pair.deleted_at.is_some() {
             return Err(AppError::PlayerPairNotFound(pair_id));
         }
         Ok(())
@@ -116,7 +119,7 @@ impl PrizeRankService {
     async fn to_dto(&self, prize_rank: PrizeRank) -> Result<PrizeRankDto, AppError> {
         let pair = self
             .pair_repo
-            .find_by_id_with_players(prize_rank.pair_id)
+            .find_by_id_with_players_including_deleted(prize_rank.pair_id)
             .await?;
 
         Ok(PrizeRankDto {

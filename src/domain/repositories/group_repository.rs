@@ -22,6 +22,7 @@ pub trait GroupRepository: Send + Sync {
         search: Option<String>,
     ) -> Result<u64, AppError>;
     async fn find_by_id(&self, id: Uuid) -> Result<Group, AppError>;
+    async fn find_by_id_including_deleted(&self, id: Uuid) -> Result<Group, AppError>;
     async fn create(&self, tournament_id: Uuid, name: String) -> Result<Group, AppError>;
     async fn update(&self, id: Uuid, name: Option<String>) -> Result<Group, AppError>;
     async fn delete(&self, id: Uuid) -> Result<(), AppError>;

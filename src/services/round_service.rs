@@ -5,6 +5,7 @@ use crate::domain::models::round::RoundWithPhase;
 use crate::domain::repositories::phase_repository::PhaseRepository;
 use crate::domain::repositories::round_repository::{RoundListParams, RoundRepository};
 use crate::error::AppError;
+use crate::services::tournament_access_policy::{TournamentAccessPolicy, TournamentActor};
 
 #[derive(Clone)]
 pub struct RoundListWithPhaseParams {
@@ -20,19 +21,78 @@ pub struct RoundListWithPhaseParams {
 pub struct RoundService {
     round_repo: Arc<dyn RoundRepository>,
     phase_repo: Arc<dyn PhaseRepository>,
+    access_policy: Arc<TournamentAccessPolicy>,
 }
 
 impl RoundService {
-    pub fn new(round_repo: Arc<dyn RoundRepository>, phase_repo: Arc<dyn PhaseRepository>) -> Self {
+    pub fn new(
+        round_repo: Arc<dyn RoundRepository>,
+        phase_repo: Arc<dyn PhaseRepository>,
+        access_policy: Arc<TournamentAccessPolicy>,
+    ) -> Self {
         Self {
             round_repo,
             phase_repo,
+            access_policy,
+        }
+    }
+
+    fn actor(user_id: Option<Uuid>, is_superadmin: bool) -> TournamentActor {
+        TournamentActor {
+            user_id,
+            is_superadmin,
         }
     }
 
     async fn get_tournament_id_from_phase(&self, phase_id: Uuid) -> Result<Uuid, AppError> {
         let phase = self.phase_repo.find_by_id(phase_id).await?;
         Ok(phase.tournament_id)
+    }
+
+    async fn get_tournament_id_from_phase_including_deleted(
+        &self,
+        phase_id: Uuid,
+    ) -> Result<Uuid, AppError> {
+        let phase = self
+            .phase_repo
+            .find_by_id_including_deleted(phase_id)
+            .await?;
+        Ok(phase.tournament_id)
+    }
+
+    async fn require_tournament_access(
+        &self,
+        user_id: Option<Uuid>,
+        is_superadmin: bool,
+        tournament_id: Uuid,
+    ) -> Result<(), AppError> {
+        self.access_policy
+            .require_resource_access(Self::actor(user_id, is_superadmin), None, tournament_id)
+            .await
+    }
+
+    fn require_phase_binding(round: &RoundWithPhase, path_phase_id: Uuid) -> Result<(), AppError> {
+        if round.phase_id != path_phase_id {
+            return Err(AppError::RoundNotFound(round.id));
+        }
+        Ok(())
+    }
+
+    async fn require_path_phase_access(
+        &self,
+        path_phase_id: Uuid,
+        user_id: Option<Uuid>,
+        is_superadmin: bool,
+        include_deleted: bool,
+    ) -> Result<(), AppError> {
+        let tournament_id = if include_deleted {
+            self.get_tournament_id_from_phase_including_deleted(path_phase_id)
+                .await?
+        } else {
+            self.get_tournament_id_from_phase(path_phase_id).await?
+        };
+        self.require_tournament_access(user_id, is_superadmin, tournament_id)
+            .await
     }
 
     pub async fn count(
@@ -43,22 +103,9 @@ impl RoundService {
         user_id: Option<Uuid>,
         is_superadmin: bool,
     ) -> Result<u64, AppError> {
-        // Get tournament_id from phase for RBAC check
         let tournament_id = self.get_tournament_id_from_phase(phase_id).await?;
-
-        // RBAC check: non-superadmins must have tournament access
-        if !is_superadmin {
-            if let Some(uid) = user_id {
-                let has_access = self
-                    .phase_repo
-                    .check_tournament_access(uid, tournament_id)
-                    .await?;
-                if !has_access {
-                    return Err(AppError::Forbidden);
-                }
-            }
-            // unauthenticated callers (user_id = None) are allowed public read access
-        }
+        self.require_tournament_access(user_id, is_superadmin, tournament_id)
+            .await?;
 
         self.round_repo
             .count(phase_id, include_deleted, search)
@@ -73,23 +120,9 @@ impl RoundService {
         user_id: Option<Uuid>,
         is_superadmin: bool,
     ) -> Result<RoundWithPhase, AppError> {
-        // Get tournament_id from phase for RBAC check
         let tournament_id = self.get_tournament_id_from_phase(phase_id).await?;
-
-        // RBAC check: non-superadmins must have tournament access
-        if !is_superadmin {
-            if let Some(uid) = user_id {
-                let has_access = self
-                    .phase_repo
-                    .check_tournament_access(uid, tournament_id)
-                    .await?;
-                if !has_access {
-                    return Err(AppError::Forbidden);
-                }
-            } else {
-                return Err(AppError::Forbidden);
-            }
-        }
+        self.require_tournament_access(user_id, is_superadmin, tournament_id)
+            .await?;
 
         // Validate name
         if name.is_empty() || name.len() > 100 {
@@ -107,33 +140,16 @@ impl RoundService {
     pub async fn update(
         &self,
         id: Uuid,
+        path_phase_id: Uuid,
         name: Option<String>,
         sequence: Option<i16>,
         user_id: Option<Uuid>,
         is_superadmin: bool,
     ) -> Result<RoundWithPhase, AppError> {
-        // First, find the round to get its phase_id
-        let existing_round_with_phase = self.round_repo.find_by_id_with_phase(id).await?;
-
-        // Get tournament_id from phase for RBAC check
-        let tournament_id = self
-            .get_tournament_id_from_phase(existing_round_with_phase.phase_id)
+        self.require_path_phase_access(path_phase_id, user_id, is_superadmin, false)
             .await?;
-
-        // RBAC check: non-superadmins must have tournament access
-        if !is_superadmin {
-            if let Some(uid) = user_id {
-                let has_access = self
-                    .phase_repo
-                    .check_tournament_access(uid, tournament_id)
-                    .await?;
-                if !has_access {
-                    return Err(AppError::Forbidden);
-                }
-            } else {
-                return Err(AppError::Forbidden);
-            }
-        }
+        let existing_round_with_phase = self.round_repo.find_by_id_with_phase(id).await?;
+        Self::require_phase_binding(&existing_round_with_phase, path_phase_id)?;
 
         // Validate name if provided
         if let Some(ref name) = name {
@@ -155,31 +171,14 @@ impl RoundService {
     pub async fn delete(
         &self,
         id: Uuid,
+        path_phase_id: Uuid,
         user_id: Option<Uuid>,
         is_superadmin: bool,
     ) -> Result<(), AppError> {
-        // First, find the round to get its phase_id
-        let existing_round_with_phase = self.round_repo.find_by_id_with_phase(id).await?;
-
-        // Get tournament_id from phase for RBAC check
-        let tournament_id = self
-            .get_tournament_id_from_phase(existing_round_with_phase.phase_id)
+        self.require_path_phase_access(path_phase_id, user_id, is_superadmin, false)
             .await?;
-
-        // RBAC check: non-superadmins must have tournament access
-        if !is_superadmin {
-            if let Some(uid) = user_id {
-                let has_access = self
-                    .phase_repo
-                    .check_tournament_access(uid, tournament_id)
-                    .await?;
-                if !has_access {
-                    return Err(AppError::Forbidden);
-                }
-            } else {
-                return Err(AppError::Forbidden);
-            }
-        }
+        let existing_round_with_phase = self.round_repo.find_by_id_with_phase(id).await?;
+        Self::require_phase_binding(&existing_round_with_phase, path_phase_id)?;
 
         self.round_repo.delete(id).await
     }
@@ -187,33 +186,19 @@ impl RoundService {
     pub async fn restore(
         &self,
         id: Uuid,
+        path_phase_id: Uuid,
         user_id: Option<Uuid>,
         is_superadmin: bool,
     ) -> Result<RoundWithPhase, AppError> {
-        // First, restore the round (repository handles finding deleted records)
-        let round_with_phase = self.round_repo.restore(id).await?;
-
-        // Get tournament_id from phase for RBAC check
-        let tournament_id = self
-            .get_tournament_id_from_phase(round_with_phase.phase_id)
+        self.require_path_phase_access(path_phase_id, user_id, is_superadmin, true)
             .await?;
+        let existing_round_with_phase = self
+            .round_repo
+            .find_by_id_with_phase_including_deleted(id)
+            .await?;
+        Self::require_phase_binding(&existing_round_with_phase, path_phase_id)?;
 
-        // RBAC check: non-superadmins must have tournament access
-        if !is_superadmin {
-            if let Some(uid) = user_id {
-                let has_access = self
-                    .phase_repo
-                    .check_tournament_access(uid, tournament_id)
-                    .await?;
-                if !has_access {
-                    return Err(AppError::Forbidden);
-                }
-            } else {
-                return Err(AppError::Forbidden);
-            }
-        }
-
-        Ok(round_with_phase)
+        self.round_repo.restore(id).await
     }
 
     // New methods that return enriched data with phase information
@@ -221,22 +206,9 @@ impl RoundService {
         &self,
         params: RoundListWithPhaseParams,
     ) -> Result<Vec<RoundWithPhase>, AppError> {
-        // Get tournament_id from phase for RBAC check
         let tournament_id = self.get_tournament_id_from_phase(params.phase_id).await?;
-
-        // RBAC check: non-superadmins must have tournament access
-        if !params.is_superadmin {
-            if let Some(uid) = params.user_id {
-                let has_access = self
-                    .phase_repo
-                    .check_tournament_access(uid, tournament_id)
-                    .await?;
-                if !has_access {
-                    return Err(AppError::Forbidden);
-                }
-            }
-            // unauthenticated callers (user_id = None) are allowed public read access
-        }
+        self.require_tournament_access(params.user_id, params.is_superadmin, tournament_id)
+            .await?;
 
         let list_params = RoundListParams {
             page: params.page,
@@ -252,27 +224,14 @@ impl RoundService {
     pub async fn find_by_id_with_phase(
         &self,
         id: Uuid,
+        path_phase_id: Uuid,
         user_id: Option<Uuid>,
         is_superadmin: bool,
     ) -> Result<RoundWithPhase, AppError> {
+        self.require_path_phase_access(path_phase_id, user_id, is_superadmin, false)
+            .await?;
         let round = self.round_repo.find_by_id_with_phase(id).await?;
-
-        // Get tournament_id from phase for RBAC check
-        let tournament_id = self.get_tournament_id_from_phase(round.phase_id).await?;
-
-        // RBAC check: non-superadmins must have tournament access
-        if !is_superadmin {
-            if let Some(uid) = user_id {
-                let has_access = self
-                    .phase_repo
-                    .check_tournament_access(uid, tournament_id)
-                    .await?;
-                if !has_access {
-                    return Err(AppError::Forbidden);
-                }
-            }
-            // unauthenticated callers (user_id = None) are allowed public read access
-        }
+        Self::require_phase_binding(&round, path_phase_id)?;
 
         Ok(round)
     }

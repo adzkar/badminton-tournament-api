@@ -14,24 +14,21 @@ use crate::services::phase_service::{
 };
 
 /// GET /tournaments/{tournament_id}/phases
-/// Public — no authentication required.
+/// Protected — requires valid Bearer token.
 /// Returns a paginated list of phases for a specific tournament.
+/// Contextual filtering: superadmin see all phases, admins only see phases from their assigned tournaments.
 pub async fn list_phases(
     State(phase_service): State<Arc<PhaseService>>,
-    claims: Option<Extension<Claims>>,
+    Extension(claims): Extension<Claims>,
     Path(tournament_id): Path<Uuid>,
     Query(params): Query<PhaseQueryParams>,
 ) -> Result<Json<SuccessResponse<ListResponse<PhaseDto>>>, AppError> {
-    // Extract user_id and is_superadmin from claims if available (public access = no auth context)
-    let (user_id, is_superadmin) = match claims {
-        Some(Extension(c)) => {
-            let uid = uuid::Uuid::parse_str(&c.sub)
-                .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
-            let superadmin = c.roles.iter().any(|r| r == "superadmin");
-            (Some(uid), superadmin)
-        }
-        None => (None, false),
-    };
+    // Extract user_id from claims
+    let user_id = uuid::Uuid::parse_str(&claims.sub)
+        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
+
+    // Check if user is superadmin
+    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
     let search = params.search.clone();
     let list_params = PhaseListServiceParams {
@@ -40,12 +37,12 @@ pub async fn list_phases(
         tournament_id,
         include_deleted: false,
         search: search.clone(),
-        user_id,
+        user_id: Some(user_id),
         is_superadmin,
     };
     let phases = phase_service.list(list_params).await?;
     let total = phase_service
-        .count(tournament_id, false, search, user_id, is_superadmin)
+        .count(tournament_id, false, search, Some(user_id), is_superadmin)
         .await?;
 
     // Convert to DTOs
@@ -76,28 +73,26 @@ pub async fn list_phases(
 }
 
 /// GET /tournaments/{tournament_id}/phases/:id
-/// Public — no authentication required.
+/// Protected — requires valid Bearer token.
 /// Returns a single phase by ID.
 pub async fn get_phase(
     State(phase_service): State<Arc<PhaseService>>,
-    claims: Option<Extension<Claims>>,
-    Path((_tournament_id, id)): Path<(Uuid, String)>,
+    Extension(claims): Extension<Claims>,
+    Path((tournament_id, id)): Path<(Uuid, String)>,
 ) -> Result<Json<SuccessResponse<PhaseDto>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
 
-    // Extract user_id and is_superadmin from claims if available (public access = no auth context)
-    let (user_id, is_superadmin) = match claims {
-        Some(Extension(c)) => {
-            let uid = uuid::Uuid::parse_str(&c.sub)
-                .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
-            let superadmin = c.roles.iter().any(|r| r == "superadmin");
-            (Some(uid), superadmin)
-        }
-        None => (None, false),
-    };
+    // Extract user_id from claims
+    let user_id = uuid::Uuid::parse_str(&claims.sub)
+        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
 
-    let phase = phase_service.find_by_id(id, user_id, is_superadmin).await?;
+    // Check if user is superadmin
+    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
+
+    let phase = phase_service
+        .find_by_id(id, tournament_id, Some(user_id), is_superadmin)
+        .await?;
 
     // Convert to DTO
     let phase_dto = PhaseDto {
@@ -168,7 +163,7 @@ pub async fn create_phase(
 pub async fn update_phase(
     State(phase_service): State<Arc<PhaseService>>,
     Extension(claims): Extension<Claims>,
-    Path((_tournament_id, id)): Path<(Uuid, String)>,
+    Path((tournament_id, id)): Path<(Uuid, String)>,
     JsonExtractor(dto): JsonExtractor<UpdatePhaseDto>,
 ) -> Result<Json<SuccessResponse<PhaseDto>>, AppError> {
     let id = Uuid::parse_str(&id)
@@ -183,6 +178,7 @@ pub async fn update_phase(
 
     let update_params = PhaseUpdateServiceParams {
         id,
+        tournament_id,
         phase_type: dto.phase_type,
         name: dto.name,
         sequence: dto.sequence,
@@ -216,7 +212,7 @@ pub async fn update_phase(
 pub async fn delete_phase(
     State(phase_service): State<Arc<PhaseService>>,
     Extension(claims): Extension<Claims>,
-    Path((_tournament_id, id)): Path<(Uuid, String)>,
+    Path((tournament_id, id)): Path<(Uuid, String)>,
 ) -> Result<Json<SuccessResponse<serde_json::Value>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
@@ -229,7 +225,7 @@ pub async fn delete_phase(
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
     phase_service
-        .delete(id, Some(user_id), is_superadmin)
+        .delete(id, tournament_id, Some(user_id), is_superadmin)
         .await?;
 
     Ok(Json(SuccessResponse::new(
@@ -244,7 +240,7 @@ pub async fn delete_phase(
 pub async fn restore_phase(
     State(phase_service): State<Arc<PhaseService>>,
     Extension(claims): Extension<Claims>,
-    Path((_tournament_id, id)): Path<(Uuid, String)>,
+    Path((tournament_id, id)): Path<(Uuid, String)>,
 ) -> Result<Json<SuccessResponse<PhaseDto>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
@@ -257,7 +253,7 @@ pub async fn restore_phase(
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
     let phase = phase_service
-        .restore(id, Some(user_id), is_superadmin)
+        .restore(id, tournament_id, Some(user_id), is_superadmin)
         .await?;
 
     // Convert to DTO

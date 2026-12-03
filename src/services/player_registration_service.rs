@@ -4,20 +4,24 @@ use crate::domain::models::player_registration::{PlayerRegistration, RegisteredB
 use crate::domain::repositories::player_registration_repository::PlayerRegistrationRepository;
 use crate::domain::repositories::player_repository::PlayerRepository;
 use crate::error::AppError;
+use crate::services::tournament_access_policy::{TournamentAccessPolicy, TournamentActor};
 
 pub struct PlayerRegistrationService {
     registration_repo: Arc<dyn PlayerRegistrationRepository>,
     player_repo: Arc<dyn PlayerRepository>,
+    access_policy: Arc<TournamentAccessPolicy>,
 }
 
 impl PlayerRegistrationService {
     pub fn new(
         registration_repo: Arc<dyn PlayerRegistrationRepository>,
         player_repo: Arc<dyn PlayerRepository>,
+        access_policy: Arc<TournamentAccessPolicy>,
     ) -> Self {
         Self {
             registration_repo,
             player_repo,
+            access_policy,
         }
     }
 
@@ -61,8 +65,35 @@ impl PlayerRegistrationService {
             .await
     }
 
-    pub async fn delete(&self, id: uuid::Uuid) -> Result<(), AppError> {
-        self.registration_repo.delete(id).await
+    pub async fn delete_for_tournament_player(
+        &self,
+        tournament_id: uuid::Uuid,
+        player_id: uuid::Uuid,
+        user_id: Option<uuid::Uuid>,
+        is_superadmin: bool,
+    ) -> Result<(), AppError> {
+        self.access_policy
+            .require_access(
+                TournamentActor {
+                    user_id,
+                    is_superadmin,
+                },
+                tournament_id,
+            )
+            .await?;
+
+        let player = self.player_repo.find_by_id(player_id).await?;
+        if player.tournament_id != tournament_id {
+            return Err(AppError::PlayerNotFound(player_id));
+        }
+
+        let registration = self
+            .registration_repo
+            .find_by_tournament_and_player(tournament_id, player_id)
+            .await?
+            .ok_or(AppError::PlayerRegistrationNotFound(player_id))?;
+
+        self.registration_repo.delete(registration.id).await
     }
 
     pub async fn get_summary(

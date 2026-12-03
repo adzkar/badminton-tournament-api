@@ -213,7 +213,7 @@ impl CommunityService {
             .require_access(actor, context.tournament_id)
             .await?;
 
-        let existing_community = self.community_repo.find_by_id(id).await?;
+        let existing_community = self.community_repo.find_by_id_including_deleted(id).await?;
         if existing_community.tournament_id != context.tournament_id {
             return Err(AppError::CommunityNotFound(id));
         }

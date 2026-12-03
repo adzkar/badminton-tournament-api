@@ -71,39 +71,54 @@ pub fn build_app(db: DatabaseConnection, jwt_secret: String) -> Router {
         community_repo.clone(),
         access_policy.clone(),
     ));
-    let court_service = Arc::new(CourtService::new(court_repo));
+    let court_service = Arc::new(CourtService::new(court_repo.clone(), access_policy.clone()));
     let player_service = Arc::new(PlayerService::new(
         player_repo.clone(),
         community_repo.clone(),
         player_registration_repo.clone(),
+        access_policy.clone(),
     ));
-    let player_pair_service = Arc::new(PlayerPairService::new(player_pair_repo.clone()));
+    let player_pair_service = Arc::new(PlayerPairService::new(
+        player_pair_repo.clone(),
+        player_repo.clone(),
+        access_policy.clone(),
+    ));
     let player_registration_service = Arc::new(PlayerRegistrationService::new(
         player_registration_repo,
         player_repo.clone(),
+        access_policy.clone(),
     ));
     let group_service = Arc::new(GroupService::new(
         group_repo.clone(),
         group_member_repo.clone(),
         player_pair_repo.clone(),
+        access_policy.clone(),
     ));
-    let phase_service = Arc::new(PhaseService::new(phase_repo.clone()));
-    let round_service = Arc::new(RoundService::new(round_repo, phase_repo.clone()));
+    let phase_service = Arc::new(PhaseService::new(phase_repo.clone(), access_policy.clone()));
+    let round_service = Arc::new(RoundService::new(
+        round_repo,
+        phase_repo.clone(),
+        access_policy.clone(),
+    ));
     let group_standing_service = Arc::new(GroupStandingService::new(
         group_standing_repo.clone(),
         group_repo.clone(),
         match_repo.clone(),
+        access_policy.clone(),
     ));
     let match_service = Arc::new(MatchService::new(
         match_repo.clone(),
         player_pair_repo.clone(),
+        court_repo,
         Some(group_member_repo.clone()),
         Some(group_standing_service.clone()),
+        access_policy.clone(),
     ));
     let second_place_ranking_service = Arc::new(SecondPlaceRankingService::new(
         second_place_ranking_repo,
         group_standing_repo,
         phase_repo,
+        access_policy.clone(),
     ));
     let transaction_service = Arc::new(TransactionService::new(
         transaction_repo.clone(),

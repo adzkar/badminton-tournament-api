@@ -259,26 +259,10 @@ pub async fn delete_registration(
     // Check if user is superadmin
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
-    // RBAC check: non-superadmin must have tournament access
-    if !is_superadmin {
-        let has_access = state
-            .player_repo
-            .check_tournament_access(user_id, tournament_id)
-            .await?;
-        if !has_access {
-            return Err(AppError::Forbidden);
-        }
-    }
-
-    // Find the registration
-    let registration = state
+    state
         .registration_service
-        .find_by_tournament_and_player(tournament_id, player_id)
-        .await?
-        .ok_or(AppError::PlayerRegistrationNotFound(player_id))?;
-
-    // Delete the registration
-    state.registration_service.delete(registration.id).await?;
+        .delete_for_tournament_player(tournament_id, player_id, Some(user_id), is_superadmin)
+        .await?;
 
     Ok(Json(SuccessResponse::new(
         "Registration deleted successfully",

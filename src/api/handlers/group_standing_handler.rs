@@ -12,28 +12,22 @@ use crate::services::auth_service::Claims;
 use crate::services::group_standing_service::GroupStandingService;
 
 /// GET /tournaments/{tournament_id}/groups/:group_id/standings
-/// Public — works with or without Bearer token.
+/// Protected — requires valid Bearer token.
 /// Returns standings for a specific group.
 pub async fn get_group_standings(
     State(standing_service): State<Arc<GroupStandingService>>,
-    claims: Option<Extension<Claims>>,
-    Path((_tournament_id, group_id)): Path<(Uuid, String)>,
+    Extension(claims): Extension<Claims>,
+    Path((tournament_id, group_id)): Path<(Uuid, String)>,
 ) -> Result<Json<SuccessResponse<Vec<GroupStandingDto>>>, AppError> {
     let group_id = Uuid::parse_str(&group_id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
 
-    let (user_id, is_superadmin) = match claims {
-        Some(Extension(c)) => {
-            let uid = uuid::Uuid::parse_str(&c.sub)
-                .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
-            let superadmin = c.roles.iter().any(|r| r == "superadmin");
-            (Some(uid), superadmin)
-        }
-        None => (None, false),
-    };
+    let user_id = uuid::Uuid::parse_str(&claims.sub)
+        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
+    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
     let standings = standing_service
-        .list_by_group(group_id, user_id, is_superadmin)
+        .list_by_group(group_id, tournament_id, Some(user_id), is_superadmin)
         .await?;
 
     let standing_dtos: Vec<GroupStandingDto> = standings
@@ -61,25 +55,19 @@ pub async fn get_group_standings(
 }
 
 /// GET /tournaments/{tournament_id}/groups/standings
-/// Public — works with or without Bearer token.
+/// Protected — requires valid Bearer token.
 /// Returns standings for all groups in the tournament.
 pub async fn get_all_group_standings(
     State(standing_service): State<Arc<GroupStandingService>>,
-    claims: Option<Extension<Claims>>,
+    Extension(claims): Extension<Claims>,
     Path(tournament_id): Path<Uuid>,
 ) -> Result<Json<SuccessResponse<Vec<AllGroupStandingsDto>>>, AppError> {
-    let (user_id, is_superadmin) = match claims {
-        Some(Extension(c)) => {
-            let uid = uuid::Uuid::parse_str(&c.sub)
-                .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
-            let superadmin = c.roles.iter().any(|r| r == "superadmin");
-            (Some(uid), superadmin)
-        }
-        None => (None, false),
-    };
+    let user_id = uuid::Uuid::parse_str(&claims.sub)
+        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
+    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
     let groups_with_standings = standing_service
-        .list_all_by_tournament(tournament_id, user_id, is_superadmin)
+        .list_all_by_tournament(tournament_id, Some(user_id), is_superadmin)
         .await?;
 
     let all_standings_dtos: Vec<AllGroupStandingsDto> = groups_with_standings

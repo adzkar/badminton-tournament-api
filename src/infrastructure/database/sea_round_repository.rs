@@ -146,6 +146,34 @@ impl RoundRepository for SeaRoundRepository {
         })
     }
 
+    async fn find_by_id_with_phase_including_deleted(
+        &self,
+        id: Uuid,
+    ) -> Result<RoundWithPhase, AppError> {
+        let round_model = round::Entity::find_by_id(id)
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(AppError::RoundNotFound(id))?;
+
+        let phase_model = phase::Entity::find_by_id(round_model.phase_id)
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(AppError::PhaseNotFound(round_model.phase_id))?;
+
+        Ok(RoundWithPhase {
+            id: round_model.id,
+            phase_id: round_model.phase_id,
+            phase_name: phase_model.name,
+            name: round_model.name,
+            sequence: round_model.sequence,
+            created_at: round_model.created_at.to_utc(),
+            updated_at: round_model.updated_at.to_utc(),
+            deleted_at: round_model.deleted_at.map(|dt| dt.to_utc()),
+        })
+    }
+
     async fn create(
         &self,
         phase_id: Uuid,

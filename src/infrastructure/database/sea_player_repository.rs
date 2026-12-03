@@ -125,6 +125,16 @@ impl PlayerRepository for SeaPlayerRepository {
         Ok(Self::to_domain(result))
     }
 
+    async fn find_by_id_including_deleted(&self, id: Uuid) -> Result<Player, AppError> {
+        let result = players::Entity::find_by_id(id)
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(crate::error::AppError::PlayerNotFound(id))?;
+
+        Ok(Self::to_domain(result))
+    }
+
     async fn find_by_ids(&self, ids: Vec<Uuid>) -> Result<Vec<Player>, AppError> {
         if ids.is_empty() {
             return Ok(Vec::new());

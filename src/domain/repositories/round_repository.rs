@@ -25,6 +25,10 @@ pub trait RoundRepository: Send + Sync {
         search: Option<String>,
     ) -> Result<u64, AppError>;
     async fn find_by_id_with_phase(&self, id: Uuid) -> Result<RoundWithPhase, AppError>;
+    async fn find_by_id_with_phase_including_deleted(
+        &self,
+        id: Uuid,
+    ) -> Result<RoundWithPhase, AppError>;
     async fn create(
         &self,
         phase_id: Uuid,
