@@ -9,11 +9,13 @@ use crate::domain::repositories::group_standing_repository::GroupStandingReposit
 use crate::domain::repositories::phase_repository::PhaseRepository;
 use crate::domain::repositories::second_place_ranking_repository::SecondPlaceRankingRepository;
 use crate::error::AppError;
+use crate::services::tournament_access_policy::{TournamentAccessPolicy, TournamentActor};
 
 pub struct SecondPlaceRankingService {
     ranking_repo: Arc<dyn SecondPlaceRankingRepository>,
     standing_repo: Arc<dyn GroupStandingRepository>,
     phase_repo: Arc<dyn PhaseRepository>,
+    access_policy: Arc<TournamentAccessPolicy>,
 }
 
 impl SecondPlaceRankingService {
@@ -21,23 +23,49 @@ impl SecondPlaceRankingService {
         ranking_repo: Arc<dyn SecondPlaceRankingRepository>,
         standing_repo: Arc<dyn GroupStandingRepository>,
         phase_repo: Arc<dyn PhaseRepository>,
+        access_policy: Arc<TournamentAccessPolicy>,
     ) -> Self {
         Self {
             ranking_repo,
             standing_repo,
             phase_repo,
+            access_policy,
         }
     }
 
     pub async fn list_by_tournament(
         &self,
         tournament_id: Uuid,
-        _user_id: Option<Uuid>,
-        _is_superadmin: bool,
+        user_id: Option<Uuid>,
+        is_superadmin: bool,
     ) -> Result<Vec<SecondPlaceRankingWithEnrichment>, AppError> {
-        // TODO: Add RBAC check for tournament access
+        self.access_policy
+            .require_access(
+                TournamentActor {
+                    user_id,
+                    is_superadmin,
+                },
+                tournament_id,
+            )
+            .await?;
+        self.list_by_tournament_inner(tournament_id, false).await
+    }
+
+    /// List second-place rankings for the intentional public viewer surface.
+    pub async fn list_public_by_tournament(
+        &self,
+        tournament_id: Uuid,
+    ) -> Result<Vec<SecondPlaceRankingWithEnrichment>, AppError> {
+        self.list_by_tournament_inner(tournament_id, true).await
+    }
+
+    async fn list_by_tournament_inner(
+        &self,
+        tournament_id: Uuid,
+        exclude_deleted_related: bool,
+    ) -> Result<Vec<SecondPlaceRankingWithEnrichment>, AppError> {
         self.ranking_repo
-            .list_by_tournament_enriched(tournament_id)
+            .list_by_tournament_enriched(tournament_id, exclude_deleted_related)
             .await
     }
 
@@ -47,20 +75,15 @@ impl SecondPlaceRankingService {
         user_id: Option<Uuid>,
         is_superadmin: bool,
     ) -> Result<Vec<SecondPlaceRanking>, AppError> {
-        // RBAC check: allow superadmin or tournament-specific admin
-        if let Some(uid) = user_id {
-            if !is_superadmin {
-                let has_access = self
-                    .phase_repo
-                    .check_tournament_access(uid, tournament_id)
-                    .await?;
-                if !has_access {
-                    return Err(AppError::Forbidden);
-                }
-            }
-        } else {
-            return Err(AppError::Unauthorized);
-        }
+        self.access_policy
+            .require_access(
+                TournamentActor {
+                    user_id,
+                    is_superadmin,
+                },
+                tournament_id,
+            )
+            .await?;
 
         // Get knockout phase to determine second_place_slots
         let knockout_phase = self
@@ -78,7 +101,10 @@ impl SecondPlaceRankingService {
             ))?;
 
         // Get all group standings for the tournament
-        let all_standings = self.standing_repo.list_by_tournament(tournament_id).await?;
+        let all_standings = self
+            .standing_repo
+            .list_by_tournament(tournament_id, true)
+            .await?;
 
         // Filter for second-place finishers (position = 2)
         let mut second_place_teams: Vec<_> = all_standings
@@ -129,10 +155,18 @@ impl SecondPlaceRankingService {
     pub async fn reset_tournament(
         &self,
         tournament_id: Uuid,
-        _user_id: Option<Uuid>,
-        _is_superadmin: bool,
+        user_id: Option<Uuid>,
+        is_superadmin: bool,
     ) -> Result<(), AppError> {
-        // TODO: Add RBAC check for tournament access
+        self.access_policy
+            .require_access(
+                TournamentActor {
+                    user_id,
+                    is_superadmin,
+                },
+                tournament_id,
+            )
+            .await?;
         self.ranking_repo.reset_tournament(tournament_id).await
     }
 }

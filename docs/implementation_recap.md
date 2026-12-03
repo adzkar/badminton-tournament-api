@@ -2,6 +2,8 @@
 
 This document provides a comprehensive recap of the implementation status, mapping the database schema to the actual API router implementation. It serves as a presentation progress tracker and gap analysis tool.
 
+> **Note:** `docs/api_endpoints.md` is the canonical endpoint contract after the security hardening split. In particular, intentional viewer/QR endpoints now live under `/public`, while unprefixed endpoints are protected administrative routes.
+
 ---
 
 ## 📊 Executive Summary
@@ -83,7 +85,7 @@ This document provides a comprehensive recap of the implementation status, mappi
 
 ```
 POST   /auth/login           (public)
-POST   /auth/register        (public)
+POST   /auth/register        (disabled, returns 403)
 POST   /auth/logout          (public)
 GET    /auth/profile         (authenticated)
 POST   /users                (superadmin)
@@ -101,7 +103,9 @@ GET    /roles                (superadmin)
 - ✅ Hard delete for `user_roles` and `tournament_admins`
 - ✅ RBAC correctly enforced via middleware
 - ✅ Contextual access control via `tournament_admins` table
-- ✅ JWT-based authentication with role claims
+- ✅ DG-12 decision implemented: JWT authentication with 24-hour tokens and fresh per-request user/role validation; deletion, demotion, and promotion take effect immediately while logout remains semantic/non-revoking
+- ✅ Password-setting paths enforce a minimum of 12 characters and reject whitespace-only passwords, bcrypt work is offloaded with `spawn_blocking`, and login uses generic responses plus dummy verification to reduce email-enumeration signals
+- ✅ Redis-backed distributed rate limiting on login, logout, disabled registration, and public QR registration mutations; limited requests receive generic 429 responses with `Retry-After`, and Redis outages fail closed with 503
 
 **Gaps:** None
 
@@ -172,12 +176,14 @@ PUT    /player-pairs/:id     (admin, superadmin)
 DELETE /player-pairs/:id     (admin, superadmin, soft delete)
 POST   /player-pairs/:id/restore (admin, superadmin)
 
-# Player Registration (Public + Admin)
-GET    /tournaments/:tournament_id/players/:player_id (public)
-POST   /tournaments/:tournament_id/players/:player_id/register (public)
-GET    /tournaments/:tournament_id/players (admin, superadmin)
-DELETE /tournaments/:tournament_id/players/:player_id/register (admin, superadmin)
-GET    /tournaments/:tournament_id/registrations/summary (admin, superadmin)
+# Player Registration (Public QR + Protected Staff)
+GET    /public/tournaments/:tournament_id/player-registrations/:player_id (public)
+POST   /public/tournaments/:tournament_id/player-registrations/:player_id/register (public)
+GET    /tournaments/:tournament_id/player-registrations (admin, superadmin)
+GET    /tournaments/:tournament_id/player-registrations/:player_id (admin, superadmin)
+POST   /tournaments/:tournament_id/player-registrations/:player_id/register (admin, superadmin)
+DELETE /tournaments/:tournament_id/player-registrations/:player_id/register (admin, superadmin)
+GET    /tournaments/:tournament_id/player-registrations/summary (admin, superadmin)
 ```
 
 **Implementation Notes:**
@@ -185,7 +191,7 @@ GET    /tournaments/:tournament_id/registrations/summary (admin, superadmin)
 - ✅ Soft delete for communities, players, player_pairs
 - ✅ Hard delete for player_registrations (as per schema)
 - ✅ No `updated_at` on player_registrations (immutable event)
-- ✅ Public endpoints for QR-based self-registration
+- ✅ Minimized `/public` endpoints for QR-based self-registration; unprefixed registration routes are staff-only
 - ✅ Contextual access for admins
 - ✅ Registration status integrated into player/pair DTOs
 
@@ -323,7 +329,7 @@ PUT    /matches/:id/assign-court
 - Final match winner written to `prize_ranks`
 - No delete on matches (corrections via UPDATE only)
 - `points_to_win` configurable per match
-- Match status: pending, ongoing, completed, walkover
+- Match status: created, pending, ongoing, completed, walkover
 
 **Complex Business Logic:**
 

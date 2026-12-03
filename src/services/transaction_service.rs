@@ -13,6 +13,7 @@ use crate::domain::repositories::transaction_repository::{
 };
 use crate::domain::repositories::transaction_type_repository::TransactionTypeRepository;
 use crate::error::AppError;
+use crate::services::tournament_access_policy::{TournamentAccessPolicy, TournamentActor};
 
 #[derive(Clone)]
 pub struct TransactionListContext {
@@ -24,16 +25,13 @@ pub struct TransactionListContext {
     pub community_id: Option<uuid::Uuid>,
     pub transaction_type: Option<i32>,
     pub tournament_id: uuid::Uuid,
-    pub user_id: Option<uuid::Uuid>,
-    pub is_superadmin: bool,
-    pub is_viewer: bool,
+    pub actor: TournamentActor,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Copy)]
 pub struct TransactionOperationContext {
     pub tournament_id: uuid::Uuid,
-    pub user_id: Option<uuid::Uuid>,
-    pub is_superadmin: bool,
+    pub actor: TournamentActor,
 }
 
 #[derive(Debug, Clone)]
@@ -62,6 +60,7 @@ pub struct TransactionService {
     player_repo: Arc<dyn PlayerRepository>,
     transaction_type_repo: Arc<dyn TransactionTypeRepository>,
     community_repo: Arc<dyn CommunityRepository>,
+    access_policy: Arc<TournamentAccessPolicy>,
 }
 
 impl TransactionService {
@@ -70,12 +69,14 @@ impl TransactionService {
         player_repo: Arc<dyn PlayerRepository>,
         transaction_type_repo: Arc<dyn TransactionTypeRepository>,
         community_repo: Arc<dyn CommunityRepository>,
+        access_policy: Arc<TournamentAccessPolicy>,
     ) -> Self {
         Self {
             transaction_repo,
             player_repo,
             transaction_type_repo,
             community_repo,
+            access_policy,
         }
     }
 
@@ -172,23 +173,9 @@ impl TransactionService {
     }
 
     pub async fn list(&self, ctx: TransactionListContext) -> Result<Vec<TransactionDto>, AppError> {
-        // RBAC check: viewers can only read, admins and superadmins have full access
-        if ctx.is_viewer {
-            // Viewers can read - no additional check needed
-        } else if !ctx.is_superadmin {
-            if let Some(uid) = ctx.user_id {
-                // For non-superadmin, check tournament access
-                let has_access = self
-                    .player_repo
-                    .check_tournament_access(uid, ctx.tournament_id)
-                    .await?;
-                if !has_access {
-                    return Err(AppError::Forbidden);
-                }
-            } else {
-                return Err(AppError::Forbidden);
-            }
-        }
+        self.access_policy
+            .require_access(ctx.actor, ctx.tournament_id)
+            .await?;
 
         let params = TransactionListParams {
             page: ctx.page,
@@ -282,22 +269,9 @@ impl TransactionService {
     }
 
     pub async fn count(&self, ctx: TransactionListContext) -> Result<u64, AppError> {
-        // RBAC check: viewers can only read, admins and superadmins have full access
-        if ctx.is_viewer {
-            // Viewers can read - no additional check needed
-        } else if !ctx.is_superadmin {
-            if let Some(uid) = ctx.user_id {
-                let has_access = self
-                    .player_repo
-                    .check_tournament_access(uid, ctx.tournament_id)
-                    .await?;
-                if !has_access {
-                    return Err(AppError::Forbidden);
-                }
-            } else {
-                return Err(AppError::Forbidden);
-            }
-        }
+        self.access_policy
+            .require_access(ctx.actor, ctx.tournament_id)
+            .await?;
 
         self.transaction_repo
             .count(
@@ -315,21 +289,13 @@ impl TransactionService {
         id: uuid::Uuid,
         context: TransactionOperationContext,
     ) -> Result<TransactionDto, AppError> {
-        let transaction = self.transaction_repo.find_by_id(id).await?;
+        self.access_policy
+            .require_access(context.actor, context.tournament_id)
+            .await?;
 
-        // RBAC check: non-superadmins must have tournament access
-        if !context.is_superadmin {
-            if let Some(uid) = context.user_id {
-                let has_access = self
-                    .player_repo
-                    .check_tournament_access(uid, transaction.tournament_id)
-                    .await?;
-                if !has_access {
-                    return Err(AppError::Forbidden);
-                }
-            } else {
-                return Err(AppError::Forbidden);
-            }
+        let transaction = self.transaction_repo.find_by_id(id).await?;
+        if transaction.tournament_id != context.tournament_id {
+            return Err(AppError::TransactionNotFound(id));
         }
 
         self.to_dto(transaction, true).await
@@ -340,20 +306,9 @@ impl TransactionService {
         context: TransactionOperationContext,
         params: TransactionCreateServiceParams,
     ) -> Result<TransactionDto, AppError> {
-        // RBAC check: non-superadmins must have tournament access
-        if !context.is_superadmin {
-            if let Some(uid) = context.user_id {
-                let has_access = self
-                    .player_repo
-                    .check_tournament_access(uid, context.tournament_id)
-                    .await?;
-                if !has_access {
-                    return Err(AppError::Forbidden);
-                }
-            } else {
-                return Err(AppError::Forbidden);
-            }
-        }
+        self.access_policy
+            .require_access(context.actor, context.tournament_id)
+            .await?;
 
         // Validate transaction type
         self.validate_transaction_type(params.transaction_type)?;
@@ -392,22 +347,14 @@ impl TransactionService {
         context: TransactionOperationContext,
         params: TransactionUpdateServiceParams,
     ) -> Result<TransactionDto, AppError> {
-        // First, find the transaction to get its tournament_id
-        let transaction = self.transaction_repo.find_by_id(id).await?;
+        // After access validation, fetch the transaction to verify its tournament binding
+        self.access_policy
+            .require_access(context.actor, context.tournament_id)
+            .await?;
 
-        // RBAC check: non-superadmins must have tournament access
-        if !context.is_superadmin {
-            if let Some(uid) = context.user_id {
-                let has_access = self
-                    .player_repo
-                    .check_tournament_access(uid, transaction.tournament_id)
-                    .await?;
-                if !has_access {
-                    return Err(AppError::Forbidden);
-                }
-            } else {
-                return Err(AppError::Forbidden);
-            }
+        let transaction = self.transaction_repo.find_by_id(id).await?;
+        if transaction.tournament_id != context.tournament_id {
+            return Err(AppError::TransactionNotFound(id));
         }
 
         // Validate transaction type if provided
@@ -452,22 +399,14 @@ impl TransactionService {
         id: uuid::Uuid,
         context: TransactionOperationContext,
     ) -> Result<(), AppError> {
-        // First, find the transaction to get its tournament_id
-        let transaction = self.transaction_repo.find_by_id(id).await?;
+        // After access validation, fetch the transaction to verify its tournament binding
+        self.access_policy
+            .require_access(context.actor, context.tournament_id)
+            .await?;
 
-        // RBAC check: non-superadmins must have tournament access
-        if !context.is_superadmin {
-            if let Some(uid) = context.user_id {
-                let has_access = self
-                    .player_repo
-                    .check_tournament_access(uid, transaction.tournament_id)
-                    .await?;
-                if !has_access {
-                    return Err(AppError::Forbidden);
-                }
-            } else {
-                return Err(AppError::Forbidden);
-            }
+        let transaction = self.transaction_repo.find_by_id(id).await?;
+        if transaction.tournament_id != context.tournament_id {
+            return Err(AppError::TransactionNotFound(id));
         }
 
         self.transaction_repo.delete(id).await

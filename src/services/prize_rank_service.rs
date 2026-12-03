@@ -9,36 +9,39 @@ use crate::domain::repositories::prize_rank_repository::{
     PrizeRankCreateParams, PrizeRankListParams, PrizeRankRepository, PrizeRankUpdateParams,
 };
 use crate::error::AppError;
+use crate::services::tournament_access_policy::{TournamentAccessPolicy, TournamentActor};
 
-#[derive(Clone)]
+#[derive(Clone, Copy)]
 pub struct PrizeRankListContext {
     pub page: u64,
     pub page_size: u64,
     pub tournament_id: uuid::Uuid,
     pub include_deleted: bool,
-    pub is_viewer: bool,
+    pub actor: TournamentActor,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Copy)]
 pub struct PrizeRankOperationContext {
     pub tournament_id: uuid::Uuid,
-    pub user_id: Option<uuid::Uuid>,
-    pub is_superadmin: bool,
+    pub actor: TournamentActor,
 }
 
 pub struct PrizeRankService {
     prize_rank_repo: Arc<dyn PrizeRankRepository>,
     pair_repo: Arc<dyn PlayerPairRepository>,
+    access_policy: Arc<TournamentAccessPolicy>,
 }
 
 impl PrizeRankService {
     pub fn new(
         prize_rank_repo: Arc<dyn PrizeRankRepository>,
         pair_repo: Arc<dyn PlayerPairRepository>,
+        access_policy: Arc<TournamentAccessPolicy>,
     ) -> Self {
         Self {
             prize_rank_repo,
             pair_repo,
+            access_policy,
         }
     }
 
@@ -79,8 +82,11 @@ impl PrizeRankService {
         pair_id: uuid::Uuid,
         tournament_id: uuid::Uuid,
     ) -> Result<(), AppError> {
-        let pair = self.pair_repo.find_by_id_with_players(pair_id).await?;
-        if pair.tournament_id != tournament_id {
+        let pair = self
+            .pair_repo
+            .find_by_id_with_players_including_deleted(pair_id)
+            .await?;
+        if pair.tournament_id != tournament_id || pair.deleted_at.is_some() {
             return Err(AppError::PlayerPairNotFound(pair_id));
         }
         Ok(())
@@ -113,7 +119,7 @@ impl PrizeRankService {
     async fn to_dto(&self, prize_rank: PrizeRank) -> Result<PrizeRankDto, AppError> {
         let pair = self
             .pair_repo
-            .find_by_id_with_players(prize_rank.pair_id)
+            .find_by_id_with_players_including_deleted(prize_rank.pair_id)
             .await?;
 
         Ok(PrizeRankDto {
@@ -143,10 +149,9 @@ impl PrizeRankService {
         &self,
         context: PrizeRankListContext,
     ) -> Result<(Vec<PrizeRankDto>, u64), AppError> {
-        // Viewers cannot access prize ranks
-        if context.is_viewer {
-            return Err(AppError::Forbidden);
-        }
+        self.access_policy
+            .require_access(context.actor, context.tournament_id)
+            .await?;
 
         let params = PrizeRankListParams {
             page: context.page,
@@ -172,18 +177,14 @@ impl PrizeRankService {
     pub async fn get_by_id(
         &self,
         id: uuid::Uuid,
-        tournament_id: uuid::Uuid,
-        is_viewer: bool,
+        context: PrizeRankOperationContext,
     ) -> Result<PrizeRankDto, AppError> {
-        // Viewers cannot access prize ranks
-        if is_viewer {
-            return Err(AppError::Forbidden);
-        }
+        self.access_policy
+            .require_access(context.actor, context.tournament_id)
+            .await?;
 
         let prize_rank = self.prize_rank_repo.find_by_id(id).await?;
-
-        // Verify the prize rank belongs to the tournament
-        if prize_rank.tournament_id != tournament_id {
+        if prize_rank.tournament_id != context.tournament_id {
             return Err(AppError::PrizeRankNotFound(id));
         }
 
@@ -195,10 +196,9 @@ impl PrizeRankService {
         dto: PrizeRankCreateDto,
         context: PrizeRankOperationContext,
     ) -> Result<PrizeRankDto, AppError> {
-        // Viewers cannot create prize ranks
-        if context.is_viewer() {
-            return Err(AppError::Forbidden);
-        }
+        self.access_policy
+            .require_access(context.actor, context.tournament_id)
+            .await?;
 
         // Validate input
         self.validate_rank(dto.rank)?;
@@ -237,15 +237,12 @@ impl PrizeRankService {
         dto: PrizeRankUpdateDto,
         context: PrizeRankOperationContext,
     ) -> Result<PrizeRankDto, AppError> {
-        // Viewers cannot update prize ranks
-        if context.is_viewer() {
-            return Err(AppError::Forbidden);
-        }
+        // After access validation, fetch the existing prize rank to verify its tournament binding
+        self.access_policy
+            .require_access(context.actor, context.tournament_id)
+            .await?;
 
-        // Get existing prize rank
         let existing = self.prize_rank_repo.find_by_id(id).await?;
-
-        // Verify the prize rank belongs to the tournament
         if existing.tournament_id != context.tournament_id {
             return Err(AppError::PrizeRankNotFound(id));
         }
@@ -300,29 +297,17 @@ impl PrizeRankService {
     pub async fn delete(
         &self,
         id: uuid::Uuid,
-        tournament_id: uuid::Uuid,
-        is_viewer: bool,
+        context: PrizeRankOperationContext,
     ) -> Result<(), AppError> {
-        // Viewers cannot delete prize ranks
-        if is_viewer {
-            return Err(AppError::Forbidden);
-        }
+        self.access_policy
+            .require_access(context.actor, context.tournament_id)
+            .await?;
 
-        // Get existing prize rank to verify tournament ownership
         let existing = self.prize_rank_repo.find_by_id(id).await?;
-
-        // Verify the prize rank belongs to the tournament
-        if existing.tournament_id != tournament_id {
+        if existing.tournament_id != context.tournament_id {
             return Err(AppError::PrizeRankNotFound(id));
         }
 
         self.prize_rank_repo.delete(id).await
-    }
-}
-
-impl PrizeRankOperationContext {
-    pub fn is_viewer(&self) -> bool {
-        // If user_id is None and not superadmin, they're a viewer
-        self.user_id.is_none() && !self.is_superadmin
     }
 }

@@ -5,9 +5,16 @@ use uuid::Uuid;
 
 #[async_trait]
 pub trait GroupStandingRepository: Send + Sync {
-    async fn list_by_group(&self, group_id: Uuid) -> Result<Vec<GroupStanding>, AppError>;
-    async fn list_by_tournament(&self, tournament_id: Uuid)
-        -> Result<Vec<GroupStanding>, AppError>;
+    async fn list_by_group(
+        &self,
+        group_id: Uuid,
+        exclude_deleted_related: bool,
+    ) -> Result<Vec<GroupStanding>, AppError>;
+    async fn list_by_tournament(
+        &self,
+        tournament_id: Uuid,
+        exclude_deleted_related: bool,
+    ) -> Result<Vec<GroupStanding>, AppError>;
     // TODO: Method will be used for finding specific standings in future implementations
     async fn find_by_group_and_pair(
         &self,
@@ -36,6 +43,11 @@ pub trait GroupStandingRepository: Send + Sync {
         pair_id: Uuid,
         position: i16,
         tiebreak_method: Option<TiebreakMethod>,
+    ) -> Result<GroupStanding, AppError>;
+    async fn clear_position(
+        &self,
+        group_id: Uuid,
+        pair_id: Uuid,
     ) -> Result<GroupStanding, AppError>;
     // TODO: Method will be used for resetting group standings in future implementations
     async fn reset_group(&self, group_id: Uuid) -> Result<(), AppError>;

@@ -17,4 +17,6 @@ pub mod sea_tournament_repository;
 pub mod sea_transaction_repository;
 pub mod sea_transaction_type_repository;
 pub mod sea_user_repository;
+pub mod search_filters;
+pub mod superadmin_seed;
 pub mod tournament_access;

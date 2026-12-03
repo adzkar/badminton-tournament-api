@@ -4,6 +4,7 @@ use uuid::Uuid;
 use crate::domain::models::phase::{Phase, PhaseType};
 use crate::domain::repositories::phase_repository::{PhaseListParams, PhaseRepository};
 use crate::error::AppError;
+use crate::services::tournament_access_policy::{TournamentAccessPolicy, TournamentActor};
 
 #[derive(Clone)]
 pub struct PhaseListServiceParams {
@@ -19,6 +20,7 @@ pub struct PhaseListServiceParams {
 #[derive(Clone)]
 pub struct PhaseUpdateServiceParams {
     pub id: Uuid,
+    pub tournament_id: Uuid,
     pub phase_type: Option<PhaseType>,
     pub name: Option<String>,
     pub sequence: Option<i16>,
@@ -29,11 +31,86 @@ pub struct PhaseUpdateServiceParams {
 
 pub struct PhaseService {
     phase_repo: Arc<dyn PhaseRepository>,
+    access_policy: Arc<TournamentAccessPolicy>,
 }
 
 impl PhaseService {
-    pub fn new(phase_repo: Arc<dyn PhaseRepository>) -> Self {
-        Self { phase_repo }
+    pub fn new(
+        phase_repo: Arc<dyn PhaseRepository>,
+        access_policy: Arc<TournamentAccessPolicy>,
+    ) -> Self {
+        Self {
+            phase_repo,
+            access_policy,
+        }
+    }
+
+    fn actor(user_id: Option<Uuid>, is_superadmin: bool) -> TournamentActor {
+        TournamentActor {
+            user_id,
+            is_superadmin,
+        }
+    }
+
+    async fn require_path_access(
+        &self,
+        user_id: Option<Uuid>,
+        is_superadmin: bool,
+        tournament_id: Uuid,
+    ) -> Result<(), AppError> {
+        self.access_policy
+            .require_access(Self::actor(user_id, is_superadmin), tournament_id)
+            .await
+    }
+
+    async fn authorize_phase(
+        &self,
+        id: Uuid,
+        path_tournament_id: Uuid,
+        user_id: Option<Uuid>,
+        is_superadmin: bool,
+        include_deleted: bool,
+    ) -> Result<Phase, AppError> {
+        self.require_path_access(user_id, is_superadmin, path_tournament_id)
+            .await?;
+
+        let phase = if include_deleted {
+            self.phase_repo.find_by_id_including_deleted(id).await?
+        } else {
+            self.phase_repo.find_by_id(id).await?
+        };
+        if phase.tournament_id != path_tournament_id {
+            return Err(AppError::PhaseNotFound(id));
+        }
+        Ok(phase)
+    }
+
+    /// List active phases for the intentional public viewer surface.
+    pub async fn list_public(
+        &self,
+        tournament_id: Uuid,
+        page: u64,
+        page_size: u64,
+        search: Option<String>,
+    ) -> Result<Vec<Phase>, AppError> {
+        self.phase_repo
+            .list(PhaseListParams {
+                page,
+                page_size,
+                tournament_id,
+                include_deleted: false,
+                search,
+            })
+            .await
+    }
+
+    /// Count active phases for the intentional public viewer surface.
+    pub async fn count_public(
+        &self,
+        tournament_id: Uuid,
+        search: Option<String>,
+    ) -> Result<u64, AppError> {
+        self.phase_repo.count(tournament_id, false, search).await
     }
 
     pub async fn count(
@@ -44,19 +121,8 @@ impl PhaseService {
         user_id: Option<Uuid>,
         is_superadmin: bool,
     ) -> Result<u64, AppError> {
-        // RBAC check: non-superadmin must have tournament access
-        if !is_superadmin {
-            if let Some(uid) = user_id {
-                let has_access = self
-                    .phase_repo
-                    .check_tournament_access(uid, tournament_id)
-                    .await?;
-                if !has_access {
-                    return Err(AppError::Forbidden);
-                }
-            }
-            // unauthenticated callers (user_id = None) are allowed public read access
-        }
+        self.require_path_access(user_id, is_superadmin, tournament_id)
+            .await?;
 
         self.phase_repo
             .count(tournament_id, include_deleted, search)
@@ -66,42 +132,17 @@ impl PhaseService {
     pub async fn find_by_id(
         &self,
         id: Uuid,
+        path_tournament_id: Uuid,
         user_id: Option<Uuid>,
         is_superadmin: bool,
     ) -> Result<Phase, AppError> {
-        let phase = self.phase_repo.find_by_id(id).await?;
-
-        // RBAC check: non-superadmin must have tournament access
-        if !is_superadmin {
-            if let Some(uid) = user_id {
-                let has_access = self
-                    .phase_repo
-                    .check_tournament_access(uid, phase.tournament_id)
-                    .await?;
-                if !has_access {
-                    return Err(AppError::Forbidden);
-                }
-            }
-            // unauthenticated callers (user_id = None) are allowed public read access
-        }
-
-        Ok(phase)
+        self.authorize_phase(id, path_tournament_id, user_id, is_superadmin, false)
+            .await
     }
 
     pub async fn list(&self, params: PhaseListServiceParams) -> Result<Vec<Phase>, AppError> {
-        // RBAC check: non-superadmin must have tournament access
-        if !params.is_superadmin {
-            if let Some(uid) = params.user_id {
-                let has_access = self
-                    .phase_repo
-                    .check_tournament_access(uid, params.tournament_id)
-                    .await?;
-                if !has_access {
-                    return Err(AppError::Forbidden);
-                }
-            }
-            // unauthenticated callers (user_id = None) are allowed public read access
-        }
+        self.require_path_access(params.user_id, params.is_superadmin, params.tournament_id)
+            .await?;
 
         let list_params = PhaseListParams {
             page: params.page,
@@ -123,20 +164,8 @@ impl PhaseService {
         user_id: Option<Uuid>,
         is_superadmin: bool,
     ) -> Result<Phase, AppError> {
-        // RBAC check: non-superadmin must have tournament access
-        if !is_superadmin {
-            if let Some(uid) = user_id {
-                let has_access = self
-                    .phase_repo
-                    .check_tournament_access(uid, tournament_id)
-                    .await?;
-                if !has_access {
-                    return Err(AppError::Forbidden);
-                }
-            } else {
-                return Err(AppError::Forbidden);
-            }
-        }
+        self.require_path_access(user_id, is_superadmin, tournament_id)
+            .await?;
 
         // Validate name
         if name.is_empty() || name.len() > 100 {
@@ -154,23 +183,14 @@ impl PhaseService {
     }
 
     pub async fn update(&self, params: PhaseUpdateServiceParams) -> Result<Phase, AppError> {
-        // First, find the phase to get its tournament_id
-        let existing_phase = self.phase_repo.find_by_id(params.id).await?;
-
-        // RBAC check: non-superadmin must have tournament access
-        if !params.is_superadmin {
-            if let Some(uid) = params.user_id {
-                let has_access = self
-                    .phase_repo
-                    .check_tournament_access(uid, existing_phase.tournament_id)
-                    .await?;
-                if !has_access {
-                    return Err(AppError::Forbidden);
-                }
-            } else {
-                return Err(AppError::Forbidden);
-            }
-        }
+        self.authorize_phase(
+            params.id,
+            params.tournament_id,
+            params.user_id,
+            params.is_superadmin,
+            false,
+        )
+        .await?;
 
         // Validate name if provided
         if let Some(ref name) = params.name {
@@ -209,26 +229,12 @@ impl PhaseService {
     pub async fn delete(
         &self,
         id: Uuid,
+        path_tournament_id: Uuid,
         user_id: Option<Uuid>,
         is_superadmin: bool,
     ) -> Result<(), AppError> {
-        // First, find the phase to get its tournament_id
-        let existing_phase = self.phase_repo.find_by_id(id).await?;
-
-        // RBAC check: non-superadmin must have tournament access
-        if !is_superadmin {
-            if let Some(uid) = user_id {
-                let has_access = self
-                    .phase_repo
-                    .check_tournament_access(uid, existing_phase.tournament_id)
-                    .await?;
-                if !has_access {
-                    return Err(AppError::Forbidden);
-                }
-            } else {
-                return Err(AppError::Forbidden);
-            }
-        }
+        self.authorize_phase(id, path_tournament_id, user_id, is_superadmin, false)
+            .await?;
 
         self.phase_repo.delete(id).await
     }
@@ -236,27 +242,13 @@ impl PhaseService {
     pub async fn restore(
         &self,
         id: Uuid,
+        path_tournament_id: Uuid,
         user_id: Option<Uuid>,
         is_superadmin: bool,
     ) -> Result<Phase, AppError> {
-        // First, restore the phase (repository handles finding deleted records)
-        let phase = self.phase_repo.restore(id).await?;
+        self.authorize_phase(id, path_tournament_id, user_id, is_superadmin, true)
+            .await?;
 
-        // RBAC check: non-superadmin must have tournament access
-        if !is_superadmin {
-            if let Some(uid) = user_id {
-                let has_access = self
-                    .phase_repo
-                    .check_tournament_access(uid, phase.tournament_id)
-                    .await?;
-                if !has_access {
-                    return Err(AppError::Forbidden);
-                }
-            } else {
-                return Err(AppError::Forbidden);
-            }
-        }
-
-        Ok(phase)
+        self.phase_repo.restore(id).await
     }
 }

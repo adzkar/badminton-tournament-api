@@ -151,7 +151,7 @@ List matches with rich filtering. Primary endpoint for both schedule views and b
 | -------------- | ------------ | ------------------------------------------------------------------------------------------------------------- |
 | `phase_id`     | UUID         | Filter by phase                                                                                               |
 | `round_id`     | UUID         | Filter by round                                                                                               |
-| `status`       | string       | `pending`, `ongoing`, `completed`, `walkover`                                                                 |
+| `status`       | string       | `created`, `pending`, `ongoing`, `completed`, `walkover`                                                                 |
 | `court_id`     | UUID         | Filter by court                                                                                               |
 | `pair_id`      | UUID         | All matches involving this pair (either slot)                                                                 |
 | `player_id`    | UUID         | All matches involving this player (either slot)                                                               |

@@ -116,9 +116,19 @@ impl<'a> FixtureBuilder<'a> {
     /// Insert an active tournament with deterministic finance and date defaults.
     pub async fn tournament(&mut self, created_by: Option<Uuid>) -> tournaments::Model {
         let sequence = self.next_sequence();
+        self.tournament_named(format!("Tournament {sequence}"), created_by)
+            .await
+    }
+
+    /// Insert an active tournament with a caller-controlled name.
+    pub async fn tournament_named(
+        &mut self,
+        name: impl Into<String>,
+        created_by: Option<Uuid>,
+    ) -> tournaments::Model {
         tournaments::ActiveModel {
             id: Set(Uuid::new_v4()),
-            name: Set(format!("Tournament {sequence}")),
+            name: Set(name.into()),
             started_at: Set(Some(date(2026, 1, 1))),
             ended_at: Set(Some(date(2026, 1, 7))),
             registration_fee: Set(100_000),
@@ -154,11 +164,39 @@ impl<'a> FixtureBuilder<'a> {
     /// Insert a player in a tournament community.
     pub async fn player(&mut self, tournament_id: Uuid, community_id: Uuid) -> players::Model {
         let sequence = self.next_sequence();
+        self.insert_player(
+            tournament_id,
+            community_id,
+            format!("Player {sequence}"),
+            sequence,
+        )
+        .await
+    }
+
+    /// Insert a player with a caller-controlled name.
+    pub async fn player_named(
+        &mut self,
+        tournament_id: Uuid,
+        community_id: Uuid,
+        name: impl Into<String>,
+    ) -> players::Model {
+        let sequence = self.next_sequence();
+        self.insert_player(tournament_id, community_id, name.into(), sequence)
+            .await
+    }
+
+    async fn insert_player(
+        &mut self,
+        tournament_id: Uuid,
+        community_id: Uuid,
+        name: String,
+        sequence: u64,
+    ) -> players::Model {
         players::ActiveModel {
             id: Set(Uuid::new_v4()),
             tournament_id: Set(tournament_id),
             community_id: Set(community_id),
-            name: Set(format!("Player {sequence}")),
+            name: Set(name),
             phone: Set(Some(format!("+6200000000{sequence:02}"))),
             created_at: Set(now()),
             updated_at: Set(now()),
@@ -242,6 +280,29 @@ impl<'a> FixtureBuilder<'a> {
         .insert(self.db)
         .await
         .expect("failed to insert phase")
+    }
+
+    /// Insert a knockout phase with a caller-controlled number of second-place slots.
+    pub async fn knockout_phase(
+        &mut self,
+        tournament_id: Uuid,
+        second_place_slots: i16,
+    ) -> phase::Model {
+        let sequence = self.next_sequence();
+        phase::ActiveModel {
+            id: Set(Uuid::new_v4()),
+            tournament_id: Set(tournament_id),
+            r#type: Set("knockout".to_string()),
+            name: Set(format!("Knockout Phase {sequence}")),
+            sequence: Set(sequence as i16),
+            deleted_at: Set(None),
+            created_at: Set(now()),
+            updated_at: Set(now()),
+            second_place_slots: Set(Some(second_place_slots)),
+        }
+        .insert(self.db)
+        .await
+        .expect("failed to insert knockout phase")
     }
 
     /// Insert a round in a phase.

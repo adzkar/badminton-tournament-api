@@ -1,6 +1,5 @@
 use async_trait::async_trait;
 use chrono::Utc;
-use sea_orm::sea_query::Expr;
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, IntoActiveModel, Order,
     PaginatorTrait, QueryFilter, QueryOrder, Set,
@@ -12,6 +11,7 @@ use crate::domain::models::player::Player;
 use crate::domain::repositories::player_repository::{PlayerListParams, PlayerRepository};
 use crate::error::AppError;
 use crate::infrastructure::database::entities::players;
+use crate::infrastructure::database::search_filters::ilike_contains;
 use crate::infrastructure::database::tournament_access::check_tournament_access;
 
 pub struct SeaPlayerRepository {
@@ -62,10 +62,10 @@ impl PlayerRepository for SeaPlayerRepository {
 
         // Apply search filter (case-insensitive)
         if let Some(search) = &params.search {
-            query = query.filter(Expr::cust(format!(
-                "name ILIKE '%{}%'",
-                search.replace("'", "''")
-            )));
+            query = query.filter(ilike_contains(
+                (players::Entity, players::Column::Name),
+                search,
+            ));
         }
 
         let results = query
@@ -101,10 +101,10 @@ impl PlayerRepository for SeaPlayerRepository {
 
         // Apply search filter (case-insensitive)
         if let Some(search) = search {
-            query = query.filter(Expr::cust(format!(
-                "name ILIKE '%{}%'",
-                search.replace("'", "''")
-            )));
+            query = query.filter(ilike_contains(
+                (players::Entity, players::Column::Name),
+                search,
+            ));
         }
 
         let count = query
@@ -117,6 +117,16 @@ impl PlayerRepository for SeaPlayerRepository {
     async fn find_by_id(&self, id: Uuid) -> Result<Player, AppError> {
         let result = players::Entity::find_by_id(id)
             .filter(players::Column::DeletedAt.is_null())
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(crate::error::AppError::PlayerNotFound(id))?;
+
+        Ok(Self::to_domain(result))
+    }
+
+    async fn find_by_id_including_deleted(&self, id: Uuid) -> Result<Player, AppError> {
+        let result = players::Entity::find_by_id(id)
             .one(self.db.as_ref())
             .await
             .map_err(AppError::from_db_err)?
@@ -260,6 +270,6 @@ impl PlayerRepository for SeaPlayerRepository {
         user_id: Uuid,
         tournament_id: Uuid,
     ) -> Result<bool, AppError> {
-        check_tournament_access(&self.db, user_id, tournament_id).await
+        check_tournament_access(self.db.as_ref(), user_id, tournament_id).await
     }
 }

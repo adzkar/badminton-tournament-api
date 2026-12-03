@@ -10,6 +10,7 @@ pub trait SecondPlaceRankingRepository: Send + Sync {
     async fn list_by_tournament_enriched(
         &self,
         tournament_id: Uuid,
+        exclude_deleted_related: bool,
     ) -> Result<Vec<SecondPlaceRankingWithEnrichment>, AppError>;
     // TODO: Method will be used for finding specific rankings in future implementations
     #[allow(dead_code)]

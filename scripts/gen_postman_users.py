@@ -31,13 +31,13 @@ USE_AUTH = True
 REGISTER_PATH = "/auth/register"
 LOGIN_PATH = "/auth/login"
 REGISTER_PAYLOAD = {
-    "email": "superadmin@test.com",
-    "password": "superadmin123",
+    "email": os.environ.get("TEST_REGISTER_EMAIL", ""),
+    "password": os.environ.get("TEST_REGISTER_PASSWORD", ""),
     "name": "Super Admin"
 }
 LOGIN_PAYLOAD = {
-    "email": "superadmin@test.com",
-    "password": "superadmin123"
+    "email": os.environ.get("TEST_LOGIN_EMAIL", ""),
+    "password": os.environ.get("TEST_LOGIN_PASSWORD", "")
 }
 
 # --- Request Payloads for Smoke Test ---
@@ -45,13 +45,17 @@ import uuid
 CREATE_BODY = {
     "name": "New Test User",
     "email": f"newuser{uuid.uuid4().hex[:8]}@test.com",
-    "password": "password123",
+    "password": os.environ.get("TEST_CREATED_USER_PASSWORD", ""),
     "role_id": 3  # viewer role
 }
 
 UPDATE_BODY = {
     "name": "Super Admin (Updated)"
 }
+
+# Keep the live smoke-test credential out of the committed collection example.
+COLLECTION_CREATE_BODY = dict(CREATE_BODY)
+COLLECTION_CREATE_BODY["password"] = "{{test_created_user_password}}"
 
 
 # ==============================================================================
@@ -270,6 +274,13 @@ def load_or_create_collection():
         }
         return collection, out_file
 
+def ensure_collection_variables(collection):
+    """Ensure credential placeholders used by this collection have empty variables."""
+    variables = collection.setdefault("variable", [])
+    if all(variable.get("key") != "test_created_user_password" for variable in variables):
+        variables.append({"key": "test_created_user_password", "value": "", "type": "string"})
+
+
 def find_or_create_folder(collection, folder_name):
     """Find existing folder or create new one."""
     for item in collection["item"]:
@@ -326,7 +337,7 @@ def build_id_extraction_script(entity, source="list"):
 # Users API: Create, List, Get by ID, Update, Delete, Restore
 # Add query_params for list endpoints (e.g., pagination, filtering, search)
 # Note: Use 'page_size' not 'limit' to match API parameter names
-create_req = build_pm_request("POST", f"/{ENTITY_PLURAL}", CREATE_BODY)
+create_req = build_pm_request("POST", f"/{ENTITY_PLURAL}", COLLECTION_CREATE_BODY)
 list_req_default = build_pm_request("GET", f"/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10"})
 list_req_search = build_pm_request("GET", f"/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10", "search": "test"})
 list_req_deleted = build_pm_request("GET", f"/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10", "include_deleted": "true"})
@@ -338,6 +349,7 @@ restore_req = build_pm_request("POST", f"/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}/re
 
 # Load or create collection and get/add folder
 collection, out_file = load_or_create_collection()
+ensure_collection_variables(collection)
 folder = find_or_create_folder(collection, FOLDER_NAME)
 
 # Add items to folder

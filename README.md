@@ -8,22 +8,22 @@ A comprehensive tournament management system built with Rust, Axum, and PostgreS
 - **Player & Player Pair Registration**: Register individual players and player pairs for doubles competitions
 - **Match Management**: Schedule matches, track scores, and manage tournament progression
 - **Financial Ledger**: Complete prize money and transaction tracking
-- **User Authentication**: JWT-based authentication with role-based access control
+- **User Authentication**: JWT authentication with current user/role validation and role-based access control
 - **Community Management**: Organize tournaments by communities/clubs
 
 ## Tech Stack
 
 - **Backend**: Rust + Axum (async web framework)
 - **Database**: PostgreSQL 16 with Sea-ORM
-- **Authentication**: JWT tokens with bcrypt password hashing
+- **Authentication**: JWT tokens with bcrypt password hashing and fresh per-request authorization state
 - **Architecture**: Clean layered architecture with dependency injection
 - **Containerization**: Docker & Docker Compose
 
 ## Prerequisites
 
-- Rust 1.70+
+- Rust 1.88+
 - Docker & Docker Compose
-- PostgreSQL 16 (if running locally)
+- PostgreSQL 16 and Redis 7 (if running services locally)
 
 ## Quick Start
 
@@ -45,15 +45,18 @@ cp .env.example .env
 Edit `.env` with your configuration:
 
 ```env
+APP_ENV=development
 JWT_SECRET=replace_with_a_long_random_secret
 
 POSTGRES_USER=tournament_user
 POSTGRES_PASSWORD=tournament_pass
 POSTGRES_DB=tournament_db
 DATABASE_URL=postgresql://tournament_user:tournament_pass@localhost:5432/tournament_db
+REDIS_URL=redis://localhost:6379/0
+CORS_ALLOWED_ORIGINS=http://localhost:5173
 ```
 
-### 3. Start Database
+### 3. Start PostgreSQL and Redis
 
 Using Docker Compose (recommended):
 
@@ -61,7 +64,7 @@ Using Docker Compose (recommended):
 docker-compose up -d
 ```
 
-This will start PostgreSQL 16 with the required database and user.
+This will start PostgreSQL 16 with the required database and user plus Redis for distributed rate limiting.
 
 ### 4. Run Database Migrations
 
@@ -69,13 +72,28 @@ This will start PostgreSQL 16 with the required database and user.
 cargo run -p migration
 ```
 
-### 5. Generate Sea-ORM Entities
+The migration chain disables and anonymizes the obsolete `superadmin@test.com`, `admin@test.com`, and `viewer@test.com` accounts when they still match their original known password hashes, while preserving historical foreign-key references. If any deployed environment reused those email addresses after changing the passwords, rotate or remove those accounts operationally; do not recreate the original documented credentials.
+
+### 5. Bootstrap the First Superadmin
+
+Public self-registration is disabled. Create the initial superadmin explicitly with operator-chosen credentials. The seed command uses the same typed application configuration, so `APP_ENV`, a valid `JWT_SECRET`, and `REDIS_URL` must also be present in the environment:
+
+```bash
+SEED_SUPERADMIN_EMAIL=admin@example.com \
+SEED_SUPERADMIN_PASSWORD='use-a-long-random-password' \
+SEED_SUPERADMIN_NAME='Tournament Administrator' \
+cargo run --bin seed_superadmin
+```
+
+The password must contain at least 12 characters. The command is idempotent: if the user already exists, it only ensures the superadmin role assignment and does not reset the existing password. Store the password in your secret manager; it is never printed by the command. In real environments, load it from your secret manager or a hidden shell prompt rather than preserving it in shell history.
+
+### 6. Generate Sea-ORM Entities
 
 ```bash
 sea-orm-cli generate entity -o src/infrastructure/database/entities
 ```
 
-### 6. Start the API Server
+### 7. Start the API Server
 
 ```bash
 cargo run
@@ -155,7 +173,10 @@ Unit tests can run without a database. Integration tests require `TEST_DATABASE_
 The development Compose setup creates `tournament_test_db` automatically when it initializes a fresh database volume. If the volume already existed before that provisioning was added, create the database once with:
 
 ```bash
-docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "CREATE DATABASE tournament_test_db"'
+docker compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
+SELECT format('CREATE DATABASE tournament_test_db OWNER %I', current_user)
+WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'tournament_test_db')\gexec
+SQL
 ```
 
 ```bash
@@ -214,19 +235,55 @@ sea-orm-cli generate entity -o src/infrastructure/database/entities
 | `POSTGRES_PORT`     | PostgreSQL port used with component variables                 | `5432`                           |
 | `HOST`              | HTTP server bind host                                         | `0.0.0.0`                        |
 | `PORT`              | HTTP server bind port                                         | `3000`                           |
+| `APP_ENV`           | Deployment mode: `development`, `test`, or `production`        | Required                         |
 | `JWT_SECRET`        | Secret for JWT token signing                                  | Required                         |
+| `REDIS_URL`         | Redis/Valkey URL for distributed rate limiting (`redis` or `rediss`) | Required                    |
+| `CORS_ALLOWED_ORIGINS` | Comma-separated exact browser origins; `*` only outside production | Unset (deny all)           |
+| `RATE_LIMIT_LOGIN_EMAIL_IP_PER_MINUTE` | Login attempts per email+IP pair          | `5`                              |
+| `RATE_LIMIT_LOGIN_IP_PER_MINUTE` | Login attempts per client IP                       | `30`                             |
+| `RATE_LIMIT_LOGOUT_IP_PER_MINUTE` | Logout requests per client IP                      | `60`                             |
+| `RATE_LIMIT_REGISTRATION_IP_PER_MINUTE` | Disabled registration endpoint requests per client IP | `10`                    |
+| `RATE_LIMIT_QR_PLAYER_IP_PER_MINUTE` | QR registrations per player+IP pair              | `10`                             |
+| `RATE_LIMIT_QR_IP_PER_MINUTE` | QR registrations per client IP                            | `60`                             |
+| `RATE_LIMIT_KEY_PREFIX` | Redis key namespace                                               | `badminton-tournament-api`       |
+| `RATE_LIMIT_TRUST_PROXY_HEADERS` | Trust `X-Forwarded-For` for rate-limit client IPs      | `false`                          |
+| `RUST_LOG`          | Optional tracing filter                                        | `badminton_tournament_api=info,tower_http=info` |
 
 `DATABASE_URL` is the preferred database configuration form and takes precedence when both configuration styles are present. When it is unset, the application constructs a PostgreSQL URL from the `POSTGRES_*` component variables. The migration CLI and application both honor `DATABASE_URL`, so the same documented environment points both tools at the same database, including non-localhost database hosts. Unix-socket PostgreSQL URLs are supported when they explicitly include a `host` query parameter, such as `postgres:///tournament_db?host=/var/run/postgresql`.
 
 When running the application in Docker Compose, keep the `PORT` environment variable and the compose port mapping aligned. The application binds to `PORT` inside the container, while the compose file controls which host/container ports are published.
 
+`APP_ENV` is required and has no implicit default. Use `APP_ENV=production` deliberately for deployed environments. `JWT_SECRET` must contain at least 32 bytes in every environment; production additionally rejects the `.env.example` placeholder, values containing obvious weak words such as `password`, `secret`, or `changeme`, trivial repeated or ordered sequences, and low-entropy values. Generate production secrets with a command such as `openssl rand -base64 48`, store them in the deployment secret manager, and never commit or log them.
+
+`CORS_ALLOWED_ORIGINS` controls browser cross-origin access. When it is unset, the API emits no approving CORS headers for any origin. Use exact `http` or `https` origins such as `https://viewer.example.com` or `http://localhost:5173`; paths, credentials, query strings, and fragments are rejected. `*` is rejected in production and may be used only as an explicit local development/test convenience. Credentialed browser requests are not enabled.
+
+Rate limiting is backed by Redis or a Redis-compatible server such as Valkey. `REDIS_URL` is required because limits are shared across application instances; `rediss://` is supported for TLS-enabled Redis endpoints. The limiter uses atomic sliding-window counters. Emails, client IPs, and player identifiers are written only as keyed HMAC-SHA256 values; the HMAC key is derived from the deployment JWT secret with HKDF and rate-limit-specific domain separation. Limited requests receive a generic HTTP 429 response with `Retry-After`; the response does not reveal whether an account, player, or tournament exists. If Redis cannot be reached at startup or while evaluating one of these endpoints, the endpoint fails closed with a generic HTTP 503 and a short `Retry-After`. The multi-key atomic script expects a single logical Redis endpoint rather than cluster-sharded keys.
+
+Default limits are per minute: login 5 per email+IP and 30 per IP, logout 60 per IP, the disabled user-registration endpoint 10 per IP, and QR registration 10 per player+IP and 60 per IP. All six values can be overridden with the `RATE_LIMIT_*` variables and must be positive integers. Client IPs normally come from the direct socket peer. Set `RATE_LIMIT_TRUST_PROXY_HEADERS=true` only when every request passes through a trusted reverse proxy that overwrites client-supplied `X-Forwarded-For` values; otherwise clients can spoof their rate-limit identity. The reference nginx ingress is that trusted edge and intentionally discards any upstream forwarding chain. If a CDN or additional load balancer is placed in front of nginx, revisit the edge rewrite and trusted-IP configuration before enabling proxy trust; otherwise clients may share the intermediary's address or inherit unintended forwarding semantics. Integration tests use `TEST_REDIS_URL` (or fall back to `REDIS_URL`/localhost) and isolate counters with per-test key prefixes. Rotating `JWT_SECRET` also rotates the derived rate-limit hash key, so active one-minute buckets are reset; perform rare secret rotations during a controlled window.
+
+### Authentication Token Lifecycle
+
+Access tokens expire 24 hours after login. For every protected request, the authentication middleware validates the token signature and expiry, then loads the current non-soft-deleted user and current role assignments from PostgreSQL. Embedded token email/role claims are treated as stale snapshots and replaced before authorization checks. This means user deletion, demotion, and promotion take effect on the next request at the cost of indexed database lookups on protected requests.
+
+`POST /auth/logout` remains a semantic client contract only: clients must discard the token, but logout does not cryptographically revoke that token. A copied token can remain usable until its 24-hour expiry. This is the accepted DG-12 tradeoff for the current stateless JWT design; deletion or demotion still takes effect immediately because current user/role state is checked on every protected request.
+
+New passwords set through superadmin user creation or the superadmin bootstrap must contain at least 12 characters and must not be whitespace-only. Login returns the same generic invalid-credentials response for unknown emails and wrong passwords, and performs dummy bcrypt verification for unknown emails to reduce timing differences. Bcrypt hashing and verification are offloaded with `tokio::task::spawn_blocking` so credential checks do not starve Tokio async workers.
+
+Unexpected database errors are returned to clients only as the generic `Database operation failed` message. Detailed diagnostics are written to structured server-side logs without database credentials, tokens, passwords, complete DSNs, or sensitive parameter values. Production logs use JSON format; local development uses human-readable output. Set `RUST_LOG` to override the default tracing filter.
+
+### Production Docker Compose
+
+`docker-compose.prod.yml` runs the API with PostgreSQL, Redis, and nginx. Redis is required because distributed rate limiting fails closed when its store is unavailable. The API container is intentionally not published directly to the host; external HTTP traffic enters through nginx, which overwrites `X-Forwarded-For` with the direct client address. The compose default `RATE_LIMIT_TRUST_PROXY_HEADERS=true` is safe only for that nginx-fronted topology—override it to `false` if you expose the API directly or use a different proxy that does not overwrite forwarding headers. In the production `.env`, use service-host networking values such as `DATABASE_URL=postgresql://tournament_user:tournament_pass@db:5432/tournament_db` and `REDIS_URL=redis://redis:6379/0` unless you intentionally configure external services. Set `APP_ENV=production`, a strong unique `JWT_SECRET`, and an exact production `CORS_ALLOWED_ORIGINS` allowlist before running `scripts/deploy.sh`.
+
 ### Docker Configuration
 
-The `docker-compose.yml` provides:
+The `docker-compose.yml` is a local development convenience, not a production deployment definition. It provides:
 
 - PostgreSQL 16 database
-- Persistent data volume
-- Pre-configured user and database
+- Redis 7 distributed rate-limit store
+- Persistent data volumes
+- Loopback-only host port bindings
+- Pre-configured PostgreSQL user and database
 
 ## Project Structure
 

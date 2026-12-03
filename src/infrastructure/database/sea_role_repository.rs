@@ -1,13 +1,12 @@
 use async_trait::async_trait;
-use sea_orm::{
-    ColumnTrait, DatabaseConnection, EntityTrait, Order, PaginatorTrait, QueryFilter, QueryOrder,
-};
+use sea_orm::{DatabaseConnection, EntityTrait, Order, PaginatorTrait, QueryFilter, QueryOrder};
 use std::sync::Arc;
 
 use crate::domain::models::role::Role;
 use crate::domain::repositories::role_repository::{RoleListParams, RoleRepository};
 use crate::error::AppError;
 use crate::infrastructure::database::entities::roles;
+use crate::infrastructure::database::search_filters::ilike_contains;
 
 pub struct SeaRoleRepository {
     db: Arc<DatabaseConnection>,
@@ -29,8 +28,7 @@ impl RoleRepository for SeaRoleRepository {
 
         // Apply search filter (case-insensitive)
         if let Some(search) = &params.search {
-            let search_lower = search.to_lowercase();
-            query = query.filter(roles::Column::Name.like(format!("%{}%", search_lower)));
+            query = query.filter(ilike_contains(roles::Column::Name, search));
         }
 
         // Apply pagination
@@ -55,8 +53,7 @@ impl RoleRepository for SeaRoleRepository {
 
         // Apply search filter (case-insensitive)
         if let Some(search) = search {
-            let search_lower = search.to_lowercase();
-            query = query.filter(roles::Column::Name.like(format!("%{}%", search_lower)));
+            query = query.filter(ilike_contains(roles::Column::Name, search));
         }
 
         let count = query

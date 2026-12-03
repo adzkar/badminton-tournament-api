@@ -2,7 +2,7 @@ use axum::{extract::State, Extension, Json};
 use std::sync::Arc;
 use uuid::Uuid;
 
-use crate::api::dto::auth_dto::{LoginDto, LoginResponseDto, RegisterDto, UserProfileDto};
+use crate::api::dto::auth_dto::{LoginDto, LoginResponseDto, UserProfileDto};
 use crate::api::dto::response_dto::SuccessResponse;
 use crate::error::{AppError, JsonExtractor};
 use crate::services::auth_service::{AuthService, Claims};
@@ -18,18 +18,9 @@ pub async fn login(
 }
 
 /// POST /auth/register
-/// Creates a new user account and returns user profile.
-pub async fn register(
-    State(auth_service): State<Arc<AuthService>>,
-    JsonExtractor(dto): JsonExtractor<RegisterDto>,
-) -> Result<Json<SuccessResponse<UserProfileDto>>, AppError> {
-    let profile = auth_service
-        .register(dto.email, dto.password, dto.name)
-        .await?;
-    Ok(Json(SuccessResponse::new(
-        "Registration successful",
-        profile,
-    )))
+/// Public self-registration is disabled; superadmins create accounts through `/users`.
+pub async fn register() -> Result<(), AppError> {
+    Err(AppError::Forbidden)
 }
 
 /// POST /auth/logout

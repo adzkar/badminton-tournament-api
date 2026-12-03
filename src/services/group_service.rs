@@ -8,6 +8,7 @@ use crate::domain::repositories::group_member_repository::{
 use crate::domain::repositories::group_repository::{GroupListParams, GroupRepository};
 use crate::domain::repositories::player_pair_repository::PlayerPairRepository;
 use crate::error::AppError;
+use crate::services::tournament_access_policy::{TournamentAccessPolicy, TournamentActor};
 
 #[derive(Debug)]
 pub struct GroupListWithEnrichmentParams {
@@ -24,6 +25,7 @@ pub struct GroupService {
     group_repo: Arc<dyn GroupRepository>,
     group_member_repo: Arc<dyn GroupMemberRepository>,
     player_pair_repo: Arc<dyn PlayerPairRepository>,
+    access_policy: Arc<TournamentAccessPolicy>,
 }
 
 impl GroupService {
@@ -31,12 +33,94 @@ impl GroupService {
         group_repo: Arc<dyn GroupRepository>,
         group_member_repo: Arc<dyn GroupMemberRepository>,
         player_pair_repo: Arc<dyn PlayerPairRepository>,
+        access_policy: Arc<TournamentAccessPolicy>,
     ) -> Self {
         Self {
             group_repo,
             group_member_repo,
             player_pair_repo,
+            access_policy,
         }
+    }
+
+    fn actor(user_id: Option<Uuid>, is_superadmin: bool) -> TournamentActor {
+        TournamentActor {
+            user_id,
+            is_superadmin,
+        }
+    }
+
+    async fn require_path_access(
+        &self,
+        user_id: Option<Uuid>,
+        is_superadmin: bool,
+        tournament_id: Uuid,
+    ) -> Result<(), AppError> {
+        self.access_policy
+            .require_access(Self::actor(user_id, is_superadmin), tournament_id)
+            .await
+    }
+
+    async fn authorize_group(
+        &self,
+        id: Uuid,
+        path_tournament_id: Uuid,
+        user_id: Option<Uuid>,
+        is_superadmin: bool,
+        include_deleted: bool,
+    ) -> Result<Group, AppError> {
+        self.require_path_access(user_id, is_superadmin, path_tournament_id)
+            .await?;
+
+        let group = if include_deleted {
+            self.group_repo.find_by_id_including_deleted(id).await?
+        } else {
+            self.group_repo.find_by_id(id).await?
+        };
+        if group.tournament_id != path_tournament_id {
+            return Err(AppError::GroupNotFound(id));
+        }
+        Ok(group)
+    }
+
+    /// List active groups and members for the intentional public viewer surface.
+    pub async fn list_public_with_enrichment(
+        &self,
+        tournament_id: Uuid,
+        page: u64,
+        page_size: u64,
+        search: Option<String>,
+    ) -> Result<Vec<(Group, Vec<GroupMemberWithEnrichment>)>, AppError> {
+        let groups = self
+            .group_repo
+            .list(GroupListParams {
+                page,
+                page_size,
+                tournament_id,
+                include_deleted: false,
+                search,
+            })
+            .await?;
+
+        let mut result = Vec::new();
+        for group in groups {
+            let members = self
+                .group_member_repo
+                .list_by_group_with_enrichment(group.id, true)
+                .await?;
+            result.push((group, members));
+        }
+
+        Ok(result)
+    }
+
+    /// Count active groups for the intentional public viewer surface.
+    pub async fn count_public(
+        &self,
+        tournament_id: Uuid,
+        search: Option<String>,
+    ) -> Result<u64, AppError> {
+        self.group_repo.count(tournament_id, false, search).await
     }
 
     pub async fn count(
@@ -47,19 +131,8 @@ impl GroupService {
         user_id: Option<Uuid>,
         is_superadmin: bool,
     ) -> Result<u64, AppError> {
-        // RBAC check: non-superadmin must have tournament access
-        if !is_superadmin {
-            if let Some(uid) = user_id {
-                let has_access = self
-                    .group_repo
-                    .check_tournament_access(uid, tournament_id)
-                    .await?;
-                if !has_access {
-                    return Err(AppError::Forbidden);
-                }
-            }
-            // unauthenticated callers (user_id = None) are allowed public read access
-        }
+        self.require_path_access(user_id, is_superadmin, tournament_id)
+            .await?;
 
         self.group_repo
             .count(tournament_id, include_deleted, search)
@@ -69,28 +142,17 @@ impl GroupService {
     pub async fn find_by_id_with_enrichment(
         &self,
         id: Uuid,
+        path_tournament_id: Uuid,
         user_id: Option<Uuid>,
         is_superadmin: bool,
     ) -> Result<(Group, Vec<GroupMemberWithEnrichment>), AppError> {
-        let group = self.group_repo.find_by_id(id).await?;
-
-        // RBAC check: non-superadmin must have tournament access
-        if !is_superadmin {
-            if let Some(uid) = user_id {
-                let has_access = self
-                    .group_repo
-                    .check_tournament_access(uid, group.tournament_id)
-                    .await?;
-                if !has_access {
-                    return Err(AppError::Forbidden);
-                }
-            }
-            // unauthenticated callers (user_id = None) are allowed public read access
-        }
+        let group = self
+            .authorize_group(id, path_tournament_id, user_id, is_superadmin, false)
+            .await?;
 
         let members = self
             .group_member_repo
-            .list_by_group_with_enrichment(id)
+            .list_by_group_with_enrichment(id, false)
             .await?;
 
         Ok((group, members))
@@ -100,19 +162,8 @@ impl GroupService {
         &self,
         params: GroupListWithEnrichmentParams,
     ) -> Result<Vec<(Group, Vec<GroupMemberWithEnrichment>)>, AppError> {
-        // RBAC check: non-superadmin must have tournament access
-        if !params.is_superadmin {
-            if let Some(uid) = params.user_id {
-                let has_access = self
-                    .group_repo
-                    .check_tournament_access(uid, params.tournament_id)
-                    .await?;
-                if !has_access {
-                    return Err(AppError::Forbidden);
-                }
-            }
-            // unauthenticated callers (user_id = None) are allowed public read access
-        }
+        self.require_path_access(params.user_id, params.is_superadmin, params.tournament_id)
+            .await?;
 
         let group_list_params = GroupListParams {
             page: params.page,
@@ -128,7 +179,7 @@ impl GroupService {
         let group_ids: Vec<Uuid> = groups.iter().map(|g| g.id).collect();
         let members_by_group = self
             .group_member_repo
-            .list_by_group_ids_with_enrichment(group_ids)
+            .list_by_group_ids_with_enrichment(group_ids, false)
             .await?;
 
         // Group members by group_id
@@ -168,7 +219,7 @@ impl GroupService {
 
         let members = self
             .group_member_repo
-            .list_by_group_with_enrichment(group.id)
+            .list_by_group_with_enrichment(group.id, false)
             .await?;
 
         Ok((group, members))
@@ -177,18 +228,26 @@ impl GroupService {
     pub async fn update_with_enrichment(
         &self,
         id: Uuid,
+        path_tournament_id: Uuid,
         name: Option<String>,
         pair_ids: Option<Vec<Uuid>>,
         user_id: Option<Uuid>,
         is_superadmin: bool,
     ) -> Result<(Group, Vec<GroupMemberWithEnrichment>), AppError> {
         let group = self
-            .update(id, name, pair_ids, user_id, is_superadmin)
+            .update(
+                id,
+                path_tournament_id,
+                name,
+                pair_ids,
+                user_id,
+                is_superadmin,
+            )
             .await?;
 
         let members = self
             .group_member_repo
-            .list_by_group_with_enrichment(id)
+            .list_by_group_with_enrichment(id, false)
             .await?;
 
         Ok((group, members))
@@ -197,14 +256,17 @@ impl GroupService {
     pub async fn restore_with_enrichment(
         &self,
         id: Uuid,
+        path_tournament_id: Uuid,
         user_id: Option<Uuid>,
         is_superadmin: bool,
     ) -> Result<(Group, Vec<GroupMemberWithEnrichment>), AppError> {
-        let group = self.restore(id, user_id, is_superadmin).await?;
+        let group = self
+            .restore(id, path_tournament_id, user_id, is_superadmin)
+            .await?;
 
         let members = self
             .group_member_repo
-            .list_by_group_with_enrichment(id)
+            .list_by_group_with_enrichment(id, false)
             .await?;
 
         Ok((group, members))
@@ -218,20 +280,8 @@ impl GroupService {
         user_id: Option<Uuid>,
         is_superadmin: bool,
     ) -> Result<Group, AppError> {
-        // RBAC check: non-superadmins must have tournament access
-        if !is_superadmin {
-            if let Some(uid) = user_id {
-                let has_access = self
-                    .group_repo
-                    .check_tournament_access(uid, tournament_id)
-                    .await?;
-                if !has_access {
-                    return Err(AppError::Forbidden);
-                }
-            } else {
-                return Err(AppError::Forbidden);
-            }
-        }
+        self.require_path_access(user_id, is_superadmin, tournament_id)
+            .await?;
 
         // Validate name length (1-10 characters)
         if name.is_empty() {
@@ -281,28 +331,15 @@ impl GroupService {
     pub async fn update(
         &self,
         id: Uuid,
+        path_tournament_id: Uuid,
         name: Option<String>,
         pair_ids: Option<Vec<Uuid>>,
         user_id: Option<Uuid>,
         is_superadmin: bool,
     ) -> Result<Group, AppError> {
-        // First, find the group to get its tournament_id
-        let existing_group = self.group_repo.find_by_id(id).await?;
-
-        // RBAC check: non-superadmins must have tournament access
-        if !is_superadmin {
-            if let Some(uid) = user_id {
-                let has_access = self
-                    .group_repo
-                    .check_tournament_access(uid, existing_group.tournament_id)
-                    .await?;
-                if !has_access {
-                    return Err(AppError::Forbidden);
-                }
-            } else {
-                return Err(AppError::Forbidden);
-            }
-        }
+        let existing_group = self
+            .authorize_group(id, path_tournament_id, user_id, is_superadmin, false)
+            .await?;
 
         // Validate name if provided
         if let Some(ref name) = name {
@@ -366,26 +403,12 @@ impl GroupService {
     pub async fn delete(
         &self,
         id: Uuid,
+        path_tournament_id: Uuid,
         user_id: Option<Uuid>,
         is_superadmin: bool,
     ) -> Result<(), AppError> {
-        // First, find the group to get its tournament_id
-        let existing_group = self.group_repo.find_by_id(id).await?;
-
-        // RBAC check: non-superadmins must have tournament access
-        if !is_superadmin {
-            if let Some(uid) = user_id {
-                let has_access = self
-                    .group_repo
-                    .check_tournament_access(uid, existing_group.tournament_id)
-                    .await?;
-                if !has_access {
-                    return Err(AppError::Forbidden);
-                }
-            } else {
-                return Err(AppError::Forbidden);
-            }
-        }
+        self.authorize_group(id, path_tournament_id, user_id, is_superadmin, false)
+            .await?;
 
         self.group_repo.delete(id).await
     }
@@ -393,26 +416,12 @@ impl GroupService {
     pub async fn restore(
         &self,
         id: Uuid,
+        path_tournament_id: Uuid,
         user_id: Option<Uuid>,
         is_superadmin: bool,
     ) -> Result<Group, AppError> {
-        // First, find the group to get its tournament_id (restore works on deleted groups too)
-        let existing_group = self.group_repo.find_by_id(id).await?;
-
-        // RBAC check: non-superadmins must have tournament access
-        if !is_superadmin {
-            if let Some(uid) = user_id {
-                let has_access = self
-                    .group_repo
-                    .check_tournament_access(uid, existing_group.tournament_id)
-                    .await?;
-                if !has_access {
-                    return Err(AppError::Forbidden);
-                }
-            } else {
-                return Err(AppError::Forbidden);
-            }
-        }
+        self.authorize_group(id, path_tournament_id, user_id, is_superadmin, true)
+            .await?;
 
         self.group_repo.restore(id).await
     }

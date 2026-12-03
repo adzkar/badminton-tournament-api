@@ -23,6 +23,7 @@ pub trait CommunityRepository: Send + Sync {
         is_superadmin: bool,
     ) -> Result<u64, AppError>;
     async fn find_by_id(&self, id: Uuid) -> Result<Community, AppError>;
+    async fn find_by_id_including_deleted(&self, id: Uuid) -> Result<Community, AppError>;
     async fn find_by_ids(&self, ids: Vec<Uuid>) -> Result<Vec<Community>, AppError>;
     async fn create(&self, tournament_id: Uuid, name: String) -> Result<Community, AppError>;
     async fn update(&self, id: Uuid, name: Option<String>) -> Result<Community, AppError>;

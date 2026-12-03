@@ -1,9 +1,16 @@
-use axum::{routing::get, Router};
+use axum::{
+    http::{header, HeaderValue, Method},
+    routing::get,
+    Router,
+};
 use sea_orm::DatabaseConnection;
 use std::sync::Arc;
-use tower_http::cors::{Any, CorsLayer};
+use std::time::Duration;
+use tower_http::cors::{AllowOrigin, CorsLayer};
 
+use crate::api::middleware::rate_limit::distributed_rate_limit_middleware;
 use crate::api::router;
+use crate::config::{AppConfig, CorsOriginPolicy};
 use crate::infrastructure::database::sea_community_repository::SeaCommunityRepository;
 use crate::infrastructure::database::sea_court_repository::SeaCourtRepository;
 use crate::infrastructure::database::sea_group_member_repository::SeaGroupMemberRepository;
@@ -22,6 +29,7 @@ use crate::infrastructure::database::sea_tournament_repository::SeaTournamentRep
 use crate::infrastructure::database::sea_transaction_repository::SeaTransactionRepository;
 use crate::infrastructure::database::sea_transaction_type_repository::SeaTransactionTypeRepository;
 use crate::infrastructure::database::sea_user_repository::SeaUserRepository;
+use crate::infrastructure::redis_rate_limiter::RedisRateLimiter;
 use crate::services::auth_service::AuthService;
 use crate::services::billing_service::BillingService;
 use crate::services::community_service::CommunityService;
@@ -36,12 +44,18 @@ use crate::services::player_service::PlayerService;
 use crate::services::prize_rank_service::PrizeRankService;
 use crate::services::round_service::RoundService;
 use crate::services::second_place_ranking_service::SecondPlaceRankingService;
+use crate::services::tournament_access_policy::TournamentAccessPolicy;
 use crate::services::tournament_service::TournamentService;
 use crate::services::transaction_service::TransactionService;
 
-/// Build the application router with repositories and services wired to the supplied database.
-pub fn build_app(db: DatabaseConnection, jwt_secret: String) -> Router {
+/// Build the application router with repositories, services, and security middleware wired in.
+pub fn build_app(
+    db: DatabaseConnection,
+    config: AppConfig,
+    rate_limiter: RedisRateLimiter,
+) -> Router {
     let db_arc = Arc::new(db);
+    let access_policy = Arc::new(TournamentAccessPolicy::new(db_arc.clone()));
     let user_repo = Arc::new(SeaUserRepository::new(db_arc.clone()));
     let role_repo = Arc::new(SeaRoleRepository::new(db_arc.clone()));
     let transaction_type_repo = Arc::new(SeaTransactionTypeRepository::new(db_arc.clone()));
@@ -60,72 +74,118 @@ pub fn build_app(db: DatabaseConnection, jwt_secret: String) -> Router {
     let second_place_ranking_repo = Arc::new(SeaSecondPlaceRankingRepository::new(db_arc.clone()));
     let transaction_repo = Arc::new(SeaTransactionRepository::new(db_arc.clone()));
     let prize_rank_repo = Arc::new(SeaPrizeRankRepository::new(db_arc.clone()));
-    let auth_service = Arc::new(AuthService::new(user_repo.clone(), jwt_secret));
-    let tournament_service = Arc::new(TournamentService::new(tournament_repo.clone()));
-    let community_service = Arc::new(CommunityService::new(community_repo.clone()));
-    let court_service = Arc::new(CourtService::new(court_repo));
+    let auth_service = Arc::new(AuthService::new(
+        user_repo.clone(),
+        config.jwt_secret.clone(),
+    ));
+    let tournament_service = Arc::new(TournamentService::new(
+        tournament_repo.clone(),
+        access_policy.clone(),
+    ));
+    let community_service = Arc::new(CommunityService::new(
+        community_repo.clone(),
+        access_policy.clone(),
+    ));
+    let court_service = Arc::new(CourtService::new(court_repo.clone(), access_policy.clone()));
     let player_service = Arc::new(PlayerService::new(
         player_repo.clone(),
         community_repo.clone(),
         player_registration_repo.clone(),
+        access_policy.clone(),
     ));
-    let player_pair_service = Arc::new(PlayerPairService::new(player_pair_repo.clone()));
+    let player_pair_service = Arc::new(PlayerPairService::new(
+        player_pair_repo.clone(),
+        player_repo.clone(),
+        access_policy.clone(),
+    ));
     let player_registration_service = Arc::new(PlayerRegistrationService::new(
         player_registration_repo,
         player_repo.clone(),
+        access_policy.clone(),
     ));
     let group_service = Arc::new(GroupService::new(
         group_repo.clone(),
         group_member_repo.clone(),
         player_pair_repo.clone(),
+        access_policy.clone(),
     ));
-    let phase_service = Arc::new(PhaseService::new(phase_repo.clone()));
-    let round_service = Arc::new(RoundService::new(round_repo, phase_repo.clone()));
+    let phase_service = Arc::new(PhaseService::new(phase_repo.clone(), access_policy.clone()));
+    let round_service = Arc::new(RoundService::new(
+        round_repo,
+        phase_repo.clone(),
+        access_policy.clone(),
+    ));
     let group_standing_service = Arc::new(GroupStandingService::new(
         group_standing_repo.clone(),
         group_repo.clone(),
         match_repo.clone(),
+        access_policy.clone(),
     ));
     let match_service = Arc::new(MatchService::new(
         match_repo.clone(),
         player_pair_repo.clone(),
+        court_repo,
         Some(group_member_repo.clone()),
         Some(group_standing_service.clone()),
+        access_policy.clone(),
     ));
     let second_place_ranking_service = Arc::new(SecondPlaceRankingService::new(
         second_place_ranking_repo,
         group_standing_repo,
-        phase_repo,
+        phase_repo.clone(),
+        access_policy.clone(),
     ));
     let transaction_service = Arc::new(TransactionService::new(
         transaction_repo.clone(),
         player_repo.clone(),
         transaction_type_repo.clone(),
         community_repo.clone(),
+        access_policy.clone(),
     ));
     let prize_rank_service = Arc::new(PrizeRankService::new(
         prize_rank_repo,
         player_pair_repo.clone(),
+        access_policy.clone(),
     ));
     let billing_service = Arc::new(BillingService::new(
         transaction_repo,
         player_repo.clone(),
         community_repo.clone(),
         transaction_type_repo.clone(),
+        access_policy,
         tournament_service.clone(),
         match_repo.clone(),
     ));
 
     let player_registration_state =
         crate::api::handlers::player_registration_handler::PlayerRegistrationState {
-            registration_service: player_registration_service,
-            player_repo,
-            community_repo,
-            tournament_repo,
+            registration_service: player_registration_service.clone(),
+            player_repo: player_repo.clone(),
+            community_repo: community_repo.clone(),
+            tournament_repo: tournament_repo.clone(),
         };
+    let public_state = crate::api::handlers::public_handler::PublicState {
+        tournament_service: tournament_service.clone(),
+        community_service: community_service.clone(),
+        court_service: court_service.clone(),
+        player_service: player_service.clone(),
+        player_pair_service: player_pair_service.clone(),
+        group_service: group_service.clone(),
+        phase_service: phase_service.clone(),
+        round_service: round_service.clone(),
+        match_service: match_service.clone(),
+        group_standing_service: group_standing_service.clone(),
+        second_place_ranking_service: second_place_ranking_service.clone(),
+        registration_service: player_registration_service,
+        player_repo,
+        phase_repo,
+        community_repo,
+        tournament_repo,
+    };
 
     Router::new()
         .merge(router::auth_routes(auth_service.clone()))
+        .merge(router::public_routes(public_state))
         .merge(router::user_routes(user_repo, auth_service.clone()))
         .merge(router::role_routes(role_repo, auth_service.clone()))
         .merge(router::transaction_type_routes(
@@ -171,9 +231,46 @@ pub fn build_app(db: DatabaseConnection, jwt_secret: String) -> Router {
             auth_service.clone(),
         ))
         .merge(router::billing_routes(billing_service, auth_service))
-        .layer(CorsLayer::permissive().allow_origin(Any))
         .route(
             "/health",
             get(|| async { axum::Json(serde_json::json!({ "status": "ok" })) }),
         )
+        .layer(axum::middleware::from_fn_with_state(
+            rate_limiter,
+            distributed_rate_limit_middleware,
+        ))
+        .layer(cors_layer(&config.cors))
+}
+
+fn cors_layer(config: &crate::config::CorsConfig) -> CorsLayer {
+    let layer = CorsLayer::new()
+        .allow_credentials(false)
+        .allow_headers([header::AUTHORIZATION, header::CONTENT_TYPE])
+        .expose_headers([header::RETRY_AFTER])
+        .allow_methods([
+            Method::GET,
+            Method::POST,
+            Method::PUT,
+            Method::PATCH,
+            Method::DELETE,
+            Method::OPTIONS,
+        ])
+        .max_age(Duration::from_secs(60 * 60));
+
+    match &config.origins {
+        CorsOriginPolicy::DenyAll => {
+            layer.allow_origin(AllowOrigin::list(Vec::<HeaderValue>::new()))
+        }
+        CorsOriginPolicy::AllowAny => layer.allow_origin(AllowOrigin::any()),
+        CorsOriginPolicy::AllowList(origins) => {
+            let origins: Vec<HeaderValue> = origins
+                .iter()
+                .map(|origin| {
+                    HeaderValue::from_str(origin)
+                        .expect("validated CORS origin should be a header value")
+                })
+                .collect();
+            layer.allow_origin(AllowOrigin::list(origins))
+        }
+    }
 }

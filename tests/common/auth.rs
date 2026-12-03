@@ -1,5 +1,6 @@
 use axum::body::Body;
-use axum::http::{Method, Request, StatusCode};
+use axum::extract::ConnectInfo;
+use axum::http::{HeaderMap, Method, Request, StatusCode};
 use axum::Router;
 use badminton_tournament_api::services::auth_service::Claims;
 use chrono::{Duration, Utc};
@@ -7,6 +8,7 @@ use jsonwebtoken::{encode, EncodingKey, Header};
 use serde_json::Value;
 use std::fmt::Debug;
 use std::future::Future;
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use tower::ServiceExt;
 use uuid::Uuid;
 
@@ -37,7 +39,34 @@ pub async fn call_app(
     token: Option<&str>,
     body: Option<Value>,
 ) -> (StatusCode, Value) {
+    call_app_with_ip(app, method, uri, token, body, None).await
+}
+
+/// Call the application with an optional client socket address for rate-limit tests.
+pub async fn call_app_with_ip(
+    app: &Router,
+    method: Method,
+    uri: &str,
+    token: Option<&str>,
+    body: Option<Value>,
+    client_ip: Option<IpAddr>,
+) -> (StatusCode, Value) {
+    let (status, _, body) = call_app_with_ip_full(app, method, uri, token, body, client_ip).await;
+    (status, body)
+}
+
+/// Call the application with a client socket address and return response headers too.
+pub async fn call_app_with_ip_full(
+    app: &Router,
+    method: Method,
+    uri: &str,
+    token: Option<&str>,
+    body: Option<Value>,
+    client_ip: Option<IpAddr>,
+) -> (StatusCode, HeaderMap, Value) {
     let mut request = Request::builder().method(method).uri(uri);
+    let client_ip = client_ip.unwrap_or(IpAddr::V4(Ipv4Addr::new(10, 0, 0, 1)));
+    request = request.extension(ConnectInfo(SocketAddr::new(client_ip, 40_000)));
     if let Some(token) = token {
         request = request.header("Authorization", format!("Bearer {token}"));
     }
@@ -59,6 +88,7 @@ pub async fn call_app(
         .await
         .expect("application request failed");
     let status = response.status();
+    let response_headers = response.headers().clone();
     let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
         .await
         .expect("failed to read response body");
@@ -69,7 +99,7 @@ pub async fn call_app(
             .unwrap_or_else(|_| Value::String(String::from_utf8_lossy(&bytes).into_owned()))
     };
 
-    (status, json)
+    (status, response_headers, json)
 }
 
 /// Assert that one request produces the expected status for each supplied token case.

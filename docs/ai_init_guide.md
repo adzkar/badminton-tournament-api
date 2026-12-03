@@ -625,13 +625,16 @@ pub struct Claims {
 ```rust
 use std::sync::Arc;
 use jsonwebtoken::{encode, Header, EncodingKey};
-use bcrypt::verify;
 use uuid::Uuid;
 use chrono::Utc;
 
 use crate::api::dto::auth_dto::{LoginDto, LoginResponseDto, UserProfileDto};
 use crate::domain::repositories::user_repository::UserRepository;
 use crate::error::AppError;
+use crate::services::password_service::verify_password;
+
+// Well-formed cost-12 bcrypt hash used only to equalize unknown-email login work.
+const DUMMY_PASSWORD_HASH: &str = "$2b$12$SYe8opF5bsojRo9V42SWieg7pagLcCZinUhR3Ra50Y6ob/6qGQRam";
 
 pub struct AuthService {
     user_repo: Arc<dyn UserRepository>,
@@ -644,19 +647,22 @@ impl AuthService {
     }
 
     pub async fn login(&self, dto: LoginDto) -> Result<LoginResponseDto, AppError> {
-        // 1. Look up user by email
-        let user = self.user_repo
-            .find_by_email(&dto.email)
-            .await?
-            .ok_or(AppError::InvalidCredentials)?;
+        // 1. Look up user by email. Do not return before verification when the
+        // email is unknown; that creates a login timing oracle.
+        let user = self.user_repo.find_by_email(&dto.email).await?;
 
-        // 2. Verify password against bcrypt hash
-        let valid = verify(&dto.password, &user.password_hash)
-            .map_err(|_| AppError::PasswordHash)?;
+        // 2. Verify against the real hash or a well-formed dummy hash. The helper
+        // uses tokio::task::spawn_blocking so bcrypt does not block async workers.
+        let password_hash = user
+            .as_ref()
+            .map(|user| user.password_hash.clone())
+            .unwrap_or_else(|| DUMMY_PASSWORD_HASH.to_string());
+        let valid = verify_password(dto.password, password_hash).await?;
 
         if !valid {
             return Err(AppError::InvalidCredentials);
         }
+        let user = user.ok_or(AppError::InvalidCredentials)?;
 
         // 3. Fetch user roles
         let roles = self.user_repo.find_roles_by_user_id(user.id).await?;
@@ -687,6 +693,7 @@ impl AuthService {
                 email: user.email,
                 roles: role_names,
                 created_at: user.created_at,
+                updated_at: user.updated_at,
             },
         })
     }
@@ -706,10 +713,13 @@ impl AuthService {
             email: user.email,
             roles: role_names,
             created_at: user.created_at,
+            updated_at: user.updated_at,
         })
     }
 }
 ```
+
+> **Security note:** This guide is a structural walkthrough, not a copy-paste source of truth. The current `src/services/auth_service.rs` additionally validates fresh user/role state on every protected request. Never reintroduce synchronous bcrypt calls or early unknown-email returns when adapting these examples.
 
 > **Logout note:** JWT is stateless. Logout is handled entirely on the client by discarding the token. The server has no session to invalidate. Do not implement a logout endpoint that touches the database unless a token blocklist is explicitly requested in a future phase.
 
@@ -966,9 +976,13 @@ Expected: all three migrations show `Applied`.
 ### Smoke Test — Login
 
 ```bash
+export TEST_LOGIN_EMAIL='your-local-user@example.com'
+export TEST_LOGIN_PASSWORD='your-operator-chosen-password'
+
 curl -s -X POST http://localhost:3000/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"email":"test@example.com","password":"password123"}' | jq
+  -d "$(jq -n --arg email "$TEST_LOGIN_EMAIL" --arg password "$TEST_LOGIN_PASSWORD" \
+    '{email: $email, password: $password}')" | jq
 ```
 
 Expected response shape:

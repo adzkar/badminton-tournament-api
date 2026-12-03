@@ -34,7 +34,7 @@ The `players` table already has `tournament_id`, so a player is already scoped t
 
 ## Endpoints
 
-### 1. `GET /tournaments/:tournament_id/players`
+### 1. `GET /tournaments/{tournament_id}/player-registrations`
 
 Returns all players in the tournament with their registration status.
 
@@ -54,15 +54,6 @@ Returns all players in the tournament with their registration status.
           "registered": true,
           "registered_at": "2025-04-26T08:30:00Z"
         }
-      },
-      {
-        "id": "uuid",
-        "name": "Jane Smith",
-        "community": null,
-        "registration": {
-          "registered": false,
-          "registered_at": null
-        }
       }
     ],
     "total": 64,
@@ -72,15 +63,13 @@ Returns all players in the tournament with their registration status.
 }
 ```
 
-This is a LEFT JOIN from `players` to `player_registrations`. Unregistered players show `registered: false`.
-
 ---
 
-### 2. `GET /tournaments/:tournament_id/players/:player_id`
+### 2. `GET /public/tournaments/{tournament_id}/player-registrations/{player_id}`
 
 Returns a single player's detail + registration status. This is the page that opens when the QR code is scanned.
 
-**RBAC:** **Public (no auth required)** — this must be accessible from the player's own phone without them having an account.
+**RBAC:** Public through the deliberate `/public` QR surface.
 
 **Response shape:**
 
@@ -95,28 +84,32 @@ Returns a single player's detail + registration status. This is the page that op
       "name": "Open Tournament April 2025"
     },
     "registration": {
-      "registered": false
+      "registered": false,
+      "registered_at": null
     }
   }
 }
 ```
 
+The same minimized detail is available to staff through protected `GET /tournaments/{tournament_id}/player-registrations/{player_id}`.
+
 ---
 
-### 3. `POST /tournaments/:tournament_id/players/:player_id/register`
+### 3. `POST /public/tournaments/{tournament_id}/player-registrations/{player_id}/register`
 
 The player taps "Register" on their phone. Creates a row in `player_registrations`.
 
-**RBAC:** **Public (no auth required)** — same reason as above, the player has no account.
+**RBAC:** Public through the deliberate `/public` QR surface. Public registration always records `registered_by` as `self`, even if a token is supplied.
 
-**Request body:** empty or optional `{ "device_info": "..." }`
+**Request body:** empty or optional `{ "device_info": "..." }`; `device_info` is limited to 512 bytes
 
 **Behavior:**
 
-- If already registered → return `409 Conflict` with a clear message ("You've already registered")
-- If player doesn't belong to this tournament → `404 Not Found`
-- If tournament doesn't exist → `404 Not Found`
-- On success → `201 Created`
+- Requests are Redis-rate-limited by player+IP and aggregate IP before registration state is inspected
+- If already registered → return `409 Conflict` with a clear message
+- If the path tournament does not own the player → `403 Forbidden`
+- If tournament or player doesn't exist → `404 Not Found`
+- On success → `200 OK`
 
 **Response shape:**
 
@@ -130,19 +123,43 @@ The player taps "Register" on their phone. Creates a row in `player_registration
 }
 ```
 
+The response intentionally omits `registered_by` and `device_info`.
+
 ---
 
-### 4. `DELETE /tournaments/:tournament_id/players/:player_id/register`
+### 4. `POST /tournaments/{tournament_id}/player-registrations/{player_id}/register`
 
-Admin undoes a registration (e.g. player scanned by mistake, or wrong player).
+Staff registration for the backoffice. Tournament access is verified before the mutation; assigned admins receive `admin` attribution and superadmins receive `superadmin` attribution.
 
 **RBAC:** `superadmin`, `admin` (contextual)
 
-**Behavior:** Hard deletes the `player_registrations` row. Returns `204 No Content`.
+**Response shape:**
+
+```json
+{
+  "data": {
+    "player_id": "uuid",
+    "tournament_id": "uuid",
+    "registered_at": "2025-04-26T08:30:00Z",
+    "registered_by": "admin",
+    "device_info": "staff-device"
+  }
+}
+```
 
 ---
 
-### 5. `GET /tournaments/:tournament_id/registrations/summary`
+### 5. `DELETE /tournaments/{tournament_id}/player-registrations/{player_id}/register`
+
+Admin undoes a registration (e.g. player scanned by mistake, or wrong player). Tournament access is verified before deletion.
+
+**RBAC:** `superadmin`, `admin` (contextual)
+
+**Behavior:** Hard deletes the `player_registrations` row and returns a success response.
+
+---
+
+### 6. `GET /tournaments/{tournament_id}/player-registrations/summary`
 
 Quick stats for the admin dashboard — how many have registered vs total.
 
@@ -165,17 +182,19 @@ Quick stats for the admin dashboard — how many have registered vs total.
 
 ## RBAC Summary
 
-| Endpoint                                 | Method | superadmin | admin | viewer | public |
-| ---------------------------------------- | ------ | ---------- | ----- | ------ | ------ |
-| `/tournaments/:id/players`               | GET    | ✓          | ✓\*   | ✗      | ✗      |
-| `/tournaments/:id/players/:pid`          | GET    | ✓          | ✓     | ✓      | ✓      |
-| `/tournaments/:id/players/:pid/register` | POST   | ✓          | ✓     | ✓      | ✓      |
-| `/tournaments/:id/players/:pid/register` | DELETE | ✓          | ✓\*   | ✗      | ✗      |
-| `/tournaments/:id/registrations/summary` | GET    | ✓          | ✓\*   | ✗      | ✗      |
+| Endpoint                                                                             | Method | superadmin | admin | viewer | public |
+| ------------------------------------------------------------------------------------ | ------ | ---------- | ----- | ------ | ------ |
+| `/tournaments/{id}/player-registrations`                                             | GET    | ✓          | ✓\*   | ✗      | ✗      |
+| `/tournaments/{id}/player-registrations/{pid}`                                       | GET    | ✓          | ✓\*   | ✗      | ✗      |
+| `/tournaments/{id}/player-registrations/{pid}/register`                              | POST   | ✓          | ✓\*   | ✗      | ✗      |
+| `/tournaments/{id}/player-registrations/{pid}/register`                              | DELETE | ✓          | ✓\*   | ✗      | ✗      |
+| `/tournaments/{id}/player-registrations/summary`                                     | GET    | ✓          | ✓\*   | ✗      | ✗      |
+| `/public/tournaments/{id}/player-registrations/{pid}`                                | GET    | ✓          | ✓     | ✓      | ✓      |
+| `/public/tournaments/{id}/player-registrations/{pid}/register`                       | POST   | ✓          | ✓     | ✓      | ✓      |
 
 \* Contextual — admin must be assigned to the tournament via `tournament_admins`
 
-The two public endpoints (GET player detail + POST register) intentionally require no JWT. The QR code is the "credential" — knowing the URL means you have physical access to the printed QR, which is sufficient trust for this use case.
+The two public endpoints intentionally require no JWT. The QR code is the "credential" — knowing the URL means you have physical access to the printed QR, which is sufficient trust for this use case. They are isolated under `/public` so the administrative API can remain protected on the unprefixed paths.
 
 ---
 
@@ -183,7 +202,7 @@ The two public endpoints (GET player detail + POST register) intentionally requi
 
 **Why keep `tournament_id` on `player_registrations` when `players` already has it?** Denormalization for query performance. Filtering registrations by tournament without joining `players` first is much faster, and the value is immutable so there's no sync risk.
 
-**Why no rate limiting mentioned in the RBAC?** You'll want to add IP-based rate limiting on the public POST endpoint specifically. Without it, someone could spam register/unregister (if you ever add a self-unregister). Not a schema concern but worth flagging for the middleware layer.
+**Why are the QR limits not part of RBAC?** Rate limiting is abuse control rather than authorization. The public registration endpoint uses Redis-backed distributed sliding-window limits (10/minute per player+IP and 60/minute per IP by default) before registration state is inspected. Limits are shared across application instances and fail closed if Redis is unavailable.
 
 **Why `registered_by` as a string rather than FK to `users`?** Because the player registering themselves has no user account. Using `"self"` vs `"admin"` as a string enum preserves the audit trail without forcing a nullable FK that would be null most of the time.
 
@@ -240,7 +259,7 @@ pub struct RegistrationStatusDto {
 
 | Purpose                  | Endpoints                    | RBAC                  | Use Case                                               |
 | ------------------------ | ---------------------------- | --------------------- | ------------------------------------------------------ |
-| Admin management         | `/players`, `/player-pairs`  | Admin/superadmin      | Global player/pair management with registration status |
-| Public self-registration | `/tournaments/:id/players/*` | Mixed (public for QR) | Player self-registration via QR code                   |
+| Admin management         | `/players`, `/player-pairs`, unprefixed registration endpoints | Admin/superadmin | Player/pair and staff-registration management |
+| Public self-registration | `/public/tournaments/:id/player-registrations/*` | Public QR only | Player self-registration via QR code                   |
 
 The two endpoint families serve different use cases and are kept separate to maintain clear RBAC boundaries and URL patterns.

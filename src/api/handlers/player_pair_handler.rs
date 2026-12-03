@@ -62,24 +62,21 @@ fn to_dto(player_pair: PlayerPairWithPlayers) -> PlayerPairDto {
 }
 
 /// GET /tournaments/{tournament_id}/player_pairs
-/// Public — no authentication required.
+/// Protected — requires valid Bearer token.
 /// Returns a paginated list of player pairs for a specific tournament.
+/// Contextual filtering: superadmin see all player pairs, admins only see player pairs from their assigned tournaments.
 pub async fn list_player_pairs(
     State(state): State<PlayerPairState>,
-    claims: Option<Extension<Claims>>,
+    Extension(claims): Extension<Claims>,
     Path(tournament_id): Path<Uuid>,
     Query(params): Query<PlayerPairQueryParams>,
 ) -> Result<Json<SuccessResponse<ListResponse<PlayerPairDto>>>, AppError> {
-    // Extract user_id and is_superadmin from claims if available (public access = no auth context)
-    let (user_id, is_superadmin) = match claims {
-        Some(Extension(c)) => {
-            let uid = uuid::Uuid::parse_str(&c.sub)
-                .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
-            let superadmin = c.roles.iter().any(|r| r == "superadmin");
-            (Some(uid), superadmin)
-        }
-        None => (None, false),
-    };
+    // Extract user_id from claims
+    let user_id = uuid::Uuid::parse_str(&claims.sub)
+        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
+
+    // Check if user is superadmin
+    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
     let player_pairs = state
         .player_pair_service
@@ -89,7 +86,7 @@ pub async fn list_player_pairs(
             search: params.search.clone(),
             include_deleted: params.include_deleted,
             tournament_id: Some(tournament_id),
-            user_id,
+            user_id: Some(user_id),
             is_superadmin,
             community_id: params.community_id,
         })
@@ -99,9 +96,10 @@ pub async fn list_player_pairs(
         .count(CountPlayerPairsContext {
             search: params.search,
             tournament_id: Some(tournament_id),
-            user_id,
+            user_id: Some(user_id),
             is_superadmin,
             community_id: params.community_id,
+            include_deleted: params.include_deleted,
         })
         .await?;
 
@@ -120,38 +118,27 @@ pub async fn list_player_pairs(
 }
 
 /// GET /tournaments/{tournament_id}/player_pairs/:id
-/// Public — no authentication required.
+/// Protected — requires valid Bearer token.
 /// Returns a single player pair by ID.
 pub async fn get_player_pair(
     State(state): State<PlayerPairState>,
-    claims: Option<Extension<Claims>>,
+    Extension(claims): Extension<Claims>,
     Path((tournament_id, id)): Path<(Uuid, String)>,
 ) -> Result<Json<SuccessResponse<PlayerPairDto>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
 
-    // Extract user_id and is_superadmin from claims if available (public access = no auth context)
-    let (user_id, is_superadmin) = match claims {
-        Some(Extension(c)) => {
-            let uid = uuid::Uuid::parse_str(&c.sub)
-                .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
-            let superadmin = c.roles.iter().any(|r| r == "superadmin");
-            (Some(uid), superadmin)
-        }
-        None => (None, false),
-    };
+    // Extract user_id from claims
+    let user_id = uuid::Uuid::parse_str(&claims.sub)
+        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
+
+    // Check if user is superadmin
+    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
     let player_pair = state
         .player_pair_service
-        .find_by_id_with_players(id, user_id, is_superadmin)
+        .find_by_id_with_players(id, tournament_id, Some(user_id), is_superadmin)
         .await?;
-
-    // Validate that the tournament_id from URL matches the player pair's tournament_id
-    if player_pair.tournament_id != tournament_id {
-        return Err(AppError::BadRequest(
-            "Player pair does not belong to the specified tournament".to_string(),
-        ));
-    }
 
     Ok(Json(SuccessResponse::new(
         "Player pair retrieved successfully",
@@ -200,7 +187,7 @@ pub async fn create_player_pair(
 pub async fn update_player_pair(
     State(state): State<PlayerPairState>,
     Extension(claims): Extension<Claims>,
-    Path((_tournament_id, id)): Path<(Uuid, Uuid)>,
+    Path((tournament_id, id)): Path<(Uuid, Uuid)>,
     JsonExtractor(dto): JsonExtractor<UpdatePlayerPairDto>,
 ) -> Result<Json<SuccessResponse<PlayerPairDto>>, AppError> {
     // Extract user_id from claims
@@ -214,6 +201,7 @@ pub async fn update_player_pair(
         .player_pair_service
         .update(UpdatePlayerPairContext {
             id,
+            tournament_id,
             player1_id: dto.player1_id,
             player2_id: dto.player2_id,
             status: dto.status,
@@ -236,7 +224,7 @@ pub async fn update_player_pair(
 pub async fn delete_player_pair(
     State(state): State<PlayerPairState>,
     Extension(claims): Extension<Claims>,
-    Path((_tournament_id, id)): Path<(Uuid, String)>,
+    Path((tournament_id, id)): Path<(Uuid, String)>,
 ) -> Result<Json<SuccessResponse<serde_json::Value>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
@@ -248,7 +236,7 @@ pub async fn delete_player_pair(
 
     state
         .player_pair_service
-        .delete(id, Some(user_id), is_superadmin)
+        .delete(id, tournament_id, Some(user_id), is_superadmin)
         .await?;
     Ok(Json(SuccessResponse::new(
         "Player pair deleted successfully",
@@ -262,7 +250,7 @@ pub async fn delete_player_pair(
 pub async fn restore_player_pair(
     State(state): State<PlayerPairState>,
     Extension(claims): Extension<Claims>,
-    Path((_tournament_id, id)): Path<(Uuid, String)>,
+    Path((tournament_id, id)): Path<(Uuid, String)>,
 ) -> Result<Json<SuccessResponse<PlayerPairDto>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
@@ -278,6 +266,7 @@ pub async fn restore_player_pair(
         .player_pair_service
         .restore(RestorePlayerPairParams {
             id,
+            tournament_id,
             user_id: Some(user_id),
             is_superadmin,
         })

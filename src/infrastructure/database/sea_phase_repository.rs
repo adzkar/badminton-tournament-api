@@ -129,6 +129,26 @@ impl PhaseRepository for SeaPhaseRepository {
         })
     }
 
+    async fn find_by_id_including_deleted(&self, id: Uuid) -> Result<Phase, AppError> {
+        let result = phase::Entity::find_by_id(id)
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(crate::error::AppError::PhaseNotFound(id))?;
+
+        Ok(Phase {
+            id: result.id,
+            tournament_id: result.tournament_id,
+            phase_type: PhaseType::from_str(&result.r#type).unwrap_or(PhaseType::Group),
+            name: result.name,
+            sequence: result.sequence,
+            second_place_slots: result.second_place_slots,
+            created_at: result.created_at.to_utc(),
+            updated_at: result.updated_at.to_utc(),
+            deleted_at: result.deleted_at.map(|dt| dt.to_utc()),
+        })
+    }
+
     async fn find_knockout_phase(&self, tournament_id: Uuid) -> Result<Option<Phase>, AppError> {
         let result = phase::Entity::find()
             .filter(phase::Column::TournamentId.eq(tournament_id))

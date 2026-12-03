@@ -1,9 +1,9 @@
 use async_trait::async_trait;
 use chrono::Utc;
-use sea_orm::sea_query::Expr;
+use sea_orm::sea_query::{Expr, Query, SimpleExpr};
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, IntoActiveModel, Order,
-    PaginatorTrait, QueryFilter, QueryOrder, Set,
+    ActiveModelTrait, ColumnTrait, Condition, DatabaseConnection, EntityTrait, IntoActiveModel,
+    Order, PaginatorTrait, QueryFilter, QueryOrder, Set,
 };
 use std::sync::Arc;
 use uuid::Uuid;
@@ -15,8 +15,9 @@ use crate::domain::repositories::player_pair_repository::{
 };
 use crate::error::AppError;
 use crate::infrastructure::database::entities::{
-    communities, player_pairs, player_registration, players,
+    communities, group_standing, player_pairs, player_registration, players,
 };
+use crate::infrastructure::database::search_filters::ilike_contains;
 use crate::infrastructure::database::tournament_access::check_tournament_access;
 use std::collections::HashMap;
 
@@ -88,6 +89,66 @@ impl SeaPlayerPairRepository {
     }
 }
 
+fn player_name_search_filter(search: &str) -> SimpleExpr {
+    let matching_players = Query::select()
+        .column(players::Column::Id)
+        .from(players::Entity)
+        .and_where(ilike_contains(
+            (players::Entity, players::Column::Name),
+            search,
+        ))
+        .take();
+
+    Condition::any()
+        .add(
+            Expr::col((player_pairs::Entity, player_pairs::Column::Player1Id))
+                .in_subquery(matching_players.clone()),
+        )
+        .add(
+            Expr::col((player_pairs::Entity, player_pairs::Column::Player2Id))
+                .in_subquery(matching_players),
+        )
+        .into()
+}
+
+fn community_membership_filter(community_id: Uuid) -> SimpleExpr {
+    let community_players = Query::select()
+        .column(players::Column::Id)
+        .from(players::Entity)
+        .and_where(players::Column::CommunityId.eq(community_id))
+        .take();
+
+    Condition::any()
+        .add(
+            Expr::col((player_pairs::Entity, player_pairs::Column::Player1Id))
+                .in_subquery(community_players.clone()),
+        )
+        .add(
+            Expr::col((player_pairs::Entity, player_pairs::Column::Player2Id))
+                .in_subquery(community_players),
+        )
+        .into()
+}
+
+fn active_visible_pair_member_filter(column: player_pairs::Column) -> SimpleExpr {
+    let active_communities = Query::select()
+        .column(communities::Column::Id)
+        .from(communities::Entity)
+        .and_where(communities::Column::DeletedAt.is_null())
+        .take();
+    let active_players = Query::select()
+        .column(players::Column::Id)
+        .from(players::Entity)
+        .and_where(players::Column::DeletedAt.is_null())
+        .and_where(
+            Expr::col((players::Entity, players::Column::CommunityId))
+                .in_subquery(active_communities),
+        )
+        .take();
+
+    Expr::col((player_pairs::Entity, column)).in_subquery(active_players)
+}
+
 #[async_trait]
 impl PlayerPairRepository for SeaPlayerPairRepository {
     async fn list_with_players(
@@ -105,47 +166,29 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
             query = query.filter(player_pairs::Column::TournamentId.eq(tournament_id));
         }
 
-        // Apply contextual filtering for non-superadmin users
-        if !params.is_superadmin {
-            if let Some(user_id) = params.user_id {
-                // Filter to only show player pairs from tournaments where user is admin
-                query = query.filter(Expr::cust(format!(
-                    "player_pairs.tournament_id IN (
-                        SELECT tournament_id FROM tournament_admins WHERE user_id = '{}'
-                    )",
-                    user_id
-                )));
-            }
-            // unauthenticated callers (user_id = None) are allowed public read access
-        }
-
         // Apply soft delete filter
         if !params.include_deleted {
             query = query.filter(player_pairs::Column::DeletedAt.is_null());
         }
 
-        // Apply search filter (case-insensitive on player1 or player2 name) using JOINs
+        // Apply search filter (case-insensitive on player1 or player2 name)
         if let Some(search) = &params.search {
-            let search_pattern = format!("%{}%", search.replace("'", "''"));
-            query = query.filter(Expr::cust(format!(
-                "player_pairs.id IN (SELECT pp.id FROM player_pairs pp \
-                     LEFT JOIN players p1 ON pp.player1_id = p1.id \
-                     LEFT JOIN players p2 ON pp.player2_id = p2.id \
-                     WHERE (p1.name ILIKE '{}' OR p2.name ILIKE '{}'))",
-                search_pattern, search_pattern
-            )));
+            query = query.filter(player_name_search_filter(search));
         }
 
         // Apply community_id filter (pairs where either player belongs to the community)
         if let Some(community_id) = params.community_id {
-            query = query.filter(Expr::cust(format!(
-                "player_pairs.id IN (
-                    SELECT pp.id FROM player_pairs pp
-                    WHERE pp.player1_id IN (SELECT id FROM players WHERE community_id = '{}')
-                       OR pp.player2_id IN (SELECT id FROM players WHERE community_id = '{}')
-                )",
-                community_id, community_id
-            )));
+            query = query.filter(community_membership_filter(community_id));
+        }
+
+        if params.exclude_deleted_related {
+            query = query
+                .filter(active_visible_pair_member_filter(
+                    player_pairs::Column::Player1Id,
+                ))
+                .filter(active_visible_pair_member_filter(
+                    player_pairs::Column::Player2Id,
+                ));
         }
 
         let results = query
@@ -161,9 +204,12 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
             .flat_map(|pp| vec![pp.player1_id, pp.player2_id])
             .collect();
 
-        let players_map = players::Entity::find()
-            .filter(players::Column::Id.is_in(player_ids))
-            .filter(players::Column::DeletedAt.is_null())
+        let mut players_query =
+            players::Entity::find().filter(players::Column::Id.is_in(player_ids));
+        if params.exclude_deleted_related {
+            players_query = players_query.filter(players::Column::DeletedAt.is_null());
+        }
+        let players_map = players_query
             .all(self.db.as_ref())
             .await
             .map_err(AppError::from_db_err)?
@@ -179,9 +225,12 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
             .into_iter()
             .collect();
 
-        let communities_map = communities::Entity::find()
-            .filter(communities::Column::Id.is_in(community_ids))
-            .filter(communities::Column::DeletedAt.is_null())
+        let mut communities_query =
+            communities::Entity::find().filter(communities::Column::Id.is_in(community_ids));
+        if params.exclude_deleted_related {
+            communities_query = communities_query.filter(communities::Column::DeletedAt.is_null());
+        }
+        let communities_map = communities_query
             .all(self.db.as_ref())
             .await
             .map_err(AppError::from_db_err)?
@@ -246,9 +295,9 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
         &self,
         search: Option<&str>,
         tournament_id: Option<Uuid>,
-        user_id: Option<Uuid>,
-        is_superadmin: bool,
         community_id: Option<Uuid>,
+        include_deleted: bool,
+        exclude_deleted_related: bool,
     ) -> Result<u64, AppError> {
         let mut query = player_pairs::Entity::find();
 
@@ -257,45 +306,29 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
             query = query.filter(player_pairs::Column::TournamentId.eq(tournament_id));
         }
 
-        // Apply contextual filtering for non-superadmin users
-        if !is_superadmin {
-            if let Some(user_id) = user_id {
-                // Filter to only show player pairs from tournaments where user is admin
-                query = query.filter(Expr::cust(format!(
-                    "player_pairs.tournament_id IN (
-                        SELECT tournament_id FROM tournament_admins WHERE user_id = '{}'
-                    )",
-                    user_id
-                )));
-            }
-            // unauthenticated callers (user_id = None) are allowed public read access
+        // Apply the same pair soft-delete visibility rules as list pagination.
+        if !include_deleted {
+            query = query.filter(player_pairs::Column::DeletedAt.is_null());
         }
 
-        // Apply soft delete filter (consistent with list default behavior)
-        query = query.filter(player_pairs::Column::DeletedAt.is_null());
-
-        // Apply search filter (case-insensitive on player1 or player2 name) using JOINs
+        // Apply search filter (case-insensitive on player1 or player2 name)
         if let Some(search) = search {
-            let search_pattern = format!("%{}%", search.replace("'", "''"));
-            query = query.filter(Expr::cust(format!(
-                "player_pairs.id IN (SELECT pp.id FROM player_pairs pp \
-                     LEFT JOIN players p1 ON pp.player1_id = p1.id \
-                     LEFT JOIN players p2 ON pp.player2_id = p2.id \
-                     WHERE (p1.name ILIKE '{}' OR p2.name ILIKE '{}'))",
-                search_pattern, search_pattern
-            )));
+            query = query.filter(player_name_search_filter(search));
         }
 
         // Apply community_id filter (pairs where either player belongs to the community)
         if let Some(community_id) = community_id {
-            query = query.filter(Expr::cust(format!(
-                "player_pairs.id IN (
-                    SELECT pp.id FROM player_pairs pp
-                    WHERE pp.player1_id IN (SELECT id FROM players WHERE community_id = '{}')
-                       OR pp.player2_id IN (SELECT id FROM players WHERE community_id = '{}')
-                )",
-                community_id, community_id
-            )));
+            query = query.filter(community_membership_filter(community_id));
+        }
+
+        if exclude_deleted_related {
+            query = query
+                .filter(active_visible_pair_member_filter(
+                    player_pairs::Column::Player1Id,
+                ))
+                .filter(active_visible_pair_member_filter(
+                    player_pairs::Column::Player2Id,
+                ));
         }
 
         let count = query
@@ -303,173 +336,6 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
             .await
             .map_err(AppError::from_db_err)?;
         Ok(count)
-    }
-
-    async fn find_by_id_with_players(&self, id: Uuid) -> Result<PlayerPairWithPlayers, AppError> {
-        let player_pair = player_pairs::Entity::find_by_id(id)
-            .filter(player_pairs::Column::DeletedAt.is_null())
-            .one(self.db.as_ref())
-            .await
-            .map_err(AppError::from_db_err)?
-            .ok_or(crate::error::AppError::PlayerPairNotFound(id))?;
-
-        let player1 = players::Entity::find_by_id(player_pair.player1_id)
-            .filter(players::Column::DeletedAt.is_null())
-            .one(self.db.as_ref())
-            .await
-            .map_err(AppError::from_db_err)?
-            .ok_or(crate::error::AppError::PlayerNotFound(
-                player_pair.player1_id,
-            ))?;
-
-        let player2 = players::Entity::find_by_id(player_pair.player2_id)
-            .filter(players::Column::DeletedAt.is_null())
-            .one(self.db.as_ref())
-            .await
-            .map_err(AppError::from_db_err)?
-            .ok_or(crate::error::AppError::PlayerNotFound(
-                player_pair.player2_id,
-            ))?;
-
-        let player1_community = communities::Entity::find_by_id(player1.community_id)
-            .filter(communities::Column::DeletedAt.is_null())
-            .one(self.db.as_ref())
-            .await
-            .map_err(AppError::from_db_err)?
-            .ok_or(crate::error::AppError::CommunityNotFound(
-                player1.community_id,
-            ))?;
-
-        let player2_community = communities::Entity::find_by_id(player2.community_id)
-            .filter(communities::Column::DeletedAt.is_null())
-            .one(self.db.as_ref())
-            .await
-            .map_err(AppError::from_db_err)?
-            .ok_or(crate::error::AppError::CommunityNotFound(
-                player2.community_id,
-            ))?;
-
-        // Fetch registrations for both players in a single query
-        let registration_keys = [
-            (player_pair.player1_id, player_pair.tournament_id),
-            (player_pair.player2_id, player_pair.tournament_id),
-        ];
-        let player_ids: Vec<Uuid> = registration_keys.iter().map(|(p, _)| *p).collect();
-        let tournament_ids: Vec<Uuid> = registration_keys.iter().map(|(_, t)| *t).collect();
-
-        let registrations_map = player_registration::Entity::find()
-            .filter(player_registration::Column::PlayerId.is_in(player_ids))
-            .filter(player_registration::Column::TournamentId.is_in(tournament_ids))
-            .all(self.db.as_ref())
-            .await
-            .map_err(AppError::from_db_err)?
-            .into_iter()
-            .map(|r| ((r.player_id, r.tournament_id), r))
-            .collect::<HashMap<_, _>>();
-
-        Ok(Self::to_domain_with_players(
-            player_pair,
-            player1,
-            player2,
-            player1_community,
-            player2_community,
-            &registrations_map,
-        ))
-    }
-
-    async fn find_by_id_with_players_with_access(
-        &self,
-        id: Uuid,
-        user_id: Option<Uuid>,
-        is_superadmin: bool,
-    ) -> Result<PlayerPairWithPlayers, AppError> {
-        let mut query =
-            player_pairs::Entity::find_by_id(id).filter(player_pairs::Column::DeletedAt.is_null());
-
-        // Apply contextual filtering for non-superadmin users
-        if !is_superadmin {
-            if let Some(user_id) = user_id {
-                // Filter to only show player pairs from tournaments where user is admin
-                query = query.filter(Expr::cust(format!(
-                    "player_pairs.tournament_id IN (
-                        SELECT tournament_id FROM tournament_admins WHERE user_id = '{}'
-                    )",
-                    user_id
-                )));
-            } else {
-                // Non-superadmin without user_id sees no player pairs
-                return Err(AppError::Forbidden);
-            }
-        }
-
-        let player_pair = query
-            .one(self.db.as_ref())
-            .await
-            .map_err(AppError::from_db_err)?
-            .ok_or(crate::error::AppError::PlayerPairNotFound(id))?;
-
-        let player1 = players::Entity::find_by_id(player_pair.player1_id)
-            .filter(players::Column::DeletedAt.is_null())
-            .one(self.db.as_ref())
-            .await
-            .map_err(AppError::from_db_err)?
-            .ok_or(crate::error::AppError::PlayerNotFound(
-                player_pair.player1_id,
-            ))?;
-
-        let player2 = players::Entity::find_by_id(player_pair.player2_id)
-            .filter(players::Column::DeletedAt.is_null())
-            .one(self.db.as_ref())
-            .await
-            .map_err(AppError::from_db_err)?
-            .ok_or(crate::error::AppError::PlayerNotFound(
-                player_pair.player2_id,
-            ))?;
-
-        let player1_community = communities::Entity::find_by_id(player1.community_id)
-            .filter(communities::Column::DeletedAt.is_null())
-            .one(self.db.as_ref())
-            .await
-            .map_err(AppError::from_db_err)?
-            .ok_or(crate::error::AppError::CommunityNotFound(
-                player1.community_id,
-            ))?;
-
-        let player2_community = communities::Entity::find_by_id(player2.community_id)
-            .filter(communities::Column::DeletedAt.is_null())
-            .one(self.db.as_ref())
-            .await
-            .map_err(AppError::from_db_err)?
-            .ok_or(crate::error::AppError::CommunityNotFound(
-                player2.community_id,
-            ))?;
-
-        // Fetch registrations for both players in a single query
-        let registration_keys = [
-            (player_pair.player1_id, player_pair.tournament_id),
-            (player_pair.player2_id, player_pair.tournament_id),
-        ];
-        let player_ids: Vec<Uuid> = registration_keys.iter().map(|(p, _)| *p).collect();
-        let tournament_ids: Vec<Uuid> = registration_keys.iter().map(|(_, t)| *t).collect();
-
-        let registrations_map = player_registration::Entity::find()
-            .filter(player_registration::Column::PlayerId.is_in(player_ids))
-            .filter(player_registration::Column::TournamentId.is_in(tournament_ids))
-            .all(self.db.as_ref())
-            .await
-            .map_err(AppError::from_db_err)?
-            .into_iter()
-            .map(|r| ((r.player_id, r.tournament_id), r))
-            .collect::<HashMap<_, _>>();
-
-        Ok(Self::to_domain_with_players(
-            player_pair,
-            player1,
-            player2,
-            player1_community,
-            player2_community,
-            &registrations_map,
-        ))
     }
 
     async fn find_by_id_with_players_including_deleted(
@@ -483,7 +349,6 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
             .ok_or(crate::error::AppError::PlayerPairNotFound(id))?;
 
         let player1 = players::Entity::find_by_id(player_pair.player1_id)
-            .filter(players::Column::DeletedAt.is_null())
             .one(self.db.as_ref())
             .await
             .map_err(AppError::from_db_err)?
@@ -492,7 +357,6 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
             ))?;
 
         let player2 = players::Entity::find_by_id(player_pair.player2_id)
-            .filter(players::Column::DeletedAt.is_null())
             .one(self.db.as_ref())
             .await
             .map_err(AppError::from_db_err)?
@@ -501,7 +365,6 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
             ))?;
 
         let player1_community = communities::Entity::find_by_id(player1.community_id)
-            .filter(communities::Column::DeletedAt.is_null())
             .one(self.db.as_ref())
             .await
             .map_err(AppError::from_db_err)?
@@ -510,7 +373,6 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
             ))?;
 
         let player2_community = communities::Entity::find_by_id(player2.community_id)
-            .filter(communities::Column::DeletedAt.is_null())
             .one(self.db.as_ref())
             .await
             .map_err(AppError::from_db_err)?
@@ -544,6 +406,16 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
             player2_community,
             &registrations_map,
         ))
+    }
+
+    async fn find_tournament_id_by_id_including_deleted(&self, id: Uuid) -> Result<Uuid, AppError> {
+        let player_pair = player_pairs::Entity::find_by_id(id)
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(crate::error::AppError::PlayerPairNotFound(id))?;
+
+        Ok(player_pair.tournament_id)
     }
 
     async fn create(
@@ -588,8 +460,8 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
             .await
             .map_err(AppError::from_db_err)?;
 
-        // Fetch with players for the response
-        self.find_by_id_with_players(id).await
+        // Fetch with players for the response, retaining soft-deleted member enrichment
+        self.find_by_id_with_players_including_deleted(id).await
     }
 
     async fn update(
@@ -656,13 +528,17 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
             .map_err(AppError::from_db_err)?;
 
         // Fetch with players for the response
-        self.find_by_id_with_players(id).await
+        self.find_by_id_with_players_including_deleted(id).await
     }
 
     async fn delete(&self, id: Uuid) -> Result<(), AppError> {
+        use sea_orm::TransactionTrait;
+
+        let txn = self.db.begin().await.map_err(AppError::from_db_err)?;
+
         // Check if player pair exists and is not already deleted
         let player_pair = player_pairs::Entity::find_by_id(id)
-            .one(self.db.as_ref())
+            .one(&txn)
             .await
             .map_err(AppError::from_db_err)?
             .ok_or(AppError::PlayerPairNotFound(id))?;
@@ -674,10 +550,29 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
         let mut player_pair_active: player_pairs::ActiveModel = player_pair.into_active_model();
         player_pair_active.deleted_at = Set(Some(Utc::now().into()));
         player_pair_active
-            .update(self.db.as_ref())
+            .update(&txn)
             .await
             .map_err(AppError::from_db_err)?;
 
+        let standings = group_standing::Entity::find()
+            .filter(group_standing::Column::PairId.eq(id))
+            .all(&txn)
+            .await
+            .map_err(AppError::from_db_err)?;
+        for standing in standings {
+            if standing.position.is_some() || standing.tiebreak_method.is_some() {
+                let mut standing_active = standing.into_active_model();
+                standing_active.position = Set(None);
+                standing_active.tiebreak_method = Set(None);
+                standing_active.updated_at = Set(Utc::now().into());
+                standing_active
+                    .update(&txn)
+                    .await
+                    .map_err(AppError::from_db_err)?;
+            }
+        }
+
+        txn.commit().await.map_err(AppError::from_db_err)?;
         Ok(())
     }
 
@@ -703,7 +598,7 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
             .map_err(AppError::from_db_err)?;
 
         // Fetch with players for the response
-        self.find_by_id_with_players(id).await
+        self.find_by_id_with_players_including_deleted(id).await
     }
 
     async fn check_tournament_access(
@@ -711,7 +606,7 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
         user_id: Uuid,
         tournament_id: Uuid,
     ) -> Result<bool, AppError> {
-        check_tournament_access(&self.db, user_id, tournament_id).await
+        check_tournament_access(self.db.as_ref(), user_id, tournament_id).await
     }
 
     async fn check_pairs_belong_to_tournament(
@@ -733,5 +628,53 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
             .map_err(AppError::from_db_err)?;
 
         Ok(count as usize == pair_ids.len())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use sea_orm::sea_query::{PostgresQueryBuilder, Values};
+
+    use super::*;
+
+    fn build_filtered_query(filter: SimpleExpr) -> (String, Values) {
+        let query = Query::select()
+            .column(player_pairs::Column::Id)
+            .from(player_pairs::Entity)
+            .and_where(filter)
+            .to_owned();
+        query.build(PostgresQueryBuilder)
+    }
+
+    #[test]
+    fn player_pair_search_binds_malicious_input() {
+        let payload = "' OR '1'='1";
+        let (sql, values) = build_filtered_query(player_name_search_filter(payload));
+
+        assert!(sql.contains("ILIKE"), "unexpected SQL: {sql}");
+        assert!(
+            !sql.contains("'1'"),
+            "search payload embedded in SQL: {sql}"
+        );
+        assert!(!values.0.is_empty(), "search pattern should be bound");
+
+        for value in values.0 {
+            let bound_pattern: String = value.unwrap();
+            assert_eq!(bound_pattern, format!("%{payload}%"));
+        }
+    }
+
+    #[test]
+    fn player_pair_search_escapes_wildcards_before_binding() {
+        let (sql, values) = build_filtered_query(player_name_search_filter(r"%_\"));
+
+        assert!(
+            !sql.contains(r"%\_"),
+            "wildcard pattern embedded in SQL: {sql}"
+        );
+        for value in values.0 {
+            let bound_pattern: String = value.unwrap();
+            assert_eq!(bound_pattern, r"%\%\_\\%");
+        }
     }
 }

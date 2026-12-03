@@ -1,8 +1,10 @@
 use std::sync::Arc;
 
 use crate::api::dto::court_dto::{CourtDto, CreateCourtDto, UpdateCourtDto};
+use crate::domain::models::court::Court;
 use crate::domain::repositories::court_repository::{CourtListParams, CourtRepository};
 use crate::error::AppError;
+use crate::services::tournament_access_policy::{TournamentAccessPolicy, TournamentActor};
 
 #[derive(Debug)]
 pub struct CourtListRequest {
@@ -17,36 +19,93 @@ pub struct CourtListRequest {
 
 pub struct CourtService {
     court_repo: Arc<dyn CourtRepository>,
+    access_policy: Arc<TournamentAccessPolicy>,
 }
 
 impl CourtService {
-    pub fn new(court_repo: Arc<dyn CourtRepository>) -> Self {
-        Self { court_repo }
+    pub fn new(
+        court_repo: Arc<dyn CourtRepository>,
+        access_policy: Arc<TournamentAccessPolicy>,
+    ) -> Self {
+        Self {
+            court_repo,
+            access_policy,
+        }
+    }
+
+    fn actor(user_id: Option<uuid::Uuid>, is_superadmin: bool) -> TournamentActor {
+        TournamentActor {
+            user_id,
+            is_superadmin,
+        }
+    }
+
+    /// List active courts for the intentional public viewer surface.
+    pub async fn list_public(
+        &self,
+        tournament_id: uuid::Uuid,
+        page: u64,
+        page_size: u64,
+        search: Option<String>,
+    ) -> Result<Vec<Court>, AppError> {
+        self.court_repo
+            .list(CourtListParams {
+                page,
+                page_size,
+                search,
+                include_deleted: false,
+                tournament_id: Some(tournament_id),
+                user_id: None,
+                is_superadmin: false,
+            })
+            .await
+    }
+
+    /// Count active courts for the intentional public viewer surface.
+    pub async fn count_public(
+        &self,
+        tournament_id: uuid::Uuid,
+        search: Option<&str>,
+    ) -> Result<u64, AppError> {
+        self.court_repo
+            .count(search, Some(tournament_id), None, true)
+            .await
+    }
+
+    async fn authorize_court(
+        &self,
+        id: uuid::Uuid,
+        tournament_id: uuid::Uuid,
+        user_id: Option<uuid::Uuid>,
+        is_superadmin: bool,
+        include_deleted: bool,
+    ) -> Result<Court, AppError> {
+        self.access_policy
+            .require_access(Self::actor(user_id, is_superadmin), tournament_id)
+            .await?;
+
+        let court = if include_deleted {
+            self.court_repo.find_by_id_including_deleted(id).await?
+        } else {
+            self.court_repo.find_by_id(id).await?
+        };
+        if court.tournament_id != tournament_id {
+            return Err(AppError::CourtNotFound(id));
+        }
+        Ok(court)
     }
 
     pub async fn list(&self, request: CourtListRequest) -> Result<Vec<CourtDto>, AppError> {
-        // Apply contextual filtering: non-superadmin only see courts from their assigned tournaments
-        let filtered_tournament_id = if request.is_superadmin {
-            request.tournament_id
-        } else if let Some(uid) = request.user_id {
-            // For non-superadmins, filter by their assigned tournaments
-            if let Some(tid) = request.tournament_id {
-                // Check if user has access to this specific tournament
-                let has_access = self.court_repo.check_tournament_access(uid, tid).await?;
-                if has_access {
-                    Some(tid)
-                } else {
-                    // Admin doesn't have access to this tournament - return empty
-                    return Ok(vec![]);
-                }
-            } else {
-                // If no tournament_id specified, we can't filter - return empty for non-superadmin
-                return Ok(vec![]);
-            }
-        } else {
-            // Unauthenticated callers (user_id = None) are allowed public read access
-            request.tournament_id
-        };
+        let actor = Self::actor(request.user_id, request.is_superadmin);
+        if let Some(tournament_id) = request.tournament_id {
+            self.access_policy
+                .require_access(actor, tournament_id)
+                .await?;
+        } else if !request.is_superadmin {
+            return Err(AppError::Forbidden);
+        }
+
+        let filtered_tournament_id = request.tournament_id;
 
         let params = CourtListParams {
             page: request.page,
@@ -78,6 +137,15 @@ impl CourtService {
         user_id: Option<uuid::Uuid>,
         is_superadmin: bool,
     ) -> Result<u64, AppError> {
+        let actor = Self::actor(user_id, is_superadmin);
+        if let Some(tournament_id) = tournament_id {
+            self.access_policy
+                .require_access(actor, tournament_id)
+                .await?;
+        } else if !is_superadmin {
+            return Err(AppError::Forbidden);
+        }
+
         self.court_repo
             .count(search.as_deref(), tournament_id, user_id, is_superadmin)
             .await
@@ -90,26 +158,9 @@ impl CourtService {
         user_id: Option<uuid::Uuid>,
         is_superadmin: bool,
     ) -> Result<CourtDto, AppError> {
-        let court = self.court_repo.find_by_id(id).await?;
-
-        // Verify the court belongs to the specified tournament
-        if court.tournament_id != tournament_id {
-            return Err(AppError::CourtNotFound(id));
-        }
-
-        // RBAC check: non-superadmins must have tournament access
-        if !is_superadmin {
-            if let Some(uid) = user_id {
-                let has_access = self
-                    .court_repo
-                    .check_tournament_access(uid, tournament_id)
-                    .await?;
-                if !has_access {
-                    return Err(AppError::Forbidden);
-                }
-            }
-            // unauthenticated callers (user_id = None) are allowed public read access
-        }
+        let court = self
+            .authorize_court(id, tournament_id, user_id, is_superadmin, false)
+            .await?;
 
         Ok(CourtDto {
             id: court.id,
@@ -126,20 +177,9 @@ impl CourtService {
         user_id: Option<uuid::Uuid>,
         is_superadmin: bool,
     ) -> Result<CourtDto, AppError> {
-        // RBAC check: non-superadmin must have tournament access
-        if !is_superadmin {
-            if let Some(uid) = user_id {
-                let has_access = self
-                    .court_repo
-                    .check_tournament_access(uid, tournament_id)
-                    .await?;
-                if !has_access {
-                    return Err(AppError::Forbidden);
-                }
-            } else {
-                return Err(AppError::Forbidden);
-            }
-        }
+        self.access_policy
+            .require_access(Self::actor(user_id, is_superadmin), tournament_id)
+            .await?;
 
         let court = self.court_repo.create(tournament_id, dto.name).await?;
 
@@ -159,28 +199,8 @@ impl CourtService {
         user_id: Option<uuid::Uuid>,
         is_superadmin: bool,
     ) -> Result<CourtDto, AppError> {
-        // First, find the court to get its tournament_id
-        let existing_court = self.court_repo.find_by_id(id).await?;
-
-        // Verify the court belongs to the specified tournament
-        if existing_court.tournament_id != tournament_id {
-            return Err(AppError::CourtNotFound(id));
-        }
-
-        // RBAC check: non-superadmins must have tournament access
-        if !is_superadmin {
-            if let Some(uid) = user_id {
-                let has_access = self
-                    .court_repo
-                    .check_tournament_access(uid, tournament_id)
-                    .await?;
-                if !has_access {
-                    return Err(AppError::Forbidden);
-                }
-            } else {
-                return Err(AppError::Forbidden);
-            }
-        }
+        self.authorize_court(id, tournament_id, user_id, is_superadmin, false)
+            .await?;
 
         let court = self.court_repo.update(id, dto.name).await?;
 
@@ -199,28 +219,8 @@ impl CourtService {
         user_id: Option<uuid::Uuid>,
         is_superadmin: bool,
     ) -> Result<(), AppError> {
-        // First, find the court to get its tournament_id
-        let existing_court = self.court_repo.find_by_id(id).await?;
-
-        // Verify the court belongs to the specified tournament
-        if existing_court.tournament_id != tournament_id {
-            return Err(AppError::CourtNotFound(id));
-        }
-
-        // RBAC check: non-superadmins must have tournament access
-        if !is_superadmin {
-            if let Some(uid) = user_id {
-                let has_access = self
-                    .court_repo
-                    .check_tournament_access(uid, tournament_id)
-                    .await?;
-                if !has_access {
-                    return Err(AppError::Forbidden);
-                }
-            } else {
-                return Err(AppError::Forbidden);
-            }
-        }
+        self.authorize_court(id, tournament_id, user_id, is_superadmin, false)
+            .await?;
 
         self.court_repo.delete(id).await
     }
@@ -232,28 +232,8 @@ impl CourtService {
         user_id: Option<uuid::Uuid>,
         is_superadmin: bool,
     ) -> Result<CourtDto, AppError> {
-        // First, find the court to get its tournament_id (restore works on deleted courts too)
-        let existing_court = self.court_repo.find_by_id_including_deleted(id).await?;
-
-        // Verify the court belongs to the specified tournament
-        if existing_court.tournament_id != tournament_id {
-            return Err(AppError::CourtNotFound(id));
-        }
-
-        // RBAC check: non-superadmins must have tournament access
-        if !is_superadmin {
-            if let Some(uid) = user_id {
-                let has_access = self
-                    .court_repo
-                    .check_tournament_access(uid, tournament_id)
-                    .await?;
-                if !has_access {
-                    return Err(AppError::Forbidden);
-                }
-            } else {
-                return Err(AppError::Forbidden);
-            }
-        }
+        self.authorize_court(id, tournament_id, user_id, is_superadmin, true)
+            .await?;
 
         let court = self.court_repo.restore(id).await?;
 

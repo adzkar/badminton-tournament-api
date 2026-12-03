@@ -1,6 +1,5 @@
 use async_trait::async_trait;
 use chrono::Utc;
-use sea_orm::sea_query::Expr;
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, IntoActiveModel, Order,
     PaginatorTrait, QueryFilter, QueryOrder, Set,
@@ -12,6 +11,7 @@ use crate::domain::models::community::Community;
 use crate::domain::repositories::community_repository::{CommunityListParams, CommunityRepository};
 use crate::error::AppError;
 use crate::infrastructure::database::entities::communities;
+use crate::infrastructure::database::search_filters::ilike_contains;
 use crate::infrastructure::database::tournament_access::check_tournament_access;
 
 pub struct SeaCommunityRepository {
@@ -55,10 +55,10 @@ impl CommunityRepository for SeaCommunityRepository {
 
         // Apply search filter (case-insensitive)
         if let Some(search) = &params.search {
-            query = query.filter(Expr::cust(format!(
-                "name ILIKE '%{}%'",
-                search.replace("'", "''")
-            )));
+            query = query.filter(ilike_contains(
+                (communities::Entity, communities::Column::Name),
+                search,
+            ));
         }
 
         let results = query
@@ -75,23 +75,9 @@ impl CommunityRepository for SeaCommunityRepository {
         &self,
         search: Option<&str>,
         tournament_id: Option<Uuid>,
-        user_id: Option<Uuid>,
-        is_superadmin: bool,
+        _user_id: Option<Uuid>,
+        _is_superadmin: bool,
     ) -> Result<u64, AppError> {
-        // RBAC check: non-superadmin without tournament access returns 0
-        if !is_superadmin {
-            match (user_id, tournament_id) {
-                (Some(uid), Some(tid)) => {
-                    let has_access = self.check_tournament_access(uid, tid).await?;
-                    if !has_access {
-                        return Ok(0);
-                    }
-                }
-                (None, _) => {} // public access — allow count to proceed
-                _ => return Ok(0),
-            }
-        }
-
         let mut query = communities::Entity::find();
 
         // Apply tournament filter
@@ -104,10 +90,10 @@ impl CommunityRepository for SeaCommunityRepository {
 
         // Apply search filter (case-insensitive)
         if let Some(search) = search {
-            query = query.filter(Expr::cust(format!(
-                "name ILIKE '%{}%'",
-                search.replace("'", "''")
-            )));
+            query = query.filter(ilike_contains(
+                (communities::Entity, communities::Column::Name),
+                search,
+            ));
         }
 
         let count = query
@@ -120,6 +106,16 @@ impl CommunityRepository for SeaCommunityRepository {
     async fn find_by_id(&self, id: Uuid) -> Result<Community, AppError> {
         let result = communities::Entity::find_by_id(id)
             .filter(communities::Column::DeletedAt.is_null())
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(crate::error::AppError::CommunityNotFound(id))?;
+
+        Ok(Self::to_domain(result))
+    }
+
+    async fn find_by_id_including_deleted(&self, id: Uuid) -> Result<Community, AppError> {
+        let result = communities::Entity::find_by_id(id)
             .one(self.db.as_ref())
             .await
             .map_err(AppError::from_db_err)?
@@ -243,6 +239,6 @@ impl CommunityRepository for SeaCommunityRepository {
         user_id: Uuid,
         tournament_id: Uuid,
     ) -> Result<bool, AppError> {
-        check_tournament_access(&self.db, user_id, tournament_id).await
+        check_tournament_access(self.db.as_ref(), user_id, tournament_id).await
     }
 }

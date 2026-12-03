@@ -6,11 +6,80 @@ Legend:
 - `O` = Optional field
 - Query params with defaults are marked as `(default: X)`
 
+## Tournament-scoped authorization
+
+Unless an endpoint is explicitly documented as public, endpoints marked for admins follow these rules:
+
+- Superadmins may access every tournament.
+- Admins may access only tournaments to which they are assigned in `tournament_admins`; a broad `admin` role alone is not sufficient.
+- Viewers have no access to transactions, billing, or prize-rank data.
+- For nested routes, the `{tournament_id}` in the path must match the tournament that owns the nested resource. Callers without access to the path tournament receive `403 Forbidden` before resource lookup. On direct nested resource routes, a missing resource and a resource owned by another tournament both return `404 Not Found` so resource existence is not disclosed. Public nested detail routes and the `/public` QR player detail/registration paths use the same missing-versus-cross-tournament `404` behavior.
+- Routes that do not include a tournament ID derive the effective tournament from their parent resource before applying the same authorization policy.
+- Tournament-scoped IDs supplied in request bodies (for example players, communities, pairs, rounds, courts, phases, or matches) must belong to the same effective tournament. Cross-tournament references are rejected before any mutation.
+
+---
+
+## Public viewer and QR surface
+
+Only endpoints under the `/public` prefix are intentionally available without authentication. They expose the minimum schedule and QR-check-in data needed by the viewer application. The unprefixed endpoints remain the administrative API: they require authentication, enforce tournament assignment where applicable, and retain the full administrative response shape.
+
+Public responses follow these rules:
+
+- Soft-deleted rows are never returned. `include_deleted=true` has no effect on public endpoints. Public child routes return `404` when their parent tournament is soft-deleted, and embedded soft-deleted related entities are omitted rather than displayed.
+- Player phone numbers, broad-list registration/check-in state, administrative notes, tournament financial fields, creator metadata, and creation/update/deletion timestamps are omitted unless explicitly listed below. QR detail and QR registration responses are the only public places that expose registration state.
+- Match responses retain schedule, score, pairing, court, group, player, and community display data needed by the viewer, but omit administrative timestamps and free-text walkover reasons.
+- QR registration always records `registered_by` as `self` (`RegisteredBy::Player`), even if the request happens to include a token. Staff attribution is available only on the protected unprefixed registration endpoint after tournament access has been verified.
+- Public registration responses omit `registered_by` and do not echo `device_info`.
+- Authentication mutations, bracket generation, match mutations, transactions, billing, prize ranks, registration deletion, summaries, and administrative list/detail endpoints are not exposed under `/public`.
+
+### Public endpoint inventory and input matrix
+
+| Endpoint | Method | Purpose | Accepted inputs |
+| --- | --- | --- | --- |
+| `/public/tournaments/{tournament_id}` | GET | Minimized tournament detail | Path IDs only |
+| `/public/tournaments/{tournament_id}/communities` | GET | Active community list | `page`, `page_size`, `search` |
+| `/public/tournaments/{tournament_id}/courts` | GET | Active court list | `page`, `page_size`, `search` |
+| `/public/tournaments/{tournament_id}/players` | GET | Active player list without phone, registration state, or admin metadata | `page`, `page_size`, `search`, `community_id` |
+| `/public/tournaments/{tournament_id}/player-pairs` | GET | Active pair list without notes, registration state, or admin metadata | `page`, `page_size`, `search`, `community_id` |
+| `/public/tournaments/{tournament_id}/groups` | GET | Active groups and member display data | `page`, `page_size`, `search` |
+| `/public/tournaments/{tournament_id}/phases` | GET | Active phases | `page`, `page_size`, `search` |
+| `/public/phases/{phase_id}/rounds` | GET | Active rounds for a parent phase | `page`, `page_size`, `search` |
+| `/public/tournaments/{tournament_id}/matches` | GET | Public match schedule and scores | `page`, `page_size`, `phase_id`, `round_id`, `status`, `court_id`, `pair_id`, `player_id`, `community_id`, `date` |
+| `/public/tournaments/{tournament_id}/matches/{id}` | GET | Public match detail | Path IDs only |
+| `/public/tournaments/{tournament_id}/groups/{group_id}/standings` | GET | Standings for one active group | Path IDs only |
+| `/public/tournaments/{tournament_id}/groups/standings` | GET | All active group standings | Path IDs only |
+| `/public/tournaments/{tournament_id}/second-place-rankings` | GET | Minimized second-place ranking display data | Path IDs only |
+| `/public/tournaments/{tournament_id}/player-registrations/{player_id}` | GET | QR player detail | Path IDs only |
+| `/public/tournaments/{tournament_id}/player-registrations/{player_id}/register` | POST | QR self-registration | Optional JSON body: `device_info` (maximum 512 bytes) |
+
+The same query parameter names are validated as on their administrative counterparts, but `include_deleted` is deliberately ignored by the public implementation. Unknown filters never broaden the tournament scope.
+
+---
+
+## Browser access and abuse controls
+
+Browser CORS access is controlled by `CORS_ALLOWED_ORIGINS`. When unset, no origin receives approving CORS headers. Exact `http`/`https` origins are matched after normalization; wildcard origins are valid only outside production and are never combined with credentials. CORS does not replace authorization or rate limiting: disallowed browser origins are not blocked server-side, but browsers do not receive permission headers.
+
+The following public mutation endpoints use Redis-backed distributed sliding-window rate limits shared across application instances:
+
+| Endpoint | Default dimensions |
+| --- | --- |
+| `POST /auth/login` | 5/minute per email+IP and 30/minute per IP |
+| `POST /auth/logout` | 60/minute per IP |
+| `POST /auth/register` | 10/minute per IP |
+| `POST /public/tournaments/{tournament_id}/player-registrations/{player_id}/register` | 10/minute per player+IP and 60/minute per IP |
+
+A limited request returns HTTP 429 with a generic `Too many requests` body and a `Retry-After` header. The response intentionally does not identify which dimension was exhausted or whether the requested account/player exists. If the Redis rate-limit store is unavailable, these endpoints fail closed with HTTP 503 and a short `Retry-After` rather than bypassing abuse controls. Client IP identity comes from the direct socket peer unless `RATE_LIMIT_TRUST_PROXY_HEADERS=true` is explicitly configured for a trusted proxy that overwrites forwarding headers. Rate-limit identities are stored only as keyed HMAC-SHA256 values, never as raw emails, IP addresses, or player IDs.
+
 ---
 
 ## Authentication
 
+Protected endpoints validate the JWT signature and expiry, then load the current non-soft-deleted user and role assignments before authorization. Token email/role claims are login-time snapshots and are replaced with fresh database state. User deletion, demotion, and promotion therefore take effect on the next protected request. Access tokens expire 24 hours after login. Logout is semantic/client-side only and does not revoke a copied token before expiry.
+
 ### `POST /auth/login` - User login (public)
+
+Rate limited to 5 requests/minute per email+IP and 30 requests/minute per IP by default. Unknown emails and wrong passwords return the same generic `Invalid credentials` response; the server performs dummy bcrypt verification for unknown emails to reduce login timing oracles. The response never reveals whether the email account exists.
 
 **Request Payload:**
 
@@ -39,23 +108,17 @@ Legend:
 
 ---
 
-### `POST /auth/register` - User registration (public)
+### `POST /auth/register` - User registration (disabled)
 
-**Request Payload:**
-
-```json
-{
-  "email": "string (R)",
-  "password": "string (R)",
-  "name": "string (R)"
-}
-```
-
-**Response:** `LoginResponseDto` (same as login)
+Public self-registration is disabled. This endpoint returns `403 Forbidden` and does not create a user. It is rate limited to 10 requests/minute per IP by default. Superadmins create accounts through `POST /users`; the first superadmin is bootstrapped with the documented `seed_superadmin` command.
 
 ---
 
 ### `POST /auth/logout` - User logout (public)
+
+Rate limited to 60 requests/minute per IP by default.
+
+Logout is a semantic client contract: clients must discard the access token. The server does not revoke the token, so a copied token can remain valid until its 24-hour expiry. User deletion and role demotion still take effect immediately because protected requests reload current authentication state.
 
 **Response:** Success message
 
@@ -125,6 +188,8 @@ Legend:
   "tournament_ids": ["uuid (O)"]
 }
 ```
+
+`password` must contain at least 12 characters and must not be whitespace-only. Validation errors do not echo the submitted password.
 
 **Response:** `UserDto`
 
@@ -958,7 +1023,7 @@ Legend:
 
 ## Player Registration
 
-### `GET /tournaments/{tournament_id}/player-registrations/{player_id}` - Get tournament player (public)
+### `GET /public/tournaments/{tournament_id}/player-registrations/{player_id}` - Get QR tournament player (public)
 
 **Response:** `TournamentPlayerDetailDto`
 
@@ -980,7 +1045,41 @@ Legend:
 
 ---
 
-### `POST /tournaments/{tournament_id}/player-registrations/{player_id}/register` - Register player (public)
+### `POST /public/tournaments/{tournament_id}/player-registrations/{player_id}/register` - Register player through QR (public)
+
+Public QR registrations always record `registered_by` as `self`, even when a token is supplied. The response deliberately omits attribution and device details. The endpoint is rate limited to 10 requests/minute per player+IP and 60 requests/minute per IP by default.
+
+**Request Payload:**
+
+```json
+{
+  "device_info": "string (O, maximum 512 bytes)"
+}
+```
+
+**Response:** `PublicRegistrationDto`
+
+```json
+{
+  "player_id": "uuid",
+  "tournament_id": "uuid",
+  "registered_at": "datetime"
+}
+```
+
+---
+
+### `GET /tournaments/{tournament_id}/player-registrations/{player_id}` - Get tournament player for staff (authenticated, assigned admin and superadmin)
+
+Returns the same QR-friendly detail shape on the administrative path. The path tournament must own the player, and non-superadmin admins must be assigned to the tournament.
+
+**Response:** `TournamentPlayerDetailDto`
+
+---
+
+### `POST /tournaments/{tournament_id}/player-registrations/{player_id}/register` - Register player as staff (authenticated, assigned admin and superadmin)
+
+Creates a staff-attributed registration. Tournament access is verified before the mutation; only then does an assigned admin receive `admin` attribution or a superadmin receive `superadmin` attribution. Unassigned admins receive `403 Forbidden` and no registration is created.
 
 **Request Payload:**
 
@@ -997,14 +1096,14 @@ Legend:
   "player_id": "uuid",
   "tournament_id": "uuid",
   "registered_at": "datetime",
-  "registered_by": "string",
+  "registered_by": "admin | superadmin",
   "device_info": "string"
 }
 ```
 
 ---
 
-### `GET /tournaments/{tournament_id}/player-registrations` - List tournament players (authenticated, admin and superadmin)
+### `GET /tournaments/{tournament_id}/player-registrations` - List tournament players (authenticated, assigned admin and superadmin)
 
 **Query Parameters:**
 
@@ -1036,13 +1135,13 @@ Legend:
 
 ---
 
-### `DELETE /tournaments/{tournament_id}/player-registrations/{player_id}/register` - Delete registration (authenticated, admin and superadmin)
+### `DELETE /tournaments/{tournament_id}/player-registrations/{player_id}/register` - Delete registration (authenticated, assigned admin and superadmin)
 
 **Response:** Success message
 
 ---
 
-### `GET /tournaments/{tournament_id}/player-registrations/summary` - Get registration summary (authenticated, admin and superadmin)
+### `GET /tournaments/{tournament_id}/player-registrations/summary` - Get registration summary (authenticated, assigned admin and superadmin)
 
 **Response:** `RegistrationSummaryDto`
 
@@ -1067,7 +1166,7 @@ Legend:
 - `page_size` - number (O, default: 10)
 - `phase_id` - uuid (O) - Filter by phase
 - `round_id` - uuid (O) - Filter by round
-- `status` - string (O) - Filter by status
+- `status` - string (O) - Filter by status (`created`, `pending`, `ongoing`, `completed`, `walkover`)
 - `court_id` - uuid (O) - Filter by court
 - `pair_id` - uuid (O) - Filter by pair (either A or B)
 - `player_id` - uuid (O) - Filter by player (any of the 4 positions)
@@ -1414,7 +1513,37 @@ Legend:
 
 ## Second Place Rankings
 
-### `GET /tournaments/{tournament_id}/second-place-rankings` - Get second place rankings (public)
+### `GET /public/tournaments/{tournament_id}/second-place-rankings` - Get public second place rankings (public)
+
+Returns minimized ranking display data. Administrative row IDs, tournament IDs, and update metadata are omitted.
+
+**Response:** `Array<PublicSecondPlaceRankingDto>`
+
+```json
+[
+  {
+    "pair_id": "uuid",
+    "group_id": "uuid",
+    "group_name": "string",
+    "rank": 0,
+    "advancement": "direct_knockout | playoff | eliminated",
+    "player1": {
+      "id": "uuid",
+      "name": "string",
+      "community": "string"
+    },
+    "player2": {
+      "id": "uuid",
+      "name": "string",
+      "community": "string"
+    }
+  }
+]
+```
+
+---
+
+### `GET /tournaments/{tournament_id}/second-place-rankings` - Get full second place rankings (authenticated, assigned admin and superadmin)
 
 **Response:** `Array<SecondPlaceRankingDto>`
 
@@ -1425,8 +1554,19 @@ Legend:
     "tournament_id": "uuid",
     "pair_id": "uuid",
     "group_id": "uuid",
+    "group_name": "string",
     "rank": 0,
-    "advancement": "string",
+    "advancement": "direct_knockout | playoff | eliminated",
+    "player1": {
+      "id": "uuid",
+      "name": "string",
+      "community": "string"
+    },
+    "player2": {
+      "id": "uuid",
+      "name": "string",
+      "community": "string"
+    },
     "updated_at": "datetime"
   }
 ]
@@ -1434,7 +1574,9 @@ Legend:
 
 ---
 
-### `POST /tournaments/{tournament_id}/second-place-rankings/generate` - Generate second place rankings (authenticated)
+### `POST /tournaments/{tournament_id}/second-place-rankings/generate` - Generate second place rankings (authenticated, assigned admin and superadmin)
+
+Generation requires the admin or superadmin role and tournament assignment for non-superadmins. It is not public.
 
 **Response:** `Array<SecondPlaceRankingDto>`
 

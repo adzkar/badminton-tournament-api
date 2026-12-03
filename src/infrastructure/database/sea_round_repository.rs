@@ -1,6 +1,5 @@
 use async_trait::async_trait;
 use chrono::Utc;
-use sea_orm::sea_query::Expr;
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, IntoActiveModel, JoinType,
     Order, PaginatorTrait, QueryFilter, QueryOrder, QuerySelect, RelationTrait, Set,
@@ -12,6 +11,7 @@ use crate::domain::models::round::RoundWithPhase;
 use crate::domain::repositories::round_repository::{RoundListParams, RoundRepository};
 use crate::error::AppError;
 use crate::infrastructure::database::entities::{phase, round};
+use crate::infrastructure::database::search_filters::ilike_contains;
 
 pub struct SeaRoundRepository {
     db: Arc<DatabaseConnection>,
@@ -48,8 +48,10 @@ impl RoundRepository for SeaRoundRepository {
 
         // Apply search filter if provided
         if let Some(search_term) = params.search {
-            let search_pattern = format!("%{}%", search_term);
-            query = query.filter(Expr::cust(format!("round.name ILIKE '{}'", search_pattern)));
+            query = query.filter(ilike_contains(
+                (round::Entity, round::Column::Name),
+                &search_term,
+            ));
         }
 
         // Apply pagination and get results
@@ -104,8 +106,10 @@ impl RoundRepository for SeaRoundRepository {
 
         // Apply search filter if provided
         if let Some(search_term) = search {
-            let search_pattern = format!("%{}%", search_term);
-            query = query.filter(Expr::cust(format!("round.name ILIKE '{}'", search_pattern)));
+            query = query.filter(ilike_contains(
+                (round::Entity, round::Column::Name),
+                &search_term,
+            ));
         }
 
         let count = query
@@ -124,6 +128,34 @@ impl RoundRepository for SeaRoundRepository {
             .ok_or(AppError::RoundNotFound(id))?;
 
         // Get phase information
+        let phase_model = phase::Entity::find_by_id(round_model.phase_id)
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(AppError::PhaseNotFound(round_model.phase_id))?;
+
+        Ok(RoundWithPhase {
+            id: round_model.id,
+            phase_id: round_model.phase_id,
+            phase_name: phase_model.name,
+            name: round_model.name,
+            sequence: round_model.sequence,
+            created_at: round_model.created_at.to_utc(),
+            updated_at: round_model.updated_at.to_utc(),
+            deleted_at: round_model.deleted_at.map(|dt| dt.to_utc()),
+        })
+    }
+
+    async fn find_by_id_with_phase_including_deleted(
+        &self,
+        id: Uuid,
+    ) -> Result<RoundWithPhase, AppError> {
+        let round_model = round::Entity::find_by_id(id)
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(AppError::RoundNotFound(id))?;
+
         let phase_model = phase::Entity::find_by_id(round_model.phase_id)
             .one(self.db.as_ref())
             .await

@@ -11,6 +11,7 @@ use crate::api::dto::tournament_dto::{
 };
 use crate::error::{AppError, JsonExtractor};
 use crate::services::auth_service::Claims;
+use crate::services::tournament_access_policy::TournamentActor;
 use crate::services::tournament_service::{TournamentListContext, TournamentService};
 
 /// GET /tournaments
@@ -56,16 +57,17 @@ pub async fn list_tournaments(
 }
 
 /// GET /tournaments/:id
-/// Public — works with or without Bearer token.
+/// Protected — requires admin or superadmin access.
 /// Returns a single tournament by ID.
 pub async fn get_tournament(
     State(tournament_service): State<Arc<TournamentService>>,
-    _claims: Option<Extension<Claims>>,
+    Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> Result<Json<SuccessResponse<TournamentDto>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
-    let tournament = tournament_service.find_by_id(id).await?;
+    let actor = TournamentActor::from_claims(&claims)?;
+    let tournament = tournament_service.find_by_id(id, actor).await?;
 
     Ok(Json(SuccessResponse::new(
         "Tournament retrieved successfully",

@@ -11,31 +11,32 @@ use crate::api::dto::transaction_dto::{
 };
 use crate::error::{AppError, JsonExtractor};
 use crate::services::auth_service::Claims;
+use crate::services::tournament_access_policy::TournamentActor;
 use crate::services::transaction_service::{
     TransactionCreateServiceParams, TransactionListContext, TransactionOperationContext,
     TransactionService, TransactionUpdateServiceParams,
 };
 
+fn operation_context(
+    tournament_id: Uuid,
+    claims: &Claims,
+) -> Result<TransactionOperationContext, AppError> {
+    Ok(TransactionOperationContext {
+        tournament_id,
+        actor: TournamentActor::from_claims(claims)?,
+    })
+}
+
 /// GET /tournaments/{tournament_id}/transactions
 /// Protected — requires valid Bearer token.
 /// Returns a paginated list of transactions for a specific tournament.
-/// RBAC: superadmin (full access), admin (assigned tournaments only), viewer (read only)
+/// RBAC: superadmin (full access), admin (assigned tournaments only), viewer (none)
 pub async fn list_transactions(
     State(transaction_service): State<Arc<TransactionService>>,
     Extension(claims): Extension<Claims>,
     Path(tournament_id): Path<Uuid>,
     Query(params): Query<TransactionQueryParams>,
 ) -> Result<Json<SuccessResponse<ListResponse<TransactionDto>>>, AppError> {
-    // Extract user_id from claims
-    let user_id = uuid::Uuid::parse_str(&claims.sub)
-        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
-
-    // Check if user is superadmin
-    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
-
-    // Check if user is viewer
-    let is_viewer = claims.roles.iter().any(|r| r == "viewer");
-
     let ctx = TransactionListContext {
         page: params.page,
         page_size: params.page_size,
@@ -45,9 +46,7 @@ pub async fn list_transactions(
         community_id: params.community_id,
         transaction_type: params.transaction_type,
         tournament_id,
-        user_id: Some(user_id),
-        is_superadmin,
-        is_viewer,
+        actor: TournamentActor::from_claims(&claims)?,
     };
 
     let transactions = transaction_service.list(ctx.clone()).await?;
@@ -68,7 +67,7 @@ pub async fn list_transactions(
 /// GET /tournaments/{tournament_id}/transactions/:id
 /// Protected — requires valid Bearer token.
 /// Returns a single transaction by ID.
-/// RBAC: superadmin (full access), admin (assigned tournaments only), viewer (read only)
+/// RBAC: superadmin (full access), admin (assigned tournaments only), viewer (none)
 pub async fn get_transaction(
     State(transaction_service): State<Arc<TransactionService>>,
     Extension(claims): Extension<Claims>,
@@ -76,20 +75,7 @@ pub async fn get_transaction(
 ) -> Result<Json<SuccessResponse<TransactionDto>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
-
-    // Extract user_id from claims
-    let user_id = uuid::Uuid::parse_str(&claims.sub)
-        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
-
-    // Check if user is superadmin
-    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
-
-    let context = TransactionOperationContext {
-        tournament_id,
-        user_id: Some(user_id),
-        is_superadmin,
-    };
-
+    let context = operation_context(tournament_id, &claims)?;
     let transaction = transaction_service.find_by_id(id, context).await?;
 
     Ok(Json(SuccessResponse::new(
@@ -108,17 +94,11 @@ pub async fn create_transaction(
     Path(tournament_id): Path<Uuid>,
     JsonExtractor(dto): JsonExtractor<CreateTransactionDto>,
 ) -> Result<Json<SuccessResponse<TransactionDto>>, AppError> {
-    // Extract user_id from claims
-    let user_id = uuid::Uuid::parse_str(&claims.sub)
-        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
-
-    // Check if user is superadmin
-    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
-
+    let actor = TournamentActor::from_claims(&claims)?;
+    let created_by = actor.user_id.ok_or(AppError::Unauthorized)?;
     let context = TransactionOperationContext {
         tournament_id,
-        user_id: Some(user_id),
-        is_superadmin,
+        actor,
     };
 
     let params = TransactionCreateServiceParams {
@@ -128,7 +108,7 @@ pub async fn create_transaction(
         amount: dto.amount,
         notes: dto.notes,
         transacted_at: dto.transacted_at,
-        created_by: user_id,
+        created_by,
     };
     let transaction = transaction_service.create(context, params).await?;
 
@@ -150,19 +130,7 @@ pub async fn update_transaction(
 ) -> Result<Json<SuccessResponse<TransactionDto>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
-
-    // Extract user_id from claims
-    let user_id = uuid::Uuid::parse_str(&claims.sub)
-        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
-
-    // Check if user is superadmin
-    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
-
-    let context = TransactionOperationContext {
-        tournament_id,
-        user_id: Some(user_id),
-        is_superadmin,
-    };
+    let context = operation_context(tournament_id, &claims)?;
 
     let params = TransactionUpdateServiceParams {
         player_id: dto.player_id,
@@ -191,19 +159,7 @@ pub async fn delete_transaction(
 ) -> Result<Json<SuccessResponse<serde_json::Value>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
-
-    // Extract user_id from claims
-    let user_id = uuid::Uuid::parse_str(&claims.sub)
-        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
-
-    // Check if user is superadmin
-    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
-
-    let context = TransactionOperationContext {
-        tournament_id,
-        user_id: Some(user_id),
-        is_superadmin,
-    };
+    let context = operation_context(tournament_id, &claims)?;
 
     transaction_service.delete(id, context).await?;
     Ok(Json(SuccessResponse::new(

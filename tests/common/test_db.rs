@@ -2,6 +2,10 @@ use std::env;
 
 use axum::Router;
 use badminton_tournament_api::build_app;
+use badminton_tournament_api::config::{
+    AppConfig, AppEnv, CorsConfig, CorsOriginPolicy, RateLimitConfig,
+};
+use badminton_tournament_api::infrastructure::redis_rate_limiter::RedisRateLimiter;
 use migration::{Migrator, MigratorTrait};
 use sea_orm::{ConnectionTrait, Database, DatabaseConnection, DbBackend, Statement};
 use url::Url;
@@ -20,6 +24,11 @@ pub struct TestDb {
 impl TestDb {
     /// Create an isolated schema in the test database and run the real migrations in it.
     pub async fn new() -> Self {
+        Self::new_with_customization(|_| {}).await
+    }
+
+    /// Create a test application with customized security configuration.
+    pub async fn new_with_customization(customize: impl FnOnce(&mut AppConfig)) -> Self {
         dotenvy::dotenv().ok();
         let base_url = env::var("TEST_DATABASE_URL").unwrap_or_else(|_| {
             panic!("TEST_DATABASE_URL must point to a PostgreSQL database for integration tests")
@@ -47,7 +56,12 @@ impl TestDb {
             .await
             .expect("failed to migrate disposable test schema");
 
-        let app = build_app(db.clone(), TEST_JWT_SECRET.to_string());
+        let mut config = test_app_config(&base_url, &schema_name);
+        customize(&mut config);
+        let rate_limiter = RedisRateLimiter::connect(&config.rate_limit, &config.jwt_secret)
+            .await
+            .expect("failed to connect to test Redis instance");
+        let app = build_app(db.clone(), config, rate_limiter);
 
         Self {
             app,
@@ -81,6 +95,34 @@ impl TestDb {
             ))
             .await
             .expect("failed to drop disposable test schema");
+    }
+}
+
+fn test_app_config(database_url: &str, schema_name: &str) -> AppConfig {
+    let redis_url = env::var("TEST_REDIS_URL")
+        .or_else(|_| env::var("REDIS_URL"))
+        .unwrap_or_else(|_| "redis://localhost:6379/0".to_string());
+
+    AppConfig {
+        database_url: database_url.to_string(),
+        jwt_secret: TEST_JWT_SECRET.to_string(),
+        host: "127.0.0.1".to_string(),
+        port: 0,
+        app_env: AppEnv::Test,
+        cors: CorsConfig {
+            origins: CorsOriginPolicy::AllowList(vec!["http://localhost:5173".to_string()]),
+        },
+        rate_limit: RateLimitConfig {
+            redis_url,
+            key_prefix: schema_name.to_string(),
+            login_email_ip_per_minute: 5,
+            login_ip_per_minute: 30,
+            logout_ip_per_minute: 60,
+            registration_ip_per_minute: 10,
+            qr_player_ip_per_minute: 10,
+            qr_ip_per_minute: 60,
+            trust_proxy_headers: false,
+        },
     }
 }
 

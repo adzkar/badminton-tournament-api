@@ -1,153 +1,146 @@
-# Public API Endpoints Documentation
+# Public API Endpoints
 
-> Document for building a public, unauthenticated tournament schedule viewer.
+This document describes the intentionally unauthenticated viewer and QR-check-in API. Public clients must use the dedicated `/public` prefix. Unprefixed endpoints are administrative endpoints: they require authentication, enforce tournament-scoped authorization, and may return full administrative data.
 
-## Overview
+## Access and response policy
 
-The **Schedule Page** (`/schedule` route) is the primary display intended for public consumption. It shows matches organized by court or group in a read-only format without edit capabilities.
+- No authentication header is required or honored differently on `/public` endpoints.
+- Responses are minimized for display use. Financial fields, player phone numbers, administrative notes, creator metadata, registration state in broad lists, and creation/update/deletion timestamps are omitted unless explicitly documented.
+- Soft-deleted rows are never returned. `include_deleted` is not supported and has no effect on public endpoints.
+- Nested IDs are validated against their parent tournament or phase. Cross-tournament access is rejected.
+- QR registration always records `registered_by` as `self` (`Player`), even if a bearer token is supplied.
+- QR registration is rate limited with Redis-backed distributed limits. Authentication mutations are rate limited separately.
 
-## Required GET Endpoints
+## Schedule-viewer endpoints
 
-### 1. List Phases
+### Tournament detail
 
-```
-GET {API_BASE_URL}/tournaments/{tournamentId}/phases
-```
-
-**Query Parameters:**
-
-- `page` (number) - Page number
-- `page_size` (number) - Items per page
-- `search` (string, optional) - Search filter
-
-**Used in:** MatchesPage, SchedulePage
-
----
-
-### 2. List Matches
-
-```
-GET {API_BASE_URL}/tournaments/{tournamentId}/matches
+```text
+GET {API_BASE_URL}/public/tournaments/{tournamentId}
 ```
 
-**Query Parameters:**
+Returns the minimized tournament display object: `id`, `name`, `started_at`, `ended_at`, and `status`.
 
-- `page` (number) - Page number
-- `page_size` (number) - Items per page
-- `phase_id` (string, optional) - Filter by phase
-- `round_id` (string, optional) - Filter by round
-- `status` (string, optional) - Filter by status
-- `court_id` (string, optional) - Filter by court
-- `pair_id` (string, optional) - Filter by player pair
-- `player_id` (string, optional) - Filter by player
-- `community_id` (string, optional) - Filter by community
-- `date` (string, optional) - Filter by date
+### List phases
 
-**Used in:** GroupPhaseView, KnockoutPhaseView, KnockoutListView, KnockoutBracketView, ScheduleCourtView, ScheduleGroupView, SchedulePhaseView
-
----
-
-### 3. Get Match Detail
-
-```
-GET {API_BASE_URL}/tournaments/{tournamentId}/matches/{id}
+```text
+GET {API_BASE_URL}/public/tournaments/{tournamentId}/phases
 ```
 
-**Path Parameters:**
+Query parameters: `page`, `page_size`, `search`.
 
-- `id` (string) - Match ID
+### List matches
 
-**Used in:** DetailMatch, UpdateMatch
-
----
-
-### 4. List Courts
-
-```
-GET {API_BASE_URL}/tournaments/{tournamentId}/courts
+```text
+GET {API_BASE_URL}/public/tournaments/{tournamentId}/matches
 ```
 
-**Query Parameters:**
+Query parameters: `page`, `page_size`, `phase_id`, `round_id`, `status`, `court_id`, `pair_id`, `player_id`, `community_id`, `date`.
 
-- `page` (number) - Page number
-- `page_size` (number) - Items per page
-- `search` (string, optional) - Search filter
-- `include_deleted` (boolean, optional) - Include soft-deleted items
+Invalid `status` values return `400 Bad Request` rather than silently widening the result set.
 
-**Used in:** GroupPhaseView, ScheduleCourtView
+### Get match detail
 
----
-
-### 5. List Communities
-
-```
-GET {API_BASE_URL}/tournaments/{tournamentId}/communities
+```text
+GET {API_BASE_URL}/public/tournaments/{tournamentId}/matches/{id}
 ```
 
-**Query Parameters:**
+The match must belong to `{tournamentId}`.
 
-- `page` (number) - Page number
-- `page_size` (number) - Items per page
-- `search` (string, optional) - Search filter
-- `include_deleted` (boolean, optional) - Include soft-deleted items
+### List courts
 
-**Used in:** GroupPhaseView
-
----
-
-### 6. List Player Pairs
-
-```
-GET {API_BASE_URL}/tournaments/{tournamentId}/player-pairs
+```text
+GET {API_BASE_URL}/public/tournaments/{tournamentId}/courts
 ```
 
-**Query Parameters:**
+Query parameters: `page`, `page_size`, `search`.
 
-- `page` (number) - Page number
-- `page_size` (number) - Items per page
-- `search` (string, optional) - Search filter
-- `community_id` (string, optional) - Filter by community
-- `include_deleted` (boolean, optional) - Include soft-deleted items
+### List communities
 
-**Used in:** GroupPhaseView, KnockoutListView, KnockoutBracketView, ScheduleCourtView, ScheduleGroupView
-
----
-
-### 7. List Groups
-
-```
-GET {API_BASE_URL}/tournaments/{tournamentId}/groups
+```text
+GET {API_BASE_URL}/public/tournaments/{tournamentId}/communities
 ```
 
-**Query Parameters:**
+Query parameters: `page`, `page_size`, `search`.
 
-- `page` (number) - Page number
-- `page_size` (number) - Items per page
-- `search` (string, optional) - Search filter
+### List player pairs
 
-**Used in:** ScheduleGroupView
-
----
-
-### 8. List Rounds
-
-```
-GET {API_BASE_URL}/phases/{phaseId}/rounds
+```text
+GET {API_BASE_URL}/public/tournaments/{tournamentId}/player-pairs
 ```
 
-**Query Parameters:**
+Query parameters: `page`, `page_size`, `search`, `community_id`.
 
-- `page` (number) - Page number
-- `page_size` (number) - Items per page
-- `search` (string, optional) - Search filter
+### List players
 
-**Used in:** KnockoutBracketView
+```text
+GET {API_BASE_URL}/public/tournaments/{tournamentId}/players
+```
 
----
+Query parameters: `page`, `page_size`, `search`, `community_id`.
 
-## Response Types
+### List groups
 
-All list endpoints return a paginated response:
+```text
+GET {API_BASE_URL}/public/tournaments/{tournamentId}/groups
+```
+
+Query parameters: `page`, `page_size`, `search`.
+
+### List rounds
+
+```text
+GET {API_BASE_URL}/public/phases/{phaseId}/rounds
+```
+
+Query parameters: `page`, `page_size`, `search`. The parent phase and tournament must be active.
+
+### Group standings
+
+```text
+GET {API_BASE_URL}/public/tournaments/{tournamentId}/groups/{groupId}/standings
+GET {API_BASE_URL}/public/tournaments/{tournamentId}/groups/standings
+```
+
+The first form returns standings for one group after validating that the group belongs to `{tournamentId}`. The second returns all active groups with their standings.
+
+### Second-place rankings
+
+```text
+GET {API_BASE_URL}/public/tournaments/{tournamentId}/second-place-rankings
+```
+
+Returns minimized second-place ranking display data.
+
+## QR player registration endpoints
+
+### Player detail
+
+```text
+GET {API_BASE_URL}/public/tournaments/{tournamentId}/player-registrations/{playerId}
+```
+
+Returns the minimized player detail and registration state needed before QR check-in.
+
+### Self-registration
+
+```text
+POST {API_BASE_URL}/public/tournaments/{tournamentId}/player-registrations/{playerId}/register
+```
+
+Optional JSON body:
+
+```json
+{
+  "device_info": "optional client device label, maximum 512 bytes"
+}
+```
+
+The response omits `registered_by` and does not echo `device_info`. Registration attribution is always `self`.
+
+## Response envelope
+
+List endpoints return:
 
 ```typescript
 interface ListResponse<T> {
@@ -160,7 +153,7 @@ interface ListResponse<T> {
 }
 ```
 
-Detail endpoints return:
+Detail and mutation endpoints return:
 
 ```typescript
 interface DetailResponse<T> {
@@ -168,35 +161,28 @@ interface DetailResponse<T> {
 }
 ```
 
-## Environment Configuration
+## Viewer migration notes
 
-The base URL is configured via environment variable:
+Clients migrating from the former unprefixed anonymous-read contract should:
 
-```
-VITE_API_BASE_URL=https://your-api-domain.com/api/v1
-```
+1. Prefix viewer/schedule requests with `/public` without otherwise changing the path suffix.
+2. Remove `include_deleted` from public list requests; deleted rows are never exposed.
+3. Handle minimized response objects rather than administrative timestamps, notes, financial fields, phone numbers, or broad-list registration state.
+4. Continue using the unprefixed endpoints only for authenticated administrative workflows.
+5. Treat invalid match statuses as client errors because they now return `400` on both public and administrative match lists.
+6. Handle the upstream `created` match status as a not-yet-ready state; it can appear after a seeded slot is removed. The complete status set is `created`, `pending`, `ongoing`, `completed`, and `walkover`.
 
-## Implementation Notes
+## Implementation notes
 
-1. **Authentication Removal**: Current implementation uses `getAuthHeaders()` for authentication. For public access, remove auth headers from requests.
+1. Fetch phases first to populate schedule tabs.
+2. Fetch matches filtered by the selected phase.
+3. Fetch courts, groups, player pairs, and rounds needed to render the selected view.
+4. The schedule hierarchy remains:
 
-2. **Data Structure**: The schedule view requires coordinating data from multiple endpoints:
-   - Fetch phases first to populate tabs
-   - Fetch matches filtered by selected phase
-   - Fetch courts/groups for organizing the schedule display
-   - Fetch player pairs for match card rendering
-
-3. **Page Hierarchy**:
-
-   ```
+   ```text
    SchedulePage
    └── SchedulePhaseView
        ├── ScheduleCourtView (group/knockout phases)
        └── ScheduleGroupView (group phases only)
            └── KnockoutBracketView (knockout phases)
    ```
-
-4. **View Modes**:
-   - **Court View**: Grid layout showing matches by time slot and court
-   - **Group View**: Matches organized by group
-   - **Bracket View**: Tournament bracket visualization for knockout phases

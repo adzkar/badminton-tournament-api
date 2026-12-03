@@ -118,6 +118,7 @@ impl SecondPlaceRankingRepository for SeaSecondPlaceRankingRepository {
     async fn list_by_tournament_enriched(
         &self,
         tournament_id: Uuid,
+        exclude_deleted_related: bool,
     ) -> Result<Vec<SecondPlaceRankingWithEnrichment>, AppError> {
         let rankings = second_place_ranking::Entity::find()
             .filter(second_place_ranking::Column::TournamentId.eq(tournament_id))
@@ -131,8 +132,11 @@ impl SecondPlaceRankingRepository for SeaSecondPlaceRankingRepository {
 
         // Batch-fetch groups
         let group_ids: Vec<Uuid> = rankings.iter().map(|r| r.group_id).collect();
-        let groups_map: HashMap<Uuid, groups::Model> = groups::Entity::find()
-            .filter(groups::Column::Id.is_in(group_ids))
+        let mut groups_query = groups::Entity::find().filter(groups::Column::Id.is_in(group_ids));
+        if exclude_deleted_related {
+            groups_query = groups_query.filter(groups::Column::DeletedAt.is_null());
+        }
+        let groups_map: HashMap<Uuid, groups::Model> = groups_query
             .all(self.db.as_ref())
             .await
             .map_err(AppError::from_db_err)?
@@ -142,8 +146,12 @@ impl SecondPlaceRankingRepository for SeaSecondPlaceRankingRepository {
 
         // Batch-fetch player pairs
         let pair_ids: Vec<Uuid> = rankings.iter().map(|r| r.pair_id).collect();
-        let pairs_map: HashMap<Uuid, player_pairs::Model> = player_pairs::Entity::find()
-            .filter(player_pairs::Column::Id.is_in(pair_ids))
+        let mut pairs_query =
+            player_pairs::Entity::find().filter(player_pairs::Column::Id.is_in(pair_ids));
+        if exclude_deleted_related {
+            pairs_query = pairs_query.filter(player_pairs::Column::DeletedAt.is_null());
+        }
+        let pairs_map: HashMap<Uuid, player_pairs::Model> = pairs_query
             .all(self.db.as_ref())
             .await
             .map_err(AppError::from_db_err)?
@@ -156,8 +164,12 @@ impl SecondPlaceRankingRepository for SeaSecondPlaceRankingRepository {
             .values()
             .flat_map(|p| vec![p.player1_id, p.player2_id])
             .collect();
-        let players_map: HashMap<Uuid, players::Model> = players::Entity::find()
-            .filter(players::Column::Id.is_in(player_ids))
+        let mut players_query =
+            players::Entity::find().filter(players::Column::Id.is_in(player_ids));
+        if exclude_deleted_related {
+            players_query = players_query.filter(players::Column::DeletedAt.is_null());
+        }
+        let players_map: HashMap<Uuid, players::Model> = players_query
             .all(self.db.as_ref())
             .await
             .map_err(AppError::from_db_err)?
@@ -172,8 +184,12 @@ impl SecondPlaceRankingRepository for SeaSecondPlaceRankingRepository {
             .collect::<std::collections::HashSet<_>>()
             .into_iter()
             .collect();
-        let communities_map: HashMap<Uuid, communities::Model> = communities::Entity::find()
-            .filter(communities::Column::Id.is_in(community_ids))
+        let mut communities_query =
+            communities::Entity::find().filter(communities::Column::Id.is_in(community_ids));
+        if exclude_deleted_related {
+            communities_query = communities_query.filter(communities::Column::DeletedAt.is_null());
+        }
+        let communities_map: HashMap<Uuid, communities::Model> = communities_query
             .all(self.db.as_ref())
             .await
             .map_err(AppError::from_db_err)?

@@ -21,29 +21,22 @@ use crate::services::auth_service::Claims;
 use crate::services::match_service::{MatchOperationContext, MatchService};
 
 /// GET /tournaments/{tournament_id}/matches
-/// Public — no authentication required.
+/// Protected — requires valid Bearer token.
 /// Returns a paginated list of matches for a specific tournament.
 pub async fn list_matches(
     State(match_service): State<Arc<MatchService>>,
-    claims: Option<Extension<Claims>>,
+    Extension(claims): Extension<Claims>,
     Path(tournament_id): Path<Uuid>,
     Query(params): Query<MatchQueryParams>,
 ) -> Result<Json<SuccessResponse<ListResponse<MatchDto>>>, AppError> {
     use crate::api::dto::match_dto::{CommunityDto, CourtDto, PairDto, PlayerDto, RoundDto};
 
-    // Extract user_id and is_superadmin from claims if available (public access = no auth context)
-    let (user_id, is_superadmin) = match claims {
-        Some(Extension(c)) => {
-            let uid = uuid::Uuid::parse_str(&c.sub)
-                .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
-            let superadmin = c.roles.iter().any(|r| r == "superadmin");
-            (Some(uid), superadmin)
-        }
-        None => (None, false),
-    };
+    let user_id = uuid::Uuid::parse_str(&claims.sub)
+        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
+    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
     let status = match params.status.as_ref() {
-        Some(s) => Some(MatchStatus::from_str(s).map_err(|e| AppError::BadRequest(e))?),
+        Some(s) => Some(MatchStatus::from_str(s).map_err(AppError::BadRequest)?),
         None => None,
     };
 
@@ -59,10 +52,12 @@ pub async fn list_matches(
         player_id: params.player_id,
         community_id: params.community_id,
         date: params.date,
+        exclude_deleted_related: false,
     };
 
     let context = MatchOperationContext {
-        user_id,
+        tournament_id,
+        user_id: Some(user_id),
         is_superadmin,
     };
 
@@ -184,28 +179,22 @@ pub async fn list_matches(
 }
 
 /// GET /tournaments/{tournament_id}/matches/{id}
-/// Public — no authentication required.
+/// Protected — requires valid Bearer token.
 /// Returns a single match by ID with nested details.
 pub async fn get_match(
     State(match_service): State<Arc<MatchService>>,
-    Path((_tournament_id, id)): Path<(Uuid, Uuid)>,
-    claims: Option<Extension<Claims>>,
+    Path((tournament_id, id)): Path<(Uuid, Uuid)>,
+    Extension(claims): Extension<Claims>,
 ) -> Result<Json<SuccessResponse<MatchDto>>, AppError> {
     use crate::api::dto::match_dto::{CommunityDto, CourtDto, PairDto, PlayerDto, RoundDto};
 
-    // Extract user_id and is_superadmin from claims if available (public access = no auth context)
-    let (user_id, is_superadmin) = match claims {
-        Some(Extension(c)) => {
-            let uid = uuid::Uuid::parse_str(&c.sub)
-                .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
-            let superadmin = c.roles.iter().any(|r| r == "superadmin");
-            (Some(uid), superadmin)
-        }
-        None => (None, false),
-    };
+    let user_id = uuid::Uuid::parse_str(&claims.sub)
+        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
+    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
     let context = MatchOperationContext {
-        user_id,
+        tournament_id,
+        user_id: Some(user_id),
         is_superadmin,
     };
 
@@ -343,6 +332,7 @@ pub async fn create_match(
     };
 
     let context = MatchOperationContext {
+        tournament_id,
         user_id: Some(user_id),
         is_superadmin,
     };
@@ -391,7 +381,7 @@ pub async fn create_match(
 pub async fn update_match(
     State(match_service): State<Arc<MatchService>>,
     Extension(claims): Extension<Claims>,
-    Path((_tournament_id, id)): Path<(Uuid, String)>,
+    Path((tournament_id, id)): Path<(Uuid, String)>,
     Json(dto): Json<UpdateMatchDto>,
 ) -> Result<Json<SuccessResponse<MatchListDto>>, AppError> {
     let id = Uuid::parse_str(&id)
@@ -409,6 +399,7 @@ pub async fn update_match(
     };
 
     let context = MatchOperationContext {
+        tournament_id,
         user_id: Some(user_id),
         is_superadmin,
     };
@@ -457,7 +448,7 @@ pub async fn update_match(
 pub async fn seed_match(
     State(match_service): State<Arc<MatchService>>,
     Extension(claims): Extension<Claims>,
-    Path((_tournament_id, id)): Path<(Uuid, String)>,
+    Path((tournament_id, id)): Path<(Uuid, String)>,
     Json(dto): Json<SeedMatchDto>,
 ) -> Result<Json<SuccessResponse<MatchListDto>>, AppError> {
     let id = Uuid::parse_str(&id)
@@ -473,6 +464,7 @@ pub async fn seed_match(
     };
 
     let context = MatchOperationContext {
+        tournament_id,
         user_id: Some(user_id),
         is_superadmin,
     };
@@ -521,7 +513,7 @@ pub async fn seed_match(
 pub async fn start_match(
     State(match_service): State<Arc<MatchService>>,
     Extension(claims): Extension<Claims>,
-    Path((_tournament_id, id)): Path<(Uuid, String)>,
+    Path((tournament_id, id)): Path<(Uuid, String)>,
 ) -> Result<Json<SuccessResponse<MatchListDto>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
@@ -531,6 +523,7 @@ pub async fn start_match(
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
     let context = MatchOperationContext {
+        tournament_id,
         user_id: Some(user_id),
         is_superadmin,
     };
@@ -579,7 +572,7 @@ pub async fn start_match(
 pub async fn complete_match(
     State(match_service): State<Arc<MatchService>>,
     Extension(claims): Extension<Claims>,
-    Path((_tournament_id, id)): Path<(Uuid, String)>,
+    Path((tournament_id, id)): Path<(Uuid, String)>,
     Json(dto): Json<CompleteMatchDto>,
 ) -> Result<Json<SuccessResponse<MatchListDto>>, AppError> {
     let id = Uuid::parse_str(&id)
@@ -597,6 +590,7 @@ pub async fn complete_match(
     };
 
     let context = MatchOperationContext {
+        tournament_id,
         user_id: Some(user_id),
         is_superadmin,
     };
@@ -645,7 +639,7 @@ pub async fn complete_match(
 pub async fn walkover_match(
     State(match_service): State<Arc<MatchService>>,
     Extension(claims): Extension<Claims>,
-    Path((_tournament_id, id)): Path<(Uuid, String)>,
+    Path((tournament_id, id)): Path<(Uuid, String)>,
     Json(dto): Json<WalkoverMatchDto>,
 ) -> Result<Json<SuccessResponse<MatchListDto>>, AppError> {
     let id = Uuid::parse_str(&id)
@@ -656,6 +650,7 @@ pub async fn walkover_match(
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
     let context = MatchOperationContext {
+        tournament_id,
         user_id: Some(user_id),
         is_superadmin,
     };
@@ -716,7 +711,7 @@ pub async fn walkover_match(
 pub async fn correct_score_match(
     State(match_service): State<Arc<MatchService>>,
     Extension(claims): Extension<Claims>,
-    Path((_tournament_id, id)): Path<(Uuid, String)>,
+    Path((tournament_id, id)): Path<(Uuid, String)>,
     Json(dto): Json<CorrectScoreDto>,
 ) -> Result<Json<SuccessResponse<MatchListDto>>, AppError> {
     let id = Uuid::parse_str(&id)
@@ -734,6 +729,7 @@ pub async fn correct_score_match(
     };
 
     let context = MatchOperationContext {
+        tournament_id,
         user_id: Some(user_id),
         is_superadmin,
     };
@@ -797,6 +793,7 @@ pub async fn generate_bracket(
         .collect();
 
     let context = MatchOperationContext {
+        tournament_id,
         user_id: Some(user_id),
         is_superadmin,
     };
@@ -858,7 +855,7 @@ pub async fn generate_bracket(
 pub async fn unseed_match_a(
     State(match_service): State<Arc<MatchService>>,
     Extension(claims): Extension<Claims>,
-    Path((_tournament_id, id)): Path<(Uuid, String)>,
+    Path((tournament_id, id)): Path<(Uuid, String)>,
 ) -> Result<Json<SuccessResponse<MatchListDto>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
@@ -868,6 +865,7 @@ pub async fn unseed_match_a(
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
     let context = MatchOperationContext {
+        tournament_id,
         user_id: Some(user_id),
         is_superadmin,
     };
@@ -916,7 +914,7 @@ pub async fn unseed_match_a(
 pub async fn unseed_match_b(
     State(match_service): State<Arc<MatchService>>,
     Extension(claims): Extension<Claims>,
-    Path((_tournament_id, id)): Path<(Uuid, String)>,
+    Path((tournament_id, id)): Path<(Uuid, String)>,
 ) -> Result<Json<SuccessResponse<MatchListDto>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
@@ -926,6 +924,7 @@ pub async fn unseed_match_b(
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
     let context = MatchOperationContext {
+        tournament_id,
         user_id: Some(user_id),
         is_superadmin,
     };
@@ -974,7 +973,7 @@ pub async fn unseed_match_b(
 pub async fn reset_match(
     State(match_service): State<Arc<MatchService>>,
     Extension(claims): Extension<Claims>,
-    Path((_tournament_id, id)): Path<(Uuid, String)>,
+    Path((tournament_id, id)): Path<(Uuid, String)>,
 ) -> Result<Json<SuccessResponse<MatchListDto>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
@@ -984,6 +983,7 @@ pub async fn reset_match(
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
     let context = MatchOperationContext {
+        tournament_id,
         user_id: Some(user_id),
         is_superadmin,
     };
@@ -1032,7 +1032,7 @@ pub async fn reset_match(
 pub async fn clear_schedule_match(
     State(match_service): State<Arc<MatchService>>,
     Extension(claims): Extension<Claims>,
-    Path((_tournament_id, id)): Path<(Uuid, String)>,
+    Path((tournament_id, id)): Path<(Uuid, String)>,
 ) -> Result<Json<SuccessResponse<MatchListDto>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
@@ -1042,6 +1042,7 @@ pub async fn clear_schedule_match(
     let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
 
     let context = MatchOperationContext {
+        tournament_id,
         user_id: Some(user_id),
         is_superadmin,
     };

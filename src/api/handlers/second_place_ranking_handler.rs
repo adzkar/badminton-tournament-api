@@ -12,14 +12,18 @@ use crate::services::auth_service::Claims;
 use crate::services::second_place_ranking_service::SecondPlaceRankingService;
 
 /// GET /tournaments/{tournament_id}/second-place-rankings
-/// Public — no authentication required.
-/// Returns second place rankings for a tournament.
+/// Protected — requires an assigned admin or superadmin.
+/// Returns full second place rankings for a tournament.
 pub async fn get_second_place_rankings(
     State(ranking_service): State<Arc<SecondPlaceRankingService>>,
+    Extension(claims): Extension<Claims>,
     Path(tournament_id): Path<Uuid>,
 ) -> Result<Json<SuccessResponse<Vec<SecondPlaceRankingDto>>>, AppError> {
+    let user_id = uuid::Uuid::parse_str(&claims.sub)
+        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
+    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
     let rankings = ranking_service
-        .list_by_tournament(tournament_id, None, false)
+        .list_by_tournament(tournament_id, Some(user_id), is_superadmin)
         .await?;
 
     let ranking_dtos: Vec<SecondPlaceRankingDto> = rankings

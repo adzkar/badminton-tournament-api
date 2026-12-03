@@ -1,8 +1,8 @@
 use async_trait::async_trait;
 use chrono::Utc;
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, IntoActiveModel, Order,
-    PaginatorTrait, QueryFilter, QueryOrder, Set,
+    ActiveModelTrait, ColumnTrait, Condition, DatabaseConnection, EntityTrait, IntoActiveModel,
+    JoinType, Order, PaginatorTrait, QueryFilter, QueryOrder, QuerySelect, RelationTrait, Set,
 };
 use std::sync::Arc;
 use uuid::Uuid;
@@ -12,6 +12,7 @@ use crate::domain::models::user::User;
 use crate::domain::repositories::user_repository::{UserListParams, UserRepository};
 use crate::error::AppError;
 use crate::infrastructure::database::entities::{roles, tournament_admins, user_roles, users};
+use crate::infrastructure::database::search_filters::ilike_contains;
 
 pub struct SeaUserRepository {
     db: Arc<DatabaseConnection>,
@@ -38,11 +39,10 @@ impl UserRepository for SeaUserRepository {
 
         // Apply search filter (case-insensitive)
         if let Some(search) = &params.search {
-            let search_lower = search.to_lowercase();
             query = query.filter(
-                users::Column::Name
-                    .like(format!("%{}%", search_lower))
-                    .or(users::Column::Email.like(format!("%{}%", search_lower))),
+                Condition::any()
+                    .add(ilike_contains(users::Column::Name, search))
+                    .add(ilike_contains(users::Column::Email, search)),
             );
         }
 
@@ -77,11 +77,10 @@ impl UserRepository for SeaUserRepository {
 
         // Apply search filter (case-insensitive)
         if let Some(search) = search {
-            let search_lower = search.to_lowercase();
             query = query.filter(
-                users::Column::Name
-                    .like(format!("%{}%", search_lower))
-                    .or(users::Column::Email.like(format!("%{}%", search_lower))),
+                Condition::any()
+                    .add(ilike_contains(users::Column::Name, search))
+                    .add(ilike_contains(users::Column::Email, search)),
             );
         }
 
@@ -129,16 +128,9 @@ impl UserRepository for SeaUserRepository {
     }
 
     async fn find_roles_by_user_id(&self, user_id: Uuid) -> Result<Vec<Role>, AppError> {
-        let user_role_rows = user_roles::Entity::find()
-            .filter(user_roles::Column::UserId.eq(user_id))
-            .all(self.db.as_ref())
-            .await
-            .map_err(AppError::from_db_err)?;
-
-        let role_ids: Vec<i16> = user_role_rows.iter().map(|r| r.role_id).collect();
-
         let role_rows = roles::Entity::find()
-            .filter(roles::Column::Id.is_in(role_ids))
+            .join(JoinType::InnerJoin, roles::Relation::UserRoles.def())
+            .filter(user_roles::Column::UserId.eq(user_id))
             .all(self.db.as_ref())
             .await
             .map_err(AppError::from_db_err)?;

@@ -2,15 +2,16 @@ use axum::{
     extract::{Path, Query, State},
     Extension, Json,
 };
-use bcrypt::{hash, DEFAULT_COST};
 use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::api::dto::response_dto::{ListResponse, SuccessResponse};
 use crate::api::dto::user_dto::{CreateUserDto, UpdateUserDto, UserDto, UserQueryParams};
+use crate::domain::password_policy::validate_password_strength;
 use crate::domain::repositories::user_repository::{UserListParams, UserRepository};
 use crate::error::{AppError, JsonExtractor};
 use crate::services::auth_service::Claims;
+use crate::services::password_service::hash_password;
 
 /// POST /users
 /// Protected — requires superadmin role.
@@ -20,15 +21,21 @@ pub async fn create_user(
     Extension(_claims): Extension<Claims>,
     JsonExtractor(dto): JsonExtractor<CreateUserDto>,
 ) -> Result<Json<SuccessResponse<UserDto>>, AppError> {
-    let password_hash = hash(&dto.password, DEFAULT_COST).map_err(|_| AppError::PasswordHash)?;
+    let CreateUserDto {
+        name,
+        email,
+        password,
+        role_id,
+        tournament_ids,
+    } = dto;
+    validate_password_strength(&password)?;
+    let password_hash = hash_password(password).await?;
 
-    let user = user_repository
-        .create(dto.email, password_hash, dto.name)
-        .await?;
+    let user = user_repository.create(email, password_hash, name).await?;
 
-    user_repository.assign_role(user.id, dto.role_id).await?;
+    user_repository.assign_role(user.id, role_id).await?;
 
-    if let Some(tournament_ids) = dto.tournament_ids {
+    if let Some(tournament_ids) = tournament_ids {
         if !tournament_ids.is_empty() {
             user_repository
                 .assign_tournament_admins(user.id, tournament_ids)

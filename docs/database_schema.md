@@ -366,7 +366,7 @@ One row per match. Self-referential via `next_match_id` to wire the bracket. **N
 | `scheduled_at`    | TIMESTAMPTZ | NULL                                    |                                                                               |
 | `started_at`      | TIMESTAMPTZ | NULL                                    |                                                                               |
 | `completed_at`    | TIMESTAMPTZ | NULL                                    |                                                                               |
-| `status`          | VARCHAR(20) | NOT NULL, DEFAULT 'pending'             | `pending`, `ongoing`, `completed`, `walkover`                                 |
+| `status`          | VARCHAR(20) | NOT NULL, DEFAULT 'pending'             | `created`, `pending`, `ongoing`, `completed`, `walkover`                                 |
 | `walkover_reason` | TEXT        | NULL                                    | Populated only when `status = 'walkover'`. e.g. "Pair B did not show up"      |
 | `player_a_id`     | UUID        | NULL                                    | **Denormalized:** Direct reference to pair_a's player1_id (for performance)   |
 | `player_a2_id`    | UUID        | NULL                                    | **Denormalized:** Direct reference to pair_a's player2_id (for performance)   |

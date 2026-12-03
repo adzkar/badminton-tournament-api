@@ -1,4 +1,4 @@
-use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
+use sea_orm::{ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter};
 use uuid::Uuid;
 
 use crate::error::AppError;
@@ -7,7 +7,7 @@ use crate::infrastructure::database::entities::tournament_admins;
 /// Checks if a user has admin access to a specific tournament
 /// by querying the tournament_admins table
 pub async fn check_tournament_access(
-    db: &DatabaseConnection,
+    db: &impl ConnectionTrait,
     user_id: Uuid,
     tournament_id: Uuid,
 ) -> Result<bool, AppError> {

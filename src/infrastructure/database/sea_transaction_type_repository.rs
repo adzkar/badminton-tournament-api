@@ -10,6 +10,7 @@ use crate::domain::repositories::transaction_type_repository::{
 };
 use crate::error::AppError;
 use crate::infrastructure::database::entities::transaction_type;
+use crate::infrastructure::database::search_filters::ilike_contains;
 
 pub struct SeaTransactionTypeRepository {
     db: Arc<DatabaseConnection>,
@@ -35,9 +36,7 @@ impl TransactionTypeRepository for SeaTransactionTypeRepository {
 
         // Apply search filter (case-insensitive)
         if let Some(search) = &params.search {
-            let search_lower = search.to_lowercase();
-            query =
-                query.filter(transaction_type::Column::Name.like(format!("%{}%", search_lower)));
+            query = query.filter(ilike_contains(transaction_type::Column::Name, search));
         }
 
         // Apply pagination

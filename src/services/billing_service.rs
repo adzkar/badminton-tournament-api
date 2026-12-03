@@ -2,6 +2,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::api::dto::billing_dto::*;
+use crate::domain::models::community::Community;
+use crate::domain::models::player::Player;
 use crate::domain::models::transaction::Transaction;
 use crate::domain::models::transaction_type::TransactionType;
 use crate::domain::repositories::community_repository::CommunityRepository;
@@ -10,15 +12,38 @@ use crate::domain::repositories::player_repository::PlayerRepository;
 use crate::domain::repositories::transaction_repository::TransactionRepository;
 use crate::domain::repositories::transaction_type_repository::TransactionTypeRepository;
 use crate::error::AppError;
+use crate::services::tournament_access_policy::{TournamentAccessPolicy, TournamentActor};
 use crate::services::tournament_service::TournamentService;
 
+/// Tournament-scoped billing operation context.
+#[derive(Debug, Clone, Copy)]
+pub struct BillingOperationContext {
+    pub tournament_id: uuid::Uuid,
+    pub actor: TournamentActor,
+}
+
+struct PlayerBillingParty<'a> {
+    player_id: uuid::Uuid,
+    player_name: &'a str,
+    community_id: uuid::Uuid,
+    community_name: &'a str,
+    transactions: &'a [Transaction],
+}
+
+struct PlayerBillingRates {
+    registration_fee_required: i32,
+    shuttle_deposit_required: i32,
+    shuttle_usage_cost: i32,
+}
+
 pub struct BillingService {
-    pub transaction_repo: Arc<dyn TransactionRepository>,
-    pub player_repo: Arc<dyn PlayerRepository>,
-    pub community_repo: Arc<dyn CommunityRepository>,
-    pub transaction_type_repo: Arc<dyn TransactionTypeRepository>,
-    pub tournament_service: Arc<TournamentService>,
-    pub match_repo: Arc<dyn MatchRepository>,
+    transaction_repo: Arc<dyn TransactionRepository>,
+    player_repo: Arc<dyn PlayerRepository>,
+    community_repo: Arc<dyn CommunityRepository>,
+    transaction_type_repo: Arc<dyn TransactionTypeRepository>,
+    access_policy: Arc<TournamentAccessPolicy>,
+    tournament_service: Arc<TournamentService>,
+    match_repo: Arc<dyn MatchRepository>,
 }
 
 impl BillingService {
@@ -27,6 +52,7 @@ impl BillingService {
         player_repo: Arc<dyn PlayerRepository>,
         community_repo: Arc<dyn CommunityRepository>,
         transaction_type_repo: Arc<dyn TransactionTypeRepository>,
+        access_policy: Arc<TournamentAccessPolicy>,
         tournament_service: Arc<TournamentService>,
         match_repo: Arc<dyn MatchRepository>,
     ) -> Self {
@@ -35,24 +61,63 @@ impl BillingService {
             player_repo,
             community_repo,
             transaction_type_repo,
+            access_policy,
             tournament_service,
             match_repo,
         }
+    }
+
+    async fn authorize_player(
+        &self,
+        context: BillingOperationContext,
+        player_id: uuid::Uuid,
+    ) -> Result<Player, AppError> {
+        self.access_policy
+            .require_access(context.actor, context.tournament_id)
+            .await?;
+
+        let player = self.player_repo.find_by_id(player_id).await?;
+        if player.tournament_id != context.tournament_id {
+            return Err(AppError::PlayerNotFound(player_id));
+        }
+        Ok(player)
+    }
+
+    async fn authorize_community(
+        &self,
+        context: BillingOperationContext,
+        community_id: uuid::Uuid,
+    ) -> Result<Community, AppError> {
+        self.access_policy
+            .require_access(context.actor, context.tournament_id)
+            .await?;
+
+        let community = self.community_repo.find_by_id(community_id).await?;
+        if community.tournament_id != context.tournament_id {
+            return Err(AppError::CommunityNotFound(community_id));
+        }
+        Ok(community)
     }
 
     // Player Billing Methods
 
     fn compute_player_outstanding(
         &self,
-        player_id: uuid::Uuid,
-        player_name: &str,
-        community_id: uuid::Uuid,
-        community_name: &str,
-        transactions: &[Transaction],
-        registration_fee_required: i32,
-        shuttle_deposit_required: i32,
-        shuttle_usage_cost: i32,
+        party: PlayerBillingParty<'_>,
+        rates: PlayerBillingRates,
     ) -> PlayerOutstandingDto {
+        let PlayerBillingParty {
+            player_id,
+            player_name,
+            community_id,
+            community_name,
+            transactions,
+        } = party;
+        let PlayerBillingRates {
+            registration_fee_required,
+            shuttle_deposit_required,
+            shuttle_usage_cost,
+        } = rates;
         let mut outstanding_items = Vec::new();
         let mut total_outstanding = 0;
 
@@ -101,13 +166,16 @@ impl BillingService {
 
     fn compute_player_receipts(
         &self,
-        player_id: uuid::Uuid,
-        player_name: &str,
-        community_id: uuid::Uuid,
-        community_name: &str,
-        transactions: &[Transaction],
+        party: PlayerBillingParty<'_>,
         type_map: &HashMap<i16, TransactionType>,
     ) -> PlayerReceiptsDto {
+        let PlayerBillingParty {
+            player_id,
+            player_name,
+            community_id,
+            community_name,
+            transactions,
+        } = party;
         let mut receipts = Vec::new();
         let mut total_paid = 0;
 
@@ -142,16 +210,22 @@ impl BillingService {
 
     fn compute_player_summary(
         &self,
-        player_id: uuid::Uuid,
-        player_name: &str,
-        community_id: uuid::Uuid,
-        community_name: &str,
-        transactions: &[Transaction],
-        registration_fee_required: i32,
-        shuttle_deposit_required: i32,
+        party: PlayerBillingParty<'_>,
+        rates: PlayerBillingRates,
         shuttles_used_count: i32,
-        shuttle_usage_cost: i32,
     ) -> PlayerBillingSummaryDto {
+        let PlayerBillingParty {
+            player_id,
+            player_name,
+            community_id,
+            community_name,
+            transactions,
+        } = party;
+        let PlayerBillingRates {
+            registration_fee_required,
+            shuttle_deposit_required,
+            shuttle_usage_cost,
+        } = rates;
         let registration_fee_paid: i32 = transactions
             .iter()
             .filter(|t| t.transaction_type == 1)
@@ -221,13 +295,18 @@ impl BillingService {
 
     pub async fn get_player_outstanding(
         &self,
-        tournament_id: uuid::Uuid,
+        context: BillingOperationContext,
         player_id: uuid::Uuid,
-        community_id: uuid::Uuid,
     ) -> Result<PlayerOutstandingDto, AppError> {
-        let tournament = self.tournament_service.find_by_id(tournament_id).await?;
-        let player = self.player_repo.find_by_id(player_id).await?;
-        let community = self.community_repo.find_by_id(community_id).await?;
+        let tournament_id = context.tournament_id;
+        let tournament = self
+            .tournament_service
+            .find_by_id(tournament_id, context.actor)
+            .await?;
+        let player = self.authorize_player(context, player_id).await?;
+        let community = self
+            .authorize_community(context, player.community_id)
+            .await?;
 
         let ids = [player_id];
         let (transactions, shuttles_map) = tokio::join!(
@@ -242,25 +321,31 @@ impl BillingService {
             shuttles_map.get(&player_id).copied().unwrap_or(0) * tournament.shuttle_price;
 
         Ok(self.compute_player_outstanding(
-            player.id,
-            &player.name,
-            community.id,
-            &community.name,
-            &transactions,
-            tournament.registration_fee,
-            tournament.shuttle_deposit,
-            shuttle_usage_cost,
+            PlayerBillingParty {
+                player_id: player.id,
+                player_name: &player.name,
+                community_id: community.id,
+                community_name: &community.name,
+                transactions: &transactions,
+            },
+            PlayerBillingRates {
+                registration_fee_required: tournament.registration_fee,
+                shuttle_deposit_required: tournament.shuttle_deposit,
+                shuttle_usage_cost,
+            },
         ))
     }
 
     pub async fn get_player_receipts(
         &self,
-        tournament_id: uuid::Uuid,
+        context: BillingOperationContext,
         player_id: uuid::Uuid,
-        community_id: uuid::Uuid,
     ) -> Result<PlayerReceiptsDto, AppError> {
-        let player = self.player_repo.find_by_id(player_id).await?;
-        let community = self.community_repo.find_by_id(community_id).await?;
+        let tournament_id = context.tournament_id;
+        let player = self.authorize_player(context, player_id).await?;
+        let community = self
+            .authorize_community(context, player.community_id)
+            .await?;
 
         let ids = [player_id];
         let transactions = self
@@ -279,24 +364,31 @@ impl BillingService {
             .collect();
 
         Ok(self.compute_player_receipts(
-            player.id,
-            &player.name,
-            community.id,
-            &community.name,
-            &transactions,
+            PlayerBillingParty {
+                player_id: player.id,
+                player_name: &player.name,
+                community_id: community.id,
+                community_name: &community.name,
+                transactions: &transactions,
+            },
             &type_map,
         ))
     }
 
     pub async fn get_player_billing_summary(
         &self,
-        tournament_id: uuid::Uuid,
+        context: BillingOperationContext,
         player_id: uuid::Uuid,
-        community_id: uuid::Uuid,
     ) -> Result<PlayerBillingSummaryDto, AppError> {
-        let tournament = self.tournament_service.find_by_id(tournament_id).await?;
-        let player = self.player_repo.find_by_id(player_id).await?;
-        let community = self.community_repo.find_by_id(community_id).await?;
+        let tournament_id = context.tournament_id;
+        let tournament = self
+            .tournament_service
+            .find_by_id(tournament_id, context.actor)
+            .await?;
+        let player = self.authorize_player(context, player_id).await?;
+        let community = self
+            .authorize_community(context, player.community_id)
+            .await?;
 
         let ids = [player_id];
         let (transactions, shuttles_map) = tokio::join!(
@@ -311,15 +403,19 @@ impl BillingService {
         let shuttle_usage_cost = shuttles_used_count * tournament.shuttle_price;
 
         Ok(self.compute_player_summary(
-            player.id,
-            &player.name,
-            community.id,
-            &community.name,
-            &transactions,
-            tournament.registration_fee,
-            tournament.shuttle_deposit,
+            PlayerBillingParty {
+                player_id: player.id,
+                player_name: &player.name,
+                community_id: community.id,
+                community_name: &community.name,
+                transactions: &transactions,
+            },
+            PlayerBillingRates {
+                registration_fee_required: tournament.registration_fee,
+                shuttle_deposit_required: tournament.shuttle_deposit,
+                shuttle_usage_cost,
+            },
             shuttles_used_count,
-            shuttle_usage_cost,
         ))
     }
 
@@ -327,13 +423,17 @@ impl BillingService {
 
     pub async fn get_community_outstanding(
         &self,
-        tournament_id: uuid::Uuid,
+        context: BillingOperationContext,
         community_id: uuid::Uuid,
         page: u64,
         page_size: u64,
     ) -> Result<CommunityOutstandingDto, AppError> {
-        let tournament = self.tournament_service.find_by_id(tournament_id).await?;
-        let community = self.community_repo.find_by_id(community_id).await?;
+        let tournament_id = context.tournament_id;
+        let tournament = self
+            .tournament_service
+            .find_by_id(tournament_id, context.actor)
+            .await?;
+        let community = self.authorize_community(context, community_id).await?;
 
         let players = self
             .player_repo
@@ -381,14 +481,18 @@ impl BillingService {
             let shuttle_usage_cost =
                 shuttles_map.get(&player.id).copied().unwrap_or(0) * tournament.shuttle_price;
             let outstanding = self.compute_player_outstanding(
-                player.id,
-                &player.name,
-                community.id,
-                &community.name,
-                player_txs,
-                tournament.registration_fee,
-                tournament.shuttle_deposit,
-                shuttle_usage_cost,
+                PlayerBillingParty {
+                    player_id: player.id,
+                    player_name: &player.name,
+                    community_id: community.id,
+                    community_name: &community.name,
+                    transactions: player_txs,
+                },
+                PlayerBillingRates {
+                    registration_fee_required: tournament.registration_fee,
+                    shuttle_deposit_required: tournament.shuttle_deposit,
+                    shuttle_usage_cost,
+                },
             );
 
             if outstanding.total_outstanding > 0 {
@@ -426,12 +530,13 @@ impl BillingService {
 
     pub async fn get_community_receipts(
         &self,
-        tournament_id: uuid::Uuid,
+        context: BillingOperationContext,
         community_id: uuid::Uuid,
         page: u64,
         page_size: u64,
     ) -> Result<CommunityReceiptsDto, AppError> {
-        let community = self.community_repo.find_by_id(community_id).await?;
+        let tournament_id = context.tournament_id;
+        let community = self.authorize_community(context, community_id).await?;
 
         let players = self
             .player_repo
@@ -484,11 +589,13 @@ impl BillingService {
                 .map(Vec::as_slice)
                 .unwrap_or(&[]);
             let receipts = self.compute_player_receipts(
-                player.id,
-                &player.name,
-                community.id,
-                &community.name,
-                player_txs,
+                PlayerBillingParty {
+                    player_id: player.id,
+                    player_name: &player.name,
+                    community_id: community.id,
+                    community_name: &community.name,
+                    transactions: player_txs,
+                },
                 &type_map,
             );
 
@@ -527,11 +634,15 @@ impl BillingService {
 
     pub async fn get_community_billing_summary(
         &self,
-        tournament_id: uuid::Uuid,
+        context: BillingOperationContext,
         community_id: uuid::Uuid,
     ) -> Result<CommunityBillingSummaryDto, AppError> {
-        let tournament = self.tournament_service.find_by_id(tournament_id).await?;
-        let community = self.community_repo.find_by_id(community_id).await?;
+        let tournament_id = context.tournament_id;
+        let tournament = self
+            .tournament_service
+            .find_by_id(tournament_id, context.actor)
+            .await?;
+        let community = self.authorize_community(context, community_id).await?;
 
         let players = self
             .player_repo
@@ -565,6 +676,7 @@ impl BillingService {
         let mut player_summary_items = Vec::new();
         let mut total_registration_required = 0;
         let mut total_registration_paid = 0;
+        let mut total_shuttle_deposit_required = 0;
         let mut total_shuttle_deposits_paid = 0;
         let mut total_shuttle_deposits_used = 0;
 
@@ -576,19 +688,24 @@ impl BillingService {
             let shuttles_used_count = shuttles_map.get(&player.id).copied().unwrap_or(0);
             let shuttle_usage_cost = shuttles_used_count * tournament.shuttle_price;
             let summary = self.compute_player_summary(
-                player.id,
-                &player.name,
-                community.id,
-                &community.name,
-                player_txs,
-                tournament.registration_fee,
-                tournament.shuttle_deposit,
+                PlayerBillingParty {
+                    player_id: player.id,
+                    player_name: &player.name,
+                    community_id: community.id,
+                    community_name: &community.name,
+                    transactions: player_txs,
+                },
+                PlayerBillingRates {
+                    registration_fee_required: tournament.registration_fee,
+                    shuttle_deposit_required: tournament.shuttle_deposit,
+                    shuttle_usage_cost,
+                },
                 shuttles_used_count,
-                shuttle_usage_cost,
             );
 
             total_registration_required += summary.registration_fee.required;
             total_registration_paid += summary.registration_fee.paid;
+            total_shuttle_deposit_required += summary.shuttle_cock_usage.deposit_required;
             total_shuttle_deposits_paid += summary.shuttle_cock_usage.deposit_paid;
             total_shuttle_deposits_used += summary.shuttle_cock_usage.deposit_used;
 
@@ -604,6 +721,7 @@ impl BillingService {
         let total_registration_outstanding = total_registration_required - total_registration_paid;
         let total_shuttle_remaining = total_shuttle_deposits_paid - total_shuttle_deposits_used;
         let total_required = total_registration_required
+            + total_shuttle_deposit_required
             + shuttles_map.values().sum::<i32>() * tournament.shuttle_price;
         let total_paid = total_registration_paid + total_shuttle_deposits_paid;
         let total_outstanding = total_required - total_paid;

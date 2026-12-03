@@ -1,9 +1,8 @@
 use async_trait::async_trait;
 use chrono::Utc;
-use sea_orm::sea_query::Expr;
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, IntoActiveModel, Order,
-    PaginatorTrait, QueryFilter, QueryOrder, QuerySelect, RelationTrait, Set,
+    PaginatorTrait, QueryFilter, QueryOrder, Set,
 };
 use std::sync::Arc;
 use uuid::Uuid;
@@ -11,9 +10,9 @@ use uuid::Uuid;
 use crate::domain::models::court::Court;
 use crate::domain::repositories::court_repository::{CourtListParams, CourtRepository};
 use crate::error::AppError;
-use crate::infrastructure::database::entities::{courts, tournament_admins, tournaments};
+use crate::infrastructure::database::entities::courts;
+use crate::infrastructure::database::search_filters::ilike_contains;
 use crate::infrastructure::database::tournament_access::check_tournament_access;
-use sea_orm::JoinType;
 
 pub struct SeaCourtRepository {
     db: Arc<DatabaseConnection>,
@@ -42,33 +41,8 @@ impl CourtRepository for SeaCourtRepository {
 
         let mut query = courts::Entity::find();
 
-        // Apply contextual filtering: non-superadmins only see courts from their assigned tournaments
-        if !params.is_superadmin {
-            if let Some(user_id) = params.user_id {
-                // Always join to filter by assigned tournaments
-                query = query
-                    .join(JoinType::InnerJoin, courts::Relation::Tournaments.def())
-                    .join(
-                        JoinType::InnerJoin,
-                        tournaments::Relation::TournamentAdmins.def(),
-                    )
-                    .filter(tournament_admins::Column::UserId.eq(user_id));
-
-                // If tournament_id is also specified, add that filter
-                if let Some(tournament_id) = params.tournament_id {
-                    query = query.filter(courts::Column::TournamentId.eq(tournament_id));
-                }
-            } else {
-                // Unauthenticated callers (user_id = None) are allowed public read access
-                if let Some(tournament_id) = params.tournament_id {
-                    query = query.filter(courts::Column::TournamentId.eq(tournament_id));
-                }
-            }
-        } else {
-            // Superadmin - apply tournament filter if specified
-            if let Some(tournament_id) = params.tournament_id {
-                query = query.filter(courts::Column::TournamentId.eq(tournament_id));
-            }
+        if let Some(tournament_id) = params.tournament_id {
+            query = query.filter(courts::Column::TournamentId.eq(tournament_id));
         }
 
         // Apply soft delete filter
@@ -78,10 +52,10 @@ impl CourtRepository for SeaCourtRepository {
 
         // Apply search filter (case-insensitive)
         if let Some(search) = &params.search {
-            query = query.filter(Expr::cust(format!(
-                "courts.name ILIKE '%{}%'",
-                search.replace("'", "''")
-            )));
+            query = query.filter(ilike_contains(
+                (courts::Entity, courts::Column::Name),
+                search,
+            ));
         }
 
         let results = query
@@ -98,23 +72,9 @@ impl CourtRepository for SeaCourtRepository {
         &self,
         search: Option<&str>,
         tournament_id: Option<Uuid>,
-        user_id: Option<Uuid>,
-        is_superadmin: bool,
+        _user_id: Option<Uuid>,
+        _is_superadmin: bool,
     ) -> Result<u64, AppError> {
-        // RBAC check: non-superadmin without tournament access returns 0
-        if !is_superadmin {
-            match (user_id, tournament_id) {
-                (Some(uid), Some(tid)) => {
-                    let has_access = self.check_tournament_access(uid, tid).await?;
-                    if !has_access {
-                        return Ok(0);
-                    }
-                }
-                (None, _) => {} // public access — allow count to proceed
-                _ => return Ok(0),
-            }
-        }
-
         let mut query = courts::Entity::find();
 
         // Apply tournament filter if specified
@@ -127,10 +87,10 @@ impl CourtRepository for SeaCourtRepository {
 
         // Apply search filter (case-insensitive)
         if let Some(search) = search {
-            query = query.filter(Expr::cust(format!(
-                "courts.name ILIKE '%{}%'",
-                search.replace("'", "''")
-            )));
+            query = query.filter(ilike_contains(
+                (courts::Entity, courts::Column::Name),
+                search,
+            ));
         }
 
         let count = query
@@ -257,6 +217,6 @@ impl CourtRepository for SeaCourtRepository {
         user_id: Uuid,
         tournament_id: Uuid,
     ) -> Result<bool, AppError> {
-        check_tournament_access(&self.db, user_id, tournament_id).await
+        check_tournament_access(self.db.as_ref(), user_id, tournament_id).await
     }
 }

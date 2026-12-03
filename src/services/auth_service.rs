@@ -8,19 +8,23 @@ pub struct Claims {
     pub exp: usize, // Unix timestamp expiry
 }
 
-use bcrypt::verify;
 use chrono::Utc;
-use jsonwebtoken::{encode, EncodingKey, Header};
+use jsonwebtoken::{decode, encode, DecodingKey, EncodingKey, Header, Validation};
 use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::api::dto::auth_dto::{LoginDto, LoginResponseDto, UserProfileDto};
 use crate::domain::repositories::user_repository::UserRepository;
 use crate::error::AppError;
+use crate::services::password_service::verify_password;
+
+// A well-formed cost-12 bcrypt hash used only to make unknown-email logins perform
+// equivalent password-verification work. It does not correspond to a real account.
+const DUMMY_PASSWORD_HASH: &str = "$2b$12$SYe8opF5bsojRo9V42SWieg7pagLcCZinUhR3Ra50Y6ob/6qGQRam";
 
 pub struct AuthService {
     user_repo: Arc<dyn UserRepository>,
-    pub jwt_secret: String,
+    jwt_secret: String,
 }
 
 impl AuthService {
@@ -33,19 +37,20 @@ impl AuthService {
 
     pub async fn login(&self, dto: LoginDto) -> Result<LoginResponseDto, AppError> {
         // 1. Look up user by email
-        let user = self
-            .user_repo
-            .find_by_email(&dto.email)
-            .await?
-            .ok_or(AppError::InvalidCredentials)?;
+        let user = self.user_repo.find_by_email(&dto.email).await?;
 
-        // 2. Verify password against bcrypt hash
-        let valid =
-            verify(&dto.password, &user.password_hash).map_err(|_| AppError::PasswordHash)?;
+        // 2. Verify password against the real hash, or a dummy hash when the email is unknown.
+        // Performing verification in both cases avoids making account absence cheap to distinguish.
+        let password_hash = user
+            .as_ref()
+            .map(|user| user.password_hash.clone())
+            .unwrap_or_else(|| DUMMY_PASSWORD_HASH.to_string());
+        let valid = verify_password(dto.password, password_hash).await?;
 
         if !valid {
             return Err(AppError::InvalidCredentials);
         }
+        let user = user.ok_or(AppError::InvalidCredentials)?;
 
         // 3. Fetch user roles
         let roles = self.user_repo.find_roles_by_user_id(user.id).await?;
@@ -82,46 +87,49 @@ impl AuthService {
         })
     }
 
-    pub async fn get_profile(&self, user_id: Uuid) -> Result<UserProfileDto, AppError> {
-        let user = self.user_repo.find_by_id(user_id).await?;
+    /// Decode a bearer token and validate it against current user and role state.
+    ///
+    /// Token validation errors are deliberately collapsed into `Unauthorized`; the JWT secret
+    /// and detailed decode diagnostics are never exposed to clients.
+    pub async fn authenticate_token(&self, token: &str) -> Result<Claims, AppError> {
+        let token_data = decode::<Claims>(
+            token,
+            &DecodingKey::from_secret(self.jwt_secret.as_bytes()),
+            &Validation::default(),
+        )
+        .map_err(|error| {
+            tracing::debug!(error = %error, "authentication token rejected");
+            AppError::Unauthorized
+        })?;
 
+        self.fresh_claims(&token_data.claims).await
+    }
+
+    /// Validate token claims against the user's current authentication state.
+    ///
+    /// Signed JWT claims prove only that the subject authenticated when the token was minted.
+    /// This lookup replaces stale embedded email and role claims with current database state so
+    /// deletion and demotion take effect immediately.
+    async fn fresh_claims(&self, claims: &Claims) -> Result<Claims, AppError> {
+        let user_id = Uuid::parse_str(&claims.sub).map_err(|_| AppError::Unauthorized)?;
+        let user = match self.user_repo.find_by_id(user_id).await {
+            Ok(user) => user,
+            Err(AppError::UserNotFound(_)) => return Err(AppError::Unauthorized),
+            Err(error) => return Err(error),
+        };
         let roles = self.user_repo.find_roles_by_user_id(user.id).await?;
-        let role_names: Vec<String> = roles.iter().map(|r| r.name.clone()).collect();
+        let role_names: Vec<String> = roles.iter().map(|role| role.name.clone()).collect();
 
-        Ok(UserProfileDto {
-            id: user.id,
-            name: user.name,
+        Ok(Claims {
+            sub: user.id.to_string(),
             email: user.email,
             roles: role_names,
-            created_at: user.created_at,
-            updated_at: user.updated_at,
+            exp: claims.exp,
         })
     }
 
-    pub async fn register(
-        &self,
-        email: String,
-        password: String,
-        name: String,
-    ) -> Result<UserProfileDto, AppError> {
-        // Check if email already exists
-        if self.user_repo.find_by_email(&email).await?.is_some() {
-            return Err(AppError::EmailAlreadyTaken(email));
-        }
-
-        // Hash password
-        let password_hash =
-            bcrypt::hash(&password, bcrypt::DEFAULT_COST).map_err(|_| AppError::PasswordHash)?;
-
-        // Create user
-        let user = self.user_repo.create(email, password_hash, name).await?;
-
-        // Assign default role (user)
-        let user_role = crate::domain::models::role::Role {
-            id: 2,
-            name: "user".to_string(),
-        };
-        self.user_repo.assign_role(user.id, user_role.id).await?;
+    pub async fn get_profile(&self, user_id: Uuid) -> Result<UserProfileDto, AppError> {
+        let user = self.user_repo.find_by_id(user_id).await?;
 
         let roles = self.user_repo.find_roles_by_user_id(user.id).await?;
         let role_names: Vec<String> = roles.iter().map(|r| r.name.clone()).collect();

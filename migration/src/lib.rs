@@ -24,6 +24,7 @@ mod m20260430_000000_add_scores_to_matches;
 mod m20260504_155700_create_transactions_table;
 mod m20260506_140903_create_prize_ranks_table;
 mod m20260511_061200_add_players_tournament_name_index;
+mod m20260512_000000_remove_known_test_users;
 
 pub struct Migrator;
 
@@ -55,6 +56,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20260504_155700_create_transactions_table::Migration),
             Box::new(m20260506_140903_create_prize_ranks_table::Migration),
             Box::new(m20260511_061200_add_players_tournament_name_index::Migration),
+            Box::new(m20260512_000000_remove_known_test_users::Migration),
         ]
     }
 }

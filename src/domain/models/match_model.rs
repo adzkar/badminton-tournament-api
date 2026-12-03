@@ -5,6 +5,7 @@ use uuid::Uuid;
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum MatchStatus {
+    Created,
     Pending,
     Ongoing,
     Completed,
@@ -14,6 +15,7 @@ pub enum MatchStatus {
 impl MatchStatus {
     pub fn as_str(&self) -> &'static str {
         match self {
+            MatchStatus::Created => "created",
             MatchStatus::Pending => "pending",
             MatchStatus::Ongoing => "ongoing",
             MatchStatus::Completed => "completed",
@@ -27,12 +29,13 @@ impl std::str::FromStr for MatchStatus {
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s.to_lowercase().as_str() {
+            "created" => Ok(MatchStatus::Created),
             "pending" => Ok(MatchStatus::Pending),
             "ongoing" => Ok(MatchStatus::Ongoing),
             "completed" => Ok(MatchStatus::Completed),
             "walkover" => Ok(MatchStatus::Walkover),
             _ => Err(format!(
-                "Invalid match_status: {}. Must be one of: pending, ongoing, completed, walkover",
+                "Invalid match_status: {}. Must be one of: created, pending, ongoing, completed, walkover",
                 s
             )),
         }

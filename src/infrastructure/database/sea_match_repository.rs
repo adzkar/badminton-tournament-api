@@ -40,11 +40,32 @@ impl MatchRepository for SeaMatchRepository {
     ) -> Result<Vec<MatchWithDetails>, AppError> {
         let page = params.page.max(1);
         let page_size = params.page_size.clamp(1, 100);
+        let exclude_deleted_related = params.exclude_deleted_related;
 
         let mut query = match_entity::Entity::find();
 
         // Filter by tournament_id
         query = query.filter(match_entity::Column::TournamentId.eq(params.tournament_id));
+        if params.exclude_deleted_related {
+            query = query.filter(
+                match_entity::Column::RoundId.in_subquery(
+                    round::Entity::find()
+                        .filter(round::Column::DeletedAt.is_null())
+                        .filter(
+                            round::Column::PhaseId.in_subquery(
+                                phase::Entity::find()
+                                    .filter(phase::Column::DeletedAt.is_null())
+                                    .select_only()
+                                    .column(phase::Column::Id)
+                                    .into_query(),
+                            ),
+                        )
+                        .select_only()
+                        .column(round::Column::Id)
+                        .into_query(),
+                ),
+            );
+        }
 
         // Apply filters
         if let Some(phase_id) = params.phase_id {
@@ -130,8 +151,12 @@ impl MatchRepository for SeaMatchRepository {
             .collect();
 
         // Batch fetch rounds
-        let rounds: Vec<_> = round::Entity::find()
-            .filter(round::Column::Id.is_in(round_ids.clone()))
+        let mut rounds_query =
+            round::Entity::find().filter(round::Column::Id.is_in(round_ids.clone()));
+        if exclude_deleted_related {
+            rounds_query = rounds_query.filter(round::Column::DeletedAt.is_null());
+        }
+        let rounds: Vec<_> = rounds_query
             .all(self.db.as_ref())
             .await
             .map_err(AppError::from_db_err)?;
@@ -141,8 +166,12 @@ impl MatchRepository for SeaMatchRepository {
         // Batch fetch courts
         let court_map: std::collections::HashMap<Uuid, String> = if !court_ids.is_empty() {
             use crate::infrastructure::database::entities::courts;
-            let courts: Vec<_> = courts::Entity::find()
-                .filter(courts::Column::Id.is_in(court_ids.clone()))
+            let mut courts_query =
+                courts::Entity::find().filter(courts::Column::Id.is_in(court_ids.clone()));
+            if exclude_deleted_related {
+                courts_query = courts_query.filter(courts::Column::DeletedAt.is_null());
+            }
+            let courts: Vec<_> = courts_query
                 .all(self.db.as_ref())
                 .await
                 .map_err(AppError::from_db_err)?;
@@ -152,9 +181,12 @@ impl MatchRepository for SeaMatchRepository {
         };
 
         // Batch fetch pairs
-        let pairs: Vec<_> = player_pairs::Entity::find()
-            .filter(player_pairs::Column::Id.is_in(pair_ids.clone()))
-            .filter(player_pairs::Column::DeletedAt.is_null())
+        let mut pairs_query =
+            player_pairs::Entity::find().filter(player_pairs::Column::Id.is_in(pair_ids.clone()));
+        if exclude_deleted_related {
+            pairs_query = pairs_query.filter(player_pairs::Column::DeletedAt.is_null());
+        }
+        let pairs: Vec<_> = pairs_query
             .all(self.db.as_ref())
             .await
             .map_err(AppError::from_db_err)?;
@@ -171,9 +203,12 @@ impl MatchRepository for SeaMatchRepository {
             .collect();
 
         // Batch fetch players
-        let players: Vec<_> = players::Entity::find()
-            .filter(players::Column::Id.is_in(player_ids.clone()))
-            .filter(players::Column::DeletedAt.is_null())
+        let mut players_query =
+            players::Entity::find().filter(players::Column::Id.is_in(player_ids.clone()));
+        if exclude_deleted_related {
+            players_query = players_query.filter(players::Column::DeletedAt.is_null());
+        }
+        let players: Vec<_> = players_query
             .all(self.db.as_ref())
             .await
             .map_err(AppError::from_db_err)?;
@@ -186,8 +221,12 @@ impl MatchRepository for SeaMatchRepository {
             .collect();
 
         // Batch fetch communities
-        let communities: Vec<_> = communities::Entity::find()
-            .filter(communities::Column::Id.is_in(community_ids.clone()))
+        let mut communities_query = communities::Entity::find()
+            .filter(communities::Column::Id.is_in(community_ids.clone()));
+        if exclude_deleted_related {
+            communities_query = communities_query.filter(communities::Column::DeletedAt.is_null());
+        }
+        let communities: Vec<_> = communities_query
             .all(self.db.as_ref())
             .await
             .map_err(AppError::from_db_err)?;
@@ -211,9 +250,12 @@ impl MatchRepository for SeaMatchRepository {
 
         // Batch fetch groups
         let group_map: std::collections::HashMap<Uuid, String> = if !group_ids.is_empty() {
-            let groups: Vec<_> = groups::Entity::find()
-                .filter(groups::Column::Id.is_in(group_ids.clone()))
-                .filter(groups::Column::DeletedAt.is_null())
+            let mut groups_query =
+                groups::Entity::find().filter(groups::Column::Id.is_in(group_ids.clone()));
+            if exclude_deleted_related {
+                groups_query = groups_query.filter(groups::Column::DeletedAt.is_null());
+            }
+            let groups: Vec<_> = groups_query
                 .all(self.db.as_ref())
                 .await
                 .map_err(AppError::from_db_err)?;
@@ -316,6 +358,26 @@ impl MatchRepository for SeaMatchRepository {
 
         // Filter by tournament_id
         query = query.filter(match_entity::Column::TournamentId.eq(params.tournament_id));
+        if params.exclude_deleted_related {
+            query = query.filter(
+                match_entity::Column::RoundId.in_subquery(
+                    round::Entity::find()
+                        .filter(round::Column::DeletedAt.is_null())
+                        .filter(
+                            round::Column::PhaseId.in_subquery(
+                                phase::Entity::find()
+                                    .filter(phase::Column::DeletedAt.is_null())
+                                    .select_only()
+                                    .column(phase::Column::Id)
+                                    .into_query(),
+                            ),
+                        )
+                        .select_only()
+                        .column(round::Column::Id)
+                        .into_query(),
+                ),
+            );
+        }
 
         // Apply same filters as list
         if let Some(phase_id) = params.phase_id {
@@ -425,8 +487,32 @@ impl MatchRepository for SeaMatchRepository {
         })
     }
 
-    async fn find_by_id_with_details(&self, id: Uuid) -> Result<MatchWithDetails, AppError> {
+    async fn find_by_id_with_details(
+        &self,
+        id: Uuid,
+        exclude_deleted_related: bool,
+    ) -> Result<MatchWithDetails, AppError> {
         let match_entity = match_entity::Entity::find_by_id(id)
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(crate::error::AppError::MatchNotFound(id))?;
+
+        let mut round_query = round::Entity::find_by_id(match_entity.round_id);
+        if exclude_deleted_related {
+            round_query = round_query
+                .filter(round::Column::DeletedAt.is_null())
+                .filter(
+                    round::Column::PhaseId.in_subquery(
+                        phase::Entity::find()
+                            .filter(phase::Column::DeletedAt.is_null())
+                            .select_only()
+                            .column(phase::Column::Id)
+                            .into_query(),
+                    ),
+                );
+        }
+        round_query
             .one(self.db.as_ref())
             .await
             .map_err(AppError::from_db_err)?
@@ -442,8 +528,12 @@ impl MatchRepository for SeaMatchRepository {
             .collect();
 
         // Batch fetch rounds
-        let rounds: Vec<_> = round::Entity::find()
-            .filter(round::Column::Id.is_in(round_ids.clone()))
+        let mut rounds_query =
+            round::Entity::find().filter(round::Column::Id.is_in(round_ids.clone()));
+        if exclude_deleted_related {
+            rounds_query = rounds_query.filter(round::Column::DeletedAt.is_null());
+        }
+        let rounds: Vec<_> = rounds_query
             .all(self.db.as_ref())
             .await
             .map_err(AppError::from_db_err)?;
@@ -453,8 +543,12 @@ impl MatchRepository for SeaMatchRepository {
         // Batch fetch courts
         let court_map: std::collections::HashMap<Uuid, String> = if !court_ids.is_empty() {
             use crate::infrastructure::database::entities::courts;
-            let courts: Vec<_> = courts::Entity::find()
-                .filter(courts::Column::Id.is_in(court_ids.clone()))
+            let mut courts_query =
+                courts::Entity::find().filter(courts::Column::Id.is_in(court_ids.clone()));
+            if exclude_deleted_related {
+                courts_query = courts_query.filter(courts::Column::DeletedAt.is_null());
+            }
+            let courts: Vec<_> = courts_query
                 .all(self.db.as_ref())
                 .await
                 .map_err(AppError::from_db_err)?;
@@ -464,9 +558,12 @@ impl MatchRepository for SeaMatchRepository {
         };
 
         // Batch fetch pairs
-        let pairs: Vec<_> = player_pairs::Entity::find()
-            .filter(player_pairs::Column::Id.is_in(pair_ids.clone()))
-            .filter(player_pairs::Column::DeletedAt.is_null())
+        let mut pairs_query =
+            player_pairs::Entity::find().filter(player_pairs::Column::Id.is_in(pair_ids.clone()));
+        if exclude_deleted_related {
+            pairs_query = pairs_query.filter(player_pairs::Column::DeletedAt.is_null());
+        }
+        let pairs: Vec<_> = pairs_query
             .all(self.db.as_ref())
             .await
             .map_err(AppError::from_db_err)?;
@@ -483,9 +580,12 @@ impl MatchRepository for SeaMatchRepository {
             .collect();
 
         // Batch fetch players
-        let players: Vec<_> = players::Entity::find()
-            .filter(players::Column::Id.is_in(player_ids.clone()))
-            .filter(players::Column::DeletedAt.is_null())
+        let mut players_query =
+            players::Entity::find().filter(players::Column::Id.is_in(player_ids.clone()));
+        if exclude_deleted_related {
+            players_query = players_query.filter(players::Column::DeletedAt.is_null());
+        }
+        let players: Vec<_> = players_query
             .all(self.db.as_ref())
             .await
             .map_err(AppError::from_db_err)?;
@@ -498,8 +598,12 @@ impl MatchRepository for SeaMatchRepository {
             .collect();
 
         // Batch fetch communities
-        let communities: Vec<_> = communities::Entity::find()
-            .filter(communities::Column::Id.is_in(community_ids.clone()))
+        let mut communities_query = communities::Entity::find()
+            .filter(communities::Column::Id.is_in(community_ids.clone()));
+        if exclude_deleted_related {
+            communities_query = communities_query.filter(communities::Column::DeletedAt.is_null());
+        }
+        let communities: Vec<_> = communities_query
             .all(self.db.as_ref())
             .await
             .map_err(AppError::from_db_err)?;
@@ -523,9 +627,12 @@ impl MatchRepository for SeaMatchRepository {
 
         // Batch fetch groups
         let group_map: std::collections::HashMap<Uuid, String> = if !group_ids.is_empty() {
-            let groups: Vec<_> = groups::Entity::find()
-                .filter(groups::Column::Id.is_in(group_ids.clone()))
-                .filter(groups::Column::DeletedAt.is_null())
+            let mut groups_query =
+                groups::Entity::find().filter(groups::Column::Id.is_in(group_ids.clone()));
+            if exclude_deleted_related {
+                groups_query = groups_query.filter(groups::Column::DeletedAt.is_null());
+            }
+            let groups: Vec<_> = groups_query
                 .all(self.db.as_ref())
                 .await
                 .map_err(AppError::from_db_err)?;
