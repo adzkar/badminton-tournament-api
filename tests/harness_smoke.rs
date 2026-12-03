@@ -104,12 +104,21 @@ async fn authorization_matrix_helper_checks_bodies_and_side_effects() {
         Some(payload.clone()),
         vec![
             AuthorizationMatrixCase::new("superadmin", Some(superadmin_token), StatusCode::OK)
-                .body_assertion(|body| {
+                .body_assertion(|label, body| {
+                    assert_eq!(
+                        "superadmin", label,
+                        "body assertion received wrong case label"
+                    );
                     assert_eq!(
                         Some("Tournament created successfully"),
-                        body["message"].as_str()
+                        body["message"].as_str(),
+                        "{label} returned unexpected success message"
                     );
-                    assert_eq!(Some("Matrix Tournament"), body["data"]["name"].as_str());
+                    assert_eq!(
+                        Some("Matrix Tournament"),
+                        body["data"]["name"].as_str(),
+                        "{label} returned unexpected tournament name"
+                    );
                 })
                 .expect_state_changed(),
             AuthorizationMatrixCase::new(

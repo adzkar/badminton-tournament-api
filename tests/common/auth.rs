@@ -22,10 +22,12 @@ enum SideEffectExpectation {
     Changed,
 }
 
+type BodyAssertion = Box<dyn Fn(&str, &Value) + Send + Sync>;
+
 /// Response-body expectation for one authorization-matrix case.
 enum BodyExpectation {
     Exact(Value),
-    Assert(Box<dyn Fn(&Value) + Send + Sync>),
+    Assert(BodyAssertion),
 }
 
 /// One caller expectation in an authorization-matrix scenario.
@@ -59,8 +61,12 @@ impl AuthorizationMatrixCase {
         self
     }
 
-    /// Require the response body to satisfy a caller-specific assertion.
-    pub fn body_assertion(mut self, assertion: impl Fn(&Value) + Send + Sync + 'static) -> Self {
+    /// Require the response body to satisfy a caller-specific assertion. The assertion
+    /// receives the case label and response body so failures can identify the caller.
+    pub fn body_assertion(
+        mut self,
+        assertion: impl Fn(&str, &Value) + Send + Sync + 'static,
+    ) -> Self {
         self.body_expectation = Some(BodyExpectation::Assert(Box::new(assertion)));
         self
     }
@@ -218,7 +224,7 @@ pub async fn assert_authorization_matrix<T, F, Fut>(
                 BodyExpectation::Exact(expected) => {
                     assert_eq!(expected, response_body, "{label} returned unexpected body")
                 }
-                BodyExpectation::Assert(assertion) => assertion(&response_body),
+                BodyExpectation::Assert(assertion) => assertion(&label, &response_body),
             }
         }
 
