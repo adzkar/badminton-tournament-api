@@ -72,7 +72,7 @@ cargo run -p migration
 ### 5. Generate Sea-ORM Entities
 
 ```bash
-sea-orm-cli generate entity -o src/entities
+sea-orm-cli generate entity -o src/infrastructure/database/entities
 ```
 
 ### 6. Start the API Server
@@ -150,9 +150,29 @@ For detailed schema information, see [docs/database_schema.md](docs/database_sch
 
 ### Running Tests
 
+Unit tests can run without a database. Integration tests require `TEST_DATABASE_URL` pointing to a PostgreSQL database dedicated to testing. The test account must be allowed to create and drop schemas in that database. Each integration test creates a unique `badminton_test_*` schema, runs the real migrations in that schema, and drops the schema after the test.
+
+The development Compose setup creates `tournament_test_db` automatically when it initializes a fresh database volume. If the volume already existed before that provisioning was added, create the database once with:
+
 ```bash
-cargo test
+docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "CREATE DATABASE tournament_test_db"'
 ```
+
+```bash
+TEST_DATABASE_URL=postgresql://tournament_user:tournament_pass@localhost:5432/tournament_test_db cargo test --workspace
+```
+
+If a test panics before its cleanup runs, purge leaked disposable schemas with:
+
+```bash
+docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d tournament_test_db' <<'SQL'
+SELECT format('DROP SCHEMA %I CASCADE', schema_name)
+FROM information_schema.schemata
+WHERE starts_with(schema_name, 'badminton_test_')\gexec
+SQL
+```
+
+Never point `TEST_DATABASE_URL` at production data or at a database containing data you need to keep.
 
 ### Development Server
 
@@ -177,7 +197,7 @@ cargo run -p migration
 Regenerate entities after schema changes:
 
 ```bash
-sea-orm-cli generate entity -o src/entities
+sea-orm-cli generate entity -o src/infrastructure/database/entities
 ```
 
 ## Configuration
@@ -215,7 +235,7 @@ badminton-tournament-api/
 ├── src/                    # Source code
 │   ├── api/               # HTTP handlers and routing
 │   ├── domain/            # Business logic and models
-│   ├── entities/          # Sea-ORM generated entities
+│   ├── infrastructure/database/entities/ # Sea-ORM generated entities
 │   ├── infrastructure/    # Database and external services
 │   └── services/          # Application services
 ├── migration/             # Database migrations
