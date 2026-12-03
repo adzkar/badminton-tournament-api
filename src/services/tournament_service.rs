@@ -5,6 +5,7 @@ use crate::domain::repositories::tournament_repository::{
     TournamentCreateParams, TournamentListParams, TournamentRepository, TournamentUpdateParams,
 };
 use crate::error::AppError;
+use crate::services::tournament_access_policy::{TournamentAccessPolicy, TournamentActor};
 
 #[derive(Debug, Clone)]
 pub struct TournamentListContext {
@@ -18,11 +19,18 @@ pub struct TournamentListContext {
 
 pub struct TournamentService {
     tournament_repo: Arc<dyn TournamentRepository>,
+    access_policy: Arc<TournamentAccessPolicy>,
 }
 
 impl TournamentService {
-    pub fn new(tournament_repo: Arc<dyn TournamentRepository>) -> Self {
-        Self { tournament_repo }
+    pub fn new(
+        tournament_repo: Arc<dyn TournamentRepository>,
+        access_policy: Arc<TournamentAccessPolicy>,
+    ) -> Self {
+        Self {
+            tournament_repo,
+            access_policy,
+        }
     }
 
     pub async fn list(
@@ -70,7 +78,12 @@ impl TournamentService {
             .await
     }
 
-    pub async fn find_by_id(&self, id: uuid::Uuid) -> Result<TournamentDto, AppError> {
+    pub async fn find_by_id(
+        &self,
+        id: uuid::Uuid,
+        actor: TournamentActor,
+    ) -> Result<TournamentDto, AppError> {
+        self.access_policy.require_access(actor, id).await?;
         let tournament = self.tournament_repo.find_by_id(id).await?;
 
         Ok(TournamentDto {

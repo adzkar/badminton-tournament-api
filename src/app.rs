@@ -36,12 +36,14 @@ use crate::services::player_service::PlayerService;
 use crate::services::prize_rank_service::PrizeRankService;
 use crate::services::round_service::RoundService;
 use crate::services::second_place_ranking_service::SecondPlaceRankingService;
+use crate::services::tournament_access_policy::TournamentAccessPolicy;
 use crate::services::tournament_service::TournamentService;
 use crate::services::transaction_service::TransactionService;
 
 /// Build the application router with repositories and services wired to the supplied database.
 pub fn build_app(db: DatabaseConnection, jwt_secret: String) -> Router {
     let db_arc = Arc::new(db);
+    let access_policy = Arc::new(TournamentAccessPolicy::new(db_arc.clone()));
     let user_repo = Arc::new(SeaUserRepository::new(db_arc.clone()));
     let role_repo = Arc::new(SeaRoleRepository::new(db_arc.clone()));
     let transaction_type_repo = Arc::new(SeaTransactionTypeRepository::new(db_arc.clone()));
@@ -61,8 +63,14 @@ pub fn build_app(db: DatabaseConnection, jwt_secret: String) -> Router {
     let transaction_repo = Arc::new(SeaTransactionRepository::new(db_arc.clone()));
     let prize_rank_repo = Arc::new(SeaPrizeRankRepository::new(db_arc.clone()));
     let auth_service = Arc::new(AuthService::new(user_repo.clone(), jwt_secret));
-    let tournament_service = Arc::new(TournamentService::new(tournament_repo.clone()));
-    let community_service = Arc::new(CommunityService::new(community_repo.clone()));
+    let tournament_service = Arc::new(TournamentService::new(
+        tournament_repo.clone(),
+        access_policy.clone(),
+    ));
+    let community_service = Arc::new(CommunityService::new(
+        community_repo.clone(),
+        access_policy.clone(),
+    ));
     let court_service = Arc::new(CourtService::new(court_repo));
     let player_service = Arc::new(PlayerService::new(
         player_repo.clone(),
@@ -102,16 +110,19 @@ pub fn build_app(db: DatabaseConnection, jwt_secret: String) -> Router {
         player_repo.clone(),
         transaction_type_repo.clone(),
         community_repo.clone(),
+        access_policy.clone(),
     ));
     let prize_rank_service = Arc::new(PrizeRankService::new(
         prize_rank_repo,
         player_pair_repo.clone(),
+        access_policy.clone(),
     ));
     let billing_service = Arc::new(BillingService::new(
         transaction_repo,
         player_repo.clone(),
         community_repo.clone(),
         transaction_type_repo.clone(),
+        access_policy,
         tournament_service.clone(),
         match_repo.clone(),
     ));

@@ -257,6 +257,6 @@ impl CourtRepository for SeaCourtRepository {
         user_id: Uuid,
         tournament_id: Uuid,
     ) -> Result<bool, AppError> {
-        check_tournament_access(&self.db, user_id, tournament_id).await
+        check_tournament_access(self.db.as_ref(), user_id, tournament_id).await
     }
 }

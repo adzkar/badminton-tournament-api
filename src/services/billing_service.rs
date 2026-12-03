@@ -2,6 +2,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::api::dto::billing_dto::*;
+use crate::domain::models::community::Community;
+use crate::domain::models::player::Player;
 use crate::domain::models::transaction::Transaction;
 use crate::domain::models::transaction_type::TransactionType;
 use crate::domain::repositories::community_repository::CommunityRepository;
@@ -10,7 +12,15 @@ use crate::domain::repositories::player_repository::PlayerRepository;
 use crate::domain::repositories::transaction_repository::TransactionRepository;
 use crate::domain::repositories::transaction_type_repository::TransactionTypeRepository;
 use crate::error::AppError;
+use crate::services::tournament_access_policy::{TournamentAccessPolicy, TournamentActor};
 use crate::services::tournament_service::TournamentService;
+
+/// Tournament-scoped billing operation context.
+#[derive(Debug, Clone, Copy)]
+pub struct BillingOperationContext {
+    pub tournament_id: uuid::Uuid,
+    pub actor: TournamentActor,
+}
 
 struct PlayerBillingParty<'a> {
     player_id: uuid::Uuid,
@@ -31,6 +41,7 @@ pub struct BillingService {
     pub player_repo: Arc<dyn PlayerRepository>,
     pub community_repo: Arc<dyn CommunityRepository>,
     pub transaction_type_repo: Arc<dyn TransactionTypeRepository>,
+    access_policy: Arc<TournamentAccessPolicy>,
     pub tournament_service: Arc<TournamentService>,
     pub match_repo: Arc<dyn MatchRepository>,
 }
@@ -41,6 +52,7 @@ impl BillingService {
         player_repo: Arc<dyn PlayerRepository>,
         community_repo: Arc<dyn CommunityRepository>,
         transaction_type_repo: Arc<dyn TransactionTypeRepository>,
+        access_policy: Arc<TournamentAccessPolicy>,
         tournament_service: Arc<TournamentService>,
         match_repo: Arc<dyn MatchRepository>,
     ) -> Self {
@@ -49,9 +61,42 @@ impl BillingService {
             player_repo,
             community_repo,
             transaction_type_repo,
+            access_policy,
             tournament_service,
             match_repo,
         }
+    }
+
+    async fn authorize_player(
+        &self,
+        context: BillingOperationContext,
+        player_id: uuid::Uuid,
+    ) -> Result<Player, AppError> {
+        self.access_policy
+            .require_access(context.actor, context.tournament_id)
+            .await?;
+
+        let player = self.player_repo.find_by_id(player_id).await?;
+        if player.tournament_id != context.tournament_id {
+            return Err(AppError::PlayerNotFound(player_id));
+        }
+        Ok(player)
+    }
+
+    async fn authorize_community(
+        &self,
+        context: BillingOperationContext,
+        community_id: uuid::Uuid,
+    ) -> Result<Community, AppError> {
+        self.access_policy
+            .require_access(context.actor, context.tournament_id)
+            .await?;
+
+        let community = self.community_repo.find_by_id(community_id).await?;
+        if community.tournament_id != context.tournament_id {
+            return Err(AppError::CommunityNotFound(community_id));
+        }
+        Ok(community)
     }
 
     // Player Billing Methods
@@ -250,13 +295,18 @@ impl BillingService {
 
     pub async fn get_player_outstanding(
         &self,
-        tournament_id: uuid::Uuid,
+        context: BillingOperationContext,
         player_id: uuid::Uuid,
-        community_id: uuid::Uuid,
     ) -> Result<PlayerOutstandingDto, AppError> {
-        let tournament = self.tournament_service.find_by_id(tournament_id).await?;
-        let player = self.player_repo.find_by_id(player_id).await?;
-        let community = self.community_repo.find_by_id(community_id).await?;
+        let tournament_id = context.tournament_id;
+        let tournament = self
+            .tournament_service
+            .find_by_id(tournament_id, context.actor)
+            .await?;
+        let player = self.authorize_player(context, player_id).await?;
+        let community = self
+            .authorize_community(context, player.community_id)
+            .await?;
 
         let ids = [player_id];
         let (transactions, shuttles_map) = tokio::join!(
@@ -288,12 +338,14 @@ impl BillingService {
 
     pub async fn get_player_receipts(
         &self,
-        tournament_id: uuid::Uuid,
+        context: BillingOperationContext,
         player_id: uuid::Uuid,
-        community_id: uuid::Uuid,
     ) -> Result<PlayerReceiptsDto, AppError> {
-        let player = self.player_repo.find_by_id(player_id).await?;
-        let community = self.community_repo.find_by_id(community_id).await?;
+        let tournament_id = context.tournament_id;
+        let player = self.authorize_player(context, player_id).await?;
+        let community = self
+            .authorize_community(context, player.community_id)
+            .await?;
 
         let ids = [player_id];
         let transactions = self
@@ -325,13 +377,18 @@ impl BillingService {
 
     pub async fn get_player_billing_summary(
         &self,
-        tournament_id: uuid::Uuid,
+        context: BillingOperationContext,
         player_id: uuid::Uuid,
-        community_id: uuid::Uuid,
     ) -> Result<PlayerBillingSummaryDto, AppError> {
-        let tournament = self.tournament_service.find_by_id(tournament_id).await?;
-        let player = self.player_repo.find_by_id(player_id).await?;
-        let community = self.community_repo.find_by_id(community_id).await?;
+        let tournament_id = context.tournament_id;
+        let tournament = self
+            .tournament_service
+            .find_by_id(tournament_id, context.actor)
+            .await?;
+        let player = self.authorize_player(context, player_id).await?;
+        let community = self
+            .authorize_community(context, player.community_id)
+            .await?;
 
         let ids = [player_id];
         let (transactions, shuttles_map) = tokio::join!(
@@ -366,13 +423,17 @@ impl BillingService {
 
     pub async fn get_community_outstanding(
         &self,
-        tournament_id: uuid::Uuid,
+        context: BillingOperationContext,
         community_id: uuid::Uuid,
         page: u64,
         page_size: u64,
     ) -> Result<CommunityOutstandingDto, AppError> {
-        let tournament = self.tournament_service.find_by_id(tournament_id).await?;
-        let community = self.community_repo.find_by_id(community_id).await?;
+        let tournament_id = context.tournament_id;
+        let tournament = self
+            .tournament_service
+            .find_by_id(tournament_id, context.actor)
+            .await?;
+        let community = self.authorize_community(context, community_id).await?;
 
         let players = self
             .player_repo
@@ -469,12 +530,13 @@ impl BillingService {
 
     pub async fn get_community_receipts(
         &self,
-        tournament_id: uuid::Uuid,
+        context: BillingOperationContext,
         community_id: uuid::Uuid,
         page: u64,
         page_size: u64,
     ) -> Result<CommunityReceiptsDto, AppError> {
-        let community = self.community_repo.find_by_id(community_id).await?;
+        let tournament_id = context.tournament_id;
+        let community = self.authorize_community(context, community_id).await?;
 
         let players = self
             .player_repo
@@ -572,11 +634,15 @@ impl BillingService {
 
     pub async fn get_community_billing_summary(
         &self,
-        tournament_id: uuid::Uuid,
+        context: BillingOperationContext,
         community_id: uuid::Uuid,
     ) -> Result<CommunityBillingSummaryDto, AppError> {
-        let tournament = self.tournament_service.find_by_id(tournament_id).await?;
-        let community = self.community_repo.find_by_id(community_id).await?;
+        let tournament_id = context.tournament_id;
+        let tournament = self
+            .tournament_service
+            .find_by_id(tournament_id, context.actor)
+            .await?;
+        let community = self.authorize_community(context, community_id).await?;
 
         let players = self
             .player_repo

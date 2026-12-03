@@ -721,7 +721,7 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
         user_id: Uuid,
         tournament_id: Uuid,
     ) -> Result<bool, AppError> {
-        check_tournament_access(&self.db, user_id, tournament_id).await
+        check_tournament_access(self.db.as_ref(), user_id, tournament_id).await
     }
 
     async fn check_pairs_belong_to_tournament(

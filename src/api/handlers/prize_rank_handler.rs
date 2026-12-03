@@ -14,6 +14,17 @@ use crate::services::auth_service::Claims;
 use crate::services::prize_rank_service::{
     PrizeRankListContext, PrizeRankOperationContext, PrizeRankService,
 };
+use crate::services::tournament_access_policy::TournamentActor;
+
+fn operation_context(
+    tournament_id: Uuid,
+    claims: &Claims,
+) -> Result<PrizeRankOperationContext, AppError> {
+    Ok(PrizeRankOperationContext {
+        tournament_id,
+        actor: TournamentActor::from_claims(claims)?,
+    })
+}
 
 /// GET /tournaments/{tournament_id}/prize-ranks
 /// Protected — requires valid Bearer token.
@@ -25,22 +36,12 @@ pub async fn list_prize_ranks(
     Path(tournament_id): Path<Uuid>,
     Query(params): Query<PrizeRankQueryParams>,
 ) -> Result<Json<SuccessResponse<ListResponse<PrizeRankDto>>>, AppError> {
-    // Extract user_id from claims (for potential future use)
-    let _user_id = uuid::Uuid::parse_str(&claims.sub)
-        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
-
-    // Check if user is superadmin (for potential future use)
-    let _is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
-
-    // Check if user is viewer
-    let is_viewer = claims.roles.iter().any(|r| r == "viewer");
-
     let ctx = PrizeRankListContext {
         page: params.page,
         page_size: params.page_size,
         tournament_id,
         include_deleted: params.include_deleted,
-        is_viewer,
+        actor: TournamentActor::from_claims(&claims)?,
     };
 
     let (prize_ranks, total) = prize_rank_service.list(ctx).await?;
@@ -68,13 +69,8 @@ pub async fn get_prize_rank(
 ) -> Result<Json<SuccessResponse<PrizeRankDto>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
-
-    // Check if user is viewer
-    let is_viewer = claims.roles.iter().any(|r| r == "viewer");
-
-    let prize_rank = prize_rank_service
-        .get_by_id(id, tournament_id, is_viewer)
-        .await?;
+    let context = operation_context(tournament_id, &claims)?;
+    let prize_rank = prize_rank_service.get_by_id(id, context).await?;
 
     Ok(Json(SuccessResponse::new(
         "Prize rank fetched successfully",
@@ -92,19 +88,7 @@ pub async fn create_prize_rank(
     Path(tournament_id): Path<Uuid>,
     JsonExtractor(dto): JsonExtractor<PrizeRankCreateDto>,
 ) -> Result<Json<SuccessResponse<PrizeRankDto>>, AppError> {
-    // Extract user_id from claims
-    let user_id = uuid::Uuid::parse_str(&claims.sub)
-        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
-
-    // Check if user is superadmin
-    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
-
-    let context = PrizeRankOperationContext {
-        tournament_id,
-        user_id: Some(user_id),
-        is_superadmin,
-    };
-
+    let context = operation_context(tournament_id, &claims)?;
     let prize_rank = prize_rank_service.create(dto, context).await?;
 
     Ok(Json(SuccessResponse::new(
@@ -125,20 +109,7 @@ pub async fn update_prize_rank(
 ) -> Result<Json<SuccessResponse<PrizeRankDto>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
-
-    // Extract user_id from claims
-    let user_id = uuid::Uuid::parse_str(&claims.sub)
-        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
-
-    // Check if user is superadmin
-    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
-
-    let context = PrizeRankOperationContext {
-        tournament_id,
-        user_id: Some(user_id),
-        is_superadmin,
-    };
-
+    let context = operation_context(tournament_id, &claims)?;
     let prize_rank = prize_rank_service.update(id, dto, context).await?;
 
     Ok(Json(SuccessResponse::new(
@@ -158,13 +129,8 @@ pub async fn delete_prize_rank(
 ) -> Result<Json<SuccessResponse<serde_json::Value>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
-
-    // Check if user is viewer
-    let is_viewer = claims.roles.iter().any(|r| r == "viewer");
-
-    prize_rank_service
-        .delete(id, tournament_id, is_viewer)
-        .await?;
+    let context = operation_context(tournament_id, &claims)?;
+    prize_rank_service.delete(id, context).await?;
 
     Ok(Json(SuccessResponse::new(
         "Prize rank deleted successfully",

@@ -6,6 +6,16 @@ Legend:
 - `O` = Optional field
 - Query params with defaults are marked as `(default: X)`
 
+## Tournament-scoped authorization
+
+Unless an endpoint is explicitly documented as public, endpoints marked for admins follow these rules:
+
+- Superadmins may access every tournament.
+- Admins may access only tournaments to which they are assigned in `tournament_admins`; a broad `admin` role alone is not sufficient.
+- Viewers have no access to transactions, billing, or prize-rank data.
+- For nested routes, the `{tournament_id}` in the path must match the tournament that owns the nested resource. Callers without access to the path tournament receive `403 Forbidden` before resource lookup. On direct community, transaction, prize-rank, and billing party routes, a missing resource and a resource owned by another tournament both return `404 Not Found` so resource existence is not disclosed.
+- Routes that do not include a tournament ID derive the effective tournament from their parent resource before applying the same authorization policy.
+
 ---
 
 ## Authentication

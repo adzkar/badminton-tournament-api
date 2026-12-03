@@ -3,6 +3,7 @@ use std::sync::Arc;
 use crate::api::dto::community_dto::{CommunityDto, CreateCommunityDto, UpdateCommunityDto};
 use crate::domain::repositories::community_repository::{CommunityListParams, CommunityRepository};
 use crate::error::AppError;
+use crate::services::tournament_access_policy::{TournamentAccessPolicy, TournamentActor};
 
 #[derive(Debug, Clone)]
 pub struct CommunityListContext {
@@ -24,38 +25,38 @@ pub struct CommunityOperationContext {
 
 pub struct CommunityService {
     community_repo: Arc<dyn CommunityRepository>,
+    access_policy: Arc<TournamentAccessPolicy>,
 }
 
 impl CommunityService {
-    pub fn new(community_repo: Arc<dyn CommunityRepository>) -> Self {
-        Self { community_repo }
+    pub fn new(
+        community_repo: Arc<dyn CommunityRepository>,
+        access_policy: Arc<TournamentAccessPolicy>,
+    ) -> Self {
+        Self {
+            community_repo,
+            access_policy,
+        }
+    }
+
+    fn actor(user_id: Option<uuid::Uuid>, is_superadmin: bool) -> TournamentActor {
+        TournamentActor {
+            user_id,
+            is_superadmin,
+        }
     }
 
     pub async fn list(&self, context: CommunityListContext) -> Result<Vec<CommunityDto>, AppError> {
-        // Apply contextual filtering: non-superadmins only see communities from their assigned tournaments
-        let filtered_tournament_id = if context.is_superadmin {
-            context.tournament_id
-        } else if let Some(uid) = context.user_id {
-            // For non-superadmins, filter by their assigned tournaments
-            if let Some(tid) = context.tournament_id {
-                // Check if user has access to this specific tournament
-                let has_access = self
-                    .community_repo
-                    .check_tournament_access(uid, tid)
-                    .await?;
-                if has_access {
-                    Some(tid)
-                } else {
-                    None
-                }
-            } else {
-                // If no tournament_id specified, we can't filter - return empty for non-superadmin
-                None
-            }
-        } else {
-            // Unauthenticated callers (user_id = None) are allowed public read access
-            context.tournament_id
-        };
+        let actor = Self::actor(context.user_id, context.is_superadmin);
+        if let Some(tournament_id) = context.tournament_id {
+            self.access_policy
+                .require_access(actor, tournament_id)
+                .await?;
+        } else if !context.is_superadmin {
+            return Err(AppError::Forbidden);
+        }
+
+        let filtered_tournament_id = context.tournament_id;
 
         let params = CommunityListParams {
             page: context.page,
@@ -87,6 +88,15 @@ impl CommunityService {
         user_id: Option<uuid::Uuid>,
         is_superadmin: bool,
     ) -> Result<u64, AppError> {
+        let actor = Self::actor(user_id, is_superadmin);
+        if let Some(tournament_id) = tournament_id {
+            self.access_policy
+                .require_access(actor, tournament_id)
+                .await?;
+        } else if !is_superadmin {
+            return Err(AppError::Forbidden);
+        }
+
         self.community_repo
             .count(search.as_deref(), tournament_id, user_id, is_superadmin)
             .await
@@ -97,27 +107,14 @@ impl CommunityService {
         id: uuid::Uuid,
         context: CommunityOperationContext,
     ) -> Result<CommunityDto, AppError> {
+        let actor = Self::actor(context.user_id, context.is_superadmin);
+        self.access_policy
+            .require_access(actor, context.tournament_id)
+            .await?;
+
         let community = self.community_repo.find_by_id(id).await?;
-
-        // Verify the community belongs to the specified tournament
         if community.tournament_id != context.tournament_id {
-            return Err(AppError::BadRequest(
-                "Community does not belong to this tournament".to_string(),
-            ));
-        }
-
-        // RBAC check: non-superadmins must have tournament access
-        if !context.is_superadmin {
-            if let Some(uid) = context.user_id {
-                let has_access = self
-                    .community_repo
-                    .check_tournament_access(uid, context.tournament_id)
-                    .await?;
-                if !has_access {
-                    return Err(AppError::Forbidden);
-                }
-            }
-            // unauthenticated callers (user_id = None) are allowed public read access
+            return Err(AppError::CommunityNotFound(id));
         }
 
         Ok(CommunityDto {
@@ -135,20 +132,12 @@ impl CommunityService {
         context: CommunityOperationContext,
         dto: CreateCommunityDto,
     ) -> Result<CommunityDto, AppError> {
-        // RBAC check: non-superadmins must have tournament access
-        if !context.is_superadmin {
-            if let Some(uid) = context.user_id {
-                let has_access = self
-                    .community_repo
-                    .check_tournament_access(uid, context.tournament_id)
-                    .await?;
-                if !has_access {
-                    return Err(AppError::Forbidden);
-                }
-            } else {
-                return Err(AppError::Forbidden);
-            }
-        }
+        self.access_policy
+            .require_access(
+                Self::actor(context.user_id, context.is_superadmin),
+                context.tournament_id,
+            )
+            .await?;
 
         let community = self
             .community_repo
@@ -171,29 +160,15 @@ impl CommunityService {
         context: CommunityOperationContext,
         dto: UpdateCommunityDto,
     ) -> Result<CommunityDto, AppError> {
-        // First, find the community to get its tournament_id
+        // After access validation, fetch the community to verify its tournament binding
+        let actor = Self::actor(context.user_id, context.is_superadmin);
+        self.access_policy
+            .require_access(actor, context.tournament_id)
+            .await?;
+
         let existing_community = self.community_repo.find_by_id(id).await?;
-
-        // Verify the community belongs to the specified tournament
         if existing_community.tournament_id != context.tournament_id {
-            return Err(AppError::BadRequest(
-                "Community does not belong to this tournament".to_string(),
-            ));
-        }
-
-        // RBAC check: non-superadmins must have tournament access
-        if !context.is_superadmin {
-            if let Some(uid) = context.user_id {
-                let has_access = self
-                    .community_repo
-                    .check_tournament_access(uid, context.tournament_id)
-                    .await?;
-                if !has_access {
-                    return Err(AppError::Forbidden);
-                }
-            } else {
-                return Err(AppError::Forbidden);
-            }
+            return Err(AppError::CommunityNotFound(id));
         }
 
         let community = self.community_repo.update(id, dto.name).await?;
@@ -213,29 +188,15 @@ impl CommunityService {
         id: uuid::Uuid,
         context: CommunityOperationContext,
     ) -> Result<(), AppError> {
-        // First, find the community to get its tournament_id
+        // After access validation, fetch the community to verify its tournament binding
+        let actor = Self::actor(context.user_id, context.is_superadmin);
+        self.access_policy
+            .require_access(actor, context.tournament_id)
+            .await?;
+
         let existing_community = self.community_repo.find_by_id(id).await?;
-
-        // Verify the community belongs to the specified tournament
         if existing_community.tournament_id != context.tournament_id {
-            return Err(AppError::BadRequest(
-                "Community does not belong to this tournament".to_string(),
-            ));
-        }
-
-        // RBAC check: non-superadmins must have tournament access
-        if !context.is_superadmin {
-            if let Some(uid) = context.user_id {
-                let has_access = self
-                    .community_repo
-                    .check_tournament_access(uid, context.tournament_id)
-                    .await?;
-                if !has_access {
-                    return Err(AppError::Forbidden);
-                }
-            } else {
-                return Err(AppError::Forbidden);
-            }
+            return Err(AppError::CommunityNotFound(id));
         }
 
         self.community_repo.delete(id).await
@@ -246,29 +207,15 @@ impl CommunityService {
         id: uuid::Uuid,
         context: CommunityOperationContext,
     ) -> Result<CommunityDto, AppError> {
-        // First, find the community to get its tournament_id (restore works on deleted communities too)
+        // After access validation, fetch the community row targeted for restore
+        let actor = Self::actor(context.user_id, context.is_superadmin);
+        self.access_policy
+            .require_access(actor, context.tournament_id)
+            .await?;
+
         let existing_community = self.community_repo.find_by_id(id).await?;
-
-        // Verify the community belongs to the specified tournament
         if existing_community.tournament_id != context.tournament_id {
-            return Err(AppError::BadRequest(
-                "Community does not belong to this tournament".to_string(),
-            ));
-        }
-
-        // RBAC check: non-superadmins must have tournament access
-        if !context.is_superadmin {
-            if let Some(uid) = context.user_id {
-                let has_access = self
-                    .community_repo
-                    .check_tournament_access(uid, context.tournament_id)
-                    .await?;
-                if !has_access {
-                    return Err(AppError::Forbidden);
-                }
-            } else {
-                return Err(AppError::Forbidden);
-            }
+            return Err(AppError::CommunityNotFound(id));
         }
 
         let community = self.community_repo.restore(id).await?;

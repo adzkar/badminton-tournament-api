@@ -218,39 +218,16 @@ The system implements resource-level permissions for tournament management throu
 
 **Implementation:**
 
-A shared `check_tournament_access()` utility function in `src/infrastructure/database/tournament_access.rs` queries the `tournament_admins` table to verify if a user has admin access to a specific tournament.
+A service-level `TournamentAccessPolicy` wraps the shared `check_tournament_access()` utility in `src/infrastructure/database/tournament_access.rs`. The utility accepts any SeaORM `ConnectionTrait`, so the same decision path can run on the primary connection or inside a database transaction.
 
-1. **JWT Claims Extraction**: The handler extracts `user_id` and `roles` from JWT claims
-2. **Superadmin Check**: If user has `superadmin` role, they bypass contextual filtering
-3. **Admin Filtering**: Non-superadmin users are filtered to only show resources from tournaments they are assigned to
-4. **Repository Layer**: Each repository implements `check_tournament_access()` method that calls the shared utility
-5. **Service Layer**: Services call the repository's `check_tournament_access()` method before allowing operations
+1. **JWT Claims Extraction**: Handlers build a tournament actor from verified JWT claims.
+2. **Fail Closed**: Missing or malformed user context is rejected before authorization.
+3. **Superadmin Check**: Superadmins bypass tournament-assignment filtering explicitly.
+4. **Admin Assignment Check**: Non-superadmins must have a `tournament_admins` row for the effective tournament.
+5. **Path Binding**: For nested routes, the tournament in the URL must equal the tournament that owns the resource being read or mutated. Callers without access to the path tournament receive `403 Forbidden` before resource lookup. On direct community, transaction, prize-rank, and billing party routes, missing and cross-tournament resources both return `404 Not Found` so authorized callers cannot probe whether an out-of-scope UUID exists.
+6. **Derived Tournaments**: Routes without a tournament ID derive the effective tournament from the parent resource, then apply the same policy.
 
-**Example flow:**
-
-```rust
-// Handler extracts context
-let user_id = uuid::Uuid::parse_str(&claims.sub)?;
-let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
-
-// Service passes context to repository
-let tournaments = tournament_service.list(
-    page,
-    page_size,
-    search,
-    include_deleted,
-    Some(user_id),
-    is_superadmin,
-);
-
-// Repository applies filtering
-if !params.is_superadmin {
-    if let Some(user_id) = params.user_id {
-        query = query.join(JoinType::InnerJoin, tournaments::Relation::TournamentAdmins.def())
-            .filter(tournament_admins::Column::UserId.eq(user_id));
-    }
-}
-```
+The shared policy currently protects tournament detail, communities, transactions, prize ranks, and billing. Other tournament resources use equivalent service-level checks and are being consolidated onto the same policy.
 
 ### Permission Check Function
 
