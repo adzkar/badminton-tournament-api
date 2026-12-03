@@ -496,6 +496,18 @@ users
 
 ---
 
+## Concurrency primitives and WS-03 handoff
+
+- `infrastructure::database::match_concurrency::transition_match_status` is the match compare-and-swap primitive. It updates `status` only when the current database value is one of the caller-supplied expected statuses and returns whether its row update won. A `false` result means the transition was not applied; the match service layer must decide whether that is a conflict, an idempotent retry, or a domain rejection.
+- `infrastructure::database::match_concurrency::lock_match_for_update` acquires a `SELECT ... FOR UPDATE` row lock inside a caller-owned transaction. Multi-step lifecycle writers should lock the match row before dependent bracket or standings writes.
+- These primitives deliberately do not encode the valid match state machine, score rules, advancement, reversal, or correction behavior. Workstream #3 owns those decisions and must consume these primitives rather than inventing parallel transaction handling.
+- The current completion, walkover, and correction orchestration is not considered race-safe until #3 applies the primitives end to end. In particular, #3 must propagate standings/bracket write failures, choose the correct reversal scope, and keep the match transition plus dependent writes in one rollback-safe workflow.
+- Group-standing result and position writes first lock the parent group row and then update standing rows inside the same transaction. This deterministic parent-before-child order serializes same-group writers and avoids winner/loser lock-order deadlocks without encoding standings semantics in the database layer.
+- The current service still performs the standings delta and the subsequent position recalculation as separate transaction scopes. Individual writes are serialized, but positions can still be computed from a stale snapshot when concurrent same-group writers interleave between those scopes. #3 must compose delta application/reversal, position recalculation, bracket effects, and error propagation inside one transaction or parent-lock scope when it implements match behavior.
+- The reverse primitive is only a mechanical delta inverse with the legacy count-clamping behavior. It does not decide how correction handles missing or inconsistent standing rows; that validation and recovery behavior is part of the #3 correction workflow.
+
+---
+
 ## 🤖 Instructions for AI Assistants
 
 When generating migrations, queries, or Rust domain models from this schema, follow these rules:

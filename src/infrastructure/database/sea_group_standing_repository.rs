@@ -45,6 +45,19 @@ impl SeaGroupStandingRepository {
         }
     }
 
+    async fn lock_group_for_update(
+        connection: &impl ConnectionTrait,
+        group_id: Uuid,
+    ) -> Result<(), AppError> {
+        groups::Entity::find_by_id(group_id)
+            .lock_exclusive()
+            .one(connection)
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(AppError::GroupNotFound(group_id))?;
+        Ok(())
+    }
+
     async fn apply_standing_delta(
         connection: &impl ConnectionTrait,
         group_id: Uuid,
@@ -164,22 +177,30 @@ impl SeaGroupStandingRepository {
         .await
     }
 
-    async fn apply_position_update(
+    async fn find_active_standing_for_update(
         connection: &impl ConnectionTrait,
         group_id: Uuid,
-        update: StandingPositionUpdate,
-    ) -> Result<(), AppError> {
-        ensure_group_pair_same_tournament(connection, group_id, update.pair_id).await?;
+        pair_id: Uuid,
+    ) -> Result<group_standing::ActiveModel, AppError> {
+        ensure_group_pair_same_tournament(connection, group_id, pair_id).await?;
         let existing = group_standing::Entity::find()
             .filter(group_standing::Column::GroupId.eq(group_id))
-            .filter(group_standing::Column::PairId.eq(update.pair_id))
+            .filter(group_standing::Column::PairId.eq(pair_id))
             .lock_exclusive()
             .one(connection)
             .await
             .map_err(AppError::from_db_err)?
             .ok_or(AppError::GroupNotFound(group_id))?;
+        Ok(existing.into_active_model())
+    }
 
-        let mut active: group_standing::ActiveModel = existing.into_active_model();
+    async fn apply_position_update(
+        connection: &impl ConnectionTrait,
+        group_id: Uuid,
+        update: StandingPositionUpdate,
+    ) -> Result<(), AppError> {
+        let mut active =
+            Self::find_active_standing_for_update(connection, group_id, update.pair_id).await?;
         active.position = Set(update.position);
         active.tiebreak_method = Set(update
             .tiebreak_method
@@ -316,6 +337,7 @@ impl GroupStandingRepository for SeaGroupStandingRepository {
 
     async fn create_or_update(&self, standing: GroupStanding) -> Result<GroupStanding, AppError> {
         let txn = self.db.begin().await.map_err(AppError::from_db_err)?;
+        Self::lock_group_for_update(&txn, standing.group_id).await?;
         ensure_group_pair_same_tournament(&txn, standing.group_id, standing.pair_id).await?;
 
         let existing = group_standing::Entity::find()
@@ -393,18 +415,9 @@ impl GroupStandingRepository for SeaGroupStandingRepository {
         pa: i16,
         pd: i16,
     ) -> Result<GroupStanding, AppError> {
-        let existing = self
-            .find_by_group_and_pair(group_id, pair_id)
-            .await?
-            .ok_or(AppError::GroupNotFound(group_id))?;
-
-        let mut active: group_standing::ActiveModel =
-            group_standing::Entity::find_by_id(existing.id)
-                .one(self.db.as_ref())
-                .await
-                .map_err(AppError::from_db_err)?
-                .ok_or(AppError::GroupNotFound(group_id))?
-                .into_active_model();
+        let txn = self.db.begin().await.map_err(AppError::from_db_err)?;
+        Self::lock_group_for_update(&txn, group_id).await?;
+        let mut active = Self::find_active_standing_for_update(&txn, group_id, pair_id).await?;
 
         active.matches_played = Set(matches_played);
         active.wins = Set(wins);
@@ -414,10 +427,8 @@ impl GroupStandingRepository for SeaGroupStandingRepository {
         active.pd = Set(pd);
         active.updated_at = Set(Utc::now().into());
 
-        let result = active
-            .update(self.db.as_ref())
-            .await
-            .map_err(AppError::from_db_err)?;
+        let result = active.update(&txn).await.map_err(AppError::from_db_err)?;
+        txn.commit().await.map_err(AppError::from_db_err)?;
 
         Ok(GroupStanding {
             id: result.id,
@@ -444,27 +455,16 @@ impl GroupStandingRepository for SeaGroupStandingRepository {
         position: i16,
         tiebreak_method: Option<TiebreakMethod>,
     ) -> Result<GroupStanding, AppError> {
-        let existing = self
-            .find_by_group_and_pair(group_id, pair_id)
-            .await?
-            .ok_or(AppError::GroupNotFound(group_id))?;
-
-        let mut active: group_standing::ActiveModel =
-            group_standing::Entity::find_by_id(existing.id)
-                .one(self.db.as_ref())
-                .await
-                .map_err(AppError::from_db_err)?
-                .ok_or(AppError::GroupNotFound(group_id))?
-                .into_active_model();
+        let txn = self.db.begin().await.map_err(AppError::from_db_err)?;
+        Self::lock_group_for_update(&txn, group_id).await?;
+        let mut active = Self::find_active_standing_for_update(&txn, group_id, pair_id).await?;
 
         active.position = Set(Some(position));
         active.tiebreak_method = Set(tiebreak_method.map(|t| t.as_str().to_string()));
         active.updated_at = Set(Utc::now().into());
 
-        let result = active
-            .update(self.db.as_ref())
-            .await
-            .map_err(AppError::from_db_err)?;
+        let result = active.update(&txn).await.map_err(AppError::from_db_err)?;
+        txn.commit().await.map_err(AppError::from_db_err)?;
 
         Ok(GroupStanding {
             id: result.id,
@@ -489,27 +489,16 @@ impl GroupStandingRepository for SeaGroupStandingRepository {
         group_id: Uuid,
         pair_id: Uuid,
     ) -> Result<GroupStanding, AppError> {
-        let existing = self
-            .find_by_group_and_pair(group_id, pair_id)
-            .await?
-            .ok_or(AppError::GroupNotFound(group_id))?;
-
-        let mut active: group_standing::ActiveModel =
-            group_standing::Entity::find_by_id(existing.id)
-                .one(self.db.as_ref())
-                .await
-                .map_err(AppError::from_db_err)?
-                .ok_or(AppError::GroupNotFound(group_id))?
-                .into_active_model();
+        let txn = self.db.begin().await.map_err(AppError::from_db_err)?;
+        Self::lock_group_for_update(&txn, group_id).await?;
+        let mut active = Self::find_active_standing_for_update(&txn, group_id, pair_id).await?;
 
         active.position = Set(None);
         active.tiebreak_method = Set(None);
         active.updated_at = Set(Utc::now().into());
 
-        let result = active
-            .update(self.db.as_ref())
-            .await
-            .map_err(AppError::from_db_err)?;
+        let result = active.update(&txn).await.map_err(AppError::from_db_err)?;
+        txn.commit().await.map_err(AppError::from_db_err)?;
 
         Ok(GroupStanding {
             id: result.id,
@@ -531,12 +520,14 @@ impl GroupStandingRepository for SeaGroupStandingRepository {
 
     async fn apply_match_result(&self, result: MatchStandingResult) -> Result<(), AppError> {
         let txn = self.db.begin().await.map_err(AppError::from_db_err)?;
+        Self::lock_group_for_update(&txn, result.group_id).await?;
         Self::apply_match_result_inner(&txn, result, false).await?;
         txn.commit().await.map_err(AppError::from_db_err)
     }
 
     async fn reverse_match_result(&self, result: MatchStandingResult) -> Result<(), AppError> {
         let txn = self.db.begin().await.map_err(AppError::from_db_err)?;
+        Self::lock_group_for_update(&txn, result.group_id).await?;
         Self::apply_match_result_inner(&txn, result, true).await?;
         txn.commit().await.map_err(AppError::from_db_err)
     }
@@ -547,6 +538,7 @@ impl GroupStandingRepository for SeaGroupStandingRepository {
         updates: Vec<StandingPositionUpdate>,
     ) -> Result<(), AppError> {
         let txn = self.db.begin().await.map_err(AppError::from_db_err)?;
+        Self::lock_group_for_update(&txn, group_id).await?;
         for update in updates {
             Self::apply_position_update(&txn, group_id, update).await?;
         }
@@ -554,13 +546,14 @@ impl GroupStandingRepository for SeaGroupStandingRepository {
     }
 
     async fn reset_group(&self, group_id: Uuid) -> Result<(), AppError> {
+        let txn = self.db.begin().await.map_err(AppError::from_db_err)?;
+        Self::lock_group_for_update(&txn, group_id).await?;
         // Delete all standings for this group
         group_standing::Entity::delete_many()
             .filter(group_standing::Column::GroupId.eq(group_id))
-            .exec(self.db.as_ref())
+            .exec(&txn)
             .await
             .map_err(AppError::from_db_err)?;
-
-        Ok(())
+        txn.commit().await.map_err(AppError::from_db_err)
     }
 }
