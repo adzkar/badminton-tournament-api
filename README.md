@@ -162,6 +162,16 @@ docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "CRE
 TEST_DATABASE_URL=postgresql://tournament_user:tournament_pass@localhost:5432/tournament_test_db cargo test --workspace
 ```
 
+If a test panics before its cleanup runs, purge leaked disposable schemas with:
+
+```bash
+docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d tournament_test_db' <<'SQL'
+SELECT format('DROP SCHEMA %I CASCADE', schema_name)
+FROM information_schema.schemata
+WHERE starts_with(schema_name, 'badminton_test_')\gexec
+SQL
+```
+
 Never point `TEST_DATABASE_URL` at production data or at a database containing data you need to keep.
 
 ### Development Server
