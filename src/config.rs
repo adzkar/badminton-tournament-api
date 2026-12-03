@@ -41,7 +41,7 @@ impl AppConfig {
     /// Load configuration from `.env` and process environment variables.
     pub fn from_env() -> Result<Self, ConfigError> {
         dotenvy::dotenv().ok();
-        Self::from_entries(std::env::vars())
+        Self::from_entries(unicode_env_entries())
     }
 
     fn from_entries<I>(entries: I) -> Result<Self, ConfigError>
@@ -76,6 +76,15 @@ impl AppConfig {
             Err(_) => "<invalid database url>".to_string(),
         }
     }
+}
+
+fn unicode_env_entries() -> impl Iterator<Item = (String, String)> {
+    std::env::vars_os().filter_map(
+        |(key, value)| match (key.into_string(), value.into_string()) {
+            (Ok(key), Ok(value)) => Some((key, value)),
+            _ => None,
+        },
+    )
 }
 
 fn resolve_database_url(vars: &HashMap<String, String>) -> Result<String, ConfigError> {
@@ -137,7 +146,10 @@ fn validate_database_url(value: &str) -> Result<(), ConfigError> {
         });
     }
 
-    if url.host_str().is_none_or(str::is_empty) {
+    let has_socket_host = url
+        .query_pairs()
+        .any(|(key, value)| key == "host" && !value.trim().is_empty());
+    if url.host_str().is_none_or(str::is_empty) && !has_socket_host {
         return Err(ConfigError::InvalidDatabaseUrl {
             variable: "DATABASE_URL",
             reason: "host is required",
@@ -298,6 +310,20 @@ mod tests {
             }
         );
         assert!(!error.to_string().contains("tournament_pass"));
+    }
+
+    #[test]
+    fn socket_postgres_urls_with_explicit_host_query_are_accepted() {
+        for database_url in [
+            "postgres:///tournament_db?host=/var/run/postgresql",
+            "postgresql:///tournament_db?host=%2Fvar%2Frun%2Fpostgresql",
+        ] {
+            let mut vars = component_entries();
+            vars.extend(entries(&[("DATABASE_URL", database_url)]));
+
+            let config = AppConfig::from_entries(vars).expect("socket config should parse");
+            assert_eq!(config.database_url, database_url);
+        }
     }
 
     #[test]
