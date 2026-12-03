@@ -69,13 +69,28 @@ This will start PostgreSQL 16 with the required database and user.
 cargo run -p migration
 ```
 
-### 5. Generate Sea-ORM Entities
+The migration chain disables and anonymizes the obsolete `superadmin@test.com`, `admin@test.com`, and `viewer@test.com` accounts when they still match their original known password hashes, while preserving historical foreign-key references. If any deployed environment reused those email addresses after changing the passwords, rotate or remove those accounts operationally; do not recreate the original documented credentials.
+
+### 5. Bootstrap the First Superadmin
+
+Public self-registration is disabled. Create the initial superadmin explicitly with operator-chosen credentials:
+
+```bash
+SEED_SUPERADMIN_EMAIL=admin@example.com \
+SEED_SUPERADMIN_PASSWORD='use-a-long-random-password' \
+SEED_SUPERADMIN_NAME='Tournament Administrator' \
+cargo run --bin seed_superadmin
+```
+
+The password must contain at least 12 characters. The command is idempotent: if the user already exists, it only ensures the superadmin role assignment and does not reset the existing password. Store the password in your secret manager; it is never printed by the command. In real environments, load it from your secret manager or a hidden shell prompt rather than preserving it in shell history.
+
+### 6. Generate Sea-ORM Entities
 
 ```bash
 sea-orm-cli generate entity -o src/infrastructure/database/entities
 ```
 
-### 6. Start the API Server
+### 7. Start the API Server
 
 ```bash
 cargo run

@@ -33,14 +33,14 @@ REGISTER_PATH = "/auth/register"
 
 # Register a test user first, then login with those credentials
 REGISTER_PAYLOAD = {
-    "email": "test_player_reg@example.com",
-    "password": "password123",
+    "email": os.environ.get("TEST_REGISTER_EMAIL", ""),
+    "password": os.environ.get("TEST_REGISTER_PASSWORD", ""),
     "name": "Test Player Reg User"
 }
 
 LOGIN_PAYLOAD = {
-    "email": "test_player_reg@example.com",
-    "password": "password123"
+    "email": os.environ.get("TEST_LOGIN_EMAIL", ""),
+    "password": os.environ.get("TEST_LOGIN_PASSWORD", "")
 }
 
 # --- Request Payloads for Smoke Test ---

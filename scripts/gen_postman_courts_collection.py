@@ -28,8 +28,8 @@ FOLDER_NAME = "courts"
 USE_AUTH = True
 LOGIN_PATH = "/auth/login"
 LOGIN_PAYLOAD = {
-    "email": "superadmin@test.com",
-    "password": "superadmin123"
+    "email": os.environ.get("TEST_LOGIN_EMAIL", ""),
+    "password": os.environ.get("TEST_LOGIN_PASSWORD", "")
 }
 
 # --- Request Payloads for Smoke Test ---

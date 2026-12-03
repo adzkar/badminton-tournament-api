@@ -10,13 +10,6 @@ pub struct LoginDto {
     pub password: String,
 }
 
-#[derive(Deserialize)]
-pub struct RegisterDto {
-    pub email: String,
-    pub password: String,
-    pub name: String,
-}
-
 // --- Response DTOs ---
 
 #[derive(Serialize)]

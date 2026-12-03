@@ -31,7 +31,7 @@ The system defines three roles with different access levels:
 | Resource/Endpoint                                                             | Method | superadmin | admin | viewer |
 | ----------------------------------------------------------------------------- | ------ | ---------- | ----- | ------ |
 | `/auth/login`                                                                 | POST   | ✓          | ✓     | ✓      |
-| `/auth/register`                                                              | POST   | ✓          | ✓     | ✓      |
+| `/auth/register`                                                              | POST   | disabled   | disabled | disabled |
 | `/auth/logout`                                                                | POST   | ✓          | ✓     | ✓      |
 | `/auth/profile`                                                               | GET    | ✓          | ✓     | ✓      |
 | `/tournaments/{tournament_id}/player-registrations/{player_id}`               | GET    | ✓          | ✓     | ✓      |
@@ -278,41 +278,29 @@ The authorization logic checks:
 
 ### Test Users
 
-The system includes three test users for testing different permission levels:
-
-1. **superadmin@test.com** (password: superadmin123)
-   - Role: superadmin
-   - Can access all endpoints
-
-2. **admin@test.com** (password: admin123)
-   - Role: admin
-   - Can access auth endpoints only
-
-3. **viewer@test.com** (password: viewer123)
-   - Role: viewer
-   - Can access auth endpoints only
+The old migration-seeded `superadmin@test.com`, `admin@test.com`, and `viewer@test.com` accounts are no longer present after migrations. They used known passwords and must not be recreated. For local testing, bootstrap a superadmin explicitly with the `seed_superadmin` command and operator-chosen credentials, then create additional admin or viewer users through the superadmin-only user endpoints.
 
 ### Testing Permissions
 
-Use the test users to verify permission boundaries:
+Use locally created users to verify permission boundaries. The scripts and examples do not carry default credentials; supply the account you bootstrapped or created through environment variables:
 
 ```bash
-# Test superadmin access to tournaments
+export TEST_LOGIN_EMAIL='admin@example.com'
+export TEST_LOGIN_PASSWORD='use-the-operator-chosen-password'
+
+LOGIN_PAYLOAD=$(jq -n \
+  --arg email "$TEST_LOGIN_EMAIL" \
+  --arg password "$TEST_LOGIN_PASSWORD" \
+  '{email: $email, password: $password}')
 TOKEN=$(curl -s -X POST http://localhost:3000/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"email":"superadmin@test.com","password":"Superadmin123"}' | jq -r '.data.token')
-
-curl -s http://localhost:3000/tournaments \
-  -H "Authorization: Bearer $TOKEN" | jq
-
-# Test admin access to tournaments (should fail with 403)
-TOKEN=$(curl -s -X POST http://localhost:3000/auth/login \
-  -H "Content-Type: application/json" \
-  -d '{"email":"admin@test.com","password":"Admin123"}' | jq -r '.data.token')
+  -d "$LOGIN_PAYLOAD" | jq -r '.data.token')
 
 curl -s http://localhost:3000/tournaments \
   -H "Authorization: Bearer $TOKEN" | jq
 ```
+
+Repeat the login step with locally created admin and viewer accounts to verify their respective permission boundaries.
 
 ## Security Considerations
 
@@ -338,28 +326,29 @@ The Postman collection generator scripts in `scripts/` need to be updated to tes
 To properly test the RBAC system with Postman:
 
 1. **Create separate Postman environments** for each role:
-   - `superadmin-env` - Uses superadmin@test.com credentials
-   - `admin-env` - Uses admin@test.com credentials
-   - `viewer-env` - Uses viewer@test.com credentials
+   - `superadmin-env` - Uses locally created superadmin credentials
+   - `admin-env` - Uses locally created admin credentials
+   - `viewer-env` - Uses locally created viewer credentials
 
 2. **Update test scripts** to use role-specific credentials:
-   - Modify `LOGIN_PAYLOAD` in each script to use the appropriate test user
+   - Scripts read `TEST_LOGIN_EMAIL` and `TEST_LOGIN_PASSWORD`; never commit or hard-code those values
+   - Scripts that exercise disabled registration or superadmin user creation read `TEST_REGISTER_EMAIL`, `TEST_REGISTER_PASSWORD`, or `TEST_CREATED_USER_PASSWORD` where applicable
    - Run each script multiple times with different credentials to verify permissions
 
 3. **Expected test results by role**:
 
-   **superadmin@test.com**:
+   **superadmin**:
    - All auth endpoints: ✓
    - All user endpoints: ✓
    - All tournament endpoints: ✓
 
-   **admin@test.com**:
+   **admin**:
    - All auth endpoints: ✓
    - User endpoints: ✗ (403 Forbidden)
    - Tournament endpoints: ✓ (contextual - only assigned tournaments)
    - Roles endpoint: ✗ (403 Forbidden)
 
-   **viewer@test.com**:
+   **viewer**:
    - All auth endpoints: ✓
    - User endpoints: ✗ (403 Forbidden)
    - Tournament endpoints: ✗ (403 Forbidden)
@@ -369,10 +358,10 @@ To properly test the RBAC system with Postman:
 
 ```bash
 # Test with superadmin (should succeed)
-BASE_URL=http://localhost:3000 LOGIN_PAYLOAD='{"email":"superadmin@test.com","password":"superadmin123"}' python3 scripts/gen_postman_tournaments.py
+BASE_URL=http://localhost:3000 TEST_LOGIN_EMAIL="$SUPERADMIN_EMAIL" TEST_LOGIN_PASSWORD="$SUPERADMIN_PASSWORD" python3 scripts/gen_postman_tournaments.py
 
 # Test with admin (should fail with 403 on tournament endpoints)
-BASE_URL=http://localhost:3000 LOGIN_PAYLOAD='{"email":"admin@test.com","password":"admin123"}' python3 scripts/gen_postman_tournaments.py
+BASE_URL=http://localhost:3000 TEST_LOGIN_EMAIL="$ADMIN_EMAIL" TEST_LOGIN_PASSWORD="$ADMIN_PASSWORD" python3 scripts/gen_postman_tournaments.py
 ```
 
 ### Updating Postman Scripts
@@ -388,12 +377,10 @@ To update the scripts for RBAC testing:
 2. Map roles to credentials:
 
    ```python
-   ROLE_CREDENTIALS = {
-       "superadmin": {"email": "superadmin@test.com", "password": "superadmin123"},
-       "admin": {"email": "admin@test.com", "password": "admin123"},
-       "viewer": {"email": "viewer@test.com", "password": "viewer123"},
+   LOGIN_PAYLOAD = {
+       "email": os.environ.get("TEST_LOGIN_EMAIL", ""),
+       "password": os.environ.get("TEST_LOGIN_PASSWORD", ""),
    }
-   LOGIN_PAYLOAD = ROLE_CREDENTIALS[ROLE]
    ```
 
 3. Update collection metadata to include role information:

@@ -83,7 +83,7 @@ This document provides a comprehensive recap of the implementation status, mappi
 
 ```
 POST   /auth/login           (public)
-POST   /auth/register        (public)
+POST   /auth/register        (disabled, returns 403)
 POST   /auth/logout          (public)
 GET    /auth/profile         (authenticated)
 POST   /users                (superadmin)

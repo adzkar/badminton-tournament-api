@@ -39,19 +39,9 @@ Legend:
 
 ---
 
-### `POST /auth/register` - User registration (public)
+### `POST /auth/register` - User registration (disabled)
 
-**Request Payload:**
-
-```json
-{
-  "email": "string (R)",
-  "password": "string (R)",
-  "name": "string (R)"
-}
-```
-
-**Response:** `LoginResponseDto` (same as login)
+Public self-registration is disabled. This endpoint returns `403 Forbidden` and does not create a user. Superadmins create accounts through `POST /users`; the first superadmin is bootstrapped with the documented `seed_superadmin` command.
 
 ---
 

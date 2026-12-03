@@ -22,10 +22,10 @@ from datetime import datetime
 
 BASE_URL = os.environ.get("BASE_URL", "http://localhost:3000")
 
-# Superadmin credentials (hardcoded as requested)
+# Superadmin credentials supplied through the environment
 SUPERADMIN_CREDENTIALS = {
-    "email": "superadmin@test.com",
-    "password": "superadmin123"
+    "email": os.environ.get("TEST_LOGIN_EMAIL", ""),
+    "password": os.environ.get("TEST_LOGIN_PASSWORD", "")
 }
 
 # Tournament configuration

@@ -31,13 +31,13 @@ USE_AUTH = True
 REGISTER_PATH = "/auth/register"
 LOGIN_PATH = "/auth/login"
 REGISTER_PAYLOAD = {
-    "email": "superadmin@test.com",
-    "password": "superadmin123",
+    "email": os.environ.get("TEST_REGISTER_EMAIL", ""),
+    "password": os.environ.get("TEST_REGISTER_PASSWORD", ""),
     "name": "Super Admin"
 }
 LOGIN_PAYLOAD = {
-    "email": "superadmin@test.com",
-    "password": "superadmin123"
+    "email": os.environ.get("TEST_LOGIN_EMAIL", ""),
+    "password": os.environ.get("TEST_LOGIN_PASSWORD", "")
 }
 
 # --- Request Payloads for Smoke Test ---
@@ -45,7 +45,7 @@ import uuid
 CREATE_BODY = {
     "name": "New Test User",
     "email": f"newuser{uuid.uuid4().hex[:8]}@test.com",
-    "password": "password123",
+    "password": os.environ.get("TEST_CREATED_USER_PASSWORD", ""),
     "role_id": 3  # viewer role
 }
 
