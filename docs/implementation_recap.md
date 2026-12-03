@@ -104,6 +104,7 @@ GET    /roles                (superadmin)
 - ✅ RBAC correctly enforced via middleware
 - ✅ Contextual access control via `tournament_admins` table
 - ✅ JWT-based authentication with role claims
+- ✅ Redis-backed distributed rate limiting on login, logout, disabled registration, and public QR registration mutations; limited requests receive generic 429 responses with `Retry-After`, and Redis outages fail closed with 503
 
 **Gaps:** None
 

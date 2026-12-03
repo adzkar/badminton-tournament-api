@@ -9,10 +9,14 @@ services:
     restart: unless-stopped
     env_file:
       - .env
-    ports:
-      - "3000:3000"
+    environment:
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      RATE_LIMIT_TRUST_PROXY_HEADERS: ${RATE_LIMIT_TRUST_PROXY_HEADERS:-true}
     depends_on:
-      - db
+      db:
+        condition: service_started
+      redis:
+        condition: service_healthy
     networks:
       - tournament_network
 
@@ -29,6 +33,20 @@ services:
     networks:
       - tournament_network
 
+  redis:
+    image: redis:7-alpine
+    container_name: tournament_redis
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+    networks:
+      - tournament_network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
   nginx:
     image: nginx:alpine
     container_name: tournament_nginx
@@ -44,6 +62,7 @@ services:
 
 volumes:
   pg_data:
+  redis_data:
 
 networks:
   tournament_network:

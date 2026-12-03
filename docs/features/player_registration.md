@@ -105,6 +105,7 @@ The player taps "Register" on their phone. Creates a row in `player_registration
 
 **Behavior:**
 
+- Requests are Redis-rate-limited by player+IP and aggregate IP before registration state is inspected
 - If already registered → return `409 Conflict` with a clear message
 - If the path tournament does not own the player → `403 Forbidden`
 - If tournament or player doesn't exist → `404 Not Found`
@@ -201,7 +202,7 @@ The two public endpoints intentionally require no JWT. The QR code is the "crede
 
 **Why keep `tournament_id` on `player_registrations` when `players` already has it?** Denormalization for query performance. Filtering registrations by tournament without joining `players` first is much faster, and the value is immutable so there's no sync risk.
 
-**Why no rate limiting mentioned in the RBAC?** You'll want to add IP-based rate limiting on the public POST endpoint specifically. Without it, someone could spam register/unregister (if you ever add a self-unregister). Not a schema concern but worth flagging for the middleware layer.
+**Why are the QR limits not part of RBAC?** Rate limiting is abuse control rather than authorization. The public registration endpoint uses Redis-backed distributed sliding-window limits (10/minute per player+IP and 60/minute per IP by default) before registration state is inspected. Limits are shared across application instances and fail closed if Redis is unavailable.
 
 **Why `registered_by` as a string rather than FK to `users`?** Because the player registering themselves has no user account. Using `"self"` vs `"admin"` as a string enum preserves the audit trail without forcing a nullable FK that would be null most of the time.
 

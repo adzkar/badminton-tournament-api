@@ -5,7 +5,7 @@ members = ["migration"]
 name = "badminton-tournament-api"
 version = "0.1.0"
 edition = "2021"
-rust-version = "1.87"
+rust-version = "1.88"
 
 [dependencies]
 async-trait = "0.1.89"
@@ -28,6 +28,15 @@ bcrypt = "0.15"
 uuid = { version = "1", features = ["v4", "serde"] }
 chrono = { version = "0.4", features = ["serde"] }
 url = "2.5"
+redis = { version = "=1.7.1", default-features = false, features = [
+    "tokio-comp",
+    "tokio-rustls-comp",
+    "connection-manager",
+] }
+sha2 = "0.10.9"
+hkdf = "0.12.4"
+hmac = "0.12.1"
+percent-encoding = "2.3.1"
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }

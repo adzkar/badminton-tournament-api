@@ -1,4 +1,4 @@
-use axum::http::StatusCode;
+use axum::http::{header, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use sea_orm::{DbErr, RuntimeErr};
@@ -6,6 +6,8 @@ use serde::de::DeserializeOwned;
 use thiserror::Error;
 
 use crate::api::dto::response_dto::ErrorResponse;
+
+const RATE_LIMIT_UNAVAILABLE_RETRY_AFTER_SECONDS: u64 = 5;
 
 // Note: project uses thiserror 2.x — the derive syntax is identical to 1.x,
 // but #[from] on non-std types now requires the type to implement std::error::Error.
@@ -178,6 +180,12 @@ pub enum AppError {
     // Infrastructure errors
     #[error("Database operation failed")]
     Database,
+
+    #[error("Too many requests")]
+    RateLimited { retry_after_seconds: u64 },
+
+    #[error("Rate limiter unavailable")]
+    RateLimitUnavailable,
 
     #[error("Password hashing error")]
     PasswordHash,
@@ -420,13 +428,29 @@ impl IntoResponse for AppError {
             AppError::PrizeRankInvalidShuttleDeduction => StatusCode::BAD_REQUEST,
             AppError::PrizeRankShuttleDeductionExceedsGross => StatusCode::BAD_REQUEST,
             AppError::Database => StatusCode::INTERNAL_SERVER_ERROR,
+            AppError::RateLimited { .. } => StatusCode::TOO_MANY_REQUESTS,
+            AppError::RateLimitUnavailable => StatusCode::SERVICE_UNAVAILABLE,
             AppError::PasswordHash => StatusCode::INTERNAL_SERVER_ERROR,
             AppError::BadRequest(_) => StatusCode::BAD_REQUEST,
         };
 
+        let retry_after_seconds = match &self {
+            Self::RateLimited {
+                retry_after_seconds,
+            } => Some(*retry_after_seconds),
+            Self::RateLimitUnavailable => Some(RATE_LIMIT_UNAVAILABLE_RETRY_AFTER_SECONDS),
+            _ => None,
+        };
         let error_response = ErrorResponse::new(self.to_string(), serde_json::json!({}));
+        let mut response = (status, Json(error_response)).into_response();
 
-        (status, Json(error_response)).into_response()
+        if let Some(retry_after_seconds) = retry_after_seconds {
+            if let Ok(value) = HeaderValue::from_str(&retry_after_seconds.to_string()) {
+                response.headers_mut().insert(header::RETRY_AFTER, value);
+            }
+        }
+
+        response
     }
 }
 
@@ -543,5 +567,15 @@ mod tests {
         ));
 
         assert_eq!(error.to_string(), "Database operation failed");
+    }
+
+    #[test]
+    fn rate_limit_unavailable_response_is_generic_and_retryable() {
+        let response = AppError::RateLimitUnavailable.into_response();
+        assert_eq!(StatusCode::SERVICE_UNAVAILABLE, response.status());
+        assert_eq!(
+            Some(&HeaderValue::from_static("5")),
+            response.headers().get(header::RETRY_AFTER)
+        );
     }
 }

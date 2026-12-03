@@ -8,6 +8,13 @@ const DEFAULT_POSTGRES_HOST: &str = "localhost";
 const DEFAULT_POSTGRES_PORT: u16 = 5432;
 const DEFAULT_SERVER_HOST: &str = "0.0.0.0";
 const DEFAULT_SERVER_PORT: u16 = 3000;
+const DEFAULT_RATE_LIMIT_KEY_PREFIX: &str = "badminton-tournament-api";
+const DEFAULT_LOGIN_EMAIL_IP_PER_MINUTE: u32 = 5;
+const DEFAULT_LOGIN_IP_PER_MINUTE: u32 = 30;
+const DEFAULT_LOGOUT_IP_PER_MINUTE: u32 = 60;
+const DEFAULT_REGISTRATION_IP_PER_MINUTE: u32 = 10;
+const DEFAULT_QR_PLAYER_IP_PER_MINUTE: u32 = 10;
+const DEFAULT_QR_IP_PER_MINUTE: u32 = 60;
 
 /// Deployment environment controlling production safeguards and diagnostics.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -24,14 +31,85 @@ impl AppEnv {
     }
 }
 
+/// CORS origin policy applied to browser requests.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CorsOriginPolicy {
+    /// Do not emit CORS approval headers for any origin.
+    DenyAll,
+    /// Allow every browser origin. This is valid only outside production.
+    AllowAny,
+    /// Allow only the exact normalized origins in this list.
+    AllowList(Vec<String>),
+}
+
+/// Cross-origin browser access configuration.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CorsConfig {
+    pub origins: CorsOriginPolicy,
+}
+
+/// Redis-backed distributed rate-limit configuration.
+#[derive(Clone, PartialEq, Eq)]
+pub struct RateLimitConfig {
+    pub redis_url: String,
+    pub key_prefix: String,
+    pub login_email_ip_per_minute: u32,
+    pub login_ip_per_minute: u32,
+    pub logout_ip_per_minute: u32,
+    pub registration_ip_per_minute: u32,
+    pub qr_player_ip_per_minute: u32,
+    pub qr_ip_per_minute: u32,
+    pub trust_proxy_headers: bool,
+}
+
 /// Runtime configuration loaded from the process environment.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct AppConfig {
     pub database_url: String,
     pub jwt_secret: String,
     pub host: String,
     pub port: u16,
     pub app_env: AppEnv,
+    pub cors: CorsConfig,
+    pub rate_limit: RateLimitConfig,
+}
+
+impl std::fmt::Debug for RateLimitConfig {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("RateLimitConfig")
+            .field(
+                "redis_url",
+                &redacted_url(&self.redis_url, "<invalid redis url>"),
+            )
+            .field("key_prefix", &self.key_prefix)
+            .field("login_email_ip_per_minute", &self.login_email_ip_per_minute)
+            .field("login_ip_per_minute", &self.login_ip_per_minute)
+            .field("logout_ip_per_minute", &self.logout_ip_per_minute)
+            .field(
+                "registration_ip_per_minute",
+                &self.registration_ip_per_minute,
+            )
+            .field("qr_player_ip_per_minute", &self.qr_player_ip_per_minute)
+            .field("qr_ip_per_minute", &self.qr_ip_per_minute)
+            .field("trust_proxy_headers", &self.trust_proxy_headers)
+            .finish()
+    }
+}
+
+impl std::fmt::Debug for AppConfig {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("AppConfig")
+            .field("database_url", &self.redacted_database_url())
+            .field("jwt_secret", &"<redacted>")
+            .field("host", &self.host)
+            .field("port", &self.port)
+            .field("app_env", &self.app_env)
+            .field("cors", &self.cors)
+            .field("rate_limit", &self.rate_limit)
+            .finish()
+    }
 }
 
 /// Configuration validation failure that never echoes secret values.
@@ -51,6 +129,24 @@ pub enum ConfigError {
         variable: &'static str,
         reason: &'static str,
     },
+
+    #[error("environment variable {variable} must be a valid Redis URL: {reason}")]
+    InvalidRedisUrl {
+        variable: &'static str,
+        reason: &'static str,
+    },
+
+    #[error("environment variable CORS_ALLOWED_ORIGINS is invalid: {reason}")]
+    InvalidCorsOrigins { reason: &'static str },
+
+    #[error("environment variable {variable} must be a positive integer")]
+    InvalidPositiveInteger { variable: &'static str },
+
+    #[error("environment variable {variable} must be true or false")]
+    InvalidBoolean { variable: &'static str },
+
+    #[error("environment variable RATE_LIMIT_KEY_PREFIX is invalid: {reason}")]
+    InvalidRateLimitKeyPrefix { reason: &'static str },
 
     #[error("environment variable APP_ENV must be one of development, test, or production")]
     InvalidAppEnv,
@@ -84,6 +180,8 @@ impl AppConfig {
         let host =
             optional_value(&vars, "HOST")?.unwrap_or_else(|| DEFAULT_SERVER_HOST.to_string());
         let port = parse_port(&vars, "PORT", DEFAULT_SERVER_PORT)?;
+        let cors = parse_cors_config(&vars, app_env)?;
+        let rate_limit = parse_rate_limit_config(&vars)?;
 
         Ok(Self {
             database_url,
@@ -91,41 +189,52 @@ impl AppConfig {
             host,
             port,
             app_env,
+            cors,
+            rate_limit,
         })
     }
 
-    /// Return the configured database URL with any password replaced for diagnostics.
+    /// Return the configured database URL with credentials replaced for diagnostics.
     pub fn redacted_database_url(&self) -> String {
-        match Url::parse(&self.database_url) {
-            Ok(mut url) => {
-                if url.password().is_some() {
-                    let _ = url.set_password(Some("***"));
-                }
+        redacted_url(&self.database_url, "<invalid database url>")
+    }
 
-                let query_pairs: Vec<(String, String)> = url
-                    .query_pairs()
-                    .map(|(key, value)| {
-                        if is_sensitive_query_key(&key) {
-                            (key.into_owned(), "***".to_string())
-                        } else {
-                            (key.into_owned(), value.into_owned())
-                        }
-                    })
-                    .collect();
-                if !query_pairs.is_empty() {
-                    let mut pairs = url.query_pairs_mut();
-                    pairs.clear();
-                    pairs.extend_pairs(
-                        query_pairs
-                            .iter()
-                            .map(|(key, value)| (key.as_str(), value.as_str())),
-                    );
-                }
+    /// Return the configured Redis URL with credentials replaced for diagnostics.
+    pub fn redacted_redis_url(&self) -> String {
+        redacted_url(&self.rate_limit.redis_url, "<invalid redis url>")
+    }
+}
 
-                url.into()
+pub(crate) fn redacted_url(value: &str, invalid_label: &str) -> String {
+    match Url::parse(value) {
+        Ok(mut url) => {
+            if url.password().is_some() {
+                let _ = url.set_password(Some("***"));
             }
-            Err(_) => "<invalid database url>".to_string(),
+
+            let query_pairs: Vec<(String, String)> = url
+                .query_pairs()
+                .map(|(key, value)| {
+                    if is_sensitive_query_key(&key) {
+                        (key.into_owned(), "***".to_string())
+                    } else {
+                        (key.into_owned(), value.into_owned())
+                    }
+                })
+                .collect();
+            if !query_pairs.is_empty() {
+                let mut pairs = url.query_pairs_mut();
+                pairs.clear();
+                pairs.extend_pairs(
+                    query_pairs
+                        .iter()
+                        .map(|(key, value)| (key.as_str(), value.as_str())),
+                );
+            }
+
+            url.into()
         }
+        Err(_) => invalid_label.to_string(),
     }
 }
 
@@ -147,6 +256,197 @@ fn is_sensitive_query_key(key: &str) -> bool {
             | "sslpassword"
             | "token"
     )
+}
+
+fn parse_cors_config(
+    vars: &HashMap<String, String>,
+    app_env: AppEnv,
+) -> Result<CorsConfig, ConfigError> {
+    let Some(raw_origins) = optional_value(vars, "CORS_ALLOWED_ORIGINS")? else {
+        return Ok(CorsConfig {
+            origins: CorsOriginPolicy::DenyAll,
+        });
+    };
+
+    let origins: Vec<&str> = raw_origins.split(',').map(str::trim).collect();
+    if origins.iter().any(|origin| origin.is_empty()) {
+        return Err(ConfigError::InvalidCorsOrigins {
+            reason: "entries must not be empty",
+        });
+    }
+
+    if origins.contains(&"*") {
+        if origins.len() != 1 {
+            return Err(ConfigError::InvalidCorsOrigins {
+                reason: "wildcard cannot be combined with exact origins",
+            });
+        }
+        if app_env.is_production() {
+            return Err(ConfigError::InvalidCorsOrigins {
+                reason: "wildcard origins are forbidden in production",
+            });
+        }
+        return Ok(CorsConfig {
+            origins: CorsOriginPolicy::AllowAny,
+        });
+    }
+
+    let mut normalized_origins = Vec::with_capacity(origins.len());
+    for origin in &origins {
+        let Some(normalized) = normalize_cors_origin(origin) else {
+            return Err(ConfigError::InvalidCorsOrigins {
+                reason: "entries must be exact http or https origins without paths, credentials, query strings, or fragments",
+            });
+        };
+        normalized_origins.push(normalized);
+    }
+
+    Ok(CorsConfig {
+        origins: CorsOriginPolicy::AllowList(normalized_origins),
+    })
+}
+
+fn normalize_cors_origin(origin: &str) -> Option<String> {
+    if origin.len() > 2048 || origin.ends_with('/') {
+        return None;
+    }
+
+    let url = Url::parse(origin).ok()?;
+    if !(matches!(url.scheme(), "http" | "https")
+        && url.username().is_empty()
+        && url.password().is_none()
+        && url.host_str().is_some_and(|host| !host.is_empty())
+        && url.path() == "/"
+        && url.query().is_none()
+        && url.fragment().is_none())
+    {
+        return None;
+    }
+
+    Some(url.origin().ascii_serialization())
+}
+
+fn parse_rate_limit_config(vars: &HashMap<String, String>) -> Result<RateLimitConfig, ConfigError> {
+    let redis_url = validate_redis_url(required_value(vars, "REDIS_URL")?)?;
+    let key_prefix = parse_rate_limit_key_prefix(vars)?;
+
+    Ok(RateLimitConfig {
+        redis_url,
+        key_prefix,
+        login_email_ip_per_minute: parse_positive_u32(
+            vars,
+            "RATE_LIMIT_LOGIN_EMAIL_IP_PER_MINUTE",
+            DEFAULT_LOGIN_EMAIL_IP_PER_MINUTE,
+        )?,
+        login_ip_per_minute: parse_positive_u32(
+            vars,
+            "RATE_LIMIT_LOGIN_IP_PER_MINUTE",
+            DEFAULT_LOGIN_IP_PER_MINUTE,
+        )?,
+        logout_ip_per_minute: parse_positive_u32(
+            vars,
+            "RATE_LIMIT_LOGOUT_IP_PER_MINUTE",
+            DEFAULT_LOGOUT_IP_PER_MINUTE,
+        )?,
+        registration_ip_per_minute: parse_positive_u32(
+            vars,
+            "RATE_LIMIT_REGISTRATION_IP_PER_MINUTE",
+            DEFAULT_REGISTRATION_IP_PER_MINUTE,
+        )?,
+        qr_player_ip_per_minute: parse_positive_u32(
+            vars,
+            "RATE_LIMIT_QR_PLAYER_IP_PER_MINUTE",
+            DEFAULT_QR_PLAYER_IP_PER_MINUTE,
+        )?,
+        qr_ip_per_minute: parse_positive_u32(
+            vars,
+            "RATE_LIMIT_QR_IP_PER_MINUTE",
+            DEFAULT_QR_IP_PER_MINUTE,
+        )?,
+        trust_proxy_headers: parse_bool(vars, "RATE_LIMIT_TRUST_PROXY_HEADERS", false)?,
+    })
+}
+
+fn validate_redis_url(value: String) -> Result<String, ConfigError> {
+    let url = Url::parse(&value).map_err(|_| ConfigError::InvalidRedisUrl {
+        variable: "REDIS_URL",
+        reason: "invalid URL syntax",
+    })?;
+
+    if !matches!(url.scheme(), "redis" | "rediss") {
+        return Err(ConfigError::InvalidRedisUrl {
+            variable: "REDIS_URL",
+            reason: "scheme must be redis or rediss",
+        });
+    }
+
+    if url.host_str().is_none_or(str::is_empty) {
+        return Err(ConfigError::InvalidRedisUrl {
+            variable: "REDIS_URL",
+            reason: "host is required",
+        });
+    }
+
+    let path = url.path();
+    if path.len() > 1 && !path[1..].chars().all(|c| c.is_ascii_digit()) {
+        return Err(ConfigError::InvalidRedisUrl {
+            variable: "REDIS_URL",
+            reason: "database index must be numeric",
+        });
+    }
+
+    if url.fragment().is_some() {
+        return Err(ConfigError::InvalidRedisUrl {
+            variable: "REDIS_URL",
+            reason: "fragments are not supported",
+        });
+    }
+
+    Ok(value)
+}
+
+fn parse_rate_limit_key_prefix(vars: &HashMap<String, String>) -> Result<String, ConfigError> {
+    let prefix = optional_value(vars, "RATE_LIMIT_KEY_PREFIX")?
+        .unwrap_or_else(|| DEFAULT_RATE_LIMIT_KEY_PREFIX.to_string());
+
+    if prefix.len() > 64
+        || !prefix
+            .chars()
+            .all(|character| character.is_ascii_alphanumeric() || matches!(character, '-' | '_'))
+    {
+        return Err(ConfigError::InvalidRateLimitKeyPrefix {
+            reason: "use at most 64 ASCII alphanumeric, hyphen, or underscore characters",
+        });
+    }
+
+    Ok(prefix)
+}
+
+fn parse_positive_u32(
+    vars: &HashMap<String, String>,
+    name: &'static str,
+    default: u32,
+) -> Result<u32, ConfigError> {
+    match optional_value(vars, name)? {
+        None => Ok(default),
+        Some(value) => match value.parse::<u32>() {
+            Ok(parsed) if parsed > 0 => Ok(parsed),
+            _ => Err(ConfigError::InvalidPositiveInteger { variable: name }),
+        },
+    }
+}
+
+fn parse_bool(
+    vars: &HashMap<String, String>,
+    name: &'static str,
+    default: bool,
+) -> Result<bool, ConfigError> {
+    match optional_value(vars, name)? {
+        None => Ok(default),
+        Some(value) if value == "true" => Ok(true),
+        Some(value) if value == "false" => Ok(false),
+        Some(_) => Err(ConfigError::InvalidBoolean { variable: name }),
+    }
 }
 
 fn parse_app_env(vars: &HashMap<String, String>) -> Result<AppEnv, ConfigError> {
@@ -428,6 +728,7 @@ mod tests {
             ("POSTGRES_DB", "tournament_db"),
             ("JWT_SECRET", "test-jwt-secret-with-at-least-32-bytes"),
             ("APP_ENV", "development"),
+            ("REDIS_URL", "redis://localhost:6379/0"),
         ])
     }
 
@@ -474,6 +775,7 @@ mod tests {
             ("POSTGRES_DB", "tournament_db"),
             ("JWT_SECRET", "test-jwt-secret-with-at-least-32-bytes"),
             ("APP_ENV", "development"),
+            ("REDIS_URL", "redis://localhost:6379/0"),
         ]);
 
         let config = AppConfig::from_entries(vars).expect("config should parse");
@@ -502,6 +804,7 @@ mod tests {
             ("POSTGRES_DB", "tournament_db"),
             ("JWT_SECRET", "test-jwt-secret-with-at-least-32-bytes"),
             ("APP_ENV", "development"),
+            ("REDIS_URL", "redis://localhost:6379/0"),
         ]);
 
         let error = AppConfig::from_entries(vars).expect_err("config should fail");
@@ -645,6 +948,221 @@ mod tests {
         let error = AppConfig::from_entries(vars).expect_err("whitespace secret should fail");
         assert!(matches!(error, ConfigError::WeakJwtSecret { .. }));
         assert!(!error.to_string().contains(secret));
+    }
+
+    #[test]
+    fn cors_defaults_to_deny_all_and_accepts_exact_origin_lists() {
+        let config = AppConfig::from_entries(component_entries()).expect("config should parse");
+        assert_eq!(config.cors.origins, CorsOriginPolicy::DenyAll);
+
+        let mut vars = component_entries();
+        vars.extend(entries(&[(
+            "CORS_ALLOWED_ORIGINS",
+            "https://viewer.example.com, http://localhost:5173",
+        )]));
+        let config = AppConfig::from_entries(vars).expect("config should parse");
+        assert_eq!(
+            config.cors.origins,
+            CorsOriginPolicy::AllowList(vec![
+                "https://viewer.example.com".to_string(),
+                "http://localhost:5173".to_string(),
+            ])
+        );
+
+        let mut vars = component_entries();
+        vars.extend(entries(&[(
+            "CORS_ALLOWED_ORIGINS",
+            "HTTPS://VIEWER.EXAMPLE.COM:443",
+        )]));
+        let config = AppConfig::from_entries(vars).expect("config should parse");
+        assert_eq!(
+            config.cors.origins,
+            CorsOriginPolicy::AllowList(vec!["https://viewer.example.com".to_string()])
+        );
+    }
+
+    #[test]
+    fn cors_wildcard_is_allowed_only_outside_production() {
+        let mut vars = component_entries();
+        vars.extend(entries(&[("CORS_ALLOWED_ORIGINS", "*")]));
+        let config = AppConfig::from_entries(vars).expect("development wildcard should parse");
+        assert_eq!(config.cors.origins, CorsOriginPolicy::AllowAny);
+
+        let mut vars = component_entries();
+        vars.extend(entries(&[
+            ("APP_ENV", "production"),
+            ("JWT_SECRET", "K9v$2mQ!xZ7#pL4&sD8@fG6*hJ3%rT5^yU1"),
+            ("CORS_ALLOWED_ORIGINS", "*"),
+        ]));
+        let error = AppConfig::from_entries(vars).expect_err("production wildcard should fail");
+        assert!(matches!(error, ConfigError::InvalidCorsOrigins { .. }));
+    }
+
+    #[test]
+    fn invalid_cors_origins_are_rejected_without_echoing_values() {
+        for origins in [
+            "https://viewer.example.com/path",
+            "https://user:pass@viewer.example.com",
+            "https://viewer.example.com?query=1",
+            "javascript://viewer.example.com",
+            "https://viewer.example.com,",
+            "*,https://viewer.example.com",
+        ] {
+            let mut vars = component_entries();
+            vars.extend(entries(&[("CORS_ALLOWED_ORIGINS", origins)]));
+            let error = AppConfig::from_entries(vars).expect_err("invalid CORS should fail");
+            assert!(matches!(error, ConfigError::InvalidCorsOrigins { .. }));
+            assert!(!error.to_string().contains("pass"));
+        }
+    }
+
+    #[test]
+    fn redis_url_is_required_validated_and_redacted() {
+        let mut vars = component_entries();
+        vars.retain(|(key, _)| key != "REDIS_URL");
+        let error = AppConfig::from_entries(vars).expect_err("missing REDIS_URL should fail");
+        assert_eq!(
+            error,
+            ConfigError::MissingRequired {
+                variable: "REDIS_URL"
+            }
+        );
+
+        for redis_url in [
+            "postgres://localhost/0",
+            "redis:///0",
+            "redis://localhost/not-a-number",
+            "redis://localhost/0#insecure",
+            "not a url",
+        ] {
+            let mut vars = component_entries();
+            vars.extend(entries(&[("REDIS_URL", redis_url)]));
+            let error = AppConfig::from_entries(vars).expect_err("invalid Redis URL should fail");
+            assert!(matches!(error, ConfigError::InvalidRedisUrl { .. }));
+        }
+
+        for redis_url in [
+            "redis://localhost:6379",
+            "redis://localhost:6379/",
+            "redis://localhost:6379/0",
+        ] {
+            let mut vars = component_entries();
+            vars.extend(entries(&[("REDIS_URL", redis_url)]));
+            AppConfig::from_entries(vars).expect("valid Redis URL should parse");
+        }
+
+        let mut vars = component_entries();
+        vars.extend(entries(&[(
+            "REDIS_URL",
+            "redis://limiter:redis-secret@redis.example.com:6380/2?token=query-secret",
+        )]));
+        let config = AppConfig::from_entries(vars).expect("valid Redis URL should parse");
+        let redacted = config.redacted_redis_url();
+        assert!(!redacted.contains("redis-secret"));
+        assert!(!redacted.contains("query-secret"));
+        assert!(redacted.contains("redis.example.com"));
+    }
+
+    #[test]
+    fn rate_limits_have_balanced_defaults_and_validate_overrides() {
+        let config = AppConfig::from_entries(component_entries()).expect("config should parse");
+        assert_eq!(config.rate_limit.login_email_ip_per_minute, 5);
+        assert_eq!(config.rate_limit.login_ip_per_minute, 30);
+        assert_eq!(config.rate_limit.logout_ip_per_minute, 60);
+        assert_eq!(config.rate_limit.registration_ip_per_minute, 10);
+        assert_eq!(config.rate_limit.qr_player_ip_per_minute, 10);
+        assert_eq!(config.rate_limit.qr_ip_per_minute, 60);
+        assert!(!config.rate_limit.trust_proxy_headers);
+
+        let mut vars = component_entries();
+        vars.extend(entries(&[
+            ("RATE_LIMIT_LOGIN_EMAIL_IP_PER_MINUTE", "2"),
+            ("RATE_LIMIT_LOGIN_IP_PER_MINUTE", "3"),
+            ("RATE_LIMIT_LOGOUT_IP_PER_MINUTE", "4"),
+            ("RATE_LIMIT_REGISTRATION_IP_PER_MINUTE", "5"),
+            ("RATE_LIMIT_QR_PLAYER_IP_PER_MINUTE", "6"),
+            ("RATE_LIMIT_QR_IP_PER_MINUTE", "7"),
+            ("RATE_LIMIT_TRUST_PROXY_HEADERS", "true"),
+            ("RATE_LIMIT_KEY_PREFIX", "custom_prefix-1"),
+        ]));
+        let config = AppConfig::from_entries(vars).expect("rate overrides should parse");
+        assert_eq!(config.rate_limit.login_email_ip_per_minute, 2);
+        assert_eq!(config.rate_limit.login_ip_per_minute, 3);
+        assert_eq!(config.rate_limit.logout_ip_per_minute, 4);
+        assert_eq!(config.rate_limit.registration_ip_per_minute, 5);
+        assert_eq!(config.rate_limit.qr_player_ip_per_minute, 6);
+        assert_eq!(config.rate_limit.qr_ip_per_minute, 7);
+        assert!(config.rate_limit.trust_proxy_headers);
+        assert_eq!(config.rate_limit.key_prefix, "custom_prefix-1");
+
+        for (name, value) in [
+            ("RATE_LIMIT_LOGIN_EMAIL_IP_PER_MINUTE", "0"),
+            ("RATE_LIMIT_LOGIN_IP_PER_MINUTE", "0"),
+            ("RATE_LIMIT_LOGOUT_IP_PER_MINUTE", "0"),
+            ("RATE_LIMIT_REGISTRATION_IP_PER_MINUTE", "0"),
+            ("RATE_LIMIT_QR_PLAYER_IP_PER_MINUTE", "0"),
+            ("RATE_LIMIT_QR_IP_PER_MINUTE", "0"),
+        ] {
+            let mut vars = component_entries();
+            vars.extend(entries(&[(name, value)]));
+            let error = AppConfig::from_entries(vars).expect_err("zero rate limit should fail");
+            assert_eq!(
+                error,
+                ConfigError::InvalidPositiveInteger { variable: name }
+            );
+        }
+    }
+
+    #[test]
+    fn rate_limit_key_prefix_and_proxy_boolean_are_validated() {
+        for prefix in ["", "has spaces", "has:colon", &"x".repeat(65)] {
+            let mut vars = component_entries();
+            if prefix.is_empty() {
+                vars.extend(entries(&[("RATE_LIMIT_KEY_PREFIX", " ")]));
+            } else {
+                vars.extend(entries(&[("RATE_LIMIT_KEY_PREFIX", prefix)]));
+            }
+            let error = AppConfig::from_entries(vars).expect_err("invalid prefix should fail");
+            assert!(matches!(
+                error,
+                ConfigError::Empty { .. } | ConfigError::InvalidRateLimitKeyPrefix { .. }
+            ));
+        }
+
+        let mut vars = component_entries();
+        vars.extend(entries(&[("RATE_LIMIT_TRUST_PROXY_HEADERS", "yes")]));
+        let error = AppConfig::from_entries(vars).expect_err("invalid boolean should fail");
+        assert_eq!(
+            error,
+            ConfigError::InvalidBoolean {
+                variable: "RATE_LIMIT_TRUST_PROXY_HEADERS"
+            }
+        );
+    }
+
+    #[test]
+    fn config_debug_output_redacts_secrets() {
+        let jwt_secret = "test-jwt-secret-with-at-least-32-bytes";
+        let mut vars = component_entries();
+        vars.extend(entries(&[
+            (
+                "DATABASE_URL",
+                "postgres://tournament_user:db-debug-secret@db.example.com:5432/tournament_db",
+            ),
+            (
+                "REDIS_URL",
+                "redis://limiter:redis-debug-secret@redis.example.com:6380/2",
+            ),
+        ]));
+        let config = AppConfig::from_entries(vars).expect("config should parse");
+
+        let debug = format!("{config:?}");
+
+        assert!(!debug.contains("db-debug-secret"));
+        assert!(!debug.contains("redis-debug-secret"));
+        assert!(!debug.contains(jwt_secret));
+        assert!(debug.contains("db.example.com"));
+        assert!(debug.contains("redis.example.com"));
     }
 
     #[test]

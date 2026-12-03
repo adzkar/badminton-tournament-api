@@ -56,9 +56,28 @@ The same query parameter names are validated as on their administrative counterp
 
 ---
 
+## Browser access and abuse controls
+
+Browser CORS access is controlled by `CORS_ALLOWED_ORIGINS`. When unset, no origin receives approving CORS headers. Exact `http`/`https` origins are matched after normalization; wildcard origins are valid only outside production and are never combined with credentials. CORS does not replace authorization or rate limiting: disallowed browser origins are not blocked server-side, but browsers do not receive permission headers.
+
+The following public mutation endpoints use Redis-backed distributed sliding-window rate limits shared across application instances:
+
+| Endpoint | Default dimensions |
+| --- | --- |
+| `POST /auth/login` | 5/minute per email+IP and 30/minute per IP |
+| `POST /auth/logout` | 60/minute per IP |
+| `POST /auth/register` | 10/minute per IP |
+| `POST /public/tournaments/{tournament_id}/player-registrations/{player_id}/register` | 10/minute per player+IP and 60/minute per IP |
+
+A limited request returns HTTP 429 with a generic `Too many requests` body and a `Retry-After` header. The response intentionally does not identify which dimension was exhausted or whether the requested account/player exists. If the Redis rate-limit store is unavailable, these endpoints fail closed with HTTP 503 and a short `Retry-After` rather than bypassing abuse controls. Client IP identity comes from the direct socket peer unless `RATE_LIMIT_TRUST_PROXY_HEADERS=true` is explicitly configured for a trusted proxy that overwrites forwarding headers. Rate-limit identities are stored only as keyed HMAC-SHA256 values, never as raw emails, IP addresses, or player IDs.
+
+---
+
 ## Authentication
 
 ### `POST /auth/login` - User login (public)
+
+Rate limited to 5 requests/minute per email+IP and 30 requests/minute per IP by default.
 
 **Request Payload:**
 
@@ -89,11 +108,13 @@ The same query parameter names are validated as on their administrative counterp
 
 ### `POST /auth/register` - User registration (disabled)
 
-Public self-registration is disabled. This endpoint returns `403 Forbidden` and does not create a user. Superadmins create accounts through `POST /users`; the first superadmin is bootstrapped with the documented `seed_superadmin` command.
+Public self-registration is disabled. This endpoint returns `403 Forbidden` and does not create a user. It is rate limited to 10 requests/minute per IP by default. Superadmins create accounts through `POST /users`; the first superadmin is bootstrapped with the documented `seed_superadmin` command.
 
 ---
 
 ### `POST /auth/logout` - User logout (public)
+
+Rate limited to 60 requests/minute per IP by default.
 
 **Response:** Success message
 
@@ -1020,7 +1041,7 @@ Public self-registration is disabled. This endpoint returns `403 Forbidden` and 
 
 ### `POST /public/tournaments/{tournament_id}/player-registrations/{player_id}/register` - Register player through QR (public)
 
-Public QR registrations always record `registered_by` as `self`, even when a token is supplied. The response deliberately omits attribution and device details.
+Public QR registrations always record `registered_by` as `self`, even when a token is supplied. The response deliberately omits attribution and device details. The endpoint is rate limited to 10 requests/minute per player+IP and 60 requests/minute per IP by default.
 
 **Request Payload:**
 

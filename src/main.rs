@@ -1,7 +1,9 @@
 use badminton_tournament_api::{
     build_app,
     config::{AppConfig, AppEnv},
+    infrastructure::redis_rate_limiter::RedisRateLimiter,
 };
+use std::net::SocketAddr;
 use tracing_subscriber::EnvFilter;
 
 #[tokio::main]
@@ -27,15 +29,20 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     })?;
     tracing::info!("database connection established successfully");
 
-    let app = build_app(db, config.jwt_secret.clone());
-
     let bind_address = format!("{}:{}", config.host, config.port);
+    let rate_limiter = RedisRateLimiter::connect(&config.rate_limit, &config.jwt_secret).await?;
+    let app = build_app(db, config, rate_limiter);
+
     tracing::info!(
         bind_address = %bind_address,
         "badminton tournament api listening"
     );
     let listener = tokio::net::TcpListener::bind(&bind_address).await?;
-    axum::serve(listener, app).await?;
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .await?;
 
     Ok(())
 }
