@@ -115,7 +115,7 @@ Creates a new transaction.
 | Field              | Type    | Required | Notes                          |
 | ------------------ | ------- | -------- | ------------------------------ |
 | `player_id`        | uuid    | Yes      | Must belong to this tournament |
-| `transaction_type` | integer | Yes      | Must be a valid type ID (1–5)  |
+| `transaction_type` | integer | Yes      | Must reference a row in `transaction_type`  |
 | `payment_method`   | string  | Yes      | `"transfer"` or `"cash"`       |
 | `amount`           | integer | Yes      | Signed IDR, cannot be zero     |
 | `notes`            | string  | No       |                                |
@@ -128,9 +128,10 @@ Creates a new transaction.
 | Code | Error Code                           | Condition                              |
 | ---- | ------------------------------------ | -------------------------------------- |
 | 400  | `TRANSACTION_EMPTY_REQUIRED_FIELD`   | Any required field is missing or blank |
-| 400  | `TRANSACTION_INVALID_TYPE`           | `transaction_type` not in 1–5          |
+| 400  | `TRANSACTION_INVALID_TYPE`           | `transaction_type` does not reference `transaction_type`          |
 | 400  | `TRANSACTION_INVALID_PAYMENT_METHOD` | Not `"transfer"` or `"cash"`           |
 | 400  | `TRANSACTION_AMOUNT_ZERO`            | `amount` is zero                       |
+| 400  | `TRANSACTION_INVALID_AMOUNT_FOR_TYPE` | Amount sign conflicts with the type    |
 | 404  | `PLAYER_NOT_FOUND`                   | `player_id` not found in tournament    |
 
 ---
@@ -146,7 +147,7 @@ Updates an existing transaction. All fields are optional — only supplied field
 | Field              | Type    | Required | Notes                         |
 | ------------------ | ------- | -------- | ----------------------------- |
 | `player_id`        | uuid    | No       |                               |
-| `transaction_type` | integer | No       | Must be a valid type ID (1–5) |
+| `transaction_type` | integer | No       | Must reference a row in `transaction_type` |
 | `payment_method`   | string  | No       | `"transfer"` or `"cash"`      |
 | `amount`           | integer | No       | Signed IDR, cannot be zero    |
 | `notes`            | string  | No       |                               |
@@ -158,9 +159,10 @@ Updates an existing transaction. All fields are optional — only supplied field
 
 | Code | Error Code                           | Condition                               |
 | ---- | ------------------------------------ | --------------------------------------- |
-| 400  | `TRANSACTION_INVALID_TYPE`           | `transaction_type` not in 1–5           |
+| 400  | `TRANSACTION_INVALID_TYPE`           | `transaction_type` does not reference `transaction_type`           |
 | 400  | `TRANSACTION_INVALID_PAYMENT_METHOD` | Not `"transfer"` or `"cash"`            |
 | 400  | `TRANSACTION_AMOUNT_ZERO`            | `amount` is zero                        |
+| 400  | `TRANSACTION_INVALID_AMOUNT_FOR_TYPE` | Amount sign conflicts with the type     |
 | 404  | `TRANSACTION_NOT_FOUND`              | No transaction with this ID             |
 | 404  | `PLAYER_NOT_FOUND`                   | New `player_id` not found in tournament |
 | 409  | `TRANSACTION_ALREADY_DELETED`        | Transaction is soft-deleted             |
@@ -188,7 +190,7 @@ Soft-deletes a transaction.
 
 **`running_balance` omitted from write responses.** Create and update responses intentionally omit it to avoid a second window-function query on every write. Callers that need the updated balance call `GET /transactions/:id`.
 
-**`transaction_type` validated against the seed table.** Valid IDs are `1=registration_fee`, `2=shuttle_deposit`, `3=refund`, `4=prize_payout`, `5=other`. Unknown IDs return `TRANSACTION_INVALID_TYPE`. This check belongs in the service layer.
+**`transaction_type` validated against the reference table.** Valid IDs are the rows in `transaction_type` (`1=registration_fee`, `2=shuttle_deposit`, `3=refund`, `4=prize_payout`, `5=other` in the current seed data). Unknown IDs return `TRANSACTION_INVALID_TYPE`; the database also enforces the foreign key. Registration-fee and shuttle-deposit rows must be positive, refund and prize-payout rows must be negative, and legacy `other` rows may use either non-zero sign while DG-08 remains open.
 
 **Soft delete, no restore.** Deleting a transaction sets `deleted_at`. There is no restore endpoint — if a transaction was deleted by mistake, create a correcting entry instead. This keeps the audit trail intact and avoids a dedicated restore path.
 

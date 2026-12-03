@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use uuid::Uuid;
 
-use crate::domain::models::transaction::Transaction;
+use crate::domain::models::transaction::{transaction_amount_sign_valid, Transaction};
 use crate::domain::repositories::transaction_repository::{
     TransactionCreateParams, TransactionListParams, TransactionRepository, TransactionUpdateParams,
 };
@@ -143,7 +143,7 @@ impl TransactionRepository for SeaTransactionRepository {
         search: Option<&str>,
         player_id: Option<Uuid>,
         community_id: Option<Uuid>,
-        transaction_type: Option<i32>,
+        transaction_type: Option<i16>,
     ) -> Result<u64, AppError> {
         let mut query = transaction::Entity::find();
 
@@ -240,6 +240,12 @@ impl TransactionRepository for SeaTransactionRepository {
         if params.amount == 0 {
             return Err(AppError::TransactionAmountZero);
         }
+        if !transaction_amount_sign_valid(params.transaction_type, params.amount) {
+            return Err(AppError::TransactionInvalidAmountForType {
+                transaction_type: params.transaction_type,
+                amount: params.amount,
+            });
+        }
 
         let new_transaction = transaction::ActiveModel {
             id: Set(Uuid::new_v4()),
@@ -276,6 +282,20 @@ impl TransactionRepository for SeaTransactionRepository {
             .await
             .map_err(AppError::from_db_err)?
             .ok_or(AppError::TransactionNotFound(id))?;
+
+        let effective_transaction_type = params
+            .transaction_type
+            .unwrap_or(transaction_model.transaction_type);
+        let effective_amount = params.amount.unwrap_or(transaction_model.amount);
+        if effective_amount == 0 {
+            return Err(AppError::TransactionAmountZero);
+        }
+        if !transaction_amount_sign_valid(effective_transaction_type, effective_amount) {
+            return Err(AppError::TransactionInvalidAmountForType {
+                transaction_type: effective_transaction_type,
+                amount: effective_amount,
+            });
+        }
 
         let mut transaction_active: transaction::ActiveModel =
             transaction_model.into_active_model();

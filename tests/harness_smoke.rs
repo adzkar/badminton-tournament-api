@@ -34,7 +34,7 @@ async fn disposable_database_app_and_fixtures_are_usable() {
         .transaction(
             fixture.tournament.id,
             fixture.player1.id,
-            i32::from(registration_type),
+            registration_type,
             superadmin.id,
         )
         .await;

@@ -9,7 +9,7 @@ pub struct Model {
     pub id: Uuid,
     pub tournament_id: Uuid,
     pub player_id: Uuid,
-    pub transaction_type: i32,
+    pub transaction_type: i16,
     pub payment_method: String,
     pub amount: i32,
     pub notes: Option<String>,

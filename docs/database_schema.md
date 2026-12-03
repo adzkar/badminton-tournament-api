@@ -13,7 +13,7 @@ This document defines the full normalized PostgreSQL schema for the tournament m
 - `NULL` on a foreign key or timestamp means "not yet assigned / not yet occurred."
 - **Soft deletes** are used across most tables via a `deleted_at TIMESTAMPTZ NULL` column. A non-null value means the record is deleted. All queries must filter `WHERE deleted_at IS NULL` unless explicitly fetching deleted records.
 - `matches` have **no delete operation at all** — not soft, not hard. Once created, they are permanent. Score corrections are made via UPDATE on the `matches` row only.
-- Lookup/seed tables (`roles`, `transaction_types`) are never deleted.
+- Lookup/seed tables (`roles`, `transaction_type`) are never deleted.
 - Tournament format (group-only, group+playoff+knockout, pure knockout) is determined entirely by which `phases` rows exist and how `matches.next_match_id` is wired — not by any enum or flag on the tournament itself.
 
 ---
@@ -38,10 +38,10 @@ This document defines the full normalized PostgreSQL schema for the tournament m
 | `phases`                | ✅          | —           | —                   |
 | `rounds`                | ✅          | —           | —                   |
 | `matches`               | —           | —           | ✅ (no delete ever) |
-| `transactions`          | ✅          | —           | —                   |
+| `transaction`           | ✅          | —           | —                   |
 | `prize_ranks`           | ✅          | —           | —                   |
 | `roles`                 | —           | —           | ✅ (seed only)      |
-| `transaction_types`     | —           | —           | ✅ (seed only)      |
+| `transaction_type`      | —           | —           | ✅ (seed only)      |
 
 **Soft delete pattern:** All soft-deletable tables carry `deleted_at TIMESTAMPTZ NULL`. The service layer sets this to `now()` on delete. It is never unset (no restore feature). All repository queries must include `WHERE deleted_at IS NULL` by default.
 
@@ -392,7 +392,7 @@ For the **Final**, `next_match_id` is NULL. The winner is written to `prize_rank
 
 ## 7. Financial Ledger
 
-### `transaction_types`
+### `transaction_type`
 
 Lookup table for transaction categories. Seeded at migration time. No delete.
 
@@ -411,18 +411,18 @@ Lookup table for transaction categories. Seeded at migration time. No delete.
 | 4   | prize_payout     |
 | 5   | other            |
 
-### `transactions`
+### `transaction`
 
-One row per financial event per player. `amount` is signed: positive = money in, negative = money out.
+One row per financial event per player. `amount` is signed: positive = money in, negative = money out. Registration-fee and shuttle-deposit rows must be positive; refund and prize-payout rows must be negative; legacy `other` rows may use either non-zero sign while DG-08 remains open.
 
 | Column             | Type        | Constraints                             | Notes                                                  |
 | ------------------ | ----------- | --------------------------------------- | ------------------------------------------------------ |
 | `id`               | UUID        | PK                                      |                                                        |
 | `tournament_id`    | UUID        | FK → `tournaments.id` ON DELETE CASCADE |                                                        |
 | `player_id`        | UUID        | FK → `players.id`                       |                                                        |
-| `transaction_type` | SMALLINT    | FK → `transaction_types.id`             |                                                        |
-| `payment_method`   | VARCHAR(20) | NOT NULL                                | `transfer`, `cash`                                     |
-| `amount`           | INTEGER     | NOT NULL                                | Positive = debit (in), negative = credit (out), in IDR |
+| `transaction_type` | SMALLINT    | NOT NULL, FK → `transaction_type.id`    | Database-enforced reference                            |
+| `payment_method`   | VARCHAR(20) | NOT NULL, CHECK                         | `transfer`, `cash`                                     |
+| `amount`           | INTEGER     | NOT NULL, CHECK `amount <> 0`           | Positive = money in, negative = money out, in IDR      |
 | `notes`            | TEXT        | NULL                                    |                                                        |
 | `transacted_at`    | DATE        | NOT NULL                                | Actual transaction date                                |
 | `created_by`       | UUID        | FK → `users.id`                         |                                                        |
@@ -440,7 +440,7 @@ SELECT
         ORDER BY t.transacted_at, t.created_at
         ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
     ) AS running_balance
-FROM transactions t
+FROM "transaction" t
 WHERE t.tournament_id = $1
   AND t.deleted_at IS NULL
 ORDER BY t.transacted_at, t.created_at;

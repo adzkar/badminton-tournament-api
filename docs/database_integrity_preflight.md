@@ -115,11 +115,23 @@ Local execution summary:
 
 - Environment: local PostgreSQL `tournament_test_db` (PostgreSQL 17.10)
 - Schema: `public`
-- Physical objects: all 20 application tables plus `seaql_migrations`; `transaction.transaction_type` confirmed as `integer` while `transaction_type.id` is `smallint`
+- Physical objects: all 20 application tables plus `seaql_migrations`; the initial pre-migration inspection confirmed `transaction.transaction_type` as `integer` while `transaction_type.id` was `smallint`
 - Data baseline: no tournament, player, match, ledger, prize, group, or registration rows; three disabled legacy user rows remain as expected after the credential cleanup migration
 - Result: script executed successfully with no SQL errors and zero violation rows in every violation section
 
 This baseline validates the script and migration-chain shape only. It does not satisfy the production-data preflight requirement because it contains no production-like tournament data.
+
+## Migration safety notes
+
+### `m20261203_000100_enforce_transaction_integrity`
+
+- Preflight coverage: invalid transaction-type references, invalid payment methods, zero amounts, and type/sign conflicts are checked before the type conversion. The migration raises an explicit error if any such row exists.
+- Schema change: `transaction.transaction_type` is converted from `integer` to `smallint`, then referenced to `transaction_type(id)`.
+- Checks added: `payment_method IN ('transfer', 'cash')`, `amount <> 0`, and the documented type/sign semantics for transaction types 1–5.
+- Locking impact: the `ALTER COLUMN TYPE` rewrite takes an `ACCESS EXCLUSIVE` lock on `"transaction"` for the rewrite window. Constraint validation scans the table but the normal SeaORM migration transaction means `NOT VALID` does not shorten the overall migration transaction; the shape is still used so the migration is explicit and future-operable.
+- Rollback: the down migration drops the new constraints and converts the column back to `integer`. Deployed environments still require a backup/snapshot before running the migration.
+- Data cleanup: no automatic deletion or semantic reclassification is performed. Any violation returned by the preflight requires explicit operational remediation before this migration can succeed.
+- Local verification: the migration was applied, rolled back one step, and reapplied successfully against the local PostgreSQL `tournament_test_db` baseline. Afterward, `transaction.transaction_type` inspected as `smallint` and the preflight script completed with zero violation rows.
 
 ## Constraint-error naming guidance
 

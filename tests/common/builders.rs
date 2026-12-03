@@ -429,7 +429,7 @@ impl<'a> FixtureBuilder<'a> {
         &mut self,
         tournament_id: Uuid,
         player_id: Uuid,
-        transaction_type: i32,
+        transaction_type: i16,
         created_by: Uuid,
     ) -> transaction::Model {
         transaction::ActiveModel {

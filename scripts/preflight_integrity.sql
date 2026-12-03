@@ -90,14 +90,21 @@ WHERE tt.id IS NULL
 ORDER BY t.created_at
 LIMIT 50;
 
-\echo '== 09. Invalid transaction payment methods or zero amounts =='
+\echo '== 09. Invalid transaction payment methods, zero amounts, or type-sign conflicts =='
 SELECT id, tournament_id, player_id, transaction_type, payment_method, amount,
        CASE
            WHEN payment_method NOT IN ('transfer', 'cash') THEN 'invalid payment_method'
-           ELSE 'zero amount'
+           WHEN amount = 0 THEN 'zero amount'
+           ELSE 'amount sign conflicts with transaction type'
        END AS violation
 FROM "transaction"
-WHERE payment_method NOT IN ('transfer', 'cash') OR amount = 0
+WHERE payment_method NOT IN ('transfer', 'cash')
+   OR amount = 0
+   OR NOT (
+       (transaction_type IN (1, 2) AND amount > 0) OR
+       (transaction_type IN (3, 4) AND amount < 0) OR
+       (transaction_type = 5 AND amount <> 0)
+   )
 ORDER BY created_at
 LIMIT 50;
 

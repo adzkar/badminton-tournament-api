@@ -147,13 +147,16 @@ pub enum AppError {
     TransactionAlreadyDeleted(uuid::Uuid),
 
     #[error("Invalid transaction type: {0}")]
-    TransactionInvalidType(i32),
+    TransactionInvalidType(i16),
 
     #[error("Invalid payment method: {0}")]
     TransactionInvalidPaymentMethod(String),
 
     #[error("Transaction amount cannot be zero")]
     TransactionAmountZero,
+
+    #[error("Invalid amount {amount} for transaction type {transaction_type}")]
+    TransactionInvalidAmountForType { transaction_type: i16, amount: i32 },
 
     // PrizeRank domain errors
     #[error("Prize rank not found: {0}")]
@@ -420,6 +423,7 @@ impl IntoResponse for AppError {
             AppError::TransactionInvalidType(_) => StatusCode::BAD_REQUEST,
             AppError::TransactionInvalidPaymentMethod(_) => StatusCode::BAD_REQUEST,
             AppError::TransactionAmountZero => StatusCode::BAD_REQUEST,
+            AppError::TransactionInvalidAmountForType { .. } => StatusCode::BAD_REQUEST,
             AppError::PrizeRankNotFound(_) => StatusCode::NOT_FOUND,
             AppError::PrizeRankAlreadyDeleted(_) => StatusCode::CONFLICT,
             AppError::PrizeRankPairAlreadyExists => StatusCode::CONFLICT,
