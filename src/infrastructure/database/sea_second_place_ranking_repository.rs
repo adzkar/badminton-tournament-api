@@ -1,8 +1,8 @@
 use async_trait::async_trait;
 use chrono::Utc;
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, IntoActiveModel, QueryFilter,
-    Set,
+    ActiveModelTrait, ColumnTrait, ConnectionTrait, DatabaseConnection, EntityTrait,
+    IntoActiveModel, QueryFilter, Set, TransactionTrait,
 };
 use std::collections::HashMap;
 use std::str::FromStr;
@@ -25,6 +25,39 @@ pub struct SeaSecondPlaceRankingRepository {
 impl SeaSecondPlaceRankingRepository {
     pub fn new(db: Arc<DatabaseConnection>) -> Self {
         Self { db }
+    }
+
+    fn to_domain(model: second_place_ranking::Model) -> SecondPlaceRanking {
+        SecondPlaceRanking {
+            id: model.id,
+            tournament_id: model.tournament_id,
+            pair_id: model.pair_id,
+            group_id: model.group_id,
+            rank: model.rank,
+            advancement: model
+                .advancement
+                .and_then(|value| Advancement::from_str(&value).ok()),
+            updated_at: model.updated_at.to_utc(),
+        }
+    }
+
+    async fn insert_ranking(
+        connection: &impl ConnectionTrait,
+        ranking: SecondPlaceRanking,
+    ) -> Result<SecondPlaceRanking, AppError> {
+        let result = second_place_ranking::ActiveModel {
+            id: Set(ranking.id),
+            tournament_id: Set(ranking.tournament_id),
+            pair_id: Set(ranking.pair_id),
+            group_id: Set(ranking.group_id),
+            rank: Set(ranking.rank),
+            advancement: Set(ranking.advancement.map(|value| value.as_str().to_string())),
+            updated_at: Set(Utc::now().into()),
+        }
+        .insert(connection)
+        .await
+        .map_err(AppError::from_db_err)?;
+        Ok(Self::to_domain(result))
     }
 }
 
@@ -258,5 +291,31 @@ impl SecondPlaceRankingRepository for SeaSecondPlaceRankingRepository {
             .map_err(AppError::from_db_err)?;
 
         Ok(())
+    }
+
+    async fn replace_tournament(
+        &self,
+        tournament_id: Uuid,
+        rankings: Vec<SecondPlaceRanking>,
+    ) -> Result<Vec<SecondPlaceRanking>, AppError> {
+        let txn = self.db.begin().await.map_err(AppError::from_db_err)?;
+        second_place_ranking::Entity::delete_many()
+            .filter(second_place_ranking::Column::TournamentId.eq(tournament_id))
+            .exec(&txn)
+            .await
+            .map_err(AppError::from_db_err)?;
+
+        let mut created = Vec::with_capacity(rankings.len());
+        for ranking in rankings {
+            if ranking.tournament_id != tournament_id {
+                return Err(AppError::BadRequest(
+                    "Ranking does not belong to this tournament".to_string(),
+                ));
+            }
+            created.push(Self::insert_ranking(&txn, ranking).await?);
+        }
+
+        txn.commit().await.map_err(AppError::from_db_err)?;
+        Ok(created)
     }
 }

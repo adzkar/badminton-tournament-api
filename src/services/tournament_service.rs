@@ -73,9 +73,10 @@ impl TournamentService {
         search: Option<String>,
         user_id: Option<uuid::Uuid>,
         is_superadmin: bool,
+        include_deleted: bool,
     ) -> Result<u64, AppError> {
         self.tournament_repo
-            .count(search.as_deref(), user_id, is_superadmin)
+            .count(search.as_deref(), user_id, is_superadmin, include_deleted)
             .await
     }
 
@@ -192,7 +193,24 @@ impl TournamentService {
         self.tournament_repo.delete(id).await
     }
 
-    pub async fn restore(&self, id: uuid::Uuid) -> Result<TournamentDto, AppError> {
+    pub async fn restore(
+        &self,
+        id: uuid::Uuid,
+        user_id: Option<uuid::Uuid>,
+        is_superadmin: bool,
+    ) -> Result<TournamentDto, AppError> {
+        if !is_superadmin {
+            return Err(AppError::Forbidden);
+        }
+        self.access_policy
+            .require_access(
+                TournamentActor {
+                    user_id,
+                    is_superadmin,
+                },
+                id,
+            )
+            .await?;
         let tournament = self.tournament_repo.restore(id).await?;
 
         Ok(TournamentDto {

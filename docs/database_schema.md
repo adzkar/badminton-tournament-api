@@ -45,7 +45,7 @@ This document defines the full normalized PostgreSQL schema for the tournament m
 | `roles`                 | —           | —           | ✅ (seed only)      |
 | `transaction_type`      | —           | —           | ✅ (seed only)      |
 
-**Soft delete pattern:** All soft-deletable tables carry `deleted_at TIMESTAMPTZ NULL`. The service layer sets this to `now()` on delete. It is never unset (no restore feature). All repository queries must include `WHERE deleted_at IS NULL` by default.
+**Soft delete pattern:** All soft-deletable tables carry `deleted_at TIMESTAMPTZ NULL`. The service layer sets this to `now()` on delete and clears it only through the documented restore operations. Active list, detail, count, and public queries must include `WHERE deleted_at IS NULL` by default; administrative queries may include deleted rows only when `include_deleted=true` is explicitly requested, and list/count queries must apply that flag consistently. Repeated deletion returns a conflict, restoring a live row returns a distinct conflict, and restore must satisfy live-row uniqueness constraints.
 
 ---
 
@@ -509,6 +509,7 @@ When generating migrations, queries, or Rust domain models from this schema, fol
 - **Respect NULL semantics.** A NULL `pair_a_id` or `pair_b_id` on a match means the bracket slot is not yet filled — it is not an error. Do not add NOT NULL constraints to bracket slot columns.
 - **Bracket wiring is app-side.** The `next_match_id` chain is built by the service layer during bracket generation — not by database triggers or stored procedures.
 - **Tiebreakers are service-side.** Group standings position and second-place rankings are computed and written by the service layer after each group stage match completes. The DB stores the result, not the logic.
+- **Computed writes are atomic.** Both sides of a match-result standing update, each batch of standing position assignments, group member replacement, and each second-place ranking replacement must commit or roll back as one transaction. Do not implement these as independent row writes.
 - **Monetary values are INTEGER in IDR.** Never use DECIMAL or FLOAT for money columns.
 - **`player_registrations` uses hard delete.** Registration is an immutable event record. To undo a registration, hard delete the row. No soft delete, no `updated_at`.
 - **UUIDs are app-generated.** Do not use `gen_random_uuid()` as a column default. The application layer provides the UUID on INSERT.

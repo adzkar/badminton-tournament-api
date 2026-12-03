@@ -303,11 +303,35 @@ impl PrizeRankService {
             .require_access(context.actor, context.tournament_id)
             .await?;
 
-        let existing = self.prize_rank_repo.find_by_id(id).await?;
+        let existing = self
+            .prize_rank_repo
+            .find_by_id_including_deleted(id)
+            .await?;
         if existing.tournament_id != context.tournament_id {
             return Err(AppError::PrizeRankNotFound(id));
         }
 
         self.prize_rank_repo.delete(id).await
+    }
+
+    pub async fn restore(
+        &self,
+        id: uuid::Uuid,
+        context: PrizeRankOperationContext,
+    ) -> Result<PrizeRankDto, AppError> {
+        self.access_policy
+            .require_access(context.actor, context.tournament_id)
+            .await?;
+
+        let existing = self
+            .prize_rank_repo
+            .find_by_id_including_deleted(id)
+            .await?;
+        if existing.tournament_id != context.tournament_id {
+            return Err(AppError::PrizeRankNotFound(id));
+        }
+
+        let restored = self.prize_rank_repo.restore(id).await?;
+        self.to_dto(restored).await
     }
 }

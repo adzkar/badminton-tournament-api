@@ -35,14 +35,20 @@ pub async fn list_phases(
         page: params.page,
         page_size: params.page_size,
         tournament_id,
-        include_deleted: false,
+        include_deleted: params.include_deleted,
         search: search.clone(),
         user_id: Some(user_id),
         is_superadmin,
     };
     let phases = phase_service.list(list_params).await?;
     let total = phase_service
-        .count(tournament_id, false, search, Some(user_id), is_superadmin)
+        .count(
+            tournament_id,
+            params.include_deleted,
+            search,
+            Some(user_id),
+            is_superadmin,
+        )
         .await?;
 
     // Convert to DTOs

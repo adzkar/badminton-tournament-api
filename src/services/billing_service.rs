@@ -448,7 +448,7 @@ impl BillingService {
 
         let total_players = self
             .player_repo
-            .count(None, Some(community_id), Some(tournament_id))
+            .count(None, Some(community_id), Some(tournament_id), false)
             .await?;
 
         let player_ids: Vec<uuid::Uuid> = players.iter().map(|p| p.id).collect();
@@ -551,7 +551,7 @@ impl BillingService {
 
         let total_players = self
             .player_repo
-            .count(None, Some(community_id), Some(tournament_id))
+            .count(None, Some(community_id), Some(tournament_id), false)
             .await?;
 
         let player_ids: Vec<uuid::Uuid> = players.iter().map(|p| p.id).collect();

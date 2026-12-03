@@ -674,6 +674,10 @@ pub fn transaction_routes(
             "/tournaments/{tournament_id}/transactions/{id}",
             delete(transaction_handler::delete_transaction),
         )
+        .route(
+            "/tournaments/{tournament_id}/transactions/{id}/restore",
+            post(transaction_handler::restore_transaction),
+        )
         .route_layer(axum::middleware::from_fn(require_admin_or_superadmin))
         .route_layer(axum::middleware::from_fn_with_state(
             auth_service,
@@ -709,6 +713,10 @@ pub fn prize_rank_routes(
         .route(
             "/tournaments/{tournament_id}/prize-ranks/{id}",
             delete(prize_rank_handler::delete_prize_rank),
+        )
+        .route(
+            "/tournaments/{tournament_id}/prize-ranks/{id}/restore",
+            post(prize_rank_handler::restore_prize_rank),
         )
         .route_layer(axum::middleware::from_fn(require_admin_or_superadmin))
         .route_layer(axum::middleware::from_fn_with_state(

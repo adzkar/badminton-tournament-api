@@ -574,7 +574,7 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
             .ok_or(AppError::PlayerPairNotFound(id))?;
 
         if player_pair.deleted_at.is_none() {
-            return Err(AppError::PlayerPairNotFound(id));
+            return Err(AppError::PlayerPairNotDeleted(id));
         }
 
         let mut player_pair_active: player_pairs::ActiveModel = player_pair.into_active_model();

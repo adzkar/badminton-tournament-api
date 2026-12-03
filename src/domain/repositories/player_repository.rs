@@ -21,6 +21,7 @@ pub trait PlayerRepository: Send + Sync {
         search: Option<&str>,
         community_id: Option<Uuid>,
         tournament_id: Option<Uuid>,
+        include_deleted: bool,
     ) -> Result<u64, AppError>;
     async fn find_by_id(&self, id: Uuid) -> Result<Player, AppError>;
     async fn find_by_id_including_deleted(&self, id: Uuid) -> Result<Player, AppError>;

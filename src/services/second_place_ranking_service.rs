@@ -120,34 +120,32 @@ impl SecondPlaceRankingService {
                 .then_with(|| b.pf.cmp(&a.pf))
         });
 
-        // Reset existing rankings for this tournament
-        self.ranking_repo.reset_tournament(tournament_id).await?;
+        let rankings = second_place_teams
+            .iter()
+            .enumerate()
+            .map(|(rank, standing)| {
+                let rank_i16 = (rank + 1) as i16;
+                let advancement = if rank_i16 <= second_place_slots {
+                    Advancement::DirectKnockout
+                } else {
+                    Advancement::Eliminated
+                };
 
-        // Generate new rankings
-        let mut rankings = Vec::new();
-        for (rank, standing) in second_place_teams.iter().enumerate() {
-            let rank_i16 = (rank + 1) as i16;
-            let advancement = if rank_i16 <= second_place_slots {
-                Advancement::DirectKnockout
-            } else {
-                Advancement::Eliminated
-            };
+                SecondPlaceRanking {
+                    id: Uuid::new_v4(),
+                    tournament_id,
+                    pair_id: standing.pair_id,
+                    group_id: standing.group_id,
+                    rank: Some(rank_i16),
+                    advancement: Some(advancement),
+                    updated_at: Utc::now(),
+                }
+            })
+            .collect();
 
-            let ranking = SecondPlaceRanking {
-                id: Uuid::new_v4(),
-                tournament_id,
-                pair_id: standing.pair_id,
-                group_id: standing.group_id,
-                rank: Some(rank_i16),
-                advancement: Some(advancement),
-                updated_at: Utc::now(),
-            };
-
-            let created = self.ranking_repo.create_or_update(ranking).await?;
-            rankings.push(created);
-        }
-
-        Ok(rankings)
+        self.ranking_repo
+            .replace_tournament(tournament_id, rankings)
+            .await
     }
 
     // TODO: Method will be used for resetting tournament rankings in future implementations

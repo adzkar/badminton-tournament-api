@@ -71,7 +71,12 @@ pub async fn list_tournament_players(
     // Get total count for pagination
     let total = state
         .player_repo
-        .count(params.search.as_deref(), None, Some(tournament_id))
+        .count(
+            params.search.as_deref(),
+            None,
+            Some(tournament_id),
+            params.include_deleted,
+        )
         .await?;
 
     // Get registration status for each player

@@ -49,8 +49,10 @@ pub trait TransactionRepository: Send + Sync {
         player_id: Option<Uuid>,
         community_id: Option<Uuid>,
         transaction_type: Option<i32>,
+        include_deleted: bool,
     ) -> Result<u64, AppError>;
     async fn find_by_id(&self, id: Uuid) -> Result<Transaction, AppError>;
+    async fn find_by_id_including_deleted(&self, id: Uuid) -> Result<Transaction, AppError>;
     async fn create(&self, params: TransactionCreateParams) -> Result<Transaction, AppError>;
     async fn update(
         &self,
@@ -58,6 +60,7 @@ pub trait TransactionRepository: Send + Sync {
         params: TransactionUpdateParams,
     ) -> Result<Transaction, AppError>;
     async fn delete(&self, id: Uuid) -> Result<(), AppError>;
+    async fn restore(&self, id: Uuid) -> Result<Transaction, AppError>;
     async fn list_by_player_ids(
         &self,
         player_ids: &[Uuid],

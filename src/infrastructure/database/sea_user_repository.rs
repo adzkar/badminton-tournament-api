@@ -391,7 +391,7 @@ impl UserRepository for SeaUserRepository {
             .ok_or(AppError::UserNotFound(id))?;
 
         if user.deleted_at.is_none() {
-            return Err(AppError::UserNotFound(id));
+            return Err(AppError::UserNotDeleted(id));
         }
 
         let mut user_active: users::ActiveModel = user.into_active_model();

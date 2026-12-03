@@ -1,8 +1,8 @@
 use async_trait::async_trait;
 use chrono::Utc;
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, IntoActiveModel, Order,
-    PaginatorTrait, QueryFilter, QueryOrder, Set,
+    ActiveModelTrait, ColumnTrait, ConnectionTrait, DatabaseConnection, EntityTrait,
+    IntoActiveModel, Order, PaginatorTrait, QueryFilter, QueryOrder, Set, TransactionTrait,
 };
 use std::sync::Arc;
 use uuid::Uuid;
@@ -13,6 +13,7 @@ use crate::error::AppError;
 use crate::infrastructure::database::entities::{group_members, groups, player_pairs, players};
 use crate::infrastructure::database::search_filters::ilike_contains;
 use crate::infrastructure::database::tournament_access::check_tournament_access;
+use crate::infrastructure::database::tournament_integrity::ensure_group_pair_same_tournament;
 
 pub struct SeaGroupRepository {
     db: Arc<DatabaseConnection>,
@@ -21,6 +22,94 @@ pub struct SeaGroupRepository {
 impl SeaGroupRepository {
     pub fn new(db: Arc<DatabaseConnection>) -> Self {
         Self { db }
+    }
+
+    fn to_domain(model: groups::Model) -> Group {
+        Group {
+            id: model.id,
+            tournament_id: model.tournament_id,
+            name: model.name,
+            created_at: model.created_at.to_utc(),
+            updated_at: model.updated_at.to_utc(),
+            deleted_at: model.deleted_at.map(|dt| dt.to_utc()),
+        }
+    }
+
+    async fn insert_group(
+        connection: &impl ConnectionTrait,
+        tournament_id: Uuid,
+        name: String,
+    ) -> Result<Group, AppError> {
+        let result = groups::ActiveModel {
+            id: Set(Uuid::new_v4()),
+            tournament_id: Set(tournament_id),
+            name: Set(name),
+            created_at: Set(Utc::now().into()),
+            updated_at: Set(Utc::now().into()),
+            deleted_at: Set(None),
+        }
+        .insert(connection)
+        .await
+        .map_err(AppError::from_db_err)?;
+        Ok(Self::to_domain(result))
+    }
+
+    async fn insert_member(
+        connection: &impl ConnectionTrait,
+        group_id: Uuid,
+        pair_id: Uuid,
+    ) -> Result<(), AppError> {
+        ensure_group_pair_same_tournament(connection, group_id, pair_id).await?;
+        group_members::ActiveModel {
+            id: Set(Uuid::new_v4()),
+            group_id: Set(group_id),
+            pair_id: Set(pair_id),
+        }
+        .insert(connection)
+        .await
+        .map_err(AppError::from_db_err)?;
+        Ok(())
+    }
+
+    async fn replace_members(
+        connection: &impl ConnectionTrait,
+        group_id: Uuid,
+        pair_ids: &[Uuid],
+    ) -> Result<(), AppError> {
+        group_members::Entity::delete_many()
+            .filter(group_members::Column::GroupId.eq(group_id))
+            .exec(connection)
+            .await
+            .map_err(AppError::from_db_err)?;
+        for pair_id in pair_ids {
+            Self::insert_member(connection, group_id, *pair_id).await?;
+        }
+        Ok(())
+    }
+
+    async fn update_group_fields(
+        connection: &impl ConnectionTrait,
+        id: Uuid,
+        name: Option<String>,
+    ) -> Result<Group, AppError> {
+        let group = groups::Entity::find_by_id(id)
+            .filter(groups::Column::DeletedAt.is_null())
+            .one(connection)
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(AppError::GroupNotFound(id))?;
+
+        let mut group_active: groups::ActiveModel = group.into_active_model();
+        if let Some(name) = name {
+            group_active.name = Set(name);
+        }
+        group_active.updated_at = Set(Utc::now().into());
+
+        let result = group_active
+            .update(connection)
+            .await
+            .map_err(AppError::from_db_err)?;
+        Ok(Self::to_domain(result))
     }
 }
 
@@ -376,58 +465,41 @@ impl GroupRepository for SeaGroupRepository {
     }
 
     async fn create(&self, tournament_id: Uuid, name: String) -> Result<Group, AppError> {
-        let new_group = groups::ActiveModel {
-            id: Set(Uuid::new_v4()),
-            tournament_id: Set(tournament_id),
-            name: Set(name),
-            created_at: Set(Utc::now().into()),
-            updated_at: Set(Utc::now().into()),
-            deleted_at: Set(None),
-        };
+        Self::insert_group(self.db.as_ref(), tournament_id, name).await
+    }
 
-        let result = new_group
-            .insert(self.db.as_ref())
-            .await
-            .map_err(AppError::from_db_err)?;
-
-        Ok(Group {
-            id: result.id,
-            tournament_id: result.tournament_id,
-            name: result.name,
-            created_at: result.created_at.to_utc(),
-            updated_at: result.updated_at.to_utc(),
-            deleted_at: result.deleted_at.map(|dt| dt.to_utc()),
-        })
+    async fn create_with_members(
+        &self,
+        tournament_id: Uuid,
+        name: String,
+        pair_ids: Vec<Uuid>,
+    ) -> Result<Group, AppError> {
+        let txn = self.db.begin().await.map_err(AppError::from_db_err)?;
+        let group = Self::insert_group(&txn, tournament_id, name).await?;
+        for pair_id in &pair_ids {
+            Self::insert_member(&txn, group.id, *pair_id).await?;
+        }
+        txn.commit().await.map_err(AppError::from_db_err)?;
+        Ok(group)
     }
 
     async fn update(&self, id: Uuid, name: Option<String>) -> Result<Group, AppError> {
-        let group = groups::Entity::find_by_id(id)
-            .filter(groups::Column::DeletedAt.is_null())
-            .one(self.db.as_ref())
-            .await
-            .map_err(AppError::from_db_err)?
-            .ok_or(AppError::GroupNotFound(id))?;
+        Self::update_group_fields(self.db.as_ref(), id, name).await
+    }
 
-        let mut group_active: groups::ActiveModel = group.into_active_model();
-
-        if let Some(name) = name {
-            group_active.name = Set(name);
+    async fn update_with_members(
+        &self,
+        id: Uuid,
+        name: Option<String>,
+        pair_ids: Option<Vec<Uuid>>,
+    ) -> Result<Group, AppError> {
+        let txn = self.db.begin().await.map_err(AppError::from_db_err)?;
+        let group = Self::update_group_fields(&txn, id, name).await?;
+        if let Some(pair_ids) = pair_ids {
+            Self::replace_members(&txn, id, &pair_ids).await?;
         }
-        group_active.updated_at = Set(Utc::now().into());
-
-        let result = group_active
-            .update(self.db.as_ref())
-            .await
-            .map_err(AppError::from_db_err)?;
-
-        Ok(Group {
-            id: result.id,
-            tournament_id: result.tournament_id,
-            name: result.name,
-            created_at: result.created_at.to_utc(),
-            updated_at: result.updated_at.to_utc(),
-            deleted_at: result.deleted_at.map(|dt| dt.to_utc()),
-        })
+        txn.commit().await.map_err(AppError::from_db_err)?;
+        Ok(group)
     }
 
     async fn delete(&self, id: Uuid) -> Result<(), AppError> {
@@ -459,7 +531,7 @@ impl GroupRepository for SeaGroupRepository {
             .ok_or(AppError::GroupNotFound(id))?;
 
         if group.deleted_at.is_none() {
-            return Err(AppError::GroupNotFound(id));
+            return Err(AppError::GroupNotDeleted(id));
         }
 
         let mut group_active: groups::ActiveModel = group.into_active_model();

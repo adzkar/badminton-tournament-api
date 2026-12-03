@@ -167,3 +167,23 @@ pub async fn delete_transaction(
         serde_json::json!({}),
     )))
 }
+
+/// POST /tournaments/{tournament_id}/transactions/:id/restore
+/// Protected — requires valid Bearer token.
+/// Restores a soft-deleted transaction.
+/// RBAC: superadmin (full access), admin (assigned tournaments only)
+pub async fn restore_transaction(
+    State(transaction_service): State<Arc<TransactionService>>,
+    Extension(claims): Extension<Claims>,
+    Path((tournament_id, id)): Path<(Uuid, String)>,
+) -> Result<Json<SuccessResponse<TransactionDto>>, AppError> {
+    let id = Uuid::parse_str(&id)
+        .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
+    let context = operation_context(tournament_id, &claims)?;
+
+    let transaction = transaction_service.restore(id, context).await?;
+    Ok(Json(SuccessResponse::new(
+        "Transaction restored successfully",
+        transaction,
+    )))
+}

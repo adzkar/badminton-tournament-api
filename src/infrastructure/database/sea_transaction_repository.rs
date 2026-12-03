@@ -144,6 +144,7 @@ impl TransactionRepository for SeaTransactionRepository {
         player_id: Option<Uuid>,
         community_id: Option<Uuid>,
         transaction_type: Option<i32>,
+        include_deleted: bool,
     ) -> Result<u64, AppError> {
         let mut query = transaction::Entity::find();
 
@@ -182,8 +183,10 @@ impl TransactionRepository for SeaTransactionRepository {
             query = query.filter(transaction::Column::TransactionType.eq(transaction_type));
         }
 
-        // Apply soft delete filter (consistent with list default behavior)
-        query = query.filter(transaction::Column::DeletedAt.is_null());
+        // Apply soft delete filter consistently with list behavior
+        if !include_deleted {
+            query = query.filter(transaction::Column::DeletedAt.is_null());
+        }
 
         // Apply search filter (case-insensitive on notes OR player name)
         if let Some(search) = search {
@@ -224,6 +227,16 @@ impl TransactionRepository for SeaTransactionRepository {
     async fn find_by_id(&self, id: Uuid) -> Result<Transaction, AppError> {
         let result = transaction::Entity::find_by_id(id)
             .filter(transaction::Column::DeletedAt.is_null())
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(crate::error::AppError::TransactionNotFound(id))?;
+
+        Ok(Self::to_domain(result))
+    }
+
+    async fn find_by_id_including_deleted(&self, id: Uuid) -> Result<Transaction, AppError> {
+        let result = transaction::Entity::find_by_id(id)
             .one(self.db.as_ref())
             .await
             .map_err(AppError::from_db_err)?
@@ -459,5 +472,28 @@ impl TransactionRepository for SeaTransactionRepository {
             .map_err(AppError::from_db_err)?;
 
         Ok(())
+    }
+
+    async fn restore(&self, id: Uuid) -> Result<Transaction, AppError> {
+        let transaction_model = transaction::Entity::find_by_id(id)
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(AppError::TransactionNotFound(id))?;
+
+        if transaction_model.deleted_at.is_none() {
+            return Err(AppError::TransactionNotDeleted(id));
+        }
+
+        let mut transaction_active: transaction::ActiveModel =
+            transaction_model.into_active_model();
+        transaction_active.deleted_at = Set(None);
+        transaction_active.updated_at = Set(Utc::now().into());
+        let result = transaction_active
+            .update(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
+
+        Ok(Self::to_domain(result))
     }
 }

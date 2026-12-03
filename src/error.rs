@@ -37,6 +37,9 @@ pub enum AppError {
     #[error("User already deleted: {0}")]
     UserAlreadyDeleted(uuid::Uuid),
 
+    #[error("User is not deleted: {0}")]
+    UserNotDeleted(uuid::Uuid),
+
     // Tournament domain errors
     #[error("Tournament not found: {0}")]
     TournamentNotFound(uuid::Uuid),
@@ -46,6 +49,9 @@ pub enum AppError {
 
     #[error("Tournament already deleted: {0}")]
     TournamentAlreadyDeleted(uuid::Uuid),
+
+    #[error("Tournament is not deleted: {0}")]
+    TournamentNotDeleted(uuid::Uuid),
 
     // Community domain errors
     #[error("Community not found: {0}")]
@@ -57,6 +63,9 @@ pub enum AppError {
     #[error("Community already deleted: {0}")]
     CommunityAlreadyDeleted(uuid::Uuid),
 
+    #[error("Community is not deleted: {0}")]
+    CommunityNotDeleted(uuid::Uuid),
+
     // Player domain errors
     #[error("Player not found: {0}")]
     PlayerNotFound(uuid::Uuid),
@@ -66,6 +75,9 @@ pub enum AppError {
 
     #[error("Player already deleted: {0}")]
     PlayerAlreadyDeleted(uuid::Uuid),
+
+    #[error("Player is not deleted: {0}")]
+    PlayerNotDeleted(uuid::Uuid),
 
     // PlayerPair domain errors
     #[error("Player pair not found: {0}")]
@@ -77,6 +89,9 @@ pub enum AppError {
     #[error("Player pair already deleted: {0}")]
     PlayerPairAlreadyDeleted(uuid::Uuid),
 
+    #[error("Player pair is not deleted: {0}")]
+    PlayerPairNotDeleted(uuid::Uuid),
+
     // Court domain errors
     #[error("Court not found: {0}")]
     CourtNotFound(uuid::Uuid),
@@ -86,6 +101,9 @@ pub enum AppError {
 
     #[error("Court already deleted: {0}")]
     CourtAlreadyDeleted(uuid::Uuid),
+
+    #[error("Court is not deleted: {0}")]
+    CourtNotDeleted(uuid::Uuid),
 
     // PlayerRegistration domain errors
     #[error("Player registration not found: {0}")]
@@ -104,6 +122,9 @@ pub enum AppError {
     #[error("Group already deleted: {0}")]
     GroupAlreadyDeleted(uuid::Uuid),
 
+    #[error("Group is not deleted: {0}")]
+    GroupNotDeleted(uuid::Uuid),
+
     // GroupMember domain errors
     #[error("Group member not found: {0}")]
     GroupMemberNotFound(uuid::Uuid),
@@ -118,6 +139,9 @@ pub enum AppError {
     #[error("Phase already deleted: {0}")]
     PhaseAlreadyDeleted(uuid::Uuid),
 
+    #[error("Phase is not deleted: {0}")]
+    PhaseNotDeleted(uuid::Uuid),
+
     // Round domain errors
     #[error("Round not found: {0}")]
     RoundNotFound(uuid::Uuid),
@@ -127,6 +151,9 @@ pub enum AppError {
 
     #[error("Round already deleted: {0}")]
     RoundAlreadyDeleted(uuid::Uuid),
+
+    #[error("Round is not deleted: {0}")]
+    RoundNotDeleted(uuid::Uuid),
 
     // Match domain errors
     #[error("Match not found: {0}")]
@@ -146,6 +173,9 @@ pub enum AppError {
     #[error("Transaction already deleted: {0}")]
     TransactionAlreadyDeleted(uuid::Uuid),
 
+    #[error("Transaction is not deleted: {0}")]
+    TransactionNotDeleted(uuid::Uuid),
+
     #[error("Invalid transaction type: {0}")]
     TransactionInvalidType(i32),
 
@@ -164,6 +194,9 @@ pub enum AppError {
 
     #[error("Prize rank already deleted: {0}")]
     PrizeRankAlreadyDeleted(uuid::Uuid),
+
+    #[error("Prize rank is not deleted: {0}")]
+    PrizeRankNotDeleted(uuid::Uuid),
 
     #[error("Pair already has an active prize rank entry")]
     PrizeRankPairAlreadyExists,
@@ -402,44 +435,55 @@ impl IntoResponse for AppError {
             AppError::UserNotFound(_) => StatusCode::NOT_FOUND,
             AppError::EmailAlreadyTaken => StatusCode::CONFLICT,
             AppError::UserAlreadyDeleted(_) => StatusCode::CONFLICT,
+            AppError::UserNotDeleted(_) => StatusCode::CONFLICT,
             AppError::TournamentNotFound(_) => StatusCode::NOT_FOUND,
             AppError::TournamentEmptyRequiredField(_) => StatusCode::BAD_REQUEST,
             AppError::TournamentAlreadyDeleted(_) => StatusCode::CONFLICT,
+            AppError::TournamentNotDeleted(_) => StatusCode::CONFLICT,
             AppError::CommunityNotFound(_) => StatusCode::NOT_FOUND,
             AppError::CommunityEmptyRequiredField(_) => StatusCode::BAD_REQUEST,
             AppError::CommunityAlreadyDeleted(_) => StatusCode::CONFLICT,
+            AppError::CommunityNotDeleted(_) => StatusCode::CONFLICT,
             AppError::PlayerNotFound(_) => StatusCode::NOT_FOUND,
             AppError::PlayerEmptyRequiredField(_) => StatusCode::BAD_REQUEST,
             AppError::PlayerAlreadyDeleted(_) => StatusCode::CONFLICT,
+            AppError::PlayerNotDeleted(_) => StatusCode::CONFLICT,
             AppError::PlayerPairNotFound(_) => StatusCode::NOT_FOUND,
             AppError::PlayerPairEmptyRequiredField(_) => StatusCode::BAD_REQUEST,
             AppError::PlayerPairAlreadyDeleted(_) => StatusCode::CONFLICT,
+            AppError::PlayerPairNotDeleted(_) => StatusCode::CONFLICT,
             AppError::CourtNotFound(_) => StatusCode::NOT_FOUND,
             AppError::CourtEmptyRequiredField(_) => StatusCode::BAD_REQUEST,
             AppError::CourtAlreadyDeleted(_) => StatusCode::CONFLICT,
+            AppError::CourtNotDeleted(_) => StatusCode::CONFLICT,
             AppError::PlayerRegistrationNotFound(_) => StatusCode::NOT_FOUND,
             AppError::PlayerAlreadyRegistered => StatusCode::CONFLICT,
             AppError::GroupNotFound(_) => StatusCode::NOT_FOUND,
             AppError::GroupEmptyRequiredField(_) => StatusCode::BAD_REQUEST,
             AppError::GroupAlreadyDeleted(_) => StatusCode::CONFLICT,
+            AppError::GroupNotDeleted(_) => StatusCode::CONFLICT,
             AppError::GroupMemberNotFound(_) => StatusCode::NOT_FOUND,
             AppError::PhaseNotFound(_) => StatusCode::NOT_FOUND,
             AppError::PhaseEmptyRequiredField(_) => StatusCode::BAD_REQUEST,
             AppError::PhaseAlreadyDeleted(_) => StatusCode::CONFLICT,
+            AppError::PhaseNotDeleted(_) => StatusCode::CONFLICT,
             AppError::RoundNotFound(_) => StatusCode::NOT_FOUND,
             AppError::RoundEmptyRequiredField(_) => StatusCode::BAD_REQUEST,
             AppError::RoundAlreadyDeleted(_) => StatusCode::CONFLICT,
+            AppError::RoundNotDeleted(_) => StatusCode::CONFLICT,
             AppError::MatchNotFound(_) => StatusCode::NOT_FOUND,
             AppError::TransactionTypeNotFound(_) => StatusCode::NOT_FOUND,
             AppError::TransactionNotFound(_) => StatusCode::NOT_FOUND,
             AppError::TransactionEmptyRequiredField(_) => StatusCode::BAD_REQUEST,
             AppError::TransactionAlreadyDeleted(_) => StatusCode::CONFLICT,
+            AppError::TransactionNotDeleted(_) => StatusCode::CONFLICT,
             AppError::TransactionInvalidType(_) => StatusCode::BAD_REQUEST,
             AppError::TransactionInvalidPaymentMethod(_) => StatusCode::BAD_REQUEST,
             AppError::TransactionAmountZero => StatusCode::BAD_REQUEST,
             AppError::TransactionInvalidAmountForType { .. } => StatusCode::BAD_REQUEST,
             AppError::PrizeRankNotFound(_) => StatusCode::NOT_FOUND,
             AppError::PrizeRankAlreadyDeleted(_) => StatusCode::CONFLICT,
+            AppError::PrizeRankNotDeleted(_) => StatusCode::CONFLICT,
             AppError::PrizeRankPairAlreadyExists => StatusCode::CONFLICT,
             AppError::PrizeRankInvalidRank => StatusCode::BAD_REQUEST,
             AppError::PrizeRankInvalidGrossAmount => StatusCode::BAD_REQUEST,

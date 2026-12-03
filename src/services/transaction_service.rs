@@ -301,6 +301,7 @@ impl TransactionService {
                 ctx.player_id,
                 ctx.community_id,
                 ctx.transaction_type,
+                ctx.include_deleted,
             )
             .await
     }
@@ -424,11 +425,35 @@ impl TransactionService {
             .require_access(context.actor, context.tournament_id)
             .await?;
 
-        let transaction = self.transaction_repo.find_by_id(id).await?;
+        let transaction = self
+            .transaction_repo
+            .find_by_id_including_deleted(id)
+            .await?;
         if transaction.tournament_id != context.tournament_id {
             return Err(AppError::TransactionNotFound(id));
         }
 
         self.transaction_repo.delete(id).await
+    }
+
+    pub async fn restore(
+        &self,
+        id: uuid::Uuid,
+        context: TransactionOperationContext,
+    ) -> Result<TransactionDto, AppError> {
+        self.access_policy
+            .require_access(context.actor, context.tournament_id)
+            .await?;
+
+        let transaction = self
+            .transaction_repo
+            .find_by_id_including_deleted(id)
+            .await?;
+        if transaction.tournament_id != context.tournament_id {
+            return Err(AppError::TransactionNotFound(id));
+        }
+
+        let restored = self.transaction_repo.restore(id).await?;
+        self.to_dto(restored, true).await
     }
 }

@@ -240,6 +240,7 @@ impl PlayerService {
                 ctx.search.as_deref(),
                 ctx.community_id,
                 filtered_tournament_id,
+                ctx.include_deleted,
             )
             .await
     }
@@ -360,7 +361,7 @@ impl PlayerService {
         id: uuid::Uuid,
         context: PlayerOperationContext,
     ) -> Result<(), AppError> {
-        self.authorize_player(id, &context, false).await?;
+        self.authorize_player(id, &context, true).await?;
 
         self.player_repo.delete(id).await
     }
