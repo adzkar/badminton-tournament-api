@@ -2,7 +2,7 @@ use async_trait::async_trait;
 use chrono::Utc;
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, IntoActiveModel, QueryFilter,
-    QuerySelect, QueryTrait, Set,
+    QuerySelect, QueryTrait, Set, TransactionTrait,
 };
 use std::str::FromStr;
 use std::sync::Arc;
@@ -12,6 +12,7 @@ use crate::domain::models::group_standing::{GroupStanding, TiebreakMethod};
 use crate::domain::repositories::group_standing_repository::GroupStandingRepository;
 use crate::error::AppError;
 use crate::infrastructure::database::entities::{group_standing, groups, player_pairs};
+use crate::infrastructure::database::tournament_integrity::ensure_group_pair_same_tournament;
 
 pub struct SeaGroupStandingRepository {
     db: Arc<DatabaseConnection>,
@@ -145,19 +146,19 @@ impl GroupStandingRepository for SeaGroupStandingRepository {
     }
 
     async fn create_or_update(&self, standing: GroupStanding) -> Result<GroupStanding, AppError> {
-        let existing = self
-            .find_by_group_and_pair(standing.group_id, standing.pair_id)
-            .await?;
+        let txn = self.db.begin().await.map_err(AppError::from_db_err)?;
+        ensure_group_pair_same_tournament(&txn, standing.group_id, standing.pair_id).await?;
 
-        if let Some(existing) = existing {
+        let existing = group_standing::Entity::find()
+            .filter(group_standing::Column::GroupId.eq(standing.group_id))
+            .filter(group_standing::Column::PairId.eq(standing.pair_id))
+            .one(&txn)
+            .await
+            .map_err(AppError::from_db_err)?;
+
+        let result = if let Some(existing) = existing {
             // Update existing
-            let mut active: group_standing::ActiveModel =
-                group_standing::Entity::find_by_id(existing.id)
-                    .one(self.db.as_ref())
-                    .await
-                    .map_err(AppError::from_db_err)?
-                    .ok_or(AppError::GroupNotFound(standing.group_id))?
-                    .into_active_model();
+            let mut active: group_standing::ActiveModel = existing.into_active_model();
 
             active.matches_played = Set(standing.matches_played);
             active.wins = Set(standing.wins);
@@ -169,27 +170,7 @@ impl GroupStandingRepository for SeaGroupStandingRepository {
             active.tiebreak_method = Set(standing.tiebreak_method.map(|t| t.as_str().to_string()));
             active.updated_at = Set(Utc::now().into());
 
-            let result = active
-                .update(self.db.as_ref())
-                .await
-                .map_err(AppError::from_db_err)?;
-
-            Ok(GroupStanding {
-                id: result.id,
-                group_id: result.group_id,
-                pair_id: result.pair_id,
-                matches_played: result.matches_played,
-                wins: result.wins,
-                losses: result.losses,
-                pf: result.pf,
-                pa: result.pa,
-                pd: result.pd,
-                position: result.position,
-                tiebreak_method: result
-                    .tiebreak_method
-                    .and_then(|s| TiebreakMethod::from_str(&s).ok()),
-                updated_at: result.updated_at.to_utc(),
-            })
+            active.update(&txn).await.map_err(AppError::from_db_err)?
         } else {
             // Create new
             let new_standing = group_standing::ActiveModel {
@@ -207,28 +188,29 @@ impl GroupStandingRepository for SeaGroupStandingRepository {
                 updated_at: Set(Utc::now().into()),
             };
 
-            let result = new_standing
-                .insert(self.db.as_ref())
+            new_standing
+                .insert(&txn)
                 .await
-                .map_err(AppError::from_db_err)?;
+                .map_err(AppError::from_db_err)?
+        };
+        txn.commit().await.map_err(AppError::from_db_err)?;
 
-            Ok(GroupStanding {
-                id: result.id,
-                group_id: result.group_id,
-                pair_id: result.pair_id,
-                matches_played: result.matches_played,
-                wins: result.wins,
-                losses: result.losses,
-                pf: result.pf,
-                pa: result.pa,
-                pd: result.pd,
-                position: result.position,
-                tiebreak_method: result
-                    .tiebreak_method
-                    .and_then(|s| TiebreakMethod::from_str(&s).ok()),
-                updated_at: result.updated_at.to_utc(),
-            })
-        }
+        Ok(GroupStanding {
+            id: result.id,
+            group_id: result.group_id,
+            pair_id: result.pair_id,
+            matches_played: result.matches_played,
+            wins: result.wins,
+            losses: result.losses,
+            pf: result.pf,
+            pa: result.pa,
+            pd: result.pd,
+            position: result.position,
+            tiebreak_method: result
+                .tiebreak_method
+                .and_then(|s| TiebreakMethod::from_str(&s).ok()),
+            updated_at: result.updated_at.to_utc(),
+        })
     }
 
     async fn update(

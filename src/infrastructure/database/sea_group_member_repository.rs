@@ -1,5 +1,8 @@
 use async_trait::async_trait;
-use sea_orm::{ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, Set};
+use sea_orm::{
+    ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, Set,
+    TransactionTrait,
+};
 use std::sync::Arc;
 use uuid::Uuid;
 
@@ -12,6 +15,7 @@ use crate::error::AppError;
 use crate::infrastructure::database::entities::{
     communities, group_members, player_pairs, players,
 };
+use crate::infrastructure::database::tournament_integrity::ensure_group_pair_same_tournament;
 
 pub struct SeaGroupMemberRepository {
     db: Arc<DatabaseConnection>,
@@ -189,6 +193,9 @@ impl GroupMemberRepository for SeaGroupMemberRepository {
     }
 
     async fn create(&self, group_id: Uuid, pair_id: Uuid) -> Result<GroupMember, AppError> {
+        let txn = self.db.begin().await.map_err(AppError::from_db_err)?;
+        ensure_group_pair_same_tournament(&txn, group_id, pair_id).await?;
+
         let new_member = group_members::ActiveModel {
             id: Set(Uuid::new_v4()),
             group_id: Set(group_id),
@@ -196,9 +203,10 @@ impl GroupMemberRepository for SeaGroupMemberRepository {
         };
 
         let result = new_member
-            .insert(self.db.as_ref())
+            .insert(&txn)
             .await
             .map_err(AppError::from_db_err)?;
+        txn.commit().await.map_err(AppError::from_db_err)?;
 
         Ok(GroupMember {
             id: result.id,

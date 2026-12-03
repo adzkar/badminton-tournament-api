@@ -48,7 +48,7 @@ Application write paths normalize the two player IDs before insert/update. The d
 
 Use hybrid enforcement:
 
-| Relationship | Interim enforcement |
+| Relationship | Implemented enforcement |
 | --- | --- |
 | `transaction.player_id` belongs to `transaction.tournament_id` | Composite foreign key |
 | `prize_rank.pair_id` belongs to `prize_rank.tournament_id` | Composite foreign key |
@@ -62,7 +62,7 @@ Use hybrid enforcement:
 | `group_members.pair_id` belongs to the group's tournament | Application validation inside the writing transaction |
 | `group_standing.pair_id` belongs to the group's tournament | Application validation inside the writing transaction |
 
-The validation-only rows are derived relationships that would otherwise require denormalized `tournament_id` columns or trigger logic. They remain candidates for stronger database enforcement if DG-07 is revisited.
+The validation-only rows are derived relationships that would otherwise require denormalized `tournament_id` columns or trigger logic. `m20261203_020000_add_tournament_scoped_unique_indexes` adds the composite-FK target indexes, and `m20261203_020100_enforce_cross_tournament_integrity` adds the direct composite foreign keys. Match creation validates `round -> phase` inside its insert transaction through `tournament_integrity::ensure_round_in_tournament`; group-member and group-standing writes validate group/pair tournament alignment inside their write transactions through `ensure_group_pair_same_tournament`. The composite match foreign keys use PostgreSQL column-list `ON DELETE SET NULL (column)` behavior, so PostgreSQL 15+ is required (the supported deployment image is PostgreSQL 16). Both migrations were applied, rolled back together, and reapplied successfully against the empty local PostgreSQL baseline; as with the core constraints, this validates reversibility but not production-data cleanliness.
 
 The denormalized match player/community columns currently have indexes but no foreign keys. Plain foreign keys are not the target end state because they would enforce existence only; the composite foreign keys in the DG-07 table are needed to enforce both existence and tournament scope. Until composite enforcement exists, the preflight inventories both dangling references and cross-tournament references for them.
 

@@ -126,6 +126,12 @@ async fn constraint_inventory_indexes_and_checks_exist() {
         "uq_phase_live_tournament_sequence",
         "uq_round_live_phase_sequence",
         "uq_users_live_email",
+        "uq_players_tournament_id",
+        "uq_player_pairs_tournament_id",
+        "uq_communities_tournament_id",
+        "uq_groups_tournament_id",
+        "uq_courts_tournament_id",
+        "uq_match_tournament_id",
     ] {
         assert!(
             indexes.iter().any(|index| index == expected),
@@ -173,6 +179,20 @@ async fn constraint_inventory_indexes_and_checks_exist() {
         "ck_group_standing_tiebreak_valid",
         "ck_second_place_ranking_advancement_valid",
         "ck_player_registration_registered_by_valid",
+        "fk_transaction_player_same_tournament",
+        "fk_prize_rank_pair_same_tournament",
+        "fk_player_pairs_player1_same_tournament",
+        "fk_player_pairs_player2_same_tournament",
+        "fk_players_community_same_tournament",
+        "fk_match_pair_a_same_tournament",
+        "fk_match_pair_b_same_tournament",
+        "fk_match_winner_same_tournament",
+        "fk_match_loser_same_tournament",
+        "fk_match_court_same_tournament",
+        "fk_match_next_match_same_tournament",
+        "fk_second_place_pair_same_tournament",
+        "fk_second_place_group_same_tournament",
+        "fk_player_registration_player_same_tournament",
     ] {
         assert!(
             constraints.iter().any(|name| name == expected),
