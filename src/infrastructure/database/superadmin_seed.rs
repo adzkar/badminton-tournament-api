@@ -5,6 +5,7 @@ use sea_orm::{
 use thiserror::Error;
 use uuid::Uuid;
 
+use crate::domain::password_policy::password_meets_minimum_policy;
 use crate::infrastructure::database::entities::{roles, user_roles, users};
 
 /// Result of an idempotent superadmin bootstrap operation.
@@ -57,7 +58,7 @@ pub async fn ensure_superadmin(
     if email.is_empty() || !email.contains('@') {
         return Err(SuperadminSeedError::InvalidEmail);
     }
-    if password.chars().count() < 12 || password.trim().is_empty() {
+    if !password_meets_minimum_policy(password) {
         return Err(SuperadminSeedError::WeakPassword);
     }
     let name = name.trim();

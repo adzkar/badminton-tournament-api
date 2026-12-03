@@ -3,7 +3,7 @@ mod common;
 use axum::http::{Method, StatusCode};
 use badminton_tournament_api::infrastructure::database::entities::{roles, user_roles, users};
 use badminton_tournament_api::infrastructure::database::superadmin_seed::{
-    ensure_superadmin, SuperadminSeedOutcome,
+    ensure_superadmin, SuperadminSeedError, SuperadminSeedOutcome,
 };
 use common::auth::call_app;
 use common::test_db::TestDb;
@@ -104,6 +104,22 @@ async fn public_registration_is_disabled_and_creates_no_user() {
         .expect("failed to query registered user");
     assert!(created.is_none(), "disabled registration created a user");
 
+    test.cleanup().await;
+}
+
+#[tokio::test]
+async fn explicit_superadmin_seed_rejects_weak_passwords_before_hashing() {
+    let test = TestDb::new().await;
+
+    let result = ensure_superadmin(
+        &test.db,
+        "weak-bootstrap@example.com",
+        "short-pass",
+        "Bootstrap Admin",
+    )
+    .await;
+
+    assert!(matches!(result, Err(SuperadminSeedError::WeakPassword)));
     test.cleanup().await;
 }
 

@@ -30,6 +30,29 @@ fn viewer_token(user: &users::Model) -> String {
     bearer_token(user.id, &user.email, &["viewer"])
 }
 
+async fn assert_match_wiring(
+    db: &sea_orm::DatabaseConnection,
+    source_match_id: Uuid,
+    target_match_id: Uuid,
+    label: &str,
+) {
+    let persisted = match_entity::Entity::find_by_id(source_match_id)
+        .one(db)
+        .await
+        .expect("failed to reload wired match")
+        .expect("wired match missing");
+    assert_eq!(
+        Some(target_match_id),
+        persisted.next_match_id,
+        "{label} cleared next_match_id"
+    );
+    assert_eq!(
+        Some("pair_a".to_string()),
+        persisted.next_match_slot,
+        "{label} cleared next_match_slot"
+    );
+}
+
 macro_rules! soft_delete_fn {
     ($name:ident, $model:ty, $active:ty) => {
         async fn $name(db: &sea_orm::DatabaseConnection, model: $model) {
@@ -1433,6 +1456,19 @@ async fn match_mutations_enforce_path_binding_and_child_tournament_ownership() {
     let (status, body) = call_app(
         &test.app,
         Method::GET,
+        &format!("{list_uri}?status=not-a-status"),
+        Some(&assigned_token),
+        None,
+    )
+    .await;
+    assert_eq!(
+        StatusCode::BAD_REQUEST,
+        status,
+        "invalid administrative match status did not fail: {body}"
+    );
+    let (status, body) = call_app(
+        &test.app,
+        Method::GET,
         &detail_uri,
         Some(&assigned_token),
         None,
@@ -1482,6 +1518,8 @@ async fn match_mutations_enforce_path_binding_and_child_tournament_ownership() {
             format!("{mismatch_base}/seed"),
             Some(json!({})),
         ),
+        (Method::DELETE, format!("{mismatch_base}/seed/a"), None),
+        (Method::DELETE, format!("{mismatch_base}/seed/b"), None),
         (Method::POST, format!("{mismatch_base}/start"), None),
         (
             Method::POST,
@@ -1512,6 +1550,12 @@ async fn match_mutations_enforce_path_binding_and_child_tournament_ownership() {
                 "loser_score": 11,
                 "shuttles_used": null
             })),
+        ),
+        (Method::POST, format!("{mismatch_base}/reset"), None),
+        (
+            Method::POST,
+            format!("{mismatch_base}/clear-schedule"),
+            None,
         ),
     ];
 
@@ -1708,6 +1752,281 @@ async fn match_mutations_enforce_path_binding_and_child_tournament_ownership() {
         .expect("seeded match missing");
     assert_eq!("ongoing", persisted.status);
     assert!(persisted.winner_id.is_none());
+
+    let seed_uri = format!(
+        "/tournaments/{}/matches/{}/seed",
+        fixture.tournament.id, match_.id
+    );
+    let (status, body) = call_app(
+        &test.app,
+        Method::POST,
+        &seed_uri,
+        Some(&assigned_token),
+        Some(json!({
+            "pair_a_id": fixture.pair.id,
+            "pair_b_id": second_pair.id
+        })),
+    )
+    .await;
+    assert_eq!(StatusCode::OK, status, "match seed failed: {body}");
+
+    let unseed_a_uri = format!(
+        "/tournaments/{}/matches/{}/seed/a",
+        fixture.tournament.id, match_.id
+    );
+    let (status, body) = call_app(
+        &test.app,
+        Method::DELETE,
+        &unseed_a_uri,
+        Some(&assigned_token),
+        None,
+    )
+    .await;
+    assert_eq!(StatusCode::OK, status, "match unseed A failed: {body}");
+    let persisted = match_entity::Entity::find_by_id(match_.id)
+        .one(&test.db)
+        .await
+        .expect("failed to reload unseeded match")
+        .expect("unseeded match missing");
+    assert!(persisted.pair_a_id.is_none());
+    assert_eq!(Some(second_pair.id), persisted.pair_b_id);
+
+    let reset_uri = format!(
+        "/tournaments/{}/matches/{}/reset",
+        fixture.tournament.id, seeded_match.id
+    );
+    let clear_schedule_uri = format!(
+        "/tournaments/{}/matches/{}/clear-schedule",
+        fixture.tournament.id, seeded_match.id
+    );
+    let unseed_b_uri = format!(
+        "/tournaments/{}/matches/{}/seed/b",
+        fixture.tournament.id, match_.id
+    );
+    for (method, uri) in [
+        (Method::DELETE, unseed_b_uri.clone()),
+        (Method::POST, reset_uri.clone()),
+        (Method::POST, clear_schedule_uri.clone()),
+    ] {
+        let (status, body) = call_app(&test.app, method.clone(), &uri, None, None).await;
+        assert_eq!(
+            StatusCode::UNAUTHORIZED,
+            status,
+            "anonymous {} {} did not fail: {body}",
+            method.as_str(),
+            uri
+        );
+    }
+    let (status, body) = call_app(
+        &test.app,
+        Method::POST,
+        &reset_uri,
+        Some(&unassigned_token),
+        None,
+    )
+    .await;
+    assert_eq!(
+        StatusCode::FORBIDDEN,
+        status,
+        "unassigned match reset allowed: {body}"
+    );
+
+    let (status, body) = call_app(
+        &test.app,
+        Method::POST,
+        &reset_uri,
+        Some(&assigned_token),
+        None,
+    )
+    .await;
+    assert_eq!(StatusCode::OK, status, "match reset failed: {body}");
+    let persisted = match_entity::Entity::find_by_id(seeded_match.id)
+        .one(&test.db)
+        .await
+        .expect("failed to reload reset match")
+        .expect("reset match missing");
+    assert_eq!("pending", persisted.status);
+    assert!(persisted.winner_id.is_none());
+    assert!(persisted.started_at.is_none());
+
+    let schedule_update_uri = format!(
+        "/tournaments/{}/matches/{}",
+        fixture.tournament.id, seeded_match.id
+    );
+    let (status, body) = call_app(
+        &test.app,
+        Method::PATCH,
+        &schedule_update_uri,
+        Some(&assigned_token),
+        Some(json!({"court_id": court.id})),
+    )
+    .await;
+    assert_eq!(
+        StatusCode::OK,
+        status,
+        "match schedule setup failed: {body}"
+    );
+    let (status, body) = call_app(
+        &test.app,
+        Method::POST,
+        &clear_schedule_uri,
+        Some(&assigned_token),
+        None,
+    )
+    .await;
+    assert_eq!(
+        StatusCode::OK,
+        status,
+        "match clear-schedule failed: {body}"
+    );
+    let persisted = match_entity::Entity::find_by_id(seeded_match.id)
+        .one(&test.db)
+        .await
+        .expect("failed to reload schedule-cleared match")
+        .expect("schedule-cleared match missing");
+    assert!(persisted.court_id.is_none());
+    assert!(persisted.scheduled_at.is_none());
+
+    test.cleanup().await;
+}
+
+#[tokio::test]
+async fn match_lifecycle_updates_preserve_bracket_wiring() {
+    let test = TestDb::new().await;
+    let mut fixtures = FixtureBuilder::new(&test.db);
+    let superadmin = fixtures.superadmin().await;
+    let fixture = fixtures.tournament_with_pair(Some(superadmin.id)).await;
+    let phase = fixtures.phase(fixture.tournament.id).await;
+    let round = fixtures.round(phase.id).await;
+    let player3 = fixtures
+        .player(fixture.tournament.id, fixture.community.id)
+        .await;
+    let player4 = fixtures
+        .player(fixture.tournament.id, fixture.community.id)
+        .await;
+    let second_pair = fixtures
+        .player_pair(fixture.tournament.id, player3.id, player4.id)
+        .await;
+    let source_match = fixtures
+        .match_(fixture.tournament.id, round.id, None, None)
+        .await;
+    let target_match = fixtures
+        .match_(fixture.tournament.id, round.id, None, None)
+        .await;
+    let assigned_admin = fixtures.admin_for_tournament(fixture.tournament.id).await;
+    let assigned_token = admin_token(&assigned_admin);
+
+    let mut wired = source_match.clone().into_active_model();
+    wired.next_match_id = Set(Some(target_match.id));
+    wired.next_match_slot = Set(Some("pair_a".to_string()));
+    wired
+        .update(&test.db)
+        .await
+        .expect("failed to wire source match");
+
+    let seed_uri = format!(
+        "/tournaments/{}/matches/{}/seed",
+        fixture.tournament.id, source_match.id
+    );
+    let seed_body = json!({
+        "pair_a_id": fixture.pair.id,
+        "pair_b_id": second_pair.id
+    });
+    let (status, body) = call_app(
+        &test.app,
+        Method::POST,
+        &seed_uri,
+        Some(&assigned_token),
+        Some(seed_body.clone()),
+    )
+    .await;
+    assert_eq!(StatusCode::OK, status, "wiring seed failed: {body}");
+    assert_match_wiring(&test.db, source_match.id, target_match.id, "seed").await;
+
+    let unseed_a_uri = format!(
+        "/tournaments/{}/matches/{}/seed/a",
+        fixture.tournament.id, source_match.id
+    );
+    let (status, body) = call_app(
+        &test.app,
+        Method::DELETE,
+        &unseed_a_uri,
+        Some(&assigned_token),
+        None,
+    )
+    .await;
+    assert_eq!(StatusCode::OK, status, "wiring unseed failed: {body}");
+    assert_eq!(
+        "created", body["data"]["status"],
+        "unseeded match status was not exposed as created: {body}"
+    );
+    assert_match_wiring(&test.db, source_match.id, target_match.id, "unseed").await;
+
+    let created_list_uri = format!(
+        "/tournaments/{}/matches?status=created",
+        fixture.tournament.id
+    );
+    let (created_status, created_body) = call_app(
+        &test.app,
+        Method::GET,
+        &created_list_uri,
+        Some(&assigned_token),
+        None,
+    )
+    .await;
+    assert_eq!(
+        StatusCode::OK,
+        created_status,
+        "created match status filter failed: {created_body}"
+    );
+    assert!(
+        created_body["data"]["items"]
+            .as_array()
+            .expect("created match list must be an array")
+            .iter()
+            .any(|item| item["id"] == source_match.id.to_string()),
+        "created match missing from created status filter: {created_body}"
+    );
+
+    let (status, body) = call_app(
+        &test.app,
+        Method::POST,
+        &seed_uri,
+        Some(&assigned_token),
+        Some(seed_body),
+    )
+    .await;
+    assert_eq!(StatusCode::OK, status, "wiring re-seed failed: {body}");
+
+    let start_uri = format!(
+        "/tournaments/{}/matches/{}/start",
+        fixture.tournament.id, source_match.id
+    );
+    let (status, body) = call_app(
+        &test.app,
+        Method::POST,
+        &start_uri,
+        Some(&assigned_token),
+        None,
+    )
+    .await;
+    assert_eq!(StatusCode::OK, status, "wiring start failed: {body}");
+    assert_match_wiring(&test.db, source_match.id, target_match.id, "start").await;
+
+    let reset_uri = format!(
+        "/tournaments/{}/matches/{}/reset",
+        fixture.tournament.id, source_match.id
+    );
+    let (status, body) = call_app(
+        &test.app,
+        Method::POST,
+        &reset_uri,
+        Some(&assigned_token),
+        None,
+    )
+    .await;
+    assert_eq!(StatusCode::OK, status, "wiring reset failed: {body}");
+    assert_match_wiring(&test.db, source_match.id, target_match.id, "reset").await;
 
     test.cleanup().await;
 }

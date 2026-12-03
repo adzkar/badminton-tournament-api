@@ -8,7 +8,6 @@ pub struct Claims {
     pub exp: usize, // Unix timestamp expiry
 }
 
-use bcrypt::verify;
 use chrono::Utc;
 use jsonwebtoken::{decode, encode, DecodingKey, EncodingKey, Header, Validation};
 use std::sync::Arc;
@@ -17,6 +16,11 @@ use uuid::Uuid;
 use crate::api::dto::auth_dto::{LoginDto, LoginResponseDto, UserProfileDto};
 use crate::domain::repositories::user_repository::UserRepository;
 use crate::error::AppError;
+use crate::services::password_service::verify_password;
+
+// A well-formed cost-12 bcrypt hash used only to make unknown-email logins perform
+// equivalent password-verification work. It does not correspond to a real account.
+const DUMMY_PASSWORD_HASH: &str = "$2b$12$SYe8opF5bsojRo9V42SWieg7pagLcCZinUhR3Ra50Y6ob/6qGQRam";
 
 pub struct AuthService {
     user_repo: Arc<dyn UserRepository>,
@@ -33,19 +37,20 @@ impl AuthService {
 
     pub async fn login(&self, dto: LoginDto) -> Result<LoginResponseDto, AppError> {
         // 1. Look up user by email
-        let user = self
-            .user_repo
-            .find_by_email(&dto.email)
-            .await?
-            .ok_or(AppError::InvalidCredentials)?;
+        let user = self.user_repo.find_by_email(&dto.email).await?;
 
-        // 2. Verify password against bcrypt hash
-        let valid =
-            verify(&dto.password, &user.password_hash).map_err(|_| AppError::PasswordHash)?;
+        // 2. Verify password against the real hash, or a dummy hash when the email is unknown.
+        // Performing verification in both cases avoids making account absence cheap to distinguish.
+        let password_hash = user
+            .as_ref()
+            .map(|user| user.password_hash.clone())
+            .unwrap_or_else(|| DUMMY_PASSWORD_HASH.to_string());
+        let valid = verify_password(dto.password, password_hash).await?;
 
         if !valid {
             return Err(AppError::InvalidCredentials);
         }
+        let user = user.ok_or(AppError::InvalidCredentials)?;
 
         // 3. Fetch user roles
         let roles = self.user_repo.find_roles_by_user_id(user.id).await?;

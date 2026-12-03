@@ -79,7 +79,7 @@ Protected endpoints validate the JWT signature and expiry, then load the current
 
 ### `POST /auth/login` - User login (public)
 
-Rate limited to 5 requests/minute per email+IP and 30 requests/minute per IP by default.
+Rate limited to 5 requests/minute per email+IP and 30 requests/minute per IP by default. Unknown emails and wrong passwords return the same generic `Invalid credentials` response; the server performs dummy bcrypt verification for unknown emails to reduce login timing oracles. The response never reveals whether the email account exists.
 
 **Request Payload:**
 
@@ -188,6 +188,8 @@ Logout is a semantic client contract: clients must discard the access token. The
   "tournament_ids": ["uuid (O)"]
 }
 ```
+
+`password` must contain at least 12 characters and must not be whitespace-only. Validation errors do not echo the submitted password.
 
 **Response:** `UserDto`
 
@@ -1164,7 +1166,7 @@ Creates a staff-attributed registration. Tournament access is verified before th
 - `page_size` - number (O, default: 10)
 - `phase_id` - uuid (O) - Filter by phase
 - `round_id` - uuid (O) - Filter by round
-- `status` - string (O) - Filter by status
+- `status` - string (O) - Filter by status (`created`, `pending`, `ongoing`, `completed`, `walkover`)
 - `court_id` - uuid (O) - Filter by court
 - `pair_id` - uuid (O) - Filter by pair (either A or B)
 - `player_id` - uuid (O) - Filter by player (any of the 4 positions)

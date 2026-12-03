@@ -37,13 +37,13 @@ struct PlayerBillingRates {
 }
 
 pub struct BillingService {
-    pub transaction_repo: Arc<dyn TransactionRepository>,
-    pub player_repo: Arc<dyn PlayerRepository>,
-    pub community_repo: Arc<dyn CommunityRepository>,
-    pub transaction_type_repo: Arc<dyn TransactionTypeRepository>,
+    transaction_repo: Arc<dyn TransactionRepository>,
+    player_repo: Arc<dyn PlayerRepository>,
+    community_repo: Arc<dyn CommunityRepository>,
+    transaction_type_repo: Arc<dyn TransactionTypeRepository>,
     access_policy: Arc<TournamentAccessPolicy>,
-    pub tournament_service: Arc<TournamentService>,
-    pub match_repo: Arc<dyn MatchRepository>,
+    tournament_service: Arc<TournamentService>,
+    match_repo: Arc<dyn MatchRepository>,
 }
 
 impl BillingService {
@@ -676,6 +676,7 @@ impl BillingService {
         let mut player_summary_items = Vec::new();
         let mut total_registration_required = 0;
         let mut total_registration_paid = 0;
+        let mut total_shuttle_deposit_required = 0;
         let mut total_shuttle_deposits_paid = 0;
         let mut total_shuttle_deposits_used = 0;
 
@@ -704,6 +705,7 @@ impl BillingService {
 
             total_registration_required += summary.registration_fee.required;
             total_registration_paid += summary.registration_fee.paid;
+            total_shuttle_deposit_required += summary.shuttle_cock_usage.deposit_required;
             total_shuttle_deposits_paid += summary.shuttle_cock_usage.deposit_paid;
             total_shuttle_deposits_used += summary.shuttle_cock_usage.deposit_used;
 
@@ -719,6 +721,7 @@ impl BillingService {
         let total_registration_outstanding = total_registration_required - total_registration_paid;
         let total_shuttle_remaining = total_shuttle_deposits_paid - total_shuttle_deposits_used;
         let total_required = total_registration_required
+            + total_shuttle_deposit_required
             + shuttles_map.values().sum::<i32>() * tournament.shuttle_price;
         let total_paid = total_registration_paid + total_shuttle_deposits_paid;
         let total_outstanding = total_required - total_paid;

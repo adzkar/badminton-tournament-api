@@ -146,6 +146,42 @@ async fn search_input_is_literal_case_insensitive_and_safely_bound() {
     .await;
     assert_eq!(0, total(&malicious_tournaments));
 
+    let users_body = get_list(
+        &test.app,
+        &token,
+        format!("/users?{}", search_query("USER")),
+    )
+    .await;
+    assert!(
+        total(&users_body) >= 1,
+        "user search was not case-insensitive: {users_body}"
+    );
+    let wildcard_users = get_list(&test.app, &token, format!("/users?{}", search_query("%"))).await;
+    assert_eq!(
+        0,
+        total(&wildcard_users),
+        "user search did not treat percent literally"
+    );
+
+    let wildcard_roles = get_list(&test.app, &token, format!("/roles?{}", search_query("%"))).await;
+    assert_eq!(
+        0,
+        total(&wildcard_roles),
+        "role search did not treat percent literally"
+    );
+
+    let wildcard_transaction_types = get_list(
+        &test.app,
+        &token,
+        format!("/transaction-types?{}", search_query("%")),
+    )
+    .await;
+    assert_eq!(
+        0,
+        total(&wildcard_transaction_types),
+        "transaction-type search did not treat percent literally"
+    );
+
     // Verify the typed community filter rejects a UUID for a community with no pairs.
     let empty_community = fixtures.community(tournament.id).await;
     let empty_community_uri = format!(

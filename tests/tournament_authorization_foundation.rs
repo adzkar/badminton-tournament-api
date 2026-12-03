@@ -779,6 +779,32 @@ async fn billing_endpoints_require_assignment_and_path_binding() {
         );
     }
 
+    let community_summary_uri = format!(
+        "/tournaments/{}/billing/communities/{}/summary",
+        fixture.tournament.id, fixture.community.id
+    );
+    let (status, body) = call_app(
+        &test.app,
+        Method::GET,
+        &community_summary_uri,
+        Some(&assigned_token),
+        None,
+    )
+    .await;
+    assert_eq!(
+        StatusCode::OK,
+        status,
+        "community billing summary failed: {body}"
+    );
+    assert_eq!(
+        300_000, body["data"]["summary"]["overall_balance"]["total_required"],
+        "community total_required must include both registration fees and shuttle deposits: {body}"
+    );
+    assert_eq!(
+        300_000, body["data"]["summary"]["overall_balance"]["total_outstanding"],
+        "community total_outstanding must include unpaid shuttle deposits: {body}"
+    );
+
     let mismatched_paths = vec![
         format!(
             "/tournaments/{}/billing/players/{}/outstanding",

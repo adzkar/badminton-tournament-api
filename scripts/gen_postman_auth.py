@@ -47,6 +47,24 @@ LOGIN_BAD_PAYLOAD = {
 }
 
 
+def credential_placeholders(payload, email_variable, password_variable):
+    """Return a copy of a credential payload safe to store in a committed collection."""
+    safe_payload = dict(payload)
+    if "email" in safe_payload:
+        safe_payload["email"] = "{{" + email_variable + "}}"
+    if "password" in safe_payload:
+        safe_payload["password"] = "{{" + password_variable + "}}"
+    return safe_payload
+
+
+COLLECTION_REGISTER_PAYLOAD = credential_placeholders(
+    REGISTER_PAYLOAD, "test_register_email", "test_register_password"
+)
+COLLECTION_LOGIN_PAYLOAD = credential_placeholders(
+    LOGIN_PAYLOAD, "test_login_email", "test_login_password"
+)
+
+
 # ==============================================================================
 # 2. API CLIENT (No external dependencies)
 # ==============================================================================
@@ -153,6 +171,27 @@ if status_200 != 200:
 print("✅ Smoke tests passed. Real data captured successfully.")
 
 
+def redact_auth_response(response):
+    """Redact bearer tokens and operator account identifiers from captured examples."""
+    redacted = json.loads(json.dumps(response)) if response is not None else None
+    if not isinstance(redacted, dict):
+        return redacted
+    data = redacted.get("data")
+    if isinstance(data, dict):
+        if "token" in data:
+            data["token"] = "<redacted-example-token>"
+        if "email" in data:
+            data["email"] = "{{test_login_email}}"
+        user = data.get("user")
+        if isinstance(user, dict) and "email" in user:
+            user["email"] = "{{test_login_email}}"
+    if "token" in redacted:
+        redacted["token"] = "<redacted-example-token>"
+    if "email" in redacted:
+        redacted["email"] = "{{test_login_email}}"
+    return redacted
+
+
 # ==============================================================================
 # 4. POSTMAN COLLECTION BUILDER
 # ==============================================================================
@@ -219,6 +258,20 @@ def load_or_create_collection():
         }
         return collection, out_file
 
+def ensure_collection_variables(collection):
+    """Ensure credential placeholders used by this collection have empty variables."""
+    variables = collection.setdefault("variable", [])
+    existing = {variable.get("key") for variable in variables}
+    for key in (
+        "test_register_email",
+        "test_register_password",
+        "test_login_email",
+        "test_login_password",
+    ):
+        if key not in existing:
+            variables.append({"key": key, "value": "", "type": "string"})
+
+
 def find_or_create_folder(collection, folder_name):
     """Find existing folder or create new one."""
     for item in collection["item"]:
@@ -238,8 +291,8 @@ def update_collection_timestamp(collection):
     collection["info"]["description"] = f"Auto-generated dynamically from live smoke tests.\nGenerated: {datetime.utcnow().isoformat()}Z"
 
 # Build requests for auth endpoints
-register_req = build_pm_request("POST", REGISTER_PATH, REGISTER_PAYLOAD, auth_required=False)
-login_req = build_pm_request("POST", LOGIN_PATH, LOGIN_PAYLOAD, auth_required=False)
+register_req = build_pm_request("POST", REGISTER_PATH, COLLECTION_REGISTER_PAYLOAD, auth_required=False)
+login_req = build_pm_request("POST", LOGIN_PATH, COLLECTION_LOGIN_PAYLOAD, auth_required=False)
 login_bad_req = build_pm_request("POST", LOGIN_PATH, LOGIN_BAD_PAYLOAD, auth_required=False)
 profile_req = build_pm_request("GET", PROFILE_PATH, auth_required=True)
 profile_no_auth_req = build_pm_request("GET", PROFILE_PATH, auth_required=False)
@@ -251,6 +304,7 @@ health_req = build_pm_request("GET", "/health")
 
 # Load or create collection and get/add auth folder
 collection, out_file = load_or_create_collection()
+ensure_collection_variables(collection)
 auth_folder = find_or_create_folder(collection, FOLDER_NAME)
 
 # Add auth items to auth folder
@@ -259,7 +313,7 @@ auth_folder["item"] = [
         pm_response("403 Forbidden", "Forbidden", status_register, register_response, register_req),
     ]),
     pm_item("Login", login_req, [
-        pm_response("200 OK", "OK", status_200, login_success, login_req),
+        pm_response("200 OK", "OK", status_200, redact_auth_response(login_success), login_req),
         pm_response("401 Unauthorized", "Unauthorized", status_401, login_bad, login_bad_req),
     ], event=[
         {
@@ -286,7 +340,7 @@ auth_folder["item"] = [
         }
     ]),
     pm_item("Get Profile", profile_req, [
-        pm_response("200 OK", "OK", status_200, profile_success, profile_req),
+        pm_response("200 OK", "OK", status_200, redact_auth_response(profile_success), profile_req),
         pm_response("401 Unauthorized", "Unauthorized", status_401, profile_unauthorized, profile_no_auth_req),
     ]),
     pm_item("Logout", logout_req, [

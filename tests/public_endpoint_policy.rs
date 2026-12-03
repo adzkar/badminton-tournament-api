@@ -174,7 +174,7 @@ async fn public_viewer_read_surface_is_unauthenticated_and_minimized() {
         &test.app,
         Method::GET,
         &format!(
-            "/public/tournaments/{}/matches?status=bogus",
+            "/public/tournaments/{}/matches?status=not-a-status",
             fixture.tournament.id
         ),
         None,
@@ -184,7 +184,7 @@ async fn public_viewer_read_surface_is_unauthenticated_and_minimized() {
     assert_eq!(
         StatusCode::BAD_REQUEST,
         status,
-        "invalid public match status should match administrative validation: {body}"
+        "invalid public match status did not fail: {body}"
     );
 
     let (_, tournament_body) = call_app(
@@ -255,6 +255,25 @@ async fn public_viewer_read_surface_is_unauthenticated_and_minimized() {
     assert!(public_match.get("updated_at").is_none());
     assert!(public_match.get("walkover_reason").is_none());
     assert_eq!(fixture.pair.id.to_string(), public_match["pair_a"]["id"]);
+
+    let (_, group_standings_body) = call_app(
+        &test.app,
+        Method::GET,
+        &format!(
+            "/public/tournaments/{}/groups/{}/standings",
+            fixture.tournament.id, group.id
+        ),
+        None,
+        None,
+    )
+    .await;
+    let group_standing = group_standings_body["data"]
+        .as_array()
+        .expect("group standings data must be an array")
+        .first()
+        .expect("public group standings must not be empty");
+    assert!(group_standing.get("updated_at").is_none());
+    assert_eq!(group.id.to_string(), group_standing["group_id"]);
 
     let (_, rankings_body) = call_app(
         &test.app,
@@ -442,6 +461,12 @@ async fn unprefixed_admin_surface_remains_protected_and_full() {
     );
 
     let tournament_uri = format!("/tournaments/{}", fixture.tournament.id);
+    let (status, body) = call_app(&test.app, Method::GET, &tournament_uri, None, None).await;
+    assert_eq!(
+        StatusCode::UNAUTHORIZED,
+        status,
+        "unprefixed tournament detail was public: {body}"
+    );
     let (status, body) = call_app(
         &test.app,
         Method::GET,

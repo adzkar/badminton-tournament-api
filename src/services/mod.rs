@@ -5,6 +5,7 @@ pub mod court_service;
 pub mod group_service;
 pub mod group_standing_service;
 pub mod match_service;
+pub mod password_service;
 pub mod phase_service;
 pub mod player_pair_service;
 pub mod player_registration_service;

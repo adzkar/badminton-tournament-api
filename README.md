@@ -267,7 +267,13 @@ Access tokens expire 24 hours after login. For every protected request, the auth
 
 `POST /auth/logout` remains a semantic client contract only: clients must discard the token, but logout does not cryptographically revoke that token. A copied token can remain usable until its 24-hour expiry. This is the accepted DG-12 tradeoff for the current stateless JWT design; deletion or demotion still takes effect immediately because current user/role state is checked on every protected request.
 
+New passwords set through superadmin user creation or the superadmin bootstrap must contain at least 12 characters and must not be whitespace-only. Login returns the same generic invalid-credentials response for unknown emails and wrong passwords, and performs dummy bcrypt verification for unknown emails to reduce timing differences. Bcrypt hashing and verification are offloaded with `tokio::task::spawn_blocking` so credential checks do not starve Tokio async workers.
+
 Unexpected database errors are returned to clients only as the generic `Database operation failed` message. Detailed diagnostics are written to structured server-side logs without database credentials, tokens, passwords, complete DSNs, or sensitive parameter values. Production logs use JSON format; local development uses human-readable output. Set `RUST_LOG` to override the default tracing filter.
+
+### Production Docker Compose
+
+`docker-compose.prod.yml` runs the API with PostgreSQL, Redis, and nginx. Redis is required because distributed rate limiting fails closed when its store is unavailable. The API container is intentionally not published directly to the host; external HTTP traffic enters through nginx, which overwrites `X-Forwarded-For` with the direct client address. The compose default `RATE_LIMIT_TRUST_PROXY_HEADERS=true` is safe only for that nginx-fronted topology—override it to `false` if you expose the API directly or use a different proxy that does not overwrite forwarding headers. In the production `.env`, use service-host networking values such as `DATABASE_URL=postgresql://tournament_user:tournament_pass@db:5432/tournament_db` and `REDIS_URL=redis://redis:6379/0` unless you intentionally configure external services. Set `APP_ENV=production`, a strong unique `JWT_SECRET`, and an exact production `CORS_ALLOWED_ORIGINS` allowlist before running `scripts/deploy.sh`.
 
 ### Docker Configuration
 

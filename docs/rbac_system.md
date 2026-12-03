@@ -299,8 +299,10 @@ Repeat the login step with locally created admin and viewer accounts to verify t
 3. **Role Assignment**: Role assignment should be restricted to superadmin users only
 4. **Token Expiry**: JWT tokens expire after 24 hours
 5. **Logout Tradeoff**: Logout is semantic and client-side only; it does not revoke a copied token before expiry. This is the accepted DG-12 tradeoff for the current stateless JWT design.
-6. **Password Hashing**: All passwords are hashed using bcrypt
-7. **HTTPS**: Production deployments should use HTTPS to protect tokens in transit
+6. **Password Policy**: Newly set passwords must contain at least 12 characters and must not be whitespace-only
+7. **Password Hashing**: Passwords are hashed using bcrypt, with hash/verification work offloaded from Tokio async worker threads
+8. **Login Enumeration Contract**: Unknown emails and wrong passwords return the same generic invalid-credentials response; unknown emails still incur dummy bcrypt verification work
+9. **HTTPS**: Production deployments should use HTTPS to protect tokens in transit
 
 ## Postman Collection Testing with RBAC
 
@@ -325,6 +327,7 @@ To properly test the RBAC system with Postman:
 2. **Update test scripts** to use role-specific credentials:
    - Scripts read `TEST_LOGIN_EMAIL` and `TEST_LOGIN_PASSWORD`; never commit or hard-code those values
    - Scripts that exercise disabled registration or superadmin user creation read `TEST_REGISTER_EMAIL`, `TEST_REGISTER_PASSWORD`, or `TEST_CREATED_USER_PASSWORD` where applicable
+   - Auth/user generators replace credential fields with empty Postman variables and redact captured bearer-token examples; still review generated collections before committing them
    - Run each script multiple times with different credentials to verify permissions
 
 3. **Expected test results by role**:

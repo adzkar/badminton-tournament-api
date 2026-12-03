@@ -104,6 +104,7 @@ GET    /roles                (superadmin)
 - ✅ RBAC correctly enforced via middleware
 - ✅ Contextual access control via `tournament_admins` table
 - ✅ DG-12 decision implemented: JWT authentication with 24-hour tokens and fresh per-request user/role validation; deletion, demotion, and promotion take effect immediately while logout remains semantic/non-revoking
+- ✅ Password-setting paths enforce a minimum of 12 characters and reject whitespace-only passwords, bcrypt work is offloaded with `spawn_blocking`, and login uses generic responses plus dummy verification to reduce email-enumeration signals
 - ✅ Redis-backed distributed rate limiting on login, logout, disabled registration, and public QR registration mutations; limited requests receive generic 429 responses with `Retry-After`, and Redis outages fail closed with 503
 
 **Gaps:** None
@@ -328,7 +329,7 @@ PUT    /matches/:id/assign-court
 - Final match winner written to `prize_ranks`
 - No delete on matches (corrections via UPDATE only)
 - `points_to_win` configurable per match
-- Match status: pending, ongoing, completed, walkover
+- Match status: created, pending, ongoing, completed, walkover
 
 **Complex Business Logic:**
 
