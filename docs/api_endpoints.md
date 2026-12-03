@@ -21,7 +21,7 @@ Unless an endpoint is explicitly documented as public, endpoints marked for admi
 
 ## Public viewer and QR surface
 
-The viewer and QR endpoints under the `/public` prefix are intentionally available without authentication and expose the minimum schedule and QR-check-in data needed by the viewer application. The authentication endpoints documented below and the operational health endpoints in the matrix are also intentionally public. The remaining unprefixed resource endpoints remain the administrative API: they require authentication, enforce tournament assignment where applicable, and retain the full administrative response shape.
+The viewer and QR endpoints under the `/public` prefix are intentionally available without authentication and expose the minimum schedule and QR-check-in data needed by the viewer application. The unauthenticated `/auth/login`, `/auth/logout`, and disabled `/auth/register` endpoints and the operational health endpoints in the matrix are also intentionally exposed without authentication. The remaining unprefixed resource endpoints remain the administrative API: they require authentication, enforce tournament assignment where applicable, and retain the full administrative response shape.
 
 Public responses follow these rules:
 

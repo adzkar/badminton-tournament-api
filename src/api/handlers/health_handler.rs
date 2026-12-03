@@ -27,6 +27,14 @@ impl HealthResponse {
     }
 }
 
+fn unavailable_response() -> Response {
+    (
+        StatusCode::SERVICE_UNAVAILABLE,
+        Json(HealthResponse::unavailable()),
+    )
+        .into_response()
+}
+
 /// Return process liveness without checking external dependencies.
 pub async fn liveness() -> Response {
     (StatusCode::OK, Json(HealthResponse::ok())).into_response()
@@ -34,19 +42,18 @@ pub async fn liveness() -> Response {
 
 /// Return readiness only when PostgreSQL connectivity is currently available.
 pub async fn readiness(State(db): State<Arc<DatabaseConnection>>) -> Response {
-    let database_ready = matches!(
-        tokio::time::timeout(READINESS_CHECK_TIMEOUT, db.ping()).await,
-        Ok(Ok(()))
-    );
-
-    if database_ready {
-        return (StatusCode::OK, Json(HealthResponse::ok())).into_response();
+    match tokio::time::timeout(READINESS_CHECK_TIMEOUT, db.ping()).await {
+        Ok(Ok(())) => return (StatusCode::OK, Json(HealthResponse::ok())).into_response(),
+        Ok(Err(error)) => {
+            tracing::warn!(error = %error, "database readiness check failed");
+        }
+        Err(_) => {
+            tracing::warn!(
+                timeout_ms = READINESS_CHECK_TIMEOUT.as_millis(),
+                "database readiness check timed out"
+            );
+        }
     }
 
-    tracing::warn!("database readiness check failed");
-    (
-        StatusCode::SERVICE_UNAVAILABLE,
-        Json(HealthResponse::unavailable()),
-    )
-        .into_response()
+    unavailable_response()
 }
