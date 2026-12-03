@@ -155,7 +155,10 @@ Unit tests can run without a database. Integration tests require `TEST_DATABASE_
 The development Compose setup creates `tournament_test_db` automatically when it initializes a fresh database volume. If the volume already existed before that provisioning was added, create the database once with:
 
 ```bash
-docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "CREATE DATABASE tournament_test_db"'
+docker compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
+SELECT format('CREATE DATABASE tournament_test_db OWNER %I', current_user)
+WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'tournament_test_db')\gexec
+SQL
 ```
 
 ```bash
