@@ -1,6 +1,5 @@
 use async_trait::async_trait;
 use chrono::Utc;
-use sea_orm::sea_query::Expr;
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, IntoActiveModel, Order,
     PaginatorTrait, QueryFilter, QueryOrder, QuerySelect, RelationTrait, Set,
@@ -12,6 +11,7 @@ use crate::domain::models::court::Court;
 use crate::domain::repositories::court_repository::{CourtListParams, CourtRepository};
 use crate::error::AppError;
 use crate::infrastructure::database::entities::{courts, tournament_admins, tournaments};
+use crate::infrastructure::database::search_filters::ilike_contains;
 use crate::infrastructure::database::tournament_access::check_tournament_access;
 use sea_orm::JoinType;
 
@@ -78,10 +78,10 @@ impl CourtRepository for SeaCourtRepository {
 
         // Apply search filter (case-insensitive)
         if let Some(search) = &params.search {
-            query = query.filter(Expr::cust(format!(
-                "courts.name ILIKE '%{}%'",
-                search.replace("'", "''")
-            )));
+            query = query.filter(ilike_contains(
+                (courts::Entity, courts::Column::Name),
+                search,
+            ));
         }
 
         let results = query
@@ -127,10 +127,10 @@ impl CourtRepository for SeaCourtRepository {
 
         // Apply search filter (case-insensitive)
         if let Some(search) = search {
-            query = query.filter(Expr::cust(format!(
-                "courts.name ILIKE '%{}%'",
-                search.replace("'", "''")
-            )));
+            query = query.filter(ilike_contains(
+                (courts::Entity, courts::Column::Name),
+                search,
+            ));
         }
 
         let count = query

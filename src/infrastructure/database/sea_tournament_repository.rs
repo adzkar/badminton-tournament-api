@@ -1,6 +1,5 @@
 use async_trait::async_trait;
 use chrono::Utc;
-use sea_orm::sea_query::Expr;
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, IntoActiveModel, JoinType,
     Order, PaginatorTrait, QueryFilter, QueryOrder, QuerySelect as _, RelationTrait, Set,
@@ -14,6 +13,7 @@ use crate::domain::repositories::tournament_repository::{
 };
 use crate::error::AppError;
 use crate::infrastructure::database::entities::{tournament_admins, tournaments};
+use crate::infrastructure::database::search_filters::ilike_contains;
 
 pub struct SeaTournamentRepository {
     db: Arc<DatabaseConnection>,
@@ -55,10 +55,10 @@ impl TournamentRepository for SeaTournamentRepository {
 
         // Apply search filter (case-insensitive)
         if let Some(search) = &params.search {
-            query = query.filter(Expr::cust(format!(
-                "name ILIKE '%{}%'",
-                search.replace("'", "''")
-            )));
+            query = query.filter(ilike_contains(
+                (tournaments::Entity, tournaments::Column::Name),
+                search,
+            ));
         }
 
         // Apply pagination and deduplicate results (since join may create duplicates)
@@ -115,10 +115,10 @@ impl TournamentRepository for SeaTournamentRepository {
 
         // Apply search filter (case-insensitive)
         if let Some(search) = search {
-            query = query.filter(Expr::cust(format!(
-                "name ILIKE '%{}%'",
-                search.replace("'", "''")
-            )));
+            query = query.filter(ilike_contains(
+                (tournaments::Entity, tournaments::Column::Name),
+                search,
+            ));
         }
 
         let count = query

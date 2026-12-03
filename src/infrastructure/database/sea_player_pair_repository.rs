@@ -1,9 +1,9 @@
 use async_trait::async_trait;
 use chrono::Utc;
-use sea_orm::sea_query::Expr;
+use sea_orm::sea_query::{Expr, Query, SimpleExpr};
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, IntoActiveModel, Order,
-    PaginatorTrait, QueryFilter, QueryOrder, Set,
+    ActiveModelTrait, ColumnTrait, Condition, DatabaseConnection, EntityTrait, IntoActiveModel,
+    Order, PaginatorTrait, QueryFilter, QueryOrder, Set,
 };
 use std::sync::Arc;
 use uuid::Uuid;
@@ -15,8 +15,9 @@ use crate::domain::repositories::player_pair_repository::{
 };
 use crate::error::AppError;
 use crate::infrastructure::database::entities::{
-    communities, player_pairs, player_registration, players,
+    communities, player_pairs, player_registration, players, tournament_admins,
 };
+use crate::infrastructure::database::search_filters::ilike_contains;
 use crate::infrastructure::database::tournament_access::check_tournament_access;
 use std::collections::HashMap;
 
@@ -88,6 +89,58 @@ impl SeaPlayerPairRepository {
     }
 }
 
+fn assigned_tournaments_filter(user_id: Uuid) -> SimpleExpr {
+    let assigned_tournaments = Query::select()
+        .column(tournament_admins::Column::TournamentId)
+        .from(tournament_admins::Entity)
+        .and_where(tournament_admins::Column::UserId.eq(user_id))
+        .take();
+
+    Expr::col((player_pairs::Entity, player_pairs::Column::TournamentId))
+        .in_subquery(assigned_tournaments)
+}
+
+fn player_name_search_filter(search: &str) -> SimpleExpr {
+    let matching_players = Query::select()
+        .column(players::Column::Id)
+        .from(players::Entity)
+        .and_where(ilike_contains(
+            (players::Entity, players::Column::Name),
+            search,
+        ))
+        .take();
+
+    Condition::any()
+        .add(
+            Expr::col((player_pairs::Entity, player_pairs::Column::Player1Id))
+                .in_subquery(matching_players.clone()),
+        )
+        .add(
+            Expr::col((player_pairs::Entity, player_pairs::Column::Player2Id))
+                .in_subquery(matching_players),
+        )
+        .into()
+}
+
+fn community_membership_filter(community_id: Uuid) -> SimpleExpr {
+    let community_players = Query::select()
+        .column(players::Column::Id)
+        .from(players::Entity)
+        .and_where(players::Column::CommunityId.eq(community_id))
+        .take();
+
+    Condition::any()
+        .add(
+            Expr::col((player_pairs::Entity, player_pairs::Column::Player1Id))
+                .in_subquery(community_players.clone()),
+        )
+        .add(
+            Expr::col((player_pairs::Entity, player_pairs::Column::Player2Id))
+                .in_subquery(community_players),
+        )
+        .into()
+}
+
 #[async_trait]
 impl PlayerPairRepository for SeaPlayerPairRepository {
     async fn list_with_players(
@@ -109,12 +162,7 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
         if !params.is_superadmin {
             if let Some(user_id) = params.user_id {
                 // Filter to only show player pairs from tournaments where user is admin
-                query = query.filter(Expr::cust(format!(
-                    "player_pairs.tournament_id IN (
-                        SELECT tournament_id FROM tournament_admins WHERE user_id = '{}'
-                    )",
-                    user_id
-                )));
+                query = query.filter(assigned_tournaments_filter(user_id));
             }
             // unauthenticated callers (user_id = None) are allowed public read access
         }
@@ -124,28 +172,14 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
             query = query.filter(player_pairs::Column::DeletedAt.is_null());
         }
 
-        // Apply search filter (case-insensitive on player1 or player2 name) using JOINs
+        // Apply search filter (case-insensitive on player1 or player2 name)
         if let Some(search) = &params.search {
-            let search_pattern = format!("%{}%", search.replace("'", "''"));
-            query = query.filter(Expr::cust(format!(
-                "player_pairs.id IN (SELECT pp.id FROM player_pairs pp \
-                     LEFT JOIN players p1 ON pp.player1_id = p1.id \
-                     LEFT JOIN players p2 ON pp.player2_id = p2.id \
-                     WHERE (p1.name ILIKE '{}' OR p2.name ILIKE '{}'))",
-                search_pattern, search_pattern
-            )));
+            query = query.filter(player_name_search_filter(search));
         }
 
         // Apply community_id filter (pairs where either player belongs to the community)
         if let Some(community_id) = params.community_id {
-            query = query.filter(Expr::cust(format!(
-                "player_pairs.id IN (
-                    SELECT pp.id FROM player_pairs pp
-                    WHERE pp.player1_id IN (SELECT id FROM players WHERE community_id = '{}')
-                       OR pp.player2_id IN (SELECT id FROM players WHERE community_id = '{}')
-                )",
-                community_id, community_id
-            )));
+            query = query.filter(community_membership_filter(community_id));
         }
 
         let results = query
@@ -261,12 +295,7 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
         if !is_superadmin {
             if let Some(user_id) = user_id {
                 // Filter to only show player pairs from tournaments where user is admin
-                query = query.filter(Expr::cust(format!(
-                    "player_pairs.tournament_id IN (
-                        SELECT tournament_id FROM tournament_admins WHERE user_id = '{}'
-                    )",
-                    user_id
-                )));
+                query = query.filter(assigned_tournaments_filter(user_id));
             }
             // unauthenticated callers (user_id = None) are allowed public read access
         }
@@ -274,28 +303,14 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
         // Apply soft delete filter (consistent with list default behavior)
         query = query.filter(player_pairs::Column::DeletedAt.is_null());
 
-        // Apply search filter (case-insensitive on player1 or player2 name) using JOINs
+        // Apply search filter (case-insensitive on player1 or player2 name)
         if let Some(search) = search {
-            let search_pattern = format!("%{}%", search.replace("'", "''"));
-            query = query.filter(Expr::cust(format!(
-                "player_pairs.id IN (SELECT pp.id FROM player_pairs pp \
-                     LEFT JOIN players p1 ON pp.player1_id = p1.id \
-                     LEFT JOIN players p2 ON pp.player2_id = p2.id \
-                     WHERE (p1.name ILIKE '{}' OR p2.name ILIKE '{}'))",
-                search_pattern, search_pattern
-            )));
+            query = query.filter(player_name_search_filter(search));
         }
 
         // Apply community_id filter (pairs where either player belongs to the community)
         if let Some(community_id) = community_id {
-            query = query.filter(Expr::cust(format!(
-                "player_pairs.id IN (
-                    SELECT pp.id FROM player_pairs pp
-                    WHERE pp.player1_id IN (SELECT id FROM players WHERE community_id = '{}')
-                       OR pp.player2_id IN (SELECT id FROM players WHERE community_id = '{}')
-                )",
-                community_id, community_id
-            )));
+            query = query.filter(community_membership_filter(community_id));
         }
 
         let count = query
@@ -390,12 +405,7 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
         if !is_superadmin {
             if let Some(user_id) = user_id {
                 // Filter to only show player pairs from tournaments where user is admin
-                query = query.filter(Expr::cust(format!(
-                    "player_pairs.tournament_id IN (
-                        SELECT tournament_id FROM tournament_admins WHERE user_id = '{}'
-                    )",
-                    user_id
-                )));
+                query = query.filter(assigned_tournaments_filter(user_id));
             } else {
                 // Non-superadmin without user_id sees no player pairs
                 return Err(AppError::Forbidden);
@@ -733,5 +743,72 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
             .map_err(AppError::from_db_err)?;
 
         Ok(count as usize == pair_ids.len())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use sea_orm::sea_query::{PostgresQueryBuilder, Values};
+
+    use super::*;
+
+    fn build_filtered_query(filter: SimpleExpr) -> (String, Values) {
+        let query = Query::select()
+            .column(player_pairs::Column::Id)
+            .from(player_pairs::Entity)
+            .and_where(filter)
+            .to_owned();
+        query.build(PostgresQueryBuilder)
+    }
+
+    #[test]
+    fn tournament_admin_filter_binds_user_id() {
+        let user_id = Uuid::new_v4();
+        let (sql, values) = build_filtered_query(assigned_tournaments_filter(user_id));
+
+        assert!(sql.contains("IN (SELECT"), "unexpected SQL: {sql}");
+        assert!(
+            !sql.contains(&user_id.to_string()),
+            "user id embedded in SQL: {sql}"
+        );
+        let bound_user_id: Uuid = values
+            .0
+            .into_iter()
+            .next()
+            .expect("user id should be bound")
+            .unwrap();
+        assert_eq!(bound_user_id, user_id);
+    }
+
+    #[test]
+    fn player_pair_search_binds_malicious_input() {
+        let payload = "' OR '1'='1";
+        let (sql, values) = build_filtered_query(player_name_search_filter(payload));
+
+        assert!(sql.contains("ILIKE"), "unexpected SQL: {sql}");
+        assert!(
+            !sql.contains("'1'"),
+            "search payload embedded in SQL: {sql}"
+        );
+        assert!(!values.0.is_empty(), "search pattern should be bound");
+
+        for value in values.0 {
+            let bound_pattern: String = value.unwrap();
+            assert_eq!(bound_pattern, format!("%{payload}%"));
+        }
+    }
+
+    #[test]
+    fn player_pair_search_escapes_wildcards_before_binding() {
+        let (sql, values) = build_filtered_query(player_name_search_filter(r"%_\"));
+
+        assert!(
+            !sql.contains(r"%\_"),
+            "wildcard pattern embedded in SQL: {sql}"
+        );
+        for value in values.0 {
+            let bound_pattern: String = value.unwrap();
+            assert_eq!(bound_pattern, r"%\%\_\\%");
+        }
     }
 }

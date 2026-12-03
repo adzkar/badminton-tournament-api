@@ -1,6 +1,5 @@
 use async_trait::async_trait;
 use chrono::Utc;
-use sea_orm::sea_query::Expr;
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, IntoActiveModel, Order,
     PaginatorTrait, QueryFilter, QueryOrder, Set,
@@ -12,6 +11,7 @@ use crate::domain::models::player::Player;
 use crate::domain::repositories::player_repository::{PlayerListParams, PlayerRepository};
 use crate::error::AppError;
 use crate::infrastructure::database::entities::players;
+use crate::infrastructure::database::search_filters::ilike_contains;
 use crate::infrastructure::database::tournament_access::check_tournament_access;
 
 pub struct SeaPlayerRepository {
@@ -62,10 +62,10 @@ impl PlayerRepository for SeaPlayerRepository {
 
         // Apply search filter (case-insensitive)
         if let Some(search) = &params.search {
-            query = query.filter(Expr::cust(format!(
-                "name ILIKE '%{}%'",
-                search.replace("'", "''")
-            )));
+            query = query.filter(ilike_contains(
+                (players::Entity, players::Column::Name),
+                search,
+            ));
         }
 
         let results = query
@@ -101,10 +101,10 @@ impl PlayerRepository for SeaPlayerRepository {
 
         // Apply search filter (case-insensitive)
         if let Some(search) = search {
-            query = query.filter(Expr::cust(format!(
-                "name ILIKE '%{}%'",
-                search.replace("'", "''")
-            )));
+            query = query.filter(ilike_contains(
+                (players::Entity, players::Column::Name),
+                search,
+            ));
         }
 
         let count = query

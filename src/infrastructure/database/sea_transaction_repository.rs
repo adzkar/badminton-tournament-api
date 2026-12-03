@@ -1,6 +1,5 @@
 use async_trait::async_trait;
 use chrono::Utc;
-use sea_orm::sea_query::Expr;
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, Condition, DatabaseConnection, EntityTrait, FromQueryResult,
     IntoActiveModel, Order, PaginatorTrait, QueryFilter, QueryOrder, QuerySelect, Set, Statement,
@@ -15,6 +14,7 @@ use crate::domain::repositories::transaction_repository::{
 };
 use crate::error::AppError;
 use crate::infrastructure::database::entities::{players, transaction};
+use crate::infrastructure::database::search_filters::ilike_contains;
 
 #[derive(Debug, FromQueryResult)]
 struct RunningBalanceRow {
@@ -99,14 +99,12 @@ impl TransactionRepository for SeaTransactionRepository {
 
         // Apply search filter (case-insensitive on notes OR player name)
         if let Some(search) = &params.search {
-            let escaped_search = search.replace("'", "''");
-
             // Find player IDs matching the search name within this tournament
             let matching_player_ids: Vec<Uuid> = players::Entity::find()
-                .filter(Expr::cust(format!(
-                    "name ILIKE '%{}%'",
-                    escaped_search.clone()
-                )))
+                .filter(ilike_contains(
+                    (players::Entity, players::Column::Name),
+                    search,
+                ))
                 .filter(players::Column::TournamentId.eq(params.tournament_id))
                 .select_only()
                 .column(players::Column::Id)
@@ -115,14 +113,16 @@ impl TransactionRepository for SeaTransactionRepository {
                 .await
                 .map_err(AppError::from_db_err)?;
 
+            let notes_match =
+                ilike_contains((transaction::Entity, transaction::Column::Notes), search);
             if !matching_player_ids.is_empty() {
                 query = query.filter(
                     Condition::any()
                         .add(transaction::Column::PlayerId.is_in(matching_player_ids))
-                        .add(Expr::cust(format!("notes ILIKE '%{}%'", escaped_search))),
+                        .add(notes_match),
                 );
             } else {
-                query = query.filter(Expr::cust(format!("notes ILIKE '%{}%'", escaped_search)));
+                query = query.filter(notes_match);
             }
         }
 
@@ -187,14 +187,12 @@ impl TransactionRepository for SeaTransactionRepository {
 
         // Apply search filter (case-insensitive on notes OR player name)
         if let Some(search) = search {
-            let escaped_search = search.replace("'", "''");
-
             // Find player IDs matching the search name within this tournament
             let matching_player_ids: Vec<Uuid> = players::Entity::find()
-                .filter(Expr::cust(format!(
-                    "name ILIKE '%{}%'",
-                    escaped_search.clone()
-                )))
+                .filter(ilike_contains(
+                    (players::Entity, players::Column::Name),
+                    search,
+                ))
                 .filter(players::Column::TournamentId.eq(tournament_id))
                 .select_only()
                 .column(players::Column::Id)
@@ -203,14 +201,16 @@ impl TransactionRepository for SeaTransactionRepository {
                 .await
                 .map_err(AppError::from_db_err)?;
 
+            let notes_match =
+                ilike_contains((transaction::Entity, transaction::Column::Notes), search);
             if !matching_player_ids.is_empty() {
                 query = query.filter(
                     Condition::any()
                         .add(transaction::Column::PlayerId.is_in(matching_player_ids))
-                        .add(Expr::cust(format!("notes ILIKE '%{}%'", escaped_search))),
+                        .add(notes_match),
                 );
             } else {
-                query = query.filter(Expr::cust(format!("notes ILIKE '%{}%'", escaped_search)));
+                query = query.filter(notes_match);
             }
         }
 

@@ -1,8 +1,8 @@
 use async_trait::async_trait;
 use chrono::Utc;
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, IntoActiveModel,
-    IntoSimpleExpr, Order, PaginatorTrait, QueryFilter, QueryOrder, Set,
+    ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, IntoActiveModel, Order,
+    PaginatorTrait, QueryFilter, QueryOrder, Set,
 };
 use std::sync::Arc;
 use uuid::Uuid;
@@ -11,6 +11,7 @@ use crate::domain::models::group::Group;
 use crate::domain::repositories::group_repository::{GroupListParams, GroupRepository};
 use crate::error::AppError;
 use crate::infrastructure::database::entities::{group_members, groups, player_pairs, players};
+use crate::infrastructure::database::search_filters::ilike_contains;
 use crate::infrastructure::database::tournament_access::check_tournament_access;
 
 pub struct SeaGroupRepository {
@@ -41,14 +42,13 @@ impl GroupRepository for SeaGroupRepository {
 
         // Apply search filter if provided
         if let Some(search_term) = params.search {
-            let search_pattern = format!("%{}%", search_term.to_lowercase());
             // Search by group name OR player name
-            // First, find groups matching by name (case-insensitive using LOWER)
+            // First, find groups matching by name case-insensitively
             let mut name_query = groups::Entity::find()
                 .filter(groups::Column::TournamentId.eq(params.tournament_id))
-                .filter(sea_orm::sea_query::expr::Expr::cust_with_exprs(
-                    "LOWER(name) LIKE $1",
-                    vec![sea_orm::sea_query::expr::Expr::val(search_pattern).into_simple_expr()],
+                .filter(ilike_contains(
+                    (groups::Entity, groups::Column::Name),
+                    &search_term,
                 ));
 
             if !params.include_deleted {
@@ -207,14 +207,13 @@ impl GroupRepository for SeaGroupRepository {
 
         // Apply search filter if provided
         if let Some(search_term) = search {
-            let search_pattern = format!("%{}%", search_term.to_lowercase());
             // Search by group name OR player name
-            // First, find groups matching by name (case-insensitive using LOWER)
+            // First, find groups matching by name case-insensitively
             let mut name_query = groups::Entity::find()
                 .filter(groups::Column::TournamentId.eq(tournament_id))
-                .filter(sea_orm::sea_query::expr::Expr::cust_with_exprs(
-                    "LOWER(name) LIKE $1",
-                    vec![sea_orm::sea_query::expr::Expr::val(search_pattern).into_simple_expr()],
+                .filter(ilike_contains(
+                    (groups::Entity, groups::Column::Name),
+                    &search_term,
                 ));
 
             if !include_deleted {
