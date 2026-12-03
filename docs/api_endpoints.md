@@ -75,6 +75,8 @@ A limited request returns HTTP 429 with a generic `Too many requests` body and a
 
 ## Authentication
 
+Protected endpoints validate the JWT signature and expiry, then load the current non-soft-deleted user and role assignments before authorization. Token email/role claims are login-time snapshots and are replaced with fresh database state. User deletion, demotion, and promotion therefore take effect on the next protected request. Access tokens expire 24 hours after login. Logout is semantic/client-side only and does not revoke a copied token before expiry.
+
 ### `POST /auth/login` - User login (public)
 
 Rate limited to 5 requests/minute per email+IP and 30 requests/minute per IP by default.
@@ -115,6 +117,8 @@ Public self-registration is disabled. This endpoint returns `403 Forbidden` and 
 ### `POST /auth/logout` - User logout (public)
 
 Rate limited to 60 requests/minute per IP by default.
+
+Logout is a semantic client contract: clients must discard the access token. The server does not revoke the token, so a copied token can remain valid until its 24-hour expiry. User deletion and role demotion still take effect immediately because protected requests reload current authentication state.
 
 **Response:** Success message
 

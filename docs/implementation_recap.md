@@ -103,7 +103,7 @@ GET    /roles                (superadmin)
 - ✅ Hard delete for `user_roles` and `tournament_admins`
 - ✅ RBAC correctly enforced via middleware
 - ✅ Contextual access control via `tournament_admins` table
-- ✅ JWT-based authentication with role claims
+- ✅ DG-12 decision implemented: JWT authentication with 24-hour tokens and fresh per-request user/role validation; deletion, demotion, and promotion take effect immediately while logout remains semantic/non-revoking
 - ✅ Redis-backed distributed rate limiting on login, logout, disabled registration, and public QR registration mutations; limited requests receive generic 429 responses with `Retry-After`, and Redis outages fail closed with 503
 
 **Gaps:** None

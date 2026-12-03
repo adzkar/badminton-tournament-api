@@ -153,29 +153,32 @@ INSERT INTO roles (id, name) VALUES
 
 ### JWT Token Structure
 
-The JWT token includes user roles in the claims:
+The signed JWT includes the user identity and a snapshot of email/role claims:
 
 ```rust
 pub struct Claims {
     pub sub: String,       // user UUID as string
     pub email: String,
-    pub roles: Vec<String>, // e.g., ["admin", "viewer"]
+    pub roles: Vec<String>, // login-time snapshot only
     pub exp: usize,        // Unix timestamp expiry
 }
 ```
+
+The embedded email and role claims are **not** trusted for authorization after issuance. Authentication middleware replaces them with current database state on every protected request.
 
 ### Authorization Middleware
 
 The system uses two middleware layers:
 
 1. **Authentication Middleware** (`auth_middleware`):
-   - Validates JWT token
-   - Extracts claims and stores in request extensions
-   - Returns 401 if token is invalid or missing
+   - Validates JWT signature and expiry
+   - Loads the current non-soft-deleted user and current role assignments from PostgreSQL
+   - Replaces stale token email/role claims with that fresh state and stores it in request extensions
+   - Returns 401 if the token is invalid, missing, malformed, or belongs to a missing/soft-deleted user
 
 2. **Authorization Middleware** (`require_role`):
    - Checks if user has required role
-   - Supports role hierarchy (superadmin > admin > viewer)
+   - Applies explicit role membership checks (`superadmin` only or `admin`/`superadmin`)
    - Returns 403 if user lacks required permissions
 
 ### Route Protection
@@ -291,11 +294,13 @@ Repeat the login step with locally created admin and viewer accounts to verify t
 
 ## Security Considerations
 
-1. **Token Validation**: All protected routes validate JWT tokens before processing
-2. **Role Assignment**: Role assignment should be restricted to superadmin users only
-3. **Token Expiry**: JWT tokens expire after 24 hours
-4. **Password Hashing**: All passwords are hashed using bcrypt
-5. **HTTPS**: Production deployments should use HTTPS to protect tokens in transit
+1. **Token Validation**: All protected routes validate JWT signature and expiry before processing
+2. **Fresh Authorization State**: Current user existence, soft-deletion state, and roles are loaded on every protected request; deletion, demotion, and promotion take effect immediately
+3. **Role Assignment**: Role assignment should be restricted to superadmin users only
+4. **Token Expiry**: JWT tokens expire after 24 hours
+5. **Logout Tradeoff**: Logout is semantic and client-side only; it does not revoke a copied token before expiry. This is the accepted DG-12 tradeoff for the current stateless JWT design.
+6. **Password Hashing**: All passwords are hashed using bcrypt
+7. **HTTPS**: Production deployments should use HTTPS to protect tokens in transit
 
 ## Postman Collection Testing with RBAC
 

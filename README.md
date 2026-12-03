@@ -8,14 +8,14 @@ A comprehensive tournament management system built with Rust, Axum, and PostgreS
 - **Player & Player Pair Registration**: Register individual players and player pairs for doubles competitions
 - **Match Management**: Schedule matches, track scores, and manage tournament progression
 - **Financial Ledger**: Complete prize money and transaction tracking
-- **User Authentication**: JWT-based authentication with role-based access control
+- **User Authentication**: JWT authentication with current user/role validation and role-based access control
 - **Community Management**: Organize tournaments by communities/clubs
 
 ## Tech Stack
 
 - **Backend**: Rust + Axum (async web framework)
 - **Database**: PostgreSQL 16 with Sea-ORM
-- **Authentication**: JWT tokens with bcrypt password hashing
+- **Authentication**: JWT tokens with bcrypt password hashing and fresh per-request authorization state
 - **Architecture**: Clean layered architecture with dependency injection
 - **Containerization**: Docker & Docker Compose
 
@@ -260,6 +260,12 @@ When running the application in Docker Compose, keep the `PORT` environment vari
 Rate limiting is backed by Redis or a Redis-compatible server such as Valkey. `REDIS_URL` is required because limits are shared across application instances; `rediss://` is supported for TLS-enabled Redis endpoints. The limiter uses atomic sliding-window counters. Emails, client IPs, and player identifiers are written only as keyed HMAC-SHA256 values; the HMAC key is derived from the deployment JWT secret with HKDF and rate-limit-specific domain separation. Limited requests receive a generic HTTP 429 response with `Retry-After`; the response does not reveal whether an account, player, or tournament exists. If Redis cannot be reached at startup or while evaluating one of these endpoints, the endpoint fails closed with a generic HTTP 503 and a short `Retry-After`. The multi-key atomic script expects a single logical Redis endpoint rather than cluster-sharded keys.
 
 Default limits are per minute: login 5 per email+IP and 30 per IP, logout 60 per IP, the disabled user-registration endpoint 10 per IP, and QR registration 10 per player+IP and 60 per IP. All six values can be overridden with the `RATE_LIMIT_*` variables and must be positive integers. Client IPs normally come from the direct socket peer. Set `RATE_LIMIT_TRUST_PROXY_HEADERS=true` only when every request passes through a trusted reverse proxy that overwrites client-supplied `X-Forwarded-For` values; otherwise clients can spoof their rate-limit identity. The reference nginx ingress is that trusted edge and intentionally discards any upstream forwarding chain. If a CDN or additional load balancer is placed in front of nginx, revisit the edge rewrite and trusted-IP configuration before enabling proxy trust; otherwise clients may share the intermediary's address or inherit unintended forwarding semantics. Integration tests use `TEST_REDIS_URL` (or fall back to `REDIS_URL`/localhost) and isolate counters with per-test key prefixes. Rotating `JWT_SECRET` also rotates the derived rate-limit hash key, so active one-minute buckets are reset; perform rare secret rotations during a controlled window.
+
+### Authentication Token Lifecycle
+
+Access tokens expire 24 hours after login. For every protected request, the authentication middleware validates the token signature and expiry, then loads the current non-soft-deleted user and current role assignments from PostgreSQL. Embedded token email/role claims are treated as stale snapshots and replaced before authorization checks. This means user deletion, demotion, and promotion take effect on the next request at the cost of indexed database lookups on protected requests.
+
+`POST /auth/logout` remains a semantic client contract only: clients must discard the token, but logout does not cryptographically revoke that token. A copied token can remain usable until its 24-hour expiry. This is the accepted DG-12 tradeoff for the current stateless JWT design; deletion or demotion still takes effect immediately because current user/role state is checked on every protected request.
 
 Unexpected database errors are returned to clients only as the generic `Database operation failed` message. Detailed diagnostics are written to structured server-side logs without database credentials, tokens, passwords, complete DSNs, or sensitive parameter values. Production logs use JSON format; local development uses human-readable output. Set `RUST_LOG` to override the default tracing filter.
 

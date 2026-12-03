@@ -10,7 +10,7 @@ pub struct Claims {
 
 use bcrypt::verify;
 use chrono::Utc;
-use jsonwebtoken::{encode, EncodingKey, Header};
+use jsonwebtoken::{decode, encode, DecodingKey, EncodingKey, Header, Validation};
 use std::sync::Arc;
 use uuid::Uuid;
 
@@ -20,7 +20,7 @@ use crate::error::AppError;
 
 pub struct AuthService {
     user_repo: Arc<dyn UserRepository>,
-    pub jwt_secret: String,
+    jwt_secret: String,
 }
 
 impl AuthService {
@@ -79,6 +79,47 @@ impl AuthService {
                 created_at: user.created_at,
                 updated_at: user.updated_at,
             },
+        })
+    }
+
+    /// Decode a bearer token and validate it against current user and role state.
+    ///
+    /// Token validation errors are deliberately collapsed into `Unauthorized`; the JWT secret
+    /// and detailed decode diagnostics are never exposed to clients.
+    pub async fn authenticate_token(&self, token: &str) -> Result<Claims, AppError> {
+        let token_data = decode::<Claims>(
+            token,
+            &DecodingKey::from_secret(self.jwt_secret.as_bytes()),
+            &Validation::default(),
+        )
+        .map_err(|error| {
+            tracing::debug!(error = %error, "authentication token rejected");
+            AppError::Unauthorized
+        })?;
+
+        self.fresh_claims(&token_data.claims).await
+    }
+
+    /// Validate token claims against the user's current authentication state.
+    ///
+    /// Signed JWT claims prove only that the subject authenticated when the token was minted.
+    /// This lookup replaces stale embedded email and role claims with current database state so
+    /// deletion and demotion take effect immediately.
+    async fn fresh_claims(&self, claims: &Claims) -> Result<Claims, AppError> {
+        let user_id = Uuid::parse_str(&claims.sub).map_err(|_| AppError::Unauthorized)?;
+        let user = match self.user_repo.find_by_id(user_id).await {
+            Ok(user) => user,
+            Err(AppError::UserNotFound(_)) => return Err(AppError::Unauthorized),
+            Err(error) => return Err(error),
+        };
+        let roles = self.user_repo.find_roles_by_user_id(user.id).await?;
+        let role_names: Vec<String> = roles.iter().map(|role| role.name.clone()).collect();
+
+        Ok(Claims {
+            sub: user.id.to_string(),
+            email: user.email,
+            roles: role_names,
+            exp: claims.exp,
         })
     }
 

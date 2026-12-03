@@ -1,8 +1,8 @@
 use async_trait::async_trait;
 use chrono::Utc;
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, IntoActiveModel, Order,
-    PaginatorTrait, QueryFilter, QueryOrder, Set,
+    ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, IntoActiveModel, JoinType,
+    Order, PaginatorTrait, QueryFilter, QueryOrder, QuerySelect, RelationTrait, Set,
 };
 use std::sync::Arc;
 use uuid::Uuid;
@@ -129,16 +129,9 @@ impl UserRepository for SeaUserRepository {
     }
 
     async fn find_roles_by_user_id(&self, user_id: Uuid) -> Result<Vec<Role>, AppError> {
-        let user_role_rows = user_roles::Entity::find()
-            .filter(user_roles::Column::UserId.eq(user_id))
-            .all(self.db.as_ref())
-            .await
-            .map_err(AppError::from_db_err)?;
-
-        let role_ids: Vec<i16> = user_role_rows.iter().map(|r| r.role_id).collect();
-
         let role_rows = roles::Entity::find()
-            .filter(roles::Column::Id.is_in(role_ids))
+            .join(JoinType::InnerJoin, roles::Relation::UserRoles.def())
+            .filter(user_roles::Column::UserId.eq(user_id))
             .all(self.db.as_ref())
             .await
             .map_err(AppError::from_db_err)?;
