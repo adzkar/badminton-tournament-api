@@ -52,13 +52,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tracing_subscriber::fmt::init();
 
     // 2. Config
-    let config = AppConfig::from_env();
+    let config = AppConfig::from_env()?;
+    let database_target = config.redacted_database_url();
 
     // 3. Database
     let db = sea_orm::Database::connect(&config.database_url)
         .await
         .map_err(|e| {
-            tracing::error!("❌ Failed to connect to database: {}", e);
+            tracing::error!(
+                "❌ Failed to connect to database at {}: {}",
+                database_target,
+                e
+            );
             e
         })?;
 
@@ -89,7 +94,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let second_place_ranking_repo = Arc::new(SeaSecondPlaceRankingRepository::new(db_arc.clone()));
     let transaction_repo = Arc::new(SeaTransactionRepository::new(db_arc.clone()));
     let prize_rank_repo = Arc::new(SeaPrizeRankRepository::new(db_arc.clone()));
-    let auth_service = Arc::new(AuthService::new(user_repo.clone(), config.jwt_secret));
+    let auth_service = Arc::new(AuthService::new(
+        user_repo.clone(),
+        config.jwt_secret.clone(),
+    ));
     let tournament_service = Arc::new(TournamentService::new(tournament_repo.clone()));
     let community_service = Arc::new(CommunityService::new(community_repo.clone()));
     let court_service = Arc::new(CourtService::new(court_repo));
@@ -211,8 +219,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         );
 
     // 6. Server
-    tracing::info!("🚀 Badminton Tournament API listening on 0.0.0.0:3000");
-    let listener = tokio::net::TcpListener::bind("0.0.0.0:3000").await?;
+    let bind_address = format!("{}:{}", config.host, config.port);
+    tracing::info!("🚀 Badminton Tournament API listening on {}", bind_address);
+    let listener = tokio::net::TcpListener::bind(&bind_address).await?;
     axum::serve(listener, app).await?;
 
     Ok(())
