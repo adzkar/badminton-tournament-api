@@ -525,6 +525,7 @@ Most other tournament-scoped list queries already benefit from the composite for
 - Group-standing result and position writes first lock the parent group row and then update standing rows inside the same transaction. This deterministic parent-before-child order serializes same-group writers and avoids winner/loser lock-order deadlocks without encoding standings semantics in the database layer.
 - The current service still performs the standings delta and the subsequent position recalculation as separate transaction scopes. Individual writes are serialized, but positions can still be computed from a stale snapshot when concurrent same-group writers interleave between those scopes. #3 must compose delta application/reversal, position recalculation, bracket effects, and error propagation inside one transaction or parent-lock scope when it implements match behavior.
 - The reverse primitive is only a mechanical delta inverse with the legacy count-clamping behavior. It does not decide how correction handles missing or inconsistent standing rows; that validation and recovery behavior is part of the #3 correction workflow.
+- Standing primitives validate group/pair tournament alignment but intentionally do not require current `group_members` membership. That lower-level allowance permits mechanical reversal of historical rows after membership changes; #3 must decide whether newly applied results require current membership and how member replacement cleans up or preserves standings.
 
 ---
 
