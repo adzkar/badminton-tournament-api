@@ -1089,24 +1089,8 @@ impl MatchRepository for SeaMatchRepository {
         // Update denormalized fields
         self.update_denormalized_fields(id).await?;
 
-        // If status was pending and now one slot is empty, revert to created
-        let final_status = if result.status == "pending"
-            && (result.pair_a_id.is_none() || result.pair_b_id.is_none())
-        {
-            let match_active = match_entity::ActiveModel {
-                id: sea_orm::ActiveValue::Unchanged(result.id),
-                status: Set("created".to_string()),
-                updated_at: Set(Utc::now().into()),
-                ..Default::default()
-            };
-            let result = match_active
-                .update(self.db.as_ref())
-                .await
-                .map_err(AppError::from_db_err)?;
-            result
-        } else {
-            result
-        };
+        // Pending remains the canonical state for both seeded and unseeded shells.
+        let final_status = result;
 
         Ok(Match {
             id: final_status.id,
@@ -1940,6 +1924,31 @@ impl MatchRepository for SeaMatchRepository {
             .ok_or(AppError::RoundNotFound(round_id))?;
 
         Ok(round.phase_id)
+    }
+
+    async fn find_round_sequence_and_max_in_phase(
+        &self,
+        round_id: Uuid,
+    ) -> Result<(i16, i16), AppError> {
+        let round = round::Entity::find_by_id(round_id)
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(AppError::RoundNotFound(round_id))?;
+
+        let phase_rounds = round::Entity::find()
+            .filter(round::Column::PhaseId.eq(round.phase_id))
+            .filter(round::Column::DeletedAt.is_null())
+            .all(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
+        let max_sequence = phase_rounds
+            .iter()
+            .map(|phase_round| phase_round.sequence)
+            .max()
+            .unwrap_or(round.sequence);
+
+        Ok((round.sequence, max_sequence))
     }
 
     async fn find_phase_by_id(&self, phase_id: Uuid) -> Result<(Uuid, String, Uuid), AppError> {

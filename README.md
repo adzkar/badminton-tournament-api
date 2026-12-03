@@ -149,6 +149,7 @@ For detailed schema information, see [docs/database_schema.md](docs/database_sch
 
 - [API Endpoints](docs/api_endpoints.md) - Complete API reference
 - [Database Schema](docs/database_schema.md) - Complete database design
+- [Match State Machine](docs/match_state_machine.md) - Match lifecycle states, transitions, validation, and decision gates
 - [Project Architecture](docs/axum_project_architecture.md) - Architecture patterns
 - [RBAC System](docs/rbac_system.md) - Role-based access control implementation
 - [AI Development Guide](docs/ai_init_guide.md) - AI assistant development guidelines

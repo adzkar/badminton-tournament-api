@@ -1158,6 +1158,8 @@ Creates a staff-attributed registration. Tournament access is verified before th
 
 ## Matches
 
+See [Match State Machine](match_state_machine.md) for lifecycle transitions, conservative score validation, reset limitations, correction policy, and decision-gated behavior.
+
 ### `GET /tournaments/{tournament_id}/matches` - List matches (authenticated, admin and superadmin)
 
 **Query Parameters:**
@@ -1352,6 +1354,18 @@ Creates a staff-attributed registration. Tournament access is verified before th
 
 ---
 
+### `DELETE /tournaments/{tournament_id}/matches/{id}/seed/a` - Unseed slot A (authenticated, admin and superadmin)
+
+**Response:** `MatchDto`
+
+---
+
+### `DELETE /tournaments/{tournament_id}/matches/{id}/seed/b` - Unseed slot B (authenticated, admin and superadmin)
+
+**Response:** `MatchDto`
+
+---
+
 ### `POST /tournaments/{tournament_id}/matches/{id}/start` - Start match (authenticated, admin and superadmin)
 
 **Response:** `MatchDto`
@@ -1402,6 +1416,18 @@ Creates a staff-attributed registration. Tournament access is verified before th
   "shuttles_used": "number (O)"
 }
 ```
+
+**Response:** `MatchDto`
+
+---
+
+### `POST /tournaments/{tournament_id}/matches/{id}/reset` - Reset match result fields (authenticated, admin and superadmin)
+
+**Response:** `MatchDto`
+
+---
+
+### `POST /tournaments/{tournament_id}/matches/{id}/clear-schedule` - Clear match schedule (authenticated, admin and superadmin)
 
 **Response:** `MatchDto`
 

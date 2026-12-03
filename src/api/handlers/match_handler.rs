@@ -317,7 +317,8 @@ pub async fn create_match(
     let next_match_slot = dto
         .next_match_slot
         .as_ref()
-        .and_then(|s| NextMatchSlot::from_str(s).ok());
+        .map(|s| NextMatchSlot::from_str(s).map_err(AppError::BadRequest))
+        .transpose()?;
 
     let params = CreateMatchParams {
         round_id: dto.round_id,

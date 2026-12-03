@@ -2,7 +2,7 @@
 
 This document provides a comprehensive recap of the implementation status, mapping the database schema to the actual API router implementation. It serves as a presentation progress tracker and gap analysis tool.
 
-> **Note:** `docs/api_endpoints.md` is the canonical endpoint contract after the security hardening split. In particular, intentional viewer/QR endpoints now live under `/public`, while unprefixed endpoints are protected administrative routes.
+> **Note:** `docs/api_endpoints.md` is the canonical endpoint contract after the security hardening split. In particular, intentional viewer/QR endpoints now live under `/public`, while unprefixed endpoints are protected administrative routes. For match lifecycle behavior, validation, reset limitations, and correction decision gates, use [`docs/match_state_machine.md`](match_state_machine.md) as the current authority.
 
 ---
 
@@ -326,10 +326,10 @@ PUT    /matches/:id/assign-court
 - Tournament format determined by which phases exist
 - Bracket progression via `next_match_id` and `next_match_slot`
 - When match completes, winner advances to next match
-- Final match winner written to `prize_ranks`
+- Final-match prize-rank automation is intended but **not currently implemented**; behavior is decision-gated in WS-03.6
 - No delete on matches (corrections via UPDATE only)
 - `points_to_win` configurable per match
-- Match status: created, pending, ongoing, completed, walkover
+- Match statuses: `pending` canonical for new rows, `created` legacy, `ongoing`, `completed`, `walkover`
 
 **Complex Business Logic:**
 

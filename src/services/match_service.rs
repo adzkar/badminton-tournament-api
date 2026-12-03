@@ -120,6 +120,55 @@ impl MatchService {
         Ok(())
     }
 
+    fn validate_minimum_result_scores(winner_score: i16, loser_score: i16) -> Result<(), AppError> {
+        if winner_score < 0 || loser_score < 0 {
+            return Err(AppError::BadRequest(
+                "Scores cannot be negative".to_string(),
+            ));
+        }
+        if winner_score <= loser_score {
+            return Err(AppError::BadRequest(
+                "Winner score must be greater than loser score".to_string(),
+            ));
+        }
+        Ok(())
+    }
+
+    fn validate_wiring_shape(
+        phase_type: &str,
+        round_sequence: i16,
+        max_round_sequence: i16,
+        has_wiring: bool,
+    ) -> Result<(), AppError> {
+        if phase_type == "group" {
+            if has_wiring {
+                return Err(AppError::BadRequest(
+                    "Group matches cannot have next-match wiring".to_string(),
+                ));
+            }
+            return Ok(());
+        }
+
+        if phase_type != "knockout" && phase_type != "playoff" {
+            return Ok(());
+        }
+
+        let is_final_round = round_sequence == max_round_sequence;
+        if is_final_round && has_wiring {
+            return Err(AppError::BadRequest(
+                "Matches in the final round cannot have next-match wiring".to_string(),
+            ));
+        }
+        if !is_final_round && !has_wiring {
+            return Err(AppError::BadRequest(
+                "Non-final knockout or playoff matches require next_match_id and next_match_slot"
+                    .to_string(),
+            ));
+        }
+
+        Ok(())
+    }
+
     pub async fn list_with_details(
         &self,
         params: MatchListParams,
@@ -209,12 +258,32 @@ impl MatchService {
             .match_repo
             .find_phase_by_round_id(params.round_id)
             .await?;
-        let (_, _, phase_tournament_id) = self.match_repo.find_phase_by_id(phase_id).await?;
+        let (_, phase_type, phase_tournament_id) =
+            self.match_repo.find_phase_by_id(phase_id).await?;
         if phase_tournament_id != tournament_id {
             return Err(AppError::BadRequest(
                 "Round does not belong to this tournament".to_string(),
             ));
         }
+
+        let has_next_match = params.next_match_id.is_some();
+        let has_next_slot = params.next_match_slot.is_some();
+        if has_next_match != has_next_slot {
+            return Err(AppError::BadRequest(
+                "next_match_id and next_match_slot must be provided together".to_string(),
+            ));
+        }
+
+        let (round_sequence, max_round_sequence) = self
+            .match_repo
+            .find_round_sequence_and_max_in_phase(params.round_id)
+            .await?;
+        Self::validate_wiring_shape(
+            &phase_type,
+            round_sequence,
+            max_round_sequence,
+            has_next_match,
+        )?;
 
         let pair_ids: Vec<Uuid> = [params.pair_a_id, params.pair_b_id]
             .into_iter()
@@ -355,6 +424,8 @@ impl MatchService {
             ));
         }
 
+        Self::validate_minimum_result_scores(params.winner_score, params.loser_score)?;
+
         self.validate_pairs_belong_to_tournament(vec![params.winner_id], match_.tournament_id)
             .await?;
 
@@ -412,6 +483,13 @@ impl MatchService {
             ));
         }
 
+        if params.walkover_reason.trim().is_empty() {
+            return Err(AppError::BadRequest(
+                "walkover_reason is required".to_string(),
+            ));
+        }
+        Self::validate_minimum_result_scores(params.winner_score, params.loser_score)?;
+
         self.validate_pairs_belong_to_tournament(vec![params.winner_id], match_.tournament_id)
             .await?;
 
@@ -468,6 +546,8 @@ impl MatchService {
                 "Can only correct scores for completed matches".to_string(),
             ));
         }
+
+        Self::validate_minimum_result_scores(params.winner_score, params.loser_score)?;
 
         // Capture the old result for group standings reversal before overwriting
         let old_winner_id = match_.winner_id;

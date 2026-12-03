@@ -26,9 +26,13 @@ Each match returned from `GET /tournaments/{tournament_id}/matches` contains:
 
 ### Round Sequencing
 
-Rounds are ordered by `sequence` in descending order:
-- Higher sequence = earlier round (e.g., Quarterfinal = 3, Semifinal = 2, Final = 1)
-- Winners advance from higher sequence to lower sequence rounds
+Bracket generation treats higher sequence numbers as later rounds:
+
+- Lower sequence = earlier round (for example, Quarterfinal = 1, Semifinal = 2)
+- Highest sequence in the championship progression = Final
+- Winners advance from lower-sequence rounds toward higher-sequence rounds
+
+Internally, generation sorts rounds in descending sequence so it can create the Final first and then wire earlier rounds back toward it.
 
 ## Wiring Algorithm
 
@@ -42,14 +46,16 @@ Rounds are ordered by `sequence` in descending order:
 
 3. **Final Matches**: Matches in the final round have `next_match_id = null` and `next_match_slot = null`
 
+The formula assumes adjacent round sizes are compatible with binary pairing (normally each earlier round has twice as many matches as the next round). Current generation does not validate malformed `match_count` combinations; incompatible inputs can leave non-final matches unwired or map multiple feeders to the same slot. Treat valid binary round sizing as an input contract until explicit validation or bye semantics are decided.
+
 ### Step-by-Step Example
 
 For an 8-player bracket (Quarterfinal → Semifinal → Final):
 
 ```
-Round 3 (Quarterfinal): 4 matches (indices 0,1,2,3)
-Round 2 (Semifinal):   2 matches (indices 0,1)  
-Round 1 (Final):       1 match  (index 0)
+Round 1 (Quarterfinal): 4 matches (indices 0,1,2,3)
+Round 2 (Semifinal):    2 matches (indices 0,1)
+Round 3 (Final):        1 match  (index 0)
 ```
 
 Wiring calculations:
@@ -66,7 +72,7 @@ Wiring calculations:
 ### Building the Bracket Tree
 
 1. **Fetch matches**: `GET /tournaments/{tournament_id}/matches`
-2. **Group by round**: Sort matches by `round.sequence` descending
+2. **Group by round**: Sort matches by `round.sequence` ascending for earliest-to-final display order
 3. **Build connections**: Use `next_match_id` to create parent-child relationships
 4. **Layout visualization**: Position rounds horizontally with matches flowing left to right
 
@@ -82,10 +88,10 @@ function buildBracket(matches) {
     rounds[roundSeq].push(match);
   });
   
-  // Sort rounds by sequence descending
+  // Sort rounds by sequence ascending for earliest-to-final display order
   const sortedRounds = Object.keys(rounds)
     .map(seq => parseInt(seq))
-    .sort((a, b) => b - a);
+    .sort((a, b) => a - b);
   
   // Build bracket structure
   const bracket = sortedRounds.map((sequence, roundIndex) => {
@@ -122,11 +128,11 @@ When `include_third_place_match: true` in bracket generation:
 - Losers of semifinal matches advance to the third place match
 - The third place match has `next_match_id = null`
 
+Because the third-place round is terminal but receives a higher sequence than the championship Final, round sequence alone is not a complete semantic round identity. Prefer generated brackets over manual additions in phases with third-place matches; stable semifinal/third-place identity is tracked separately in WS-03.3.
+
 ### Second Place Slots
 
-When `second_place_slots > 0`:
-- Additional matches are created for second-place determination
-- These follow the same wiring rules as regular matches
+`second_place_slots` is stored on the phase for later second-place ranking/advancement decisions. It does not itself create additional bracket matches.
 
 ## API Endpoints
 
@@ -150,9 +156,9 @@ Returns individual match with wiring information.
 
 ## Error Handling
 
-- **Invalid wiring**: If `next_match_id` references a non-existent match, the API returns validation errors
-- **Circular references**: The system prevents circular wiring during bracket generation
-- **Missing slots**: If `next_match_slot` is invalid, match creation fails
+- **Missing target**: If `next_match_id` references a non-existent match, the API returns a match-not-found error.
+- **Invalid or incomplete wiring**: Manual creation rejects invalid `next_match_slot` values and requires `next_match_id`/`next_match_slot` to be supplied together according to the phase and round rules.
+- **Circular references**: Generated brackets are acyclic by construction. Manual multi-match circular wiring is not currently detected as a separate validation error.
 
 ## Testing Data
 
@@ -165,13 +171,13 @@ For testing bracket visualization, use these sample match IDs and wiring:
       "id": "qf-1",
       "next_match_id": "sf-1",
       "next_match_slot": "pair_a",
-      "round_id": {"name": "Quarterfinal", "sequence": 3}
+      "round_id": {"name": "Quarterfinal", "sequence": 1}
     },
     {
       "id": "qf-2", 
       "next_match_id": "sf-1",
       "next_match_slot": "pair_b",
-      "round_id": {"name": "Quarterfinal", "sequence": 3}
+      "round_id": {"name": "Quarterfinal", "sequence": 1}
     },
     {
       "id": "sf-1",
@@ -183,7 +189,7 @@ For testing bracket visualization, use these sample match IDs and wiring:
       "id": "final-1",
       "next_match_id": null,
       "next_match_slot": null,
-      "round_id": {"name": "Final", "sequence": 1}
+      "round_id": {"name": "Final", "sequence": 3}
     }
   ]
 }

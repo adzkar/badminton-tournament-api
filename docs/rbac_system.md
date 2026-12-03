@@ -105,10 +105,14 @@ The permission matrix below describes the unprefixed administrative API. A separ
 | `/tournaments/{tournament_id}/matches`                                        | POST   | ✓          | ✓     | ✗      |
 | `/tournaments/{tournament_id}/matches/{id}`                                   | PATCH  | ✓          | ✓     | ✗      |
 | `/tournaments/{tournament_id}/matches/{id}/seed`                              | POST   | ✓          | ✓     | ✗      |
+| `/tournaments/{tournament_id}/matches/{id}/seed/a`                            | DELETE | ✓          | ✓     | ✗      |
+| `/tournaments/{tournament_id}/matches/{id}/seed/b`                            | DELETE | ✓          | ✓     | ✗      |
 | `/tournaments/{tournament_id}/matches/{id}/start`                             | POST   | ✓          | ✓     | ✗      |
 | `/tournaments/{tournament_id}/matches/{id}/complete`                          | POST   | ✓          | ✓     | ✗      |
 | `/tournaments/{tournament_id}/matches/{id}/walkover`                          | POST   | ✓          | ✓     | ✗      |
 | `/tournaments/{tournament_id}/matches/{id}/correct-score`                     | POST   | ✓          | ✓     | ✗      |
+| `/tournaments/{tournament_id}/matches/{id}/reset`                             | POST   | ✓          | ✓     | ✗      |
+| `/tournaments/{tournament_id}/matches/{id}/clear-schedule`                    | POST   | ✓          | ✓     | ✗      |
 | `/tournaments/{tournament_id}/brackets/generate`                              | POST   | ✓          | ✓     | ✗      |
 | `/tournaments/{tournament_id}/groups/{group_id}/standings`                    | GET    | ✓          | ✓     | ✗      |
 | `/tournaments/{tournament_id}/groups/standings`                               | GET    | ✓          | ✓     | ✗      |
