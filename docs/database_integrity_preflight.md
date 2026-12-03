@@ -136,6 +136,16 @@ This baseline validates the script and migration-chain shape only. It does not s
 - Data cleanup: no automatic deletion or semantic reclassification is performed. Any violation returned by the preflight requires explicit operational remediation before this migration can succeed.
 - Local verification: the migration was applied, rolled back one step, and reapplied successfully against the local PostgreSQL `tournament_test_db` baseline. Afterward, `transaction.transaction_type` inspected as `smallint` and the preflight script completed with zero violation rows.
 
+### `m20261204_000000_add_query_driven_indexes`
+
+- Preflight coverage: no data-correctness preflight is required because all five objects are non-unique indexes and cannot reject existing rows. Production deployment still needs table-size and write-rate inspection because index creation has locking and write-amplification impact.
+- Query rationale: `docs/database_schema.md` records the concrete repository query path for every index. Do not add additional indexes without that query-shape evidence.
+- Locking impact: each ordinary `CREATE INDEX` takes a `SHARE` lock on its table, permitting reads but blocking writes for the build window. `DROP INDEX` takes a stronger table lock briefly during rollback. The SeaORM migrator runs PostgreSQL migrations in one transaction, so this migration cannot use `CREATE INDEX CONCURRENTLY`; deployed environments with large or continuously written tables must use a maintenance window or an explicitly approved operational concurrent-index plan instead of treating the migration as zero-downtime.
+- Write amplification: each live ledger insert maintains three additional transaction indexes; group-member and player writes each maintain one additional index. This is accepted because the indexed ledger/reverse lookups are documented hot paths, but it is part of the deployment trade-off.
+- Rollback: the down migration drops the five indexes and does not rewrite table data. No user-data cleanup is involved.
+- Soft-delete behavior: the three transaction indexes are partial over live ledger rows and support the normal list/count/running-balance paths. The player-community index is deliberately not partial because financial-ledger community expansion must still resolve players whose rows were later soft-deleted. Rare `include_deleted=true` administrative ledger reads intentionally do not receive extra permanent index coverage.
+- Local verification: the migration was applied, rolled back one step, and reapplied successfully against disposable PostgreSQL schemas by `query_index_migration_rolls_back_and_reapplies`. As with other local verification, this proves migration shape/reversibility but not production table size or lock duration.
+
 ## Constraint-error naming guidance
 
 New constraints should use explicit stable names beginning with the physical table name, for example `ck_transaction_amount_nonzero` or `uq_player_pairs_live_canonical`. Error mapping must not rely on guessed plural names or dead constraint names. Application validation remains responsible for user-friendly errors; database constraints are the enforcement of last resort.

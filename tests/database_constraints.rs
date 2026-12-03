@@ -10,14 +10,40 @@ use badminton_tournament_api::infrastructure::database::sea_player_pair_reposito
 use chrono::Utc;
 use common::builders::{FixtureBuilder, TEST_PASSWORD};
 use common::test_db::TestDb;
+use migration::{Migrator, MigratorTrait};
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, ConnectionTrait, DatabaseConnection, DbBackend, EntityTrait,
     IntoActiveModel, PaginatorTrait, QueryFilter, Set, Statement,
 };
 use uuid::Uuid;
 
+const QUERY_DRIVEN_INDEXES: [&str; 5] = [
+    "idx_transaction_live_tournament_date",
+    "idx_transaction_live_player_date",
+    "idx_transaction_live_type_date",
+    "idx_group_members_pair_group",
+    "idx_players_community_id",
+];
+
 fn now() -> sea_orm::prelude::DateTimeWithTimeZone {
     Utc::now().into()
+}
+
+async fn index_names(db: &DatabaseConnection) -> Vec<String> {
+    let index_rows = db
+        .query_all(Statement::from_string(
+            DbBackend::Postgres,
+            "SELECT indexname FROM pg_indexes WHERE schemaname = current_schema()",
+        ))
+        .await
+        .expect("failed to inspect indexes");
+    index_rows
+        .iter()
+        .map(|row| {
+            row.try_get("", "indexname")
+                .expect("failed to decode index")
+        })
+        .collect()
 }
 
 async fn insert_group_member(
@@ -102,21 +128,7 @@ fn prize_rank_model(
 async fn constraint_inventory_indexes_and_checks_exist() {
     let test = TestDb::new().await;
 
-    let index_rows = test
-        .db
-        .query_all(Statement::from_string(
-            DbBackend::Postgres,
-            "SELECT indexname FROM pg_indexes WHERE schemaname = current_schema()",
-        ))
-        .await
-        .expect("failed to inspect indexes");
-    let indexes: Vec<String> = index_rows
-        .iter()
-        .map(|row| {
-            row.try_get("", "indexname")
-                .expect("failed to decode index")
-        })
-        .collect();
+    let indexes = index_names(&test.db).await;
     for expected in [
         "uq_group_members_group_pair",
         "uq_group_standing_group_pair",
@@ -132,6 +144,11 @@ async fn constraint_inventory_indexes_and_checks_exist() {
         "uq_groups_tournament_id",
         "uq_courts_tournament_id",
         "uq_match_tournament_id",
+        "idx_transaction_live_tournament_date",
+        "idx_transaction_live_player_date",
+        "idx_transaction_live_type_date",
+        "idx_group_members_pair_group",
+        "idx_players_community_id",
     ] {
         assert!(
             indexes.iter().any(|index| index == expected),
@@ -197,6 +214,55 @@ async fn constraint_inventory_indexes_and_checks_exist() {
         assert!(
             constraints.iter().any(|name| name == expected),
             "missing constraint {expected}; found {constraints:?}"
+        );
+    }
+
+    test.cleanup().await;
+}
+
+#[tokio::test]
+async fn query_index_migration_rolls_back_and_reapplies() {
+    let test = TestDb::new().await;
+
+    let initial_indexes = index_names(&test.db).await;
+    for expected in QUERY_DRIVEN_INDEXES {
+        assert!(
+            initial_indexes.iter().any(|index| index == expected),
+            "missing initial index {expected}; found {initial_indexes:?}"
+        );
+    }
+
+    let migration_files = Migrator::get_migration_with_status(&test.db)
+        .await
+        .expect("failed to inspect migration status");
+    let head_migration = migration_files
+        .last()
+        .expect("migration chain must not be empty");
+    assert_eq!(
+        head_migration.name(),
+        "m20261204_000000_add_query_driven_indexes",
+        "this rollback test must be updated when the query-index migration is no longer the head"
+    );
+
+    Migrator::down(&test.db, Some(1))
+        .await
+        .expect("failed to roll back query index migration");
+    let rolled_back_indexes = index_names(&test.db).await;
+    for expected in QUERY_DRIVEN_INDEXES {
+        assert!(
+            !rolled_back_indexes.iter().any(|index| index == expected),
+            "index {expected} still exists after rollback"
+        );
+    }
+
+    Migrator::up(&test.db, Some(1))
+        .await
+        .expect("failed to reapply query index migration");
+    let reapplied_indexes = index_names(&test.db).await;
+    for expected in QUERY_DRIVEN_INDEXES {
+        assert!(
+            reapplied_indexes.iter().any(|index| index == expected),
+            "missing reapplied index {expected}; found {reapplied_indexes:?}"
         );
     }
 

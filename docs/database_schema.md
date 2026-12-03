@@ -496,6 +496,26 @@ users
 
 ---
 
+## Query-driven indexes
+
+The following non-unique indexes exist for concrete repository query paths rather than speculative coverage:
+
+| Index | Query paths it supports | Rationale |
+| --- | --- | --- |
+| `idx_transaction_live_tournament_date` on `"transaction"(tournament_id, transacted_at, created_at) WHERE deleted_at IS NULL` | Transaction list ordering and running-balance window queries | Both paths filter one live tournament ledger and scan/order by `transacted_at, created_at`. |
+| `idx_transaction_live_player_date` on `"transaction"(tournament_id, player_id, transacted_at, created_at) WHERE deleted_at IS NULL` | Player-filtered transaction lists and billing ledger reads | Player equality can use the leading tournament/player prefix while retaining date order within that player. |
+| `idx_transaction_live_type_date` on `"transaction"(tournament_id, transaction_type, transacted_at, created_at) WHERE deleted_at IS NULL` | Type-filtered transaction lists and counts | Type equality can use the leading tournament/type prefix while retaining date order within that type. |
+| `idx_group_members_pair_group` on `group_members(pair_id, group_id)` | Reverse lookup of the group containing a pair | Match/standings orchestration resolves `pair_id -> group_id`; the existing uniqueness index leads with `group_id` and does not serve this reverse lookup efficiently. |
+| `idx_players_community_id` on `players(community_id, id)` | Community-filtered player lists and expansion of community transaction filters | Community equality is selective, and including `id` covers the player-ID expansion used before querying transactions. It is not partial because financial ledger expansion must still resolve players whose rows were later soft-deleted. |
+
+The transaction indexes are partial over live rows because transaction list, count, billing, and running-balance hot paths all use `deleted_at IS NULL` on the ledger rows themselves. The player-community index remains full because that lookup is also used to expand financial-ledger community filters and must not discard transactions merely because a player row was later soft-deleted. Rare administrative `include_deleted=true` ledger reads may use a scan or another available index instead of paying for permanent deleted-row index coverage.
+
+Most other tournament-scoped list queries already benefit from the composite foreign-key support indexes such as `uq_players_tournament_id`, `uq_player_pairs_tournament_id`, `uq_groups_tournament_id`, and `uq_courts_tournament_id`. Additional soft-delete-only indexes for those tables were deliberately not added because they would duplicate existing tournament-prefix access without evidence of a distinct hot query shape.
+
+`group_standing` also has a pair-keyed lookup, but only during pair-deletion validation. That path is rare compared with match-result processing, so no additional `group_standing(pair_id)` index is added; unlike `group_members.pair_id`, it is not a hot reverse lookup.
+
+---
+
 ## Concurrency primitives and WS-03 handoff
 
 - `infrastructure::database::match_concurrency::transition_match_status` is the match compare-and-swap primitive. It updates `status` only when the current database value is one of the caller-supplied expected statuses and returns whether its row update won. A `false` result means the transition was not applied; the match service layer must decide whether that is a conflict, an idempotent retry, or a domain rejection.
