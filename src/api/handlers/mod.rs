@@ -10,6 +10,7 @@ pub mod player_handler;
 pub mod player_pair_handler;
 pub mod player_registration_handler;
 pub mod prize_rank_handler;
+pub mod public_handler;
 pub mod role_handler;
 pub mod round_handler;
 pub mod second_place_ranking_handler;

@@ -85,6 +85,34 @@ impl PhaseService {
         Ok(phase)
     }
 
+    /// List active phases for the intentional public viewer surface.
+    pub async fn list_public(
+        &self,
+        tournament_id: Uuid,
+        page: u64,
+        page_size: u64,
+        search: Option<String>,
+    ) -> Result<Vec<Phase>, AppError> {
+        self.phase_repo
+            .list(PhaseListParams {
+                page,
+                page_size,
+                tournament_id,
+                include_deleted: false,
+                search,
+            })
+            .await
+    }
+
+    /// Count active phases for the intentional public viewer surface.
+    pub async fn count_public(
+        &self,
+        tournament_id: Uuid,
+        search: Option<String>,
+    ) -> Result<u64, AppError> {
+        self.phase_repo.count(tournament_id, false, search).await
+    }
+
     pub async fn count(
         &self,
         tournament_id: Uuid,

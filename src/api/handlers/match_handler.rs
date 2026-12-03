@@ -52,6 +52,7 @@ pub async fn list_matches(
         player_id: params.player_id,
         community_id: params.community_id,
         date: params.date,
+        exclude_deleted_related: false,
     };
 
     let context = MatchOperationContext {

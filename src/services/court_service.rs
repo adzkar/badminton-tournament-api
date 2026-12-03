@@ -40,6 +40,38 @@ impl CourtService {
         }
     }
 
+    /// List active courts for the intentional public viewer surface.
+    pub async fn list_public(
+        &self,
+        tournament_id: uuid::Uuid,
+        page: u64,
+        page_size: u64,
+        search: Option<String>,
+    ) -> Result<Vec<Court>, AppError> {
+        self.court_repo
+            .list(CourtListParams {
+                page,
+                page_size,
+                search,
+                include_deleted: false,
+                tournament_id: Some(tournament_id),
+                user_id: None,
+                is_superadmin: false,
+            })
+            .await
+    }
+
+    /// Count active courts for the intentional public viewer surface.
+    pub async fn count_public(
+        &self,
+        tournament_id: uuid::Uuid,
+        search: Option<&str>,
+    ) -> Result<u64, AppError> {
+        self.court_repo
+            .count(search, Some(tournament_id), None, true)
+            .await
+    }
+
     async fn authorize_court(
         &self,
         id: uuid::Uuid,

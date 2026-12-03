@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use crate::api::dto::public_dto::PublicTournamentDto;
 use crate::api::dto::tournament_dto::{CreateTournamentDto, TournamentDto, UpdateTournamentDto};
 use crate::domain::repositories::tournament_repository::{
     TournamentCreateParams, TournamentListParams, TournamentRepository, TournamentUpdateParams,
@@ -76,6 +77,19 @@ impl TournamentService {
         self.tournament_repo
             .count(search.as_deref(), user_id, is_superadmin)
             .await
+    }
+
+    /// Find an active tournament for the intentional public viewer surface.
+    pub async fn find_public_by_id(&self, id: uuid::Uuid) -> Result<PublicTournamentDto, AppError> {
+        let tournament = self.tournament_repo.find_by_id(id).await?;
+
+        Ok(PublicTournamentDto {
+            id: tournament.id,
+            name: tournament.name,
+            started_at: tournament.started_at,
+            ended_at: tournament.ended_at,
+            status: tournament.status,
+        })
     }
 
     pub async fn find_by_id(

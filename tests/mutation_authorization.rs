@@ -2,7 +2,7 @@ mod common;
 
 use axum::http::{Method, StatusCode};
 use badminton_tournament_api::infrastructure::database::entities::{
-    communities, courts, groups, phase, player_pairs, player_registration, players,
+    communities, courts, group_standing, groups, phase, player_pairs, player_registration, players,
     r#match as match_entity, round, second_place_ranking, users,
 };
 use chrono::Utc;
@@ -13,7 +13,14 @@ use sea_orm::{
     ActiveModelTrait, ColumnTrait, EntityTrait, IntoActiveModel, PaginatorTrait, QueryFilter, Set,
 };
 use serde_json::json;
+use std::sync::Arc;
 use uuid::Uuid;
+
+use badminton_tournament_api::infrastructure::database::sea_group_repository::SeaGroupRepository;
+use badminton_tournament_api::infrastructure::database::sea_group_standing_repository::SeaGroupStandingRepository;
+use badminton_tournament_api::infrastructure::database::sea_match_repository::SeaMatchRepository;
+use badminton_tournament_api::services::group_standing_service::GroupStandingService;
+use badminton_tournament_api::services::tournament_access_policy::TournamentAccessPolicy;
 
 fn admin_token(user: &users::Model) -> String {
     bearer_token(user.id, &user.email, &["admin"])
@@ -36,6 +43,56 @@ macro_rules! soft_delete_fn {
         }
     };
 }
+async fn set_second_place_position(
+    db: &sea_orm::DatabaseConnection,
+    standing: group_standing::Model,
+) {
+    let active = group_standing::ActiveModel {
+        id: Set(standing.id),
+        position: Set(Some(2)),
+        ..Default::default()
+    };
+    active
+        .update(db)
+        .await
+        .expect("failed to set second-place standing");
+}
+
+async fn set_standing_results(
+    db: &sea_orm::DatabaseConnection,
+    standing: group_standing::Model,
+    wins: i16,
+    pd: i16,
+    pf: i16,
+) {
+    let active = group_standing::ActiveModel {
+        id: Set(standing.id),
+        wins: Set(wins),
+        pd: Set(pd),
+        pf: Set(pf),
+        ..Default::default()
+    };
+    active
+        .update(db)
+        .await
+        .expect("failed to set standing results");
+}
+
+async fn standing_position(
+    db: &sea_orm::DatabaseConnection,
+    group_id: Uuid,
+    pair_id: Uuid,
+) -> Option<i16> {
+    group_standing::Entity::find()
+        .filter(group_standing::Column::GroupId.eq(group_id))
+        .filter(group_standing::Column::PairId.eq(pair_id))
+        .one(db)
+        .await
+        .expect("failed to load standing")
+        .expect("standing missing")
+        .position
+}
+
 async fn pair_is_deleted(db: &sea_orm::DatabaseConnection, id: Uuid) -> bool {
     player_pairs::Entity::find_by_id(id)
         .one(db)
@@ -300,6 +357,10 @@ async fn player_pair_admin_reads_and_mutations_do_not_require_active_member_enri
     let assigned_token = admin_token(&assigned_admin);
 
     soft_delete_player(&test.db, fixture.player1.clone()).await;
+    let group = fixtures.group(fixture.tournament.id).await;
+    fixtures.group_member(group.id, fixture.pair.id).await;
+    let standing = fixtures.group_standing(group.id, fixture.pair.id).await;
+    set_second_place_position(&test.db, standing).await;
 
     let pair_uri = format!(
         "/tournaments/{}/player-pairs/{}",
@@ -370,6 +431,39 @@ async fn player_pair_admin_reads_and_mutations_do_not_require_active_member_enri
         "pair delete should not require active member enrichment: {body}"
     );
     assert!(pair_is_deleted(&test.db, fixture.pair.id).await);
+    assert_eq!(
+        None,
+        standing_position(&test.db, group.id, fixture.pair.id).await,
+        "pair withdrawal must clear its stale standing position immediately"
+    );
+
+    let include_deleted_uri = format!("{list_uri}?include_deleted=true");
+    let (status, body) = call_app(
+        &test.app,
+        Method::GET,
+        &include_deleted_uri,
+        Some(&assigned_token),
+        None,
+    )
+    .await;
+    assert_eq!(
+        StatusCode::OK,
+        status,
+        "admin include-deleted pair list failed: {body}"
+    );
+    assert_eq!(
+        1,
+        body["data"]["total"].as_i64().unwrap(),
+        "admin pair total must honor include_deleted: {body}"
+    );
+    assert!(
+        body["data"]["items"]
+            .as_array()
+            .expect("pair items must be an array")
+            .iter()
+            .any(|item| item["id"] == fixture.pair.id.to_string()),
+        "admin include-deleted pair list omitted the deleted pair: {body}"
+    );
 
     let restore_uri = format!("{pair_uri}/restore");
     let (status, body) = call_app(
@@ -816,9 +910,9 @@ async fn second_place_generation_requires_admin_role_and_assignment() {
 
     let (status, body) = call_app(&test.app, Method::GET, &list_uri, None, None).await;
     assert_eq!(
-        StatusCode::OK,
+        StatusCode::UNAUTHORIZED,
         status,
-        "public second-place read failed: {body}"
+        "unprefixed second-place read remained public: {body}"
     );
 
     let viewer_token = viewer_token(&viewer);
@@ -873,6 +967,179 @@ async fn second_place_generation_requires_admin_role_and_assignment() {
         .await
         .expect("failed to count rankings");
     assert_eq!(1, count);
+
+    test.cleanup().await;
+}
+
+#[tokio::test]
+async fn standings_positions_skip_soft_deleted_pairs() {
+    let test = TestDb::new().await;
+    let mut fixtures = FixtureBuilder::new(&test.db);
+    let superadmin = fixtures.superadmin().await;
+    let fixture = fixtures.tournament_with_pair(Some(superadmin.id)).await;
+    let group = fixtures.group(fixture.tournament.id).await;
+    fixtures.group_member(group.id, fixture.pair.id).await;
+    let leading_active_standing = fixtures.group_standing(group.id, fixture.pair.id).await;
+    set_standing_results(&test.db, leading_active_standing, 5, 5, 15).await;
+
+    let active_community = fixtures.community(fixture.tournament.id).await;
+    let active_player1 = fixtures
+        .player(fixture.tournament.id, active_community.id)
+        .await;
+    let active_player2 = fixtures
+        .player(fixture.tournament.id, active_community.id)
+        .await;
+    let active_pair = fixtures
+        .player_pair(fixture.tournament.id, active_player1.id, active_player2.id)
+        .await;
+    fixtures.group_member(group.id, active_pair.id).await;
+    let trailing_active_standing = fixtures.group_standing(group.id, active_pair.id).await;
+    set_standing_results(&test.db, trailing_active_standing, 4, 4, 12).await;
+
+    let withdrawn_community = fixtures.community(fixture.tournament.id).await;
+    let withdrawn_player1 = fixtures
+        .player(fixture.tournament.id, withdrawn_community.id)
+        .await;
+    let withdrawn_player2 = fixtures
+        .player(fixture.tournament.id, withdrawn_community.id)
+        .await;
+    let withdrawn_pair = fixtures
+        .player_pair(
+            fixture.tournament.id,
+            withdrawn_player1.id,
+            withdrawn_player2.id,
+        )
+        .await;
+    fixtures.group_member(group.id, withdrawn_pair.id).await;
+    let withdrawn_standing = fixtures.group_standing(group.id, withdrawn_pair.id).await;
+    set_standing_results(&test.db, withdrawn_standing.clone(), 10, 10, 30).await;
+    set_second_place_position(&test.db, withdrawn_standing).await;
+    soft_delete_pair(&test.db, withdrawn_pair.clone()).await;
+
+    let db_arc = Arc::new(test.db.clone());
+    let access_policy = Arc::new(TournamentAccessPolicy::new(db_arc.clone()));
+    let service = GroupStandingService::new(
+        Arc::new(SeaGroupStandingRepository::new(db_arc.clone())),
+        Arc::new(SeaGroupRepository::new(db_arc.clone())),
+        Arc::new(SeaMatchRepository::new(db_arc)),
+        access_policy,
+    );
+    service
+        .calculate_positions(group.id)
+        .await
+        .expect("position calculation failed");
+
+    assert_eq!(
+        Some(1),
+        standing_position(&test.db, group.id, fixture.pair.id).await
+    );
+    assert_eq!(
+        Some(2),
+        standing_position(&test.db, group.id, active_pair.id).await
+    );
+    assert_eq!(
+        None,
+        standing_position(&test.db, group.id, withdrawn_pair.id).await,
+        "soft-deleted pair should not retain a stale calculated position"
+    );
+
+    test.cleanup().await;
+}
+
+#[tokio::test]
+async fn second_place_generation_excludes_deleted_pairs_and_groups() {
+    let test = TestDb::new().await;
+    let mut fixtures = FixtureBuilder::new(&test.db);
+    let superadmin = fixtures.superadmin().await;
+    let fixture = fixtures.tournament_with_pair(Some(superadmin.id)).await;
+    fixtures.knockout_phase(fixture.tournament.id, 3).await;
+    let assigned_admin = fixtures.admin_for_tournament(fixture.tournament.id).await;
+
+    let active_group = fixtures.group(fixture.tournament.id).await;
+    fixtures
+        .group_member(active_group.id, fixture.pair.id)
+        .await;
+    let active_standing = fixtures
+        .group_standing(active_group.id, fixture.pair.id)
+        .await;
+    set_second_place_position(&test.db, active_standing).await;
+
+    let withdrawn_community = fixtures.community(fixture.tournament.id).await;
+    let withdrawn_player1 = fixtures
+        .player(fixture.tournament.id, withdrawn_community.id)
+        .await;
+    let withdrawn_player2 = fixtures
+        .player(fixture.tournament.id, withdrawn_community.id)
+        .await;
+    let withdrawn_pair = fixtures
+        .player_pair(
+            fixture.tournament.id,
+            withdrawn_player1.id,
+            withdrawn_player2.id,
+        )
+        .await;
+    let withdrawn_pair_group = fixtures.group(fixture.tournament.id).await;
+    fixtures
+        .group_member(withdrawn_pair_group.id, withdrawn_pair.id)
+        .await;
+    let withdrawn_standing = fixtures
+        .group_standing(withdrawn_pair_group.id, withdrawn_pair.id)
+        .await;
+    set_second_place_position(&test.db, withdrawn_standing).await;
+    soft_delete_pair(&test.db, withdrawn_pair).await;
+
+    let deleted_group_community = fixtures.community(fixture.tournament.id).await;
+    let deleted_group_player1 = fixtures
+        .player(fixture.tournament.id, deleted_group_community.id)
+        .await;
+    let deleted_group_player2 = fixtures
+        .player(fixture.tournament.id, deleted_group_community.id)
+        .await;
+    let deleted_group_pair = fixtures
+        .player_pair(
+            fixture.tournament.id,
+            deleted_group_player1.id,
+            deleted_group_player2.id,
+        )
+        .await;
+    let deleted_group = fixtures.group(fixture.tournament.id).await;
+    fixtures
+        .group_member(deleted_group.id, deleted_group_pair.id)
+        .await;
+    let deleted_group_standing = fixtures
+        .group_standing(deleted_group.id, deleted_group_pair.id)
+        .await;
+    set_second_place_position(&test.db, deleted_group_standing).await;
+    soft_delete_group(&test.db, deleted_group).await;
+
+    let assigned_token = admin_token(&assigned_admin);
+    let generate_uri = format!(
+        "/tournaments/{}/second-place-rankings/generate",
+        fixture.tournament.id
+    );
+    let (status, body) = call_app(
+        &test.app,
+        Method::POST,
+        &generate_uri,
+        Some(&assigned_token),
+        None,
+    )
+    .await;
+    assert_eq!(StatusCode::OK, status, "assigned generation failed: {body}");
+
+    let rankings = second_place_ranking::Entity::find()
+        .filter(second_place_ranking::Column::TournamentId.eq(fixture.tournament.id))
+        .all(&test.db)
+        .await
+        .expect("failed to load generated rankings");
+    assert_eq!(
+        vec![fixture.pair.id],
+        rankings
+            .iter()
+            .map(|ranking| ranking.pair_id)
+            .collect::<Vec<_>>(),
+        "generation included a soft-deleted pair or group: {rankings:?}"
+    );
 
     test.cleanup().await;
 }
@@ -1469,7 +1736,7 @@ async fn protected_registration_delete_authorizes_before_mutation() {
     }
 
     let register_uri = format!(
-        "/tournaments/{}/player-registrations/{}/register",
+        "/public/tournaments/{}/player-registrations/{}/register",
         other_fixture.tournament.id, other_fixture.player1.id
     );
     let (status, body) = call_app(

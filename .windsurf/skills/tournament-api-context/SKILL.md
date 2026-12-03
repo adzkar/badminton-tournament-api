@@ -228,18 +228,15 @@ pub struct Claims {
 1. `auth_middleware` — validates JWT, extracts claims into request extensions. Returns 401 if invalid/missing.
 2. `require_role(role)` — checks role membership, respects hierarchy. Returns 403 if insufficient.
 
-**Contextual access for admins** — admin users can only access tournaments where a row exists in `tournament_admins` for their `user_id`. Superadmins bypass this check entirely. This filtering is applied in the repository:
+**Contextual access for admins** — admin users can only access tournaments where a row exists in `tournament_admins` for their `user_id`. Superadmins bypass this check entirely. Services enforce this decision through `TournamentAccessPolicy` before repository access:
 
 ```rust
-if !params.is_superadmin {
-    if let Some(user_id) = params.user_id {
-        query = query.join(JoinType::InnerJoin, tournaments::Relation::TournamentAdmins.def())
-            .filter(tournament_admins::Column::UserId.eq(user_id));
-    }
-}
+self.access_policy
+    .require_access(actor, tournament_id)
+    .await?;
 ```
 
-**Apply contextual access to every new tournament-scoped module.** It is not yet applied to groups, matches, or financial modules — add it when implementing those.
+**Apply the centralized access policy to every new tournament-scoped service.** Repositories normally receive already scoped tournament IDs and visibility predicates; do not reimplement per-user authorization joins in nested-resource repository list or count queries. The top-level `/tournaments` list/count is the deliberate exception: its `tournament_admins` join is the visibility predicate that defines the accessible set, and `count()` must mirror it exactly.
 
 **Permission pattern for new routes:**
 
@@ -317,7 +314,7 @@ Create `src/infrastructure/database/<entity>_repo_impl.rs`:
 - Apply soft-delete filtering rules from Section 6.
 - For `list()`: use `ILIKE` for case-insensitive search on name/title. Apply `.offset((page-1) * page_size).limit(page_size)` for pagination.
 - Validate required string fields before hitting the DB; return typed `AppError` if blank.
-- **For `count()`:** apply the exact same RBAC filtering as `list()`. For tournament-scoped resources, check `tournament_admins` access and return `0` early if denied. For the top-level `/tournaments` list, apply the same `INNER JOIN tournament_admins` filter used in `list()`. **Never implement `count()` without RBAC context** — an admin seeing `"total": 81` when they only have access to 1 tournament is a real bug that has occurred in this codebase.
+- **For `count()`:** apply the exact same visibility, soft-delete, search, and tournament-scope predicates as `list()` after the service has authorized the actor through `TournamentAccessPolicy`. **Never implement `count()` that describes a different row set from `list()`** — an admin seeing `"total": 81` when the list can contain only 1 accessible tournament is a real bug that has occurred in this codebase.
 
 Register in `src/infrastructure/database/mod.rs`.
 

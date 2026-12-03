@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use crate::api::dto::community_dto::{CommunityDto, CreateCommunityDto, UpdateCommunityDto};
+use crate::domain::models::community::Community;
 use crate::domain::repositories::community_repository::{CommunityListParams, CommunityRepository};
 use crate::error::AppError;
 use crate::services::tournament_access_policy::{TournamentAccessPolicy, TournamentActor};
@@ -44,6 +45,36 @@ impl CommunityService {
             user_id,
             is_superadmin,
         }
+    }
+
+    /// List active communities for the intentional public viewer surface.
+    pub async fn list_public(
+        &self,
+        tournament_id: uuid::Uuid,
+        page: u64,
+        page_size: u64,
+        search: Option<String>,
+    ) -> Result<Vec<Community>, AppError> {
+        self.community_repo
+            .list(CommunityListParams {
+                page,
+                page_size,
+                search,
+                include_deleted: false,
+                tournament_id: Some(tournament_id),
+            })
+            .await
+    }
+
+    /// Count active communities for the intentional public viewer surface.
+    pub async fn count_public(
+        &self,
+        tournament_id: uuid::Uuid,
+        search: Option<&str>,
+    ) -> Result<u64, AppError> {
+        self.community_repo
+            .count(search, Some(tournament_id), None, true)
+            .await
     }
 
     pub async fn list(&self, context: CommunityListContext) -> Result<Vec<CommunityDto>, AppError> {

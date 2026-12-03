@@ -99,6 +99,7 @@ pub async fn list_player_pairs(
             user_id: Some(user_id),
             is_superadmin,
             community_id: params.community_id,
+            include_deleted: params.include_deleted,
         })
         .await?;
 

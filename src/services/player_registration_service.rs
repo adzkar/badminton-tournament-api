@@ -6,6 +6,8 @@ use crate::domain::repositories::player_repository::PlayerRepository;
 use crate::error::AppError;
 use crate::services::tournament_access_policy::{TournamentAccessPolicy, TournamentActor};
 
+const MAX_DEVICE_INFO_BYTES: usize = 512;
+
 pub struct PlayerRegistrationService {
     registration_repo: Arc<dyn PlayerRegistrationRepository>,
     player_repo: Arc<dyn PlayerRepository>,
@@ -42,6 +44,65 @@ impl PlayerRegistrationService {
         registered_by: RegisteredBy,
         device_info: Option<String>,
     ) -> Result<PlayerRegistration, AppError> {
+        self.register_inner(tournament_id, player_id, registered_by, device_info)
+            .await
+    }
+
+    /// Register a player through the protected staff path with verified tournament access.
+    pub async fn register_staff(
+        &self,
+        tournament_id: uuid::Uuid,
+        player_id: uuid::Uuid,
+        user_id: Option<uuid::Uuid>,
+        is_superadmin: bool,
+        is_admin: bool,
+        device_info: Option<String>,
+    ) -> Result<PlayerRegistration, AppError> {
+        if !is_superadmin && !is_admin {
+            return Err(AppError::Forbidden);
+        }
+
+        self.access_policy
+            .require_access(
+                TournamentActor {
+                    user_id,
+                    is_superadmin,
+                },
+                tournament_id,
+            )
+            .await?;
+
+        let player = self.player_repo.find_by_id(player_id).await?;
+        if player.tournament_id != tournament_id {
+            return Err(AppError::PlayerNotFound(player_id));
+        }
+
+        let registered_by = if is_superadmin {
+            RegisteredBy::SuperAdmin
+        } else {
+            RegisteredBy::Admin
+        };
+
+        self.register_inner(tournament_id, player_id, registered_by, device_info)
+            .await
+    }
+
+    async fn register_inner(
+        &self,
+        tournament_id: uuid::Uuid,
+        player_id: uuid::Uuid,
+        registered_by: RegisteredBy,
+        device_info: Option<String>,
+    ) -> Result<PlayerRegistration, AppError> {
+        if device_info
+            .as_ref()
+            .is_some_and(|value| value.len() > MAX_DEVICE_INFO_BYTES)
+        {
+            return Err(AppError::BadRequest(
+                "device_info must be at most 512 bytes".to_string(),
+            ));
+        }
+
         // Validate that the player exists and belongs to the tournament
         let player = self.player_repo.find_by_id(player_id).await?;
 

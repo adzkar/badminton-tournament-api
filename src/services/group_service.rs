@@ -83,6 +83,46 @@ impl GroupService {
         Ok(group)
     }
 
+    /// List active groups and members for the intentional public viewer surface.
+    pub async fn list_public_with_enrichment(
+        &self,
+        tournament_id: Uuid,
+        page: u64,
+        page_size: u64,
+        search: Option<String>,
+    ) -> Result<Vec<(Group, Vec<GroupMemberWithEnrichment>)>, AppError> {
+        let groups = self
+            .group_repo
+            .list(GroupListParams {
+                page,
+                page_size,
+                tournament_id,
+                include_deleted: false,
+                search,
+            })
+            .await?;
+
+        let mut result = Vec::new();
+        for group in groups {
+            let members = self
+                .group_member_repo
+                .list_by_group_with_enrichment(group.id, true)
+                .await?;
+            result.push((group, members));
+        }
+
+        Ok(result)
+    }
+
+    /// Count active groups for the intentional public viewer surface.
+    pub async fn count_public(
+        &self,
+        tournament_id: Uuid,
+        search: Option<String>,
+    ) -> Result<u64, AppError> {
+        self.group_repo.count(tournament_id, false, search).await
+    }
+
     pub async fn count(
         &self,
         tournament_id: Uuid,
@@ -112,7 +152,7 @@ impl GroupService {
 
         let members = self
             .group_member_repo
-            .list_by_group_with_enrichment(id)
+            .list_by_group_with_enrichment(id, false)
             .await?;
 
         Ok((group, members))
@@ -139,7 +179,7 @@ impl GroupService {
         let group_ids: Vec<Uuid> = groups.iter().map(|g| g.id).collect();
         let members_by_group = self
             .group_member_repo
-            .list_by_group_ids_with_enrichment(group_ids)
+            .list_by_group_ids_with_enrichment(group_ids, false)
             .await?;
 
         // Group members by group_id
@@ -179,7 +219,7 @@ impl GroupService {
 
         let members = self
             .group_member_repo
-            .list_by_group_with_enrichment(group.id)
+            .list_by_group_with_enrichment(group.id, false)
             .await?;
 
         Ok((group, members))
@@ -207,7 +247,7 @@ impl GroupService {
 
         let members = self
             .group_member_repo
-            .list_by_group_with_enrichment(id)
+            .list_by_group_with_enrichment(id, false)
             .await?;
 
         Ok((group, members))
@@ -226,7 +266,7 @@ impl GroupService {
 
         let members = self
             .group_member_repo
-            .list_by_group_with_enrichment(id)
+            .list_by_group_with_enrichment(id, false)
             .await?;
 
         Ok((group, members))

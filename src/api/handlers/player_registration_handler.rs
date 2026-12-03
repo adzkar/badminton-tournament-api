@@ -1,6 +1,5 @@
 use axum::{
-    extract::{Extension, FromRequestParts, Path, Query, State},
-    http::request::Parts,
+    extract::{Extension, Path, Query, State},
     Json,
 };
 use std::sync::Arc;
@@ -11,32 +10,12 @@ use crate::api::dto::player_registration_dto::{
     TournamentPlayerDetailDto, TournamentPlayerDto, TournamentPlayersQueryParams,
 };
 use crate::api::dto::response_dto::{ListResponse, SuccessResponse};
-use crate::domain::models::player_registration::RegisteredBy;
 use crate::domain::repositories::community_repository::CommunityRepository;
 use crate::domain::repositories::player_repository::{PlayerListParams, PlayerRepository};
 use crate::domain::repositories::tournament_repository::TournamentRepository;
 use crate::error::{AppError, OptionalJsonExtractor};
 use crate::services::auth_service::Claims;
 use crate::services::player_registration_service::PlayerRegistrationService;
-
-// Custom extractor for optional Claims
-pub struct OptionalClaims(Option<Claims>);
-
-impl<S> FromRequestParts<S> for OptionalClaims
-where
-    S: Send + Sync,
-{
-    type Rejection = AppError;
-
-    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
-        Ok(Self(
-            Extension::<Claims>::from_request_parts(parts, state)
-                .await
-                .ok()
-                .map(|e| e.0),
-        ))
-    }
-}
 
 #[derive(Clone)]
 pub struct PlayerRegistrationState {
@@ -142,14 +121,27 @@ pub async fn list_tournament_players(
     )))
 }
 
-/// GET /tournaments/:tournament_id/players/:player_id
-/// Public (no auth required) — accessible via QR code.
-/// Returns a single player's detail + registration status.
+/// GET /tournaments/:tournament_id/player-registrations/:player_id
+/// Protected staff detail path for player registration status.
 pub async fn get_tournament_player(
     State(state): State<PlayerRegistrationState>,
+    Extension(claims): Extension<Claims>,
     Path(params): Path<(Uuid, Uuid)>,
 ) -> Result<Json<SuccessResponse<TournamentPlayerDetailDto>>, AppError> {
     let (tournament_id, player_id) = params;
+    let user_id = uuid::Uuid::parse_str(&claims.sub)
+        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
+    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
+
+    if !is_superadmin {
+        let has_access = state
+            .player_repo
+            .check_tournament_access(user_id, tournament_id)
+            .await?;
+        if !has_access {
+            return Err(AppError::Forbidden);
+        }
+    }
 
     // Verify tournament exists
     let tournament = state.tournament_repo.find_by_id(tournament_id).await?;
@@ -200,34 +192,30 @@ pub async fn get_tournament_player(
     )))
 }
 
-/// POST /tournaments/:tournament_id/players/:player_id/register
-/// Public (no auth required) — accessible via QR code.
-/// Creates a registration for the player. registered_by is based on token role if present, otherwise defaults to Player.
+/// POST /tournaments/:tournament_id/player-registrations/:player_id/register
+/// Protected staff registration path. Attribution is granted only after tournament access is verified.
 pub async fn register_player(
     State(state): State<PlayerRegistrationState>,
-    OptionalClaims(claims): OptionalClaims,
+    Extension(claims): Extension<Claims>,
     Path(params): Path<(Uuid, Uuid)>,
     OptionalJsonExtractor(dto): OptionalJsonExtractor<RegisterPlayerDto>,
 ) -> Result<Json<SuccessResponse<RegistrationDto>>, AppError> {
     let (tournament_id, player_id) = params;
+    let user_id = uuid::Uuid::parse_str(&claims.sub)
+        .map_err(|_| AppError::BadRequest("Invalid user ID in token".to_string()))?;
+    let is_superadmin = claims.roles.iter().any(|r| r == "superadmin");
+    let is_admin = claims.roles.iter().any(|r| r == "admin");
 
-    // Determine registered_by based on role if authenticated, otherwise default to Player
-    let registered_by = if let Some(claims) = claims {
-        if claims.roles.iter().any(|r| r == "superadmin") {
-            RegisteredBy::SuperAdmin
-        } else if claims.roles.iter().any(|r| r == "admin") {
-            RegisteredBy::Admin
-        } else {
-            RegisteredBy::Player
-        }
-    } else {
-        RegisteredBy::Player
-    };
-
-    // Register the player
     let registration = state
         .registration_service
-        .register(tournament_id, player_id, registered_by, dto.device_info)
+        .register_staff(
+            tournament_id,
+            player_id,
+            Some(user_id),
+            is_superadmin,
+            is_admin,
+            dto.device_info,
+        )
         .await?;
 
     Ok(Json(SuccessResponse::new(

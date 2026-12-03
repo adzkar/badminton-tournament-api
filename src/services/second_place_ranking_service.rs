@@ -36,12 +36,36 @@ impl SecondPlaceRankingService {
     pub async fn list_by_tournament(
         &self,
         tournament_id: Uuid,
-        _user_id: Option<Uuid>,
-        _is_superadmin: bool,
+        user_id: Option<Uuid>,
+        is_superadmin: bool,
     ) -> Result<Vec<SecondPlaceRankingWithEnrichment>, AppError> {
-        // TODO: Add RBAC check for tournament access
+        self.access_policy
+            .require_access(
+                TournamentActor {
+                    user_id,
+                    is_superadmin,
+                },
+                tournament_id,
+            )
+            .await?;
+        self.list_by_tournament_inner(tournament_id, false).await
+    }
+
+    /// List second-place rankings for the intentional public viewer surface.
+    pub async fn list_public_by_tournament(
+        &self,
+        tournament_id: Uuid,
+    ) -> Result<Vec<SecondPlaceRankingWithEnrichment>, AppError> {
+        self.list_by_tournament_inner(tournament_id, true).await
+    }
+
+    async fn list_by_tournament_inner(
+        &self,
+        tournament_id: Uuid,
+        exclude_deleted_related: bool,
+    ) -> Result<Vec<SecondPlaceRankingWithEnrichment>, AppError> {
         self.ranking_repo
-            .list_by_tournament_enriched(tournament_id)
+            .list_by_tournament_enriched(tournament_id, exclude_deleted_related)
             .await
     }
 
@@ -77,7 +101,10 @@ impl SecondPlaceRankingService {
             ))?;
 
         // Get all group standings for the tournament
-        let all_standings = self.standing_repo.list_by_tournament(tournament_id).await?;
+        let all_standings = self
+            .standing_repo
+            .list_by_tournament(tournament_id, true)
+            .await?;
 
         // Filter for second-place finishers (position = 2)
         let mut second_place_teams: Vec<_> = all_standings

@@ -29,6 +29,7 @@ pub struct CountPlayerPairsContext {
     pub user_id: Option<Uuid>,
     pub is_superadmin: bool,
     pub community_id: Option<Uuid>,
+    pub include_deleted: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -88,6 +89,40 @@ impl PlayerPairService {
         }
     }
 
+    /// List active player pairs for the intentional public viewer surface.
+    pub async fn list_public_with_players(
+        &self,
+        tournament_id: Uuid,
+        page: u64,
+        page_size: u64,
+        search: Option<String>,
+        community_id: Option<Uuid>,
+    ) -> Result<Vec<PlayerPairWithPlayers>, AppError> {
+        self.player_pair_repo
+            .list_with_players(PlayerPairListParams {
+                page,
+                page_size,
+                search,
+                include_deleted: false,
+                exclude_deleted_related: true,
+                tournament_id: Some(tournament_id),
+                community_id,
+            })
+            .await
+    }
+
+    /// Count active player pairs for the intentional public viewer surface.
+    pub async fn count_public(
+        &self,
+        tournament_id: Uuid,
+        search: Option<&str>,
+        community_id: Option<Uuid>,
+    ) -> Result<u64, AppError> {
+        self.player_pair_repo
+            .count(search, Some(tournament_id), community_id, false, true)
+            .await
+    }
+
     async fn validate_player_belongs_to_tournament(
         &self,
         player_id: Uuid,
@@ -141,9 +176,8 @@ impl PlayerPairService {
             page_size: params.page_size,
             search: params.search,
             include_deleted: params.include_deleted,
+            exclude_deleted_related: false,
             tournament_id: params.tournament_id,
-            user_id: params.user_id,
-            is_superadmin: params.is_superadmin,
             community_id: params.community_id,
         };
 
@@ -164,9 +198,9 @@ impl PlayerPairService {
             .count(
                 params.search.as_deref(),
                 params.tournament_id,
-                params.user_id,
-                params.is_superadmin,
                 params.community_id,
+                params.include_deleted,
+                false,
             )
             .await
     }

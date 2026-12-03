@@ -78,6 +78,36 @@ impl RoundService {
         Ok(())
     }
 
+    /// List active rounds for the intentional public viewer surface.
+    pub async fn list_public_with_phase(
+        &self,
+        phase_id: Uuid,
+        page: u64,
+        page_size: u64,
+        search: Option<String>,
+    ) -> Result<Vec<RoundWithPhase>, AppError> {
+        self.get_tournament_id_from_phase(phase_id).await?;
+        self.round_repo
+            .list_with_phase(RoundListParams {
+                page,
+                page_size,
+                phase_id,
+                include_deleted: false,
+                search,
+            })
+            .await
+    }
+
+    /// Count active rounds for the intentional public viewer surface.
+    pub async fn count_public(
+        &self,
+        phase_id: Uuid,
+        search: Option<String>,
+    ) -> Result<u64, AppError> {
+        self.get_tournament_id_from_phase(phase_id).await?;
+        self.round_repo.count(phase_id, false, search).await
+    }
+
     async fn require_path_phase_access(
         &self,
         path_phase_id: Uuid,

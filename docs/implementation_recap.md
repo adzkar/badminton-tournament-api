@@ -2,6 +2,8 @@
 
 This document provides a comprehensive recap of the implementation status, mapping the database schema to the actual API router implementation. It serves as a presentation progress tracker and gap analysis tool.
 
+> **Note:** `docs/api_endpoints.md` is the canonical endpoint contract after the security hardening split. In particular, intentional viewer/QR endpoints now live under `/public`, while unprefixed endpoints are protected administrative routes.
+
 ---
 
 ## 📊 Executive Summary
@@ -172,12 +174,14 @@ PUT    /player-pairs/:id     (admin, superadmin)
 DELETE /player-pairs/:id     (admin, superadmin, soft delete)
 POST   /player-pairs/:id/restore (admin, superadmin)
 
-# Player Registration (Public + Admin)
-GET    /tournaments/:tournament_id/players/:player_id (public)
-POST   /tournaments/:tournament_id/players/:player_id/register (public)
-GET    /tournaments/:tournament_id/players (admin, superadmin)
-DELETE /tournaments/:tournament_id/players/:player_id/register (admin, superadmin)
-GET    /tournaments/:tournament_id/registrations/summary (admin, superadmin)
+# Player Registration (Public QR + Protected Staff)
+GET    /public/tournaments/:tournament_id/player-registrations/:player_id (public)
+POST   /public/tournaments/:tournament_id/player-registrations/:player_id/register (public)
+GET    /tournaments/:tournament_id/player-registrations (admin, superadmin)
+GET    /tournaments/:tournament_id/player-registrations/:player_id (admin, superadmin)
+POST   /tournaments/:tournament_id/player-registrations/:player_id/register (admin, superadmin)
+DELETE /tournaments/:tournament_id/player-registrations/:player_id/register (admin, superadmin)
+GET    /tournaments/:tournament_id/player-registrations/summary (admin, superadmin)
 ```
 
 **Implementation Notes:**
@@ -185,7 +189,7 @@ GET    /tournaments/:tournament_id/registrations/summary (admin, superadmin)
 - ✅ Soft delete for communities, players, player_pairs
 - ✅ Hard delete for player_registrations (as per schema)
 - ✅ No `updated_at` on player_registrations (immutable event)
-- ✅ Public endpoints for QR-based self-registration
+- ✅ Minimized `/public` endpoints for QR-based self-registration; unprefixed registration routes are staff-only
 - ✅ Contextual access for admins
 - ✅ Registration status integrated into player/pair DTOs
 

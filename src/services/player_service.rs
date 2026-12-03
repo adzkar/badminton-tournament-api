@@ -126,6 +126,32 @@ impl PlayerService {
             return Err(AppError::Forbidden);
         }
 
+        self.list_inner(ctx).await
+    }
+
+    /// List active players for the intentional public viewer surface.
+    pub async fn list_public(
+        &self,
+        tournament_id: uuid::Uuid,
+        page: u64,
+        page_size: u64,
+        search: Option<String>,
+        community_id: Option<uuid::Uuid>,
+    ) -> Result<Vec<PlayerDto>, AppError> {
+        self.list_inner(PlayerListContext {
+            page,
+            page_size,
+            search,
+            include_deleted: false,
+            community_id,
+            tournament_id: Some(tournament_id),
+            user_id: None,
+            is_superadmin: false,
+        })
+        .await
+    }
+
+    async fn list_inner(&self, ctx: PlayerListContext) -> Result<Vec<PlayerDto>, AppError> {
         let filtered_tournament_id = ctx.tournament_id;
 
         let params = PlayerListParams {
@@ -183,6 +209,30 @@ impl PlayerService {
             return Err(AppError::Forbidden);
         }
 
+        self.count_inner(ctx).await
+    }
+
+    /// Count active players for the intentional public viewer surface.
+    pub async fn count_public(
+        &self,
+        tournament_id: uuid::Uuid,
+        search: Option<String>,
+        community_id: Option<uuid::Uuid>,
+    ) -> Result<u64, AppError> {
+        self.count_inner(PlayerListContext {
+            page: 1,
+            page_size: 1,
+            search,
+            include_deleted: false,
+            community_id,
+            tournament_id: Some(tournament_id),
+            user_id: None,
+            is_superadmin: false,
+        })
+        .await
+    }
+
+    async fn count_inner(&self, ctx: PlayerListContext) -> Result<u64, AppError> {
         let filtered_tournament_id = ctx.tournament_id;
 
         self.player_repo

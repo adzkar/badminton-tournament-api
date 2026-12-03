@@ -117,7 +117,7 @@ pub fn build_app(db: DatabaseConnection, jwt_secret: String) -> Router {
     let second_place_ranking_service = Arc::new(SecondPlaceRankingService::new(
         second_place_ranking_repo,
         group_standing_repo,
-        phase_repo,
+        phase_repo.clone(),
         access_policy.clone(),
     ));
     let transaction_service = Arc::new(TransactionService::new(
@@ -144,14 +144,33 @@ pub fn build_app(db: DatabaseConnection, jwt_secret: String) -> Router {
 
     let player_registration_state =
         crate::api::handlers::player_registration_handler::PlayerRegistrationState {
-            registration_service: player_registration_service,
-            player_repo,
-            community_repo,
-            tournament_repo,
+            registration_service: player_registration_service.clone(),
+            player_repo: player_repo.clone(),
+            community_repo: community_repo.clone(),
+            tournament_repo: tournament_repo.clone(),
         };
+    let public_state = crate::api::handlers::public_handler::PublicState {
+        tournament_service: tournament_service.clone(),
+        community_service: community_service.clone(),
+        court_service: court_service.clone(),
+        player_service: player_service.clone(),
+        player_pair_service: player_pair_service.clone(),
+        group_service: group_service.clone(),
+        phase_service: phase_service.clone(),
+        round_service: round_service.clone(),
+        match_service: match_service.clone(),
+        group_standing_service: group_standing_service.clone(),
+        second_place_ranking_service: second_place_ranking_service.clone(),
+        registration_service: player_registration_service,
+        player_repo,
+        phase_repo,
+        community_repo,
+        tournament_repo,
+    };
 
     Router::new()
         .merge(router::auth_routes(auth_service.clone()))
+        .merge(router::public_routes(public_state))
         .merge(router::user_routes(user_repo, auth_service.clone()))
         .merge(router::role_routes(role_repo, auth_service.clone()))
         .merge(router::transaction_type_routes(

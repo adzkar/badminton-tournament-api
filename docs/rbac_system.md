@@ -26,6 +26,10 @@ The system defines three roles with different access levels:
 - **Access**: Auth endpoints only
 - **Use Case**: Users who can authenticate but have no management access
 
+## Public viewer and QR policy
+
+The permission matrix below describes the unprefixed administrative API. A separate `/public` prefix intentionally exposes the minimized viewer schedule and QR-check-in surface without authentication. Those public endpoints are not role grants: they return active-row, minimized data only, never honor `include_deleted`, and do not expose administrative mutations. Public QR registration always records `registered_by` as `self`. The unprefixed registration detail and staff-registration endpoints are protected administrative paths.
+
 ## Permission Matrix
 
 | Resource/Endpoint                                                             | Method | superadmin | admin | viewer |
@@ -34,8 +38,8 @@ The system defines three roles with different access levels:
 | `/auth/register`                                                              | POST   | disabled   | disabled | disabled |
 | `/auth/logout`                                                                | POST   | ✓          | ✓     | ✓      |
 | `/auth/profile`                                                               | GET    | ✓          | ✓     | ✓      |
-| `/tournaments/{tournament_id}/player-registrations/{player_id}`               | GET    | ✓          | ✓     | ✓      |
-| `/tournaments/{tournament_id}/player-registrations/{player_id}/register`      | POST   | ✓          | ✓     | ✓      |
+| `/tournaments/{tournament_id}/player-registrations/{player_id}`               | GET    | ✓          | ✓     | ✗      |
+| `/tournaments/{tournament_id}/player-registrations/{player_id}/register`      | POST   | ✓          | ✓     | ✗      |
 | `/tournaments/{tournament_id}/player-registrations`                           | GET    | ✓          | ✓     | ✗      |
 | `/tournaments/{tournament_id}/player-registrations/{player_id}/register`      | DELETE | ✓          | ✓     | ✗      |
 | `/tournaments/{tournament_id}/player-registrations/summary`                   | GET    | ✓          | ✓     | ✗      |
@@ -108,8 +112,8 @@ The system defines three roles with different access levels:
 | `/tournaments/{tournament_id}/brackets/generate`                              | POST   | ✓          | ✓     | ✗      |
 | `/tournaments/{tournament_id}/groups/{group_id}/standings`                    | GET    | ✓          | ✓     | ✗      |
 | `/tournaments/{tournament_id}/groups/standings`                               | GET    | ✓          | ✓     | ✗      |
-| `/tournaments/{tournament_id}/second-place-rankings`                          | GET    | ✓          | ✓     | ✓      |
-| `/tournaments/{tournament_id}/second-place-rankings/generate`                 | POST   | ✓          | ✓     | ✓      |
+| `/tournaments/{tournament_id}/second-place-rankings`                          | GET    | ✓          | ✓     | ✗      |
+| `/tournaments/{tournament_id}/second-place-rankings/generate`                 | POST   | ✓          | ✓     | ✗      |
 | `/tournaments/{tournament_id}/transactions`                                   | GET    | ✓          | ✓     | ✗      |
 | `/tournaments/{tournament_id}/transactions/{id}`                              | GET    | ✓          | ✓     | ✗      |
 | `/tournaments/{tournament_id}/transactions`                                   | POST   | ✓          | ✓     | ✗      |
@@ -230,10 +234,10 @@ A service-level `TournamentAccessPolicy` wraps the shared `check_tournament_acce
 2. **Fail Closed**: Missing or malformed user context is rejected before authorization.
 3. **Superadmin Check**: Superadmins bypass tournament-assignment filtering explicitly.
 4. **Admin Assignment Check**: Non-superadmins must have a `tournament_admins` row for the effective tournament.
-5. **Path Binding**: For nested routes, the tournament in the URL must equal the tournament that owns the resource being read or mutated. Callers without access to the path tournament receive `403 Forbidden` before resource lookup. On direct nested resource routes, missing and cross-tournament resources both return `404 Not Found` so authorized callers cannot probe whether an out-of-scope UUID exists.
+5. **Path Binding**: For nested routes, the tournament in the URL must equal the tournament that owns the resource being read or mutated. Callers without access to the path tournament receive `403 Forbidden` before resource lookup. On direct nested resource routes, missing and cross-tournament resources both return `404 Not Found` so authorized callers cannot probe whether an out-of-scope UUID exists. Public nested detail routes and the `/public` QR player detail/registration paths use the same missing-versus-cross-tournament `404` behavior.
 6. **Derived Tournaments**: Routes without a tournament ID derive the effective tournament from the parent resource, then apply the same policy.
 
-The shared policy protects tournament detail, communities, courts, players, player pairs, groups, phases, rounds, matches, bracket generation, group standings, transactions, prize ranks, billing, and protected player-registration deletion. Tournament-scoped IDs supplied in request bodies must belong to the same effective tournament; cross-tournament references are rejected before mutation.
+The shared policy protects tournament detail, communities, courts, players, player pairs, groups, phases, rounds, matches, bracket generation, group standings, transactions, prize ranks, billing, and protected player-registration detail, staff registration, and deletion. Tournament-scoped IDs supplied in request bodies must belong to the same effective tournament; cross-tournament references are rejected before mutation.
 
 ### Permission Check Function
 

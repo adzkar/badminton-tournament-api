@@ -142,6 +142,32 @@ impl MatchService {
         self.match_repo.count(params).await
     }
 
+    /// List matches for the intentional public viewer surface.
+    pub async fn list_public_with_details(
+        &self,
+        params: MatchListParams,
+    ) -> Result<Vec<MatchWithDetails>, AppError> {
+        self.match_repo.list_with_details(params).await
+    }
+
+    /// Count matches for the intentional public viewer surface.
+    pub async fn count_public(&self, params: MatchListParams) -> Result<u64, AppError> {
+        self.match_repo.count(params).await
+    }
+
+    /// Find one match for the public viewer surface while preserving path-resource binding.
+    pub async fn find_public_by_id_with_details(
+        &self,
+        id: Uuid,
+        path_tournament_id: Uuid,
+    ) -> Result<MatchWithDetails, AppError> {
+        let match_ = self.match_repo.find_by_id_with_details(id, true).await?;
+        if match_.tournament_id != path_tournament_id {
+            return Err(AppError::MatchNotFound(id));
+        }
+        Ok(match_)
+    }
+
     pub async fn find_by_id(
         &self,
         id: Uuid,
@@ -161,7 +187,7 @@ impl MatchService {
             .require_access(Self::actor(&context), context.tournament_id)
             .await?;
 
-        let match_ = self.match_repo.find_by_id_with_details(id).await?;
+        let match_ = self.match_repo.find_by_id_with_details(id, false).await?;
         if match_.tournament_id != context.tournament_id {
             return Err(AppError::MatchNotFound(id));
         }

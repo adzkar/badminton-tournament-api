@@ -28,9 +28,10 @@ impl GroupMemberRepository for SeaGroupMemberRepository {
     async fn list_by_group_with_enrichment(
         &self,
         group_id: Uuid,
+        exclude_deleted_related: bool,
     ) -> Result<Vec<GroupMemberWithEnrichment>, AppError> {
         let results = self
-            .list_by_group_ids_with_enrichment(vec![group_id])
+            .list_by_group_ids_with_enrichment(vec![group_id], exclude_deleted_related)
             .await?;
 
         Ok(results
@@ -43,15 +44,20 @@ impl GroupMemberRepository for SeaGroupMemberRepository {
     async fn list_by_group_ids_with_enrichment(
         &self,
         group_ids: Vec<Uuid>,
+        exclude_deleted_related: bool,
     ) -> Result<Vec<(Uuid, GroupMemberWithEnrichment)>, AppError> {
         if group_ids.is_empty() {
             return Ok(Vec::new());
         }
 
         // Perform batch query with proper JOINs to avoid N+1
-        let results = group_members::Entity::find()
+        let mut query = group_members::Entity::find()
             .find_also_related(player_pairs::Entity)
-            .filter(group_members::Column::GroupId.is_in(group_ids.clone()))
+            .filter(group_members::Column::GroupId.is_in(group_ids.clone()));
+        if exclude_deleted_related {
+            query = query.filter(player_pairs::Column::DeletedAt.is_null());
+        }
+        let results = query
             .all(self.db.as_ref())
             .await
             .map_err(AppError::from_db_err)?;
@@ -80,14 +86,20 @@ impl GroupMemberRepository for SeaGroupMemberRepository {
         // Batch fetch all players
         let players_map: std::collections::HashMap<Uuid, players::Model> = if !player_ids.is_empty()
         {
-            players::Entity::find()
-                .filter(players::Column::Id.is_in(player_ids))
-                .all(self.db.as_ref())
-                .await
-                .map_err(AppError::from_db_err)?
-                .into_iter()
-                .map(|p| (p.id, p))
-                .collect()
+            {
+                let mut query =
+                    players::Entity::find().filter(players::Column::Id.is_in(player_ids));
+                if exclude_deleted_related {
+                    query = query.filter(players::Column::DeletedAt.is_null());
+                }
+                query
+                    .all(self.db.as_ref())
+                    .await
+                    .map_err(AppError::from_db_err)?
+                    .into_iter()
+                    .map(|p| (p.id, p))
+                    .collect()
+            }
         } else {
             std::collections::HashMap::new()
         };
@@ -107,14 +119,20 @@ impl GroupMemberRepository for SeaGroupMemberRepository {
         // Batch fetch all communities
         let communities_map: std::collections::HashMap<Uuid, communities::Model> =
             if !community_ids.is_empty() {
-                communities::Entity::find()
-                    .filter(communities::Column::Id.is_in(community_ids))
-                    .all(self.db.as_ref())
-                    .await
-                    .map_err(AppError::from_db_err)?
-                    .into_iter()
-                    .map(|c| (c.id, c))
-                    .collect()
+                {
+                    let mut query = communities::Entity::find()
+                        .filter(communities::Column::Id.is_in(community_ids));
+                    if exclude_deleted_related {
+                        query = query.filter(communities::Column::DeletedAt.is_null());
+                    }
+                    query
+                        .all(self.db.as_ref())
+                        .await
+                        .map_err(AppError::from_db_err)?
+                        .into_iter()
+                        .map(|c| (c.id, c))
+                        .collect()
+                }
             } else {
                 std::collections::HashMap::new()
             };
@@ -122,19 +140,19 @@ impl GroupMemberRepository for SeaGroupMemberRepository {
         // Assemble enriched members
         let mut enriched_members = Vec::new();
         for (member, pair, group_id) in members_with_pairs {
-            let player1 = players_map
-                .get(&pair.player1_id)
-                .ok_or(AppError::PlayerNotFound(pair.player1_id))?;
-            let player2 = players_map
-                .get(&pair.player2_id)
-                .ok_or(AppError::PlayerNotFound(pair.player2_id))?;
+            let (Some(player1), Some(player2)) = (
+                players_map.get(&pair.player1_id),
+                players_map.get(&pair.player2_id),
+            ) else {
+                continue;
+            };
 
-            let community1 = communities_map
-                .get(&player1.community_id)
-                .ok_or(AppError::CommunityNotFound(player1.community_id))?;
-            let community2 = communities_map
-                .get(&player2.community_id)
-                .ok_or(AppError::CommunityNotFound(player2.community_id))?;
+            let (Some(community1), Some(community2)) = (
+                communities_map.get(&player1.community_id),
+                communities_map.get(&player2.community_id),
+            ) else {
+                continue;
+            };
 
             enriched_members.push((
                 group_id,

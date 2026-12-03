@@ -334,6 +334,14 @@ where
     type Rejection = AppError;
 
     async fn from_request(req: axum::extract::Request, state: &S) -> Result<Self, Self::Rejection> {
+        if req
+            .headers()
+            .get(axum::http::header::CONTENT_TYPE)
+            .is_none()
+        {
+            return Ok(OptionalJsonExtractor(T::default()));
+        }
+
         match Json::<T>::from_request(req, state).await {
             Ok(Json(value)) => Ok(OptionalJsonExtractor(value)),
             Err(rejection) => {

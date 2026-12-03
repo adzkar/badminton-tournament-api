@@ -2,7 +2,7 @@ use async_trait::async_trait;
 use chrono::Utc;
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, IntoActiveModel, QueryFilter,
-    Set,
+    QuerySelect, QueryTrait, Set,
 };
 use std::str::FromStr;
 use std::sync::Arc;
@@ -11,7 +11,7 @@ use uuid::Uuid;
 use crate::domain::models::group_standing::{GroupStanding, TiebreakMethod};
 use crate::domain::repositories::group_standing_repository::GroupStandingRepository;
 use crate::error::AppError;
-use crate::infrastructure::database::entities::{group_standing, groups};
+use crate::infrastructure::database::entities::{group_standing, groups, player_pairs};
 
 pub struct SeaGroupStandingRepository {
     db: Arc<DatabaseConnection>,
@@ -25,9 +25,25 @@ impl SeaGroupStandingRepository {
 
 #[async_trait]
 impl GroupStandingRepository for SeaGroupStandingRepository {
-    async fn list_by_group(&self, group_id: Uuid) -> Result<Vec<GroupStanding>, AppError> {
-        let results = group_standing::Entity::find()
-            .filter(group_standing::Column::GroupId.eq(group_id))
+    async fn list_by_group(
+        &self,
+        group_id: Uuid,
+        exclude_deleted_related: bool,
+    ) -> Result<Vec<GroupStanding>, AppError> {
+        let mut query =
+            group_standing::Entity::find().filter(group_standing::Column::GroupId.eq(group_id));
+        if exclude_deleted_related {
+            query = query.filter(
+                group_standing::Column::PairId.in_subquery(
+                    player_pairs::Entity::find()
+                        .filter(player_pairs::Column::DeletedAt.is_null())
+                        .select_only()
+                        .column(player_pairs::Column::Id)
+                        .into_query(),
+                ),
+            );
+        }
+        let results = query
             .all(self.db.as_ref())
             .await
             .map_err(AppError::from_db_err)?;
@@ -56,10 +72,23 @@ impl GroupStandingRepository for SeaGroupStandingRepository {
     async fn list_by_tournament(
         &self,
         tournament_id: Uuid,
+        exclude_deleted_related: bool,
     ) -> Result<Vec<GroupStanding>, AppError> {
-        let results = group_standing::Entity::find()
+        let mut query = group_standing::Entity::find()
             .inner_join(groups::Entity)
-            .filter(groups::Column::TournamentId.eq(tournament_id))
+            .filter(groups::Column::TournamentId.eq(tournament_id));
+        if exclude_deleted_related {
+            query = query.filter(groups::Column::DeletedAt.is_null()).filter(
+                group_standing::Column::PairId.in_subquery(
+                    player_pairs::Entity::find()
+                        .filter(player_pairs::Column::DeletedAt.is_null())
+                        .select_only()
+                        .column(player_pairs::Column::Id)
+                        .into_query(),
+                ),
+            );
+        }
+        let results = query
             .all(self.db.as_ref())
             .await
             .map_err(AppError::from_db_err)?;
@@ -279,6 +308,51 @@ impl GroupStandingRepository for SeaGroupStandingRepository {
 
         active.position = Set(Some(position));
         active.tiebreak_method = Set(tiebreak_method.map(|t| t.as_str().to_string()));
+        active.updated_at = Set(Utc::now().into());
+
+        let result = active
+            .update(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
+
+        Ok(GroupStanding {
+            id: result.id,
+            group_id: result.group_id,
+            pair_id: result.pair_id,
+            matches_played: result.matches_played,
+            wins: result.wins,
+            losses: result.losses,
+            pf: result.pf,
+            pa: result.pa,
+            pd: result.pd,
+            position: result.position,
+            tiebreak_method: result
+                .tiebreak_method
+                .and_then(|s| TiebreakMethod::from_str(&s).ok()),
+            updated_at: result.updated_at.to_utc(),
+        })
+    }
+
+    async fn clear_position(
+        &self,
+        group_id: Uuid,
+        pair_id: Uuid,
+    ) -> Result<GroupStanding, AppError> {
+        let existing = self
+            .find_by_group_and_pair(group_id, pair_id)
+            .await?
+            .ok_or(AppError::GroupNotFound(group_id))?;
+
+        let mut active: group_standing::ActiveModel =
+            group_standing::Entity::find_by_id(existing.id)
+                .one(self.db.as_ref())
+                .await
+                .map_err(AppError::from_db_err)?
+                .ok_or(AppError::GroupNotFound(group_id))?
+                .into_active_model();
+
+        active.position = Set(None);
+        active.tiebreak_method = Set(None);
         active.updated_at = Set(Utc::now().into());
 
         let result = active

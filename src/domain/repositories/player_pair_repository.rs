@@ -10,9 +10,8 @@ pub struct PlayerPairListParams {
     pub page_size: u64,
     pub search: Option<String>,
     pub include_deleted: bool,
+    pub exclude_deleted_related: bool,
     pub tournament_id: Option<Uuid>,
-    pub user_id: Option<Uuid>,
-    pub is_superadmin: bool,
     pub community_id: Option<Uuid>,
 }
 
@@ -26,9 +25,9 @@ pub trait PlayerPairRepository: Send + Sync {
         &self,
         search: Option<&str>,
         tournament_id: Option<Uuid>,
-        user_id: Option<Uuid>,
-        is_superadmin: bool,
         community_id: Option<Uuid>,
+        include_deleted: bool,
+        exclude_deleted_related: bool,
     ) -> Result<u64, AppError>;
     async fn find_by_id_with_players_including_deleted(
         &self,
