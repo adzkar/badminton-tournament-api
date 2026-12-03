@@ -152,6 +152,12 @@ For detailed schema information, see [docs/database_schema.md](docs/database_sch
 
 Unit tests can run without a database. Integration tests require `TEST_DATABASE_URL` pointing to a PostgreSQL database dedicated to testing. The test account must be allowed to create and drop schemas in that database. Each integration test creates a unique `badminton_test_*` schema, runs the real migrations in that schema, and drops the schema after the test.
 
+The development Compose setup creates `tournament_test_db` automatically when it initializes a fresh database volume. If the volume already existed before that provisioning was added, create the database once with:
+
+```bash
+docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "CREATE DATABASE tournament_test_db"'
+```
+
 ```bash
 TEST_DATABASE_URL=postgresql://tournament_user:tournament_pass@localhost:5432/tournament_test_db cargo test --workspace
 ```
