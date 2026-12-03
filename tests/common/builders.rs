@@ -1,5 +1,6 @@
 use std::sync::LazyLock;
 
+use badminton_tournament_api::domain::models::player_pair::canonical_player_order;
 use badminton_tournament_api::infrastructure::database::entities::{
     communities, courts, group_members, group_standing, groups, phase, player_pairs,
     player_registration, players, prize_rank, r#match, roles, round, second_place_ranking,
@@ -245,6 +246,7 @@ impl<'a> FixtureBuilder<'a> {
         player1_id: Uuid,
         player2_id: Uuid,
     ) -> player_pairs::Model {
+        let (player1_id, player2_id) = canonical_player_order(player1_id, player2_id);
         player_pairs::ActiveModel {
             id: Set(Uuid::new_v4()),
             tournament_id: Set(tournament_id),

@@ -748,6 +748,8 @@ Logout is a semantic client contract: clients must discard the access token. The
 
 ## Player Pairs
 
+Player-pair member order is canonical rather than semantic: the API stores and returns the lower UUID as `player1_id` and the higher UUID as `player2_id`. Reversed input is normalized before writing, and only one live pair may exist for the same two players in a tournament.
+
 ### `GET /tournaments/{tournament_id}/player-pairs` - List player pairs (authenticated, admin and superadmin)
 
 **Query Parameters:**

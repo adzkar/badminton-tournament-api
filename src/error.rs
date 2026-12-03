@@ -205,7 +205,12 @@ impl AppError {
 
         if details.is_unique_violation() {
             match details.constraint.as_deref() {
-                Some("users_email_key") => return AppError::EmailAlreadyTaken,
+                Some("users_email_key") | Some("uq_users_live_email") => {
+                    return AppError::EmailAlreadyTaken
+                }
+                Some("uq_prize_rank_live_tournament_pair") => {
+                    return AppError::PrizeRankPairAlreadyExists
+                }
                 Some("users_pkey") => return AppError::BadRequest("Invalid user ID".to_string()),
                 Some("idx_player_registrations_unique") => {
                     return AppError::PlayerAlreadyRegistered
@@ -248,6 +253,10 @@ impl AppError {
 
         if details.is_not_null_violation() {
             return AppError::BadRequest("Required field cannot be empty".to_string());
+        }
+
+        if details.is_check_violation() {
+            return AppError::BadRequest("Invalid data violates a database constraint".to_string());
         }
 
         AppError::Database
@@ -308,10 +317,15 @@ impl DatabaseErrorDetails {
         self.sqlstate.as_deref() == Some("23502")
     }
 
+    fn is_check_violation(&self) -> bool {
+        self.sqlstate.as_deref() == Some("23514")
+    }
+
     fn maps_to_client_error(&self) -> bool {
         self.is_unique_violation()
             || self.is_foreign_key_violation()
             || self.is_not_null_violation()
+            || self.is_check_violation()
     }
 }
 

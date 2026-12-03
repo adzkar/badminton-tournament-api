@@ -2,6 +2,19 @@ use crate::api::dto::player_pair_dto::PlayerPairStatus;
 use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
+/// Return pair member IDs in the canonical storage order required by DG-14.
+///
+/// Canonical ordering makes reversed representations of the same pair identical for
+/// uniqueness enforcement while preserving the unchanged tuple for a self-pair so validation
+/// can still reject it explicitly.
+pub fn canonical_player_order(player1_id: Uuid, player2_id: Uuid) -> (Uuid, Uuid) {
+    if player1_id <= player2_id {
+        (player1_id, player2_id)
+    } else {
+        (player2_id, player1_id)
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct PlayerRegistrationInfo {
     pub registered: bool,
