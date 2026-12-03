@@ -101,6 +101,15 @@ cargo run
 
 The server will start on `http://0.0.0.0:3000`
 
+### Operational Health Checks
+
+The API exposes intentionally public, lightweight health endpoints for load balancers and orchestrators:
+
+- `GET /health` and `GET /health/live` report process liveness. They return HTTP 200 with `{"status":"ok"}` whenever the process can answer and do not depend on external services.
+- `GET /health/ready` reports readiness by checking PostgreSQL connectivity. It returns HTTP 200 with `{"status":"ok"}` when the database is reachable and HTTP 503 with `{"status":"unavailable"}` when it is not. The failure body is deliberately generic and does not include database errors, hosts, credentials, connection strings, or SQL.
+
+Redis is not part of the readiness result; Redis-backed rate limiting has its own fail-closed behavior for the limited authentication and public mutation endpoints documented in [docs/api_endpoints.md](docs/api_endpoints.md).
+
 ## Architecture
 
 This project follows a strict **Layered Architecture** pattern:
