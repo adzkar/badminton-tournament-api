@@ -10,16 +10,8 @@ impl MigrationTrait for Migration {
             .alter_table(
                 Table::alter()
                     .table(Match::Table)
-                    .add_column(
-                        ColumnDef::new(Match::WinnerScore)
-                            .small_integer()
-                            .null(),
-                    )
-                    .add_column(
-                        ColumnDef::new(Match::LoserScore)
-                            .small_integer()
-                            .null(),
-                    )
+                    .add_column(ColumnDef::new(Match::WinnerScore).small_integer().null())
+                    .add_column(ColumnDef::new(Match::LoserScore).small_integer().null())
                     .to_owned(),
             )
             .await

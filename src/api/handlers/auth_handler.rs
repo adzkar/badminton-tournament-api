@@ -26,14 +26,20 @@ pub async fn register(
     let profile = auth_service
         .register(dto.email, dto.password, dto.name)
         .await?;
-    Ok(Json(SuccessResponse::new("Registration successful", profile)))
+    Ok(Json(SuccessResponse::new(
+        "Registration successful",
+        profile,
+    )))
 }
 
 /// POST /auth/logout
 /// JWT is stateless — logout is a client-side operation (discard token).
 /// This endpoint exists as a semantic contract for clients; it always returns 200.
 pub async fn logout() -> Json<SuccessResponse<serde_json::Value>> {
-    Json(SuccessResponse::new("Logged out successfully", serde_json::json!({})))
+    Json(SuccessResponse::new(
+        "Logged out successfully",
+        serde_json::json!({}),
+    ))
 }
 
 /// GET /auth/profile
@@ -45,5 +51,8 @@ pub async fn profile(
     let user_id = Uuid::parse_str(&claims.sub).map_err(|_| AppError::Unauthorized)?;
 
     let profile = auth_service.get_profile(user_id).await?;
-    Ok(Json(SuccessResponse::new("Profile retrieved successfully", profile)))
+    Ok(Json(SuccessResponse::new(
+        "Profile retrieved successfully",
+        profile,
+    )))
 }

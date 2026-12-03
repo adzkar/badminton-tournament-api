@@ -11,17 +11,60 @@ impl MigrationTrait for Migration {
                 Table::create()
                     .table(GroupStanding::Table)
                     .if_not_exists()
-                    .col(ColumnDef::new(GroupStanding::Id).uuid().not_null().primary_key())
+                    .col(
+                        ColumnDef::new(GroupStanding::Id)
+                            .uuid()
+                            .not_null()
+                            .primary_key(),
+                    )
                     .col(ColumnDef::new(GroupStanding::GroupId).uuid().not_null())
                     .col(ColumnDef::new(GroupStanding::PairId).uuid().not_null())
-                    .col(ColumnDef::new(GroupStanding::MatchesPlayed).small_integer().not_null().default(0))
-                    .col(ColumnDef::new(GroupStanding::Wins).small_integer().not_null().default(0))
-                    .col(ColumnDef::new(GroupStanding::Losses).small_integer().not_null().default(0))
-                    .col(ColumnDef::new(GroupStanding::Pf).small_integer().not_null().default(0))
-                    .col(ColumnDef::new(GroupStanding::Pa).small_integer().not_null().default(0))
-                    .col(ColumnDef::new(GroupStanding::Pd).small_integer().not_null().default(0))
-                    .col(ColumnDef::new(GroupStanding::Position).small_integer().null())
-                    .col(ColumnDef::new(GroupStanding::TiebreakMethod).string_len(20).null())
+                    .col(
+                        ColumnDef::new(GroupStanding::MatchesPlayed)
+                            .small_integer()
+                            .not_null()
+                            .default(0),
+                    )
+                    .col(
+                        ColumnDef::new(GroupStanding::Wins)
+                            .small_integer()
+                            .not_null()
+                            .default(0),
+                    )
+                    .col(
+                        ColumnDef::new(GroupStanding::Losses)
+                            .small_integer()
+                            .not_null()
+                            .default(0),
+                    )
+                    .col(
+                        ColumnDef::new(GroupStanding::Pf)
+                            .small_integer()
+                            .not_null()
+                            .default(0),
+                    )
+                    .col(
+                        ColumnDef::new(GroupStanding::Pa)
+                            .small_integer()
+                            .not_null()
+                            .default(0),
+                    )
+                    .col(
+                        ColumnDef::new(GroupStanding::Pd)
+                            .small_integer()
+                            .not_null()
+                            .default(0),
+                    )
+                    .col(
+                        ColumnDef::new(GroupStanding::Position)
+                            .small_integer()
+                            .null(),
+                    )
+                    .col(
+                        ColumnDef::new(GroupStanding::TiebreakMethod)
+                            .string_len(20)
+                            .null(),
+                    )
                     .col(
                         ColumnDef::new(GroupStanding::UpdatedAt)
                             .timestamp_with_time_zone()

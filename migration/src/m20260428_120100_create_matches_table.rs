@@ -38,7 +38,12 @@ impl MigrationTrait for Migration {
                             .timestamp_with_time_zone()
                             .null(),
                     )
-                    .col(ColumnDef::new(Match::Status).string_len(20).not_null().default("pending"))
+                    .col(
+                        ColumnDef::new(Match::Status)
+                            .string_len(20)
+                            .not_null()
+                            .default("pending"),
+                    )
                     .col(ColumnDef::new(Match::WalkoverReason).text().null())
                     .col(ColumnDef::new(Match::PlayerAId).uuid().null())
                     .col(ColumnDef::new(Match::PlayerA2Id).uuid().null())

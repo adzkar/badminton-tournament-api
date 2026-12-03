@@ -11,12 +11,33 @@ impl MigrationTrait for Migration {
                 Table::create()
                     .table(SecondPlaceRanking::Table)
                     .if_not_exists()
-                    .col(ColumnDef::new(SecondPlaceRanking::Id).uuid().not_null().primary_key())
-                    .col(ColumnDef::new(SecondPlaceRanking::TournamentId).uuid().not_null())
+                    .col(
+                        ColumnDef::new(SecondPlaceRanking::Id)
+                            .uuid()
+                            .not_null()
+                            .primary_key(),
+                    )
+                    .col(
+                        ColumnDef::new(SecondPlaceRanking::TournamentId)
+                            .uuid()
+                            .not_null(),
+                    )
                     .col(ColumnDef::new(SecondPlaceRanking::PairId).uuid().not_null())
-                    .col(ColumnDef::new(SecondPlaceRanking::GroupId).uuid().not_null())
-                    .col(ColumnDef::new(SecondPlaceRanking::Rank).small_integer().null())
-                    .col(ColumnDef::new(SecondPlaceRanking::Advancement).string_len(20).null())
+                    .col(
+                        ColumnDef::new(SecondPlaceRanking::GroupId)
+                            .uuid()
+                            .not_null(),
+                    )
+                    .col(
+                        ColumnDef::new(SecondPlaceRanking::Rank)
+                            .small_integer()
+                            .null(),
+                    )
+                    .col(
+                        ColumnDef::new(SecondPlaceRanking::Advancement)
+                            .string_len(20)
+                            .null(),
+                    )
                     .col(
                         ColumnDef::new(SecondPlaceRanking::UpdatedAt)
                             .timestamp_with_time_zone()
