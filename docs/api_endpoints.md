@@ -196,6 +196,8 @@ Logout is a semantic client contract: clients must discard the access token. The
 
 `password` must contain at least 12 characters and must not be whitespace-only. Validation errors do not echo the submitted password.
 
+User creation is atomic: if role or tournament-admin assignment fails, no partial user or assignment rows remain.
+
 **Response:** `UserDto`
 
 ---
@@ -218,6 +220,8 @@ Logout is a semantic client contract: clients must discard the access token. The
   "tournament_ids": ["uuid (O)"]
 }
 ```
+
+When `role_id` or `tournament_ids` is supplied, user-field updates and assignment replacement are atomic. A failure preserves the prior user, role, and tournament-admin state.
 
 **Response:** `UserDto`
 
