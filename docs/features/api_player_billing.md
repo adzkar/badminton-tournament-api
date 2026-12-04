@@ -19,6 +19,26 @@ This document describes the billing endpoints that provide comprehensive billing
 
 Individual ledger rows store `amount` as a signed 32-bit integer in IDR. Billing outputs that are calculated from multiple rows or priced shuttle usage — paid totals, outstanding totals, required totals, deposit consumption, and community aggregates — are represented as signed 64-bit integers so cumulative IDR values cannot silently wrap or truncate at the 32-bit boundary. Individual receipt rows still expose their stored transaction amount.
 
+## Payment buckets and credit
+
+Billing uses two independent payment buckets:
+
+1. **Registration fee** — positive `registration_fee` transactions pay the tournament registration requirement.
+2. **Shuttle usage** — positive `shuttle_deposit` transactions plus positive legacy `other` transactions pay the shuttle deposit requirement and priced shuttle usage. Positive `other` amounts are reported as `overflow_payment`; negative `other` rows remain legacy ledger rows and are not payments.
+
+For each bucket:
+
+```text
+outstanding = max(required - paid, 0)
+credit      = max(paid - required, 0)
+```
+
+Credit is never netted across the registration and shuttle buckets. For example, overpaying registration does not silently satisfy a shuttle shortfall; the response can therefore contain both outstanding amount and credit at the same time. `total_credit` fields are rollups of the bucket credits. This is only the interim DG-09 representation: the API does not refund, carry forward, or settle credit automatically.
+
+`remaining_deposit` is the shuttle money available for usage consumption: `shuttle_deposit paid + overflow_payment - shuttle usage cost`. It is informational and is separate from the bucket outstanding/credit calculation.
+
+Outstanding item `due_date` is explicitly `null` until DG-20 defines real due-date semantics. The API does not synthesize the current date.
+
 ## Current Transaction Types
 
 Based on the existing transaction_type table:
@@ -56,16 +76,17 @@ Based on the existing transaction_type table:
       "type": "registration_fee",
       "amount": 50000,
       "description": "Tournament registration fee",
-      "due_date": "2024-01-20"
+      "due_date": null
     },
     {
       "type": "shuttle_deposit",
       "amount": 20000,
       "description": "Shuttle cock deposit",
-      "due_date": "2024-01-15"
+      "due_date": null
     }
   ],
-  "total_outstanding": 70000
+  "total_outstanding": 70000,
+  "total_credit": 0
 }
 ```
 
@@ -99,7 +120,8 @@ Based on the existing transaction_type table:
       "notes": "Shuttle cock deposit"
     }
   ],
-  "total_paid": 70000
+  "total_paid": 70000,
+  "total_credit": 0
 }
 ```
 
@@ -119,20 +141,24 @@ Based on the existing transaction_type table:
     "required": 50000,
     "paid": 50000,
     "outstanding": 0,
+    "credit": 0,
     "status": "paid"
   },
   "shuttle_cock_usage": {
     "deposit_required": 20000,
-    "deposit_paid": 20000,
+    "deposit_paid": 35000,
+    "shuttles_used": 3,
     "deposit_used": 15000,
     "overflow_payment": 0,
-    "remaining_deposit": 5000,
+    "remaining_deposit": 20000,
+    "credit": 0,
     "status": "active"
   },
   "overall_balance": {
-    "total_required": 70000,
-    "total_paid": 70000,
+    "total_required": 85000,
+    "total_paid": 85000,
     "total_outstanding": 0,
+    "total_credit": 0,
     "status": "fully_paid"
   }
 }
@@ -151,32 +177,44 @@ Based on the existing transaction_type table:
 
 **Response Structure**:
 
-````json
+```json
 {
   "community_id": "789e0123-e45b-67d8-a456-426614174000",
   "community_name": "Community A",
   "summary": {
     "total_players": 25,
     "players_with_outstanding": 8,
-    "total_outstanding_amount": 1600000
+    "total_outstanding_amount": 1600000,
+    "total_credit_amount": 0
   },
   "players": [
     {
       "player_id": "456e7890-e12b-34d5-a456-426614174000",
       "player_name": "John Doe",
       "total_outstanding": 70000,
+      "total_credit": 0,
       "items": [
         {
           "type": "registration_fee",
-          "amount": 50000
+          "amount": 50000,
+          "description": "Tournament registration fee",
+          "due_date": null
         },
         {
           "type": "shuttle_deposit",
-          "amount": 20000
+          "amount": 20000,
+          "description": "Shuttle cock deposit",
+          "due_date": null
         }
       ]
     }
-  ]
+  ],
+  "pagination": {
+    "page": 1,
+    "page_size": 20,
+    "total_items": 25,
+    "total_pages": 2
+  }
 }
 ```
 
@@ -192,13 +230,15 @@ Based on the existing transaction_type table:
   "summary": {
     "total_players": 25,
     "players_with_payments": 20,
-    "total_paid_amount": 14000000
+    "total_paid_amount": 14000000,
+    "total_credit_amount": 0
   },
   "players": [
     {
       "player_id": "456e7890-e12b-34d5-a456-426614174000",
       "player_name": "John Doe",
       "total_paid": 70000,
+      "total_credit": 0,
       "receipts": [
         {
           "transaction_id": "111e2222-e33b-44d5-a456-426614174000",
@@ -219,6 +259,8 @@ Based on the existing transaction_type table:
 }
 ```
 
+The receipts summary intentionally uses payment-specific field names. `players_with_payments` and `total_paid_amount` are the canonical fields; the misleading outstanding-field aliases are not emitted for this endpoint.
+
 #### GET /tournaments/{tournament_id}/billing/communities/{community_id}/summary
 
 **Description**: Retrieves complete billing summary for a community.
@@ -234,17 +276,21 @@ Based on the existing transaction_type table:
     "registration_fees": {
       "total_required": 1250000,
       "total_paid": 1000000,
-      "total_outstanding": 250000
+      "total_outstanding": 250000,
+      "total_credit": 0
     },
     "shuttle_deposits": {
       "total_deposits_paid": 500000,
       "total_deposits_used": 350000,
-      "total_remaining": 150000
+      "total_overflow_payments": 0,
+      "total_remaining": 150000,
+      "total_credit": 0
     },
     "overall_balance": {
       "total_required": 1750000,
       "total_paid": 1500000,
-      "total_outstanding": 250000
+      "total_outstanding": 250000,
+      "total_credit": 0
     }
   },
   "players": [
@@ -253,7 +299,8 @@ Based on the existing transaction_type table:
       "player_name": "John Doe",
       "status": "fully_paid",
       "total_paid": 70000,
-      "total_outstanding": 0
+      "total_outstanding": 0,
+      "total_credit": 0
     }
   ]
 }
@@ -263,28 +310,32 @@ Based on the existing transaction_type table:
 
 ### Outstanding Payments Calculation
 
-1. **Registration Fee**: Check if player has `registration_fee` transaction (type = 1)
-   - If not found, mark as outstanding with tournament fee amount
-   - If found but amount is less than required, calculate difference
-2. **Shuttle Deposit**: Check if player has `shuttle_deposit` transaction (type = 2)
-   - If not found, mark as outstanding with standard deposit amount
-   - If deposit is used up, calculate additional deposit needed
+1. **Registration Fee**: Sum all positive `registration_fee` transactions (type = 1), including multiple partial payments.
+   - Required amount is the tournament's configured registration fee.
+   - Outstanding is `max(required - paid, 0)`.
+   - Credit is `max(paid - required, 0)`.
+2. **Shuttle Usage**: Sum positive `shuttle_deposit` transactions (type = 2) and positive legacy `other` transactions (type = 5).
+   - Required amount is the tournament's configured shuttle deposit plus the cost of shuttle usage recorded on completed matches.
+   - Positive `other` payments are reported as `overflow_payment` and count toward this bucket.
+   - Outstanding and credit use the same non-negative bucket formulas.
+3. **Bucket independence**: Registration credit does not settle shuttle outstanding, and shuttle credit does not settle registration outstanding. Overall outstanding and overall credit are rollups of the two independent buckets.
 
 ### Payment Receipts Processing
 
-1. **Registration Receipts**: All `registration_fee` transactions
-2. **Shuttle Deposit Receipts**: All `shuttle_deposit` transactions
-3. **Usage Deductions**: Negative transactions marked as shuttle usage
-4. **Other Payments**: `other` type transactions for overflow payments
+1. **Registration Receipts**: All positive `registration_fee` transactions
+2. **Shuttle Deposit Receipts**: All positive `shuttle_deposit` transactions
+3. **Overflow Receipts**: Positive legacy `other` transactions, which also count as shuttle overflow payments
+4. **Non-payment rows**: Negative refund, prize-payout, and legacy shuttle-usage rows are not payment receipts
 
 ### Summary Generation
 
-1. **Player Status**: Calculate based on outstanding vs paid amounts
-   - `fully_paid` - No outstanding amounts
-   - `partially_paid` - Some amounts paid, some outstanding
+1. **Player Status**: Calculate based on bucketed outstanding vs paid amounts
+   - `fully_paid` - No outstanding amounts in either bucket
+   - `partially_paid` - Some amounts paid, with outstanding remaining
    - `unpaid` - No payments made
-2. **Shuttle Usage Tracking**: Track deposit consumption and remaining balance
-3. **Community Aggregation**: Sum up all player data for community-level views
+2. **Shuttle Usage Tracking**: Track deposit consumption, overflow payments, and remaining deposit balance
+3. **Credit Representation**: Expose bucket-level credit and overall credit rollups without refunding or applying credit automatically
+4. **Community Aggregation**: Sum bucketed player data for community-level views; community totals therefore preserve simultaneous outstanding and credit rather than netting them away
 
 ## Implementation Requirements
 
@@ -419,4 +470,3 @@ CREATE INDEX idx_players_tournament_community ON players(tournament_id, communit
 - Smaller data sets cache more efficiently
 - Less memory usage per cached page
 - Higher cache hit rates due to predictable page sizes
-````
