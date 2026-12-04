@@ -4,8 +4,9 @@ This runbook defines the supported container deployment path and the explicit pr
 
 ## Deployment decisions
 
-- **DG-21:** Docker is a supported API deployment path for the single-host topology defined by `Dockerfile`, `docker-compose.prod.yml`, and `nginx.conf`. The API is built as a production container image, receives traffic through nginx, and uses non-localhost Compose service endpoints for PostgreSQL and Redis. `docker-compose.yml` remains a local development convenience for PostgreSQL and Redis only. The Compose deployment is not a high-availability or zero-downtime platform.
-- **DG-23:** Production migrations are an explicit deployment step. The API does not run migrations hidden at startup. `scripts/deploy.sh` runs the migration binary before application rollout and fails the deployment if migration inspection or execution fails.
+- **DG-11:** Merged migrations are immutable. Schema and data corrections are forward-only reviewable migrations; manual remediation is permitted only as a documented and approved runbook step when a migration cannot express the correction safely. See [ADR-0003](adr/0003-use-forward-only-explicit-production-migrations.md).
+- **DG-21:** Docker is a supported API deployment path for the single-host topology defined by `Dockerfile`, `docker-compose.prod.yml`, and `nginx.conf`. The API is built as a production container image, receives traffic through nginx, and uses non-localhost Compose service endpoints for PostgreSQL and Redis. `docker-compose.yml` remains a local development convenience for PostgreSQL and Redis only. The Compose deployment is not a high-availability or zero-downtime platform. See [ADR-0002](adr/0002-support-single-host-docker-deployment.md).
+- **DG-23:** Production migrations are an explicit deployment step. The API does not run migrations hidden at startup. `scripts/deploy.sh` runs the migration binary before application rollout and fails the deployment if migration inspection or execution fails. See [ADR-0003](adr/0003-use-forward-only-explicit-production-migrations.md).
 
 ## Required production configuration
 
