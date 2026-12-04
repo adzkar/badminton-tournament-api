@@ -96,6 +96,24 @@ fn payment_totals_from_type_amounts(type_amounts: Option<&HashMap<i16, i64>>) ->
     }
 }
 
+fn payment_totals(transactions: &[Transaction]) -> PaymentTotals {
+    let mut totals = PaymentTotals::default();
+    for transaction in transactions {
+        if transaction.amount <= 0 {
+            continue;
+        }
+        let amount = i64::from(transaction.amount);
+        totals.total_positive_paid += amount;
+        match transaction.transaction_type {
+            1 => totals.registration_fee_paid += amount,
+            2 => totals.shuttle_deposit_paid += amount,
+            5 => totals.shuttle_overflow_payment += amount,
+            _ => {}
+        }
+    }
+    totals
+}
+
 fn payment_breakdown_for_player(
     player_id: uuid::Uuid,
     registration_fee_required: i64,
@@ -426,25 +444,24 @@ impl BillingService {
             .await?;
 
         let ids = [player_id];
-        let (transactions, totals_by_player, shuttles_by_player) = tokio::join!(
+        let (transactions, shuttles_by_player) = tokio::join!(
             self.transaction_repo
                 .list_by_player_ids(&ids, tournament_id),
-            self.transaction_repo
-                .sum_positive_amounts_by_player_and_type(&ids, tournament_id),
             self.match_repo
                 .sum_shuttles_used_by_player_ids(&ids, tournament_id),
         );
         let transactions = transactions?;
-        let totals_by_player = totals_by_player?;
         let shuttles_by_player = shuttles_by_player?;
-        let totals = payment_totals_from_type_amounts(totals_by_player.get(&player_id));
-        let breakdown = payment_breakdown_for_player(
-            player_id,
-            i64::from(tournament.registration_fee),
-            i64::from(tournament.shuttle_deposit),
-            i64::from(tournament.shuttle_price),
-            &totals_by_player,
-            &shuttles_by_player,
+        let totals = payment_totals(&transactions);
+        let shuttle_usage_cost = shuttles_by_player.get(&player_id).copied().unwrap_or(0)
+            * i64::from(tournament.shuttle_price);
+        let breakdown = payment_breakdown(
+            totals,
+            PlayerBillingRates {
+                registration_fee_required: i64::from(tournament.registration_fee),
+                shuttle_deposit_required: i64::from(tournament.shuttle_deposit),
+                shuttle_usage_cost,
+            },
         );
 
         let type_ids: Vec<i16> = transactions.iter().map(|t| t.transaction_type).collect();
