@@ -481,8 +481,8 @@ DELETE /tournaments/:tournament_id/prize-ranks/:id
 | player_pairs          | Soft delete        | ✅ Implemented           | ✅     |
 | courts                | Soft delete        | ✅ Implemented           | ✅     |
 | groups                | Soft delete        | ✅ Implemented           | ✅     |
-| phases                | Soft delete        | ❌ Not implemented       | ❌     |
-| rounds                | Soft delete        | ❌ Not implemented       | ❌     |
+| phases                | Soft delete        | ✅ Implemented           | ✅     |
+| rounds                | Soft delete        | ✅ Implemented           | ✅     |
 | transaction           | Soft delete        | ✅ Implemented           | ✅     |
 | prize_ranks           | Soft delete        | ✅ Implemented           | ✅     |
 | user_roles            | Hard delete        | ✅ Implemented           | ✅     |
