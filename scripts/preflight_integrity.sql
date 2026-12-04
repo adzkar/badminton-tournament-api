@@ -45,20 +45,25 @@ ORDER BY tablename, indexname;
 
 \echo '== 06. Row-count baseline =='
 SELECT 'users' AS table_name, count(*) AS rows FROM users
+UNION ALL SELECT 'roles', count(*) FROM roles
+UNION ALL SELECT 'user_roles', count(*) FROM user_roles
 UNION ALL SELECT 'tournaments', count(*) FROM tournaments
+UNION ALL SELECT 'tournament_admins', count(*) FROM tournament_admins
 UNION ALL SELECT 'communities', count(*) FROM communities
 UNION ALL SELECT 'players', count(*) FROM players
 UNION ALL SELECT 'player_pairs', count(*) FROM player_pairs
+UNION ALL SELECT 'courts', count(*) FROM courts
+UNION ALL SELECT 'player_registration', count(*) FROM player_registration
 UNION ALL SELECT 'groups', count(*) FROM groups
 UNION ALL SELECT 'group_members', count(*) FROM group_members
-UNION ALL SELECT 'group_standing', count(*) FROM group_standing
+UNION ALL SELECT 'transaction_type', count(*) FROM transaction_type
 UNION ALL SELECT 'phase', count(*) FROM phase
 UNION ALL SELECT 'round', count(*) FROM round
 UNION ALL SELECT 'match', count(*) FROM "match"
+UNION ALL SELECT 'group_standing', count(*) FROM group_standing
+UNION ALL SELECT 'second_place_ranking', count(*) FROM second_place_ranking
 UNION ALL SELECT 'transaction', count(*) FROM "transaction"
 UNION ALL SELECT 'prize_rank', count(*) FROM prize_rank
-UNION ALL SELECT 'second_place_ranking', count(*) FROM second_place_ranking
-UNION ALL SELECT 'player_registration', count(*) FROM player_registration
 ORDER BY table_name;
 
 \echo '== 07. Distinct enum-like values before choosing CHECK constraints =='
@@ -134,7 +139,7 @@ HAVING count(*) > 1
 ORDER BY duplicate_count DESC, group_id, pair_id
 LIMIT 50;
 
-\echo '== 12. Duplicate group standings =='
+\echo '== 12. Group-standing duplicates and numeric violations =='
 SELECT group_id, pair_id, count(*) AS duplicate_count, array_agg(id ORDER BY id) AS standing_ids
 FROM group_standing
 GROUP BY group_id, pair_id
@@ -142,7 +147,26 @@ HAVING count(*) > 1
 ORDER BY duplicate_count DESC, group_id, pair_id
 LIMIT 50;
 
-\echo '== 13. Duplicate second-place rankings =='
+SELECT id, group_id, pair_id, matches_played, wins, losses, pf, pa, pd,
+       CASE
+           WHEN matches_played < 0 THEN 'negative matches_played'
+           WHEN wins < 0 THEN 'negative wins'
+           WHEN losses < 0 THEN 'negative losses'
+           WHEN pf < 0 THEN 'negative pf'
+           WHEN pa < 0 THEN 'negative pa'
+           ELSE 'pd does not equal pf - pa'
+       END AS violation
+FROM group_standing
+WHERE matches_played < 0
+   OR wins < 0
+   OR losses < 0
+   OR pf < 0
+   OR pa < 0
+   OR pd <> pf - pa
+ORDER BY group_id, pair_id
+LIMIT 50;
+
+\echo '== 13. Second-place ranking duplicates and rank violations =='
 SELECT tournament_id, pair_id, count(*) AS duplicate_count, array_agg(id ORDER BY id) AS ranking_ids
 FROM second_place_ranking
 GROUP BY tournament_id, pair_id
@@ -163,6 +187,12 @@ WHERE rank IS NOT NULL
 GROUP BY tournament_id, rank
 HAVING count(*) > 1
 ORDER BY duplicate_count DESC, tournament_id, rank
+LIMIT 50;
+
+SELECT id, tournament_id, pair_id, group_id, rank, 'non-positive rank' AS violation
+FROM second_place_ranking
+WHERE rank IS NOT NULL AND rank <= 0
+ORDER BY tournament_id, rank
 LIMIT 50;
 
 \echo '== 14. Player-pair self-pairing, noncanonical ordering, and duplicate combinations =='
@@ -188,7 +218,7 @@ HAVING count(*) FILTER (WHERE deleted_at IS NULL) > 1
 ORDER BY live_count DESC, tournament_id
 LIMIT 50;
 
-\echo '== 15. Prize-rank uniqueness and amount violations =='
+\echo '== 15. Prize-rank uniqueness, rank, and amount violations =='
 SELECT tournament_id, rank, count(*) FILTER (WHERE deleted_at IS NULL) AS live_count, array_agg(id ORDER BY id) AS prize_rank_ids
 FROM prize_rank
 GROUP BY tournament_id, rank
@@ -201,6 +231,12 @@ FROM prize_rank
 GROUP BY tournament_id, pair_id
 HAVING count(*) FILTER (WHERE deleted_at IS NULL) > 1
 ORDER BY live_count DESC, tournament_id, pair_id
+LIMIT 50;
+
+SELECT id, tournament_id, pair_id, rank, 'non-positive rank' AS violation
+FROM prize_rank
+WHERE rank <= 0
+ORDER BY tournament_id, rank
 LIMIT 50;
 
 SELECT id, tournament_id, pair_id, rank, gross_amount, shuttle_deduction, net_amount,
@@ -422,6 +458,72 @@ JOIN LATERAL (
     FROM player_pairs pp
     WHERE pp.id = m.loser_id AND pp.tournament_id <> m.tournament_id
     UNION ALL
+    SELECT CASE
+               WHEN pa.id IS NULL THEN 'player_a reference is dangling'
+               ELSE 'player_a belongs to another tournament'
+           END,
+           m.player_a_id,
+           pa.tournament_id
+    FROM (SELECT 1) AS driver
+    LEFT JOIN players pa ON pa.id = m.player_a_id
+    WHERE m.player_a_id IS NOT NULL
+      AND (pa.id IS NULL OR pa.tournament_id <> m.tournament_id)
+    UNION ALL
+    SELECT CASE
+               WHEN pa2.id IS NULL THEN 'player_a2 reference is dangling'
+               ELSE 'player_a2 belongs to another tournament'
+           END,
+           m.player_a2_id,
+           pa2.tournament_id
+    FROM (SELECT 1) AS driver
+    LEFT JOIN players pa2 ON pa2.id = m.player_a2_id
+    WHERE m.player_a2_id IS NOT NULL
+      AND (pa2.id IS NULL OR pa2.tournament_id <> m.tournament_id)
+    UNION ALL
+    SELECT CASE
+               WHEN pb.id IS NULL THEN 'player_b reference is dangling'
+               ELSE 'player_b belongs to another tournament'
+           END,
+           m.player_b_id,
+           pb.tournament_id
+    FROM (SELECT 1) AS driver
+    LEFT JOIN players pb ON pb.id = m.player_b_id
+    WHERE m.player_b_id IS NOT NULL
+      AND (pb.id IS NULL OR pb.tournament_id <> m.tournament_id)
+    UNION ALL
+    SELECT CASE
+               WHEN pb2.id IS NULL THEN 'player_b2 reference is dangling'
+               ELSE 'player_b2 belongs to another tournament'
+           END,
+           m.player_b2_id,
+           pb2.tournament_id
+    FROM (SELECT 1) AS driver
+    LEFT JOIN players pb2 ON pb2.id = m.player_b2_id
+    WHERE m.player_b2_id IS NOT NULL
+      AND (pb2.id IS NULL OR pb2.tournament_id <> m.tournament_id)
+    UNION ALL
+    SELECT CASE
+               WHEN ca.id IS NULL THEN 'community_a reference is dangling'
+               ELSE 'community_a belongs to another tournament'
+           END,
+           m.community_a_id,
+           ca.tournament_id
+    FROM (SELECT 1) AS driver
+    LEFT JOIN communities ca ON ca.id = m.community_a_id
+    WHERE m.community_a_id IS NOT NULL
+      AND (ca.id IS NULL OR ca.tournament_id <> m.tournament_id)
+    UNION ALL
+    SELECT CASE
+               WHEN cb.id IS NULL THEN 'community_b reference is dangling'
+               ELSE 'community_b belongs to another tournament'
+           END,
+           m.community_b_id,
+           cb.tournament_id
+    FROM (SELECT 1) AS driver
+    LEFT JOIN communities cb ON cb.id = m.community_b_id
+    WHERE m.community_b_id IS NOT NULL
+      AND (cb.id IS NULL OR cb.tournament_id <> m.tournament_id)
+    UNION ALL
     SELECT 'court belongs to another tournament', m.court_id, c.tournament_id
     FROM courts c
     WHERE c.id = m.court_id AND c.tournament_id <> m.tournament_id
@@ -447,7 +549,7 @@ LIMIT 50;
 SELECT schemaname, tablename, indexname, indexdef
 FROM pg_indexes
 WHERE schemaname = current_schema()
-  AND tablename IN ('transaction', 'match', 'group_members', 'group_standing', 'players', 'player_pairs')
+  AND tablename IN ('transaction', 'match', 'group_members', 'group_standing', 'players', 'player_pairs', 'users', 'prize_rank', 'phase', 'round', 'second_place_ranking')
 ORDER BY tablename, indexname;
 
 \echo '== 30. Preflight complete =='

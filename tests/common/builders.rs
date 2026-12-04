@@ -120,20 +120,51 @@ impl<'a> FixtureBuilder<'a> {
             .await
     }
 
+    /// Insert an active tournament with caller-controlled financial settings.
+    pub async fn tournament_with_finances(
+        &mut self,
+        created_by: Option<Uuid>,
+        registration_fee: i32,
+        shuttle_deposit: i32,
+        shuttle_price: i32,
+    ) -> tournaments::Model {
+        let sequence = self.next_sequence();
+        self.insert_tournament(
+            format!("Tournament {sequence}"),
+            created_by,
+            registration_fee,
+            shuttle_deposit,
+            shuttle_price,
+        )
+        .await
+    }
+
     /// Insert an active tournament with a caller-controlled name.
     pub async fn tournament_named(
         &mut self,
         name: impl Into<String>,
         created_by: Option<Uuid>,
     ) -> tournaments::Model {
+        self.insert_tournament(name, created_by, 100_000, 50_000, 15_000)
+            .await
+    }
+
+    async fn insert_tournament(
+        &self,
+        name: impl Into<String>,
+        created_by: Option<Uuid>,
+        registration_fee: i32,
+        shuttle_deposit: i32,
+        shuttle_price: i32,
+    ) -> tournaments::Model {
         tournaments::ActiveModel {
             id: Set(Uuid::new_v4()),
             name: Set(name.into()),
             started_at: Set(Some(date(2026, 1, 1))),
             ended_at: Set(Some(date(2026, 1, 7))),
-            registration_fee: Set(100_000),
-            shuttle_deposit: Set(50_000),
-            shuttle_price: Set(15_000),
+            registration_fee: Set(registration_fee),
+            shuttle_deposit: Set(shuttle_deposit),
+            shuttle_price: Set(shuttle_price),
             status: Set("active".to_string()),
             created_by: Set(created_by),
             created_at: Set(now()),
@@ -432,13 +463,32 @@ impl<'a> FixtureBuilder<'a> {
         transaction_type: i16,
         created_by: Uuid,
     ) -> transaction::Model {
+        self.transaction_with_amount(
+            tournament_id,
+            player_id,
+            transaction_type,
+            100_000,
+            created_by,
+        )
+        .await
+    }
+
+    /// Insert a transaction with a caller-controlled amount using a seeded transaction type.
+    pub async fn transaction_with_amount(
+        &mut self,
+        tournament_id: Uuid,
+        player_id: Uuid,
+        transaction_type: i16,
+        amount: i32,
+        created_by: Uuid,
+    ) -> transaction::Model {
         transaction::ActiveModel {
             id: Set(Uuid::new_v4()),
             tournament_id: Set(tournament_id),
             player_id: Set(player_id),
             transaction_type: Set(transaction_type),
             payment_method: Set("cash".to_string()),
-            amount: Set(100_000),
+            amount: Set(amount),
             notes: Set(None),
             transacted_at: Set(date(2026, 1, 2)),
             created_by: Set(created_by),

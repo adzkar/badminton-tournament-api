@@ -57,11 +57,14 @@ Use hybrid enforcement:
 | `player_registration.player_id` belongs to `player_registration.tournament_id` | Composite foreign key |
 | `second_place_ranking.pair_id`/`group_id` belong to `second_place_ranking.tournament_id` | Composite foreign keys |
 | `"match"` pair, winner/loser, court, and next-match references belong to `"match".tournament_id` | Composite foreign keys where directly expressible |
+| `"match"` denormalized player/community references (`player_a_id`, `player_a2_id`, `player_b_id`, `player_b2_id`, `community_a_id`, `community_b_id`) belong to `"match".tournament_id` | Application validation inside the writing transaction for interim enforcement and pair-derived consistency; composite foreign keys for existence and tournament scope |
 | `"match".round_id` belongs through `round -> phase` to `"match".tournament_id` | Application validation inside the writing transaction |
 | `group_members.pair_id` belongs to the group's tournament | Application validation inside the writing transaction |
 | `group_standing.pair_id` belongs to the group's tournament | Application validation inside the writing transaction |
 
 The validation-only rows are derived relationships that would otherwise require denormalized `tournament_id` columns or trigger logic. They remain candidates for stronger database enforcement if DG-07 is revisited.
+
+The denormalized match player/community columns currently have indexes but no foreign keys. Plain foreign keys are not the target end state because they would enforce existence only; the composite foreign keys in the DG-07 table are needed to enforce both existence and tournament scope. Until composite enforcement exists, the preflight inventories both dangling references and cross-tournament references for them.
 
 ### DG-15: match status and score semantics
 
