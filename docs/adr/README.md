@@ -1,0 +1,57 @@
+# Architecture Decision Records
+
+This directory is the durable, versioned home for architectural decisions in this repository. GitHub issues remain the venue for discussion, review, and sign-off; the binding resolution is the ADR committed with the implementing change and linked back from the issue.
+
+## Index
+
+Update this table in the same pull request as any new ADR or ADR status change.
+
+| ADR | Title | Status | Date | Related issue/gate |
+| --- | --- | --- | --- | --- |
+| [0001](0001-record-architecture-decisions.md) | Record architecture decisions | accepted | 2026-12-04 | #60 / — |
+
+## When an ADR is required
+
+A change requires an ADR in the same pull request when it does any of the following:
+
+- resolves or changes the interim invariant of a numbered decision gate (`DG-01` through `DG-23` or successors);
+- introduces or makes breaking/policy-level changes to public API contracts: authentication/authorization or public-exposure rules, status-code or error-shape conventions, or breaking route/request/response changes (as opposed to routine bug fixes or additive fields following existing conventions);
+- changes schema semantics (as opposed to additive schema mechanics): meaning of columns, constraints, or status/state-machine values;
+- introduces or removes a runtime/infrastructure dependency, external service boundary, or integration (as opposed to minor dev/test utility crates);
+- establishes a cross-cutting convention future code must follow.
+
+If it is unclear whether a change crosses this threshold, ask in the issue or pull request rather than skipping the ADR.
+
+## Conventions
+
+### Files and numbering
+
+- Copy [template.md](template.md) to `docs/adr/NNNN-kebab-case-title.md`, using the next unused sequential number and the heading `# ADR-NNNN: <Title>`.
+- Numbers are permanently reserved once merged to `master`. Never reuse or renumber a merged ADR, even if it is later superseded, deprecated, or withdrawn.
+- If two parallel open pull requests choose the same number, the later-merging pull request renumbers before merge.
+- Keep records concise, typically under one page.
+
+### Status lifecycle
+
+- `proposed` — a standalone pre-implementation or RFC record still awaiting approval to implement.
+- `accepted` — the decision is approved and binding. ADRs shipped with the implementing pull request use this status when merged.
+- `superseded by ADR-NNNN` — the record is replaced by a newer ADR, which must also link back to the record it supersedes.
+- `deprecated` — the decision is no longer relevant and has no direct replacement, or a `proposed` record was withdrawn before acceptance.
+
+### Immutability
+
+Once an ADR is accepted, its decision body and rationale are immutable. Do not rewrite `Context`, `Decision`, `Consequences`, or `Alternatives considered` to change the historical decision. Correct or replace decisions through a new superseding ADR. Only `Status` metadata, bidirectional superseding links, and this index may be updated in place for an accepted record.
+
+### GitHub issue handoff
+
+Decision-gate discussion and sign-off remain in the GitHub issue. When the implementing pull request is opened, link the ADR in the pull request; when the decision resolves a numbered gate or issue requirement, link the merged ADR back from the issue. Never encode a decision silently only in code, commit messages, or review comments.
+
+### Writing a new ADR
+
+1. Confirm the change crosses the threshold above.
+2. Copy [template.md](template.md) using the next available number.
+3. Fill in status, date, issue/PR references, and any applicable `DG-xx` gate.
+4. Update the index table in the same pull request.
+5. Link the ADR from the implementing pull request and, after merge, from the governing issue or gate.
+
+ADR hygiene is currently review-enforced rather than CI-enforced. Automation for numbering, status values, or index synchronization is deliberately deferred until the record count grows.

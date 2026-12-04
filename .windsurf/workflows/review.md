@@ -14,9 +14,11 @@ Your task is to find all potential bugs and code improvements in the code change
 7. API contract violations
 8. Incorrect caching behavior, including cache staleness issues, cache key-related bugs, incorrect cache invalidation, and ineffective caching
 9. Violations of existing code patterns or conventions
+10. Missing architecture decision records for changes crossing the threshold in [docs/adr/README.md](../../docs/adr/README.md#when-an-adr-is-required)
 
 Make sure to:
 1. If exploring the codebase, call multiple tools in parallel for increased efficiency. Do not spend too much time exploring.
 2. If you find any pre-existing bugs in the code, you should also report those since it's important for us to maintain general code quality for the user.
 3. Do NOT report issues that are speculative or low-confidence. All your conclusions should be based on a complete understanding of the codebase.
 4. Remember that if you were given a specific git commit, it may not be checked out and local code states may be different.
+5. Verify that every pull request deliberately answers the architecture-decision yes/no checkbox. When the answer is yes, verify that the linked ADR and the `docs/adr/README.md` index update are included in the same pull request.
