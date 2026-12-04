@@ -7,7 +7,7 @@ accepted — 2026-12-04
 ## References
 
 - GitHub issue: #60
-- Pull request: the implementing pull request for #60
+- Pull request: #61
 - Decision gate: none
 
 ## Context
