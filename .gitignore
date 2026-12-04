@@ -11,6 +11,9 @@ migration/target/
 .env.*
 !.env.example
 
+# ── Database backup artifacts ─────────────────────────────────────
+backup*.sql
+
 # ── SeaORM generated entities ─────────────────────────────────────
 # Re-generated from DB on demand via sea-orm-cli generate entity.
 # Tracking these causes noise on every schema change.

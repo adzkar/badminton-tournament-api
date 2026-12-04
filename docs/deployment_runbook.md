@@ -39,7 +39,7 @@ Constraint and data migrations follow [docs/database_integrity_preflight.md](dat
    docker compose -f docker-compose.prod.yml exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' > backup-before-migration.sql
    ```
 
-   Store the backup in the approved backup location with the same access controls as production data. The local shell redirection file is only an example, not the required final backup store.
+   Store the backup in the approved backup location with the same access controls as production data. The root-level shell redirection file is only a temporary example, not the final backup store; `backup*.sql` files there are excluded from Git and Docker build contexts, but move the dump promptly.
 
 ## Normal rollout ordering
 
