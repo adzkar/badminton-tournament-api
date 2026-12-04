@@ -92,6 +92,9 @@ pub enum AppError {
     #[error("Player pair is not deleted: {0}")]
     PlayerPairNotDeleted(uuid::Uuid),
 
+    #[error("A pair with these players already exists")]
+    PlayerPairAlreadyExists,
+
     // Court domain errors
     #[error("Court not found: {0}")]
     CourtNotFound(uuid::Uuid),
@@ -149,6 +152,9 @@ pub enum AppError {
     #[error("Phase is not deleted: {0}")]
     PhaseNotDeleted(uuid::Uuid),
 
+    #[error("A phase with this sequence already exists")]
+    PhaseSequenceAlreadyExists,
+
     // Round domain errors
     #[error("Round not found: {0}")]
     RoundNotFound(uuid::Uuid),
@@ -161,6 +167,9 @@ pub enum AppError {
 
     #[error("Round is not deleted: {0}")]
     RoundNotDeleted(uuid::Uuid),
+
+    #[error("A round with this sequence already exists")]
+    RoundSequenceAlreadyExists,
 
     // Match domain errors
     #[error("Match not found: {0}")]
@@ -251,6 +260,13 @@ impl AppError {
                 Some("uq_prize_rank_live_tournament_pair") => {
                     return AppError::PrizeRankPairAlreadyExists
                 }
+                Some("uq_phase_live_tournament_sequence") => {
+                    return AppError::PhaseSequenceAlreadyExists
+                }
+                Some("uq_round_live_phase_sequence") => {
+                    return AppError::RoundSequenceAlreadyExists
+                }
+                Some("uq_player_pairs_live_canonical") => return AppError::PlayerPairAlreadyExists,
                 Some("users_pkey") => return AppError::BadRequest("Invalid user ID".to_string()),
                 Some("idx_player_registrations_unique") => {
                     return AppError::PlayerAlreadyRegistered
@@ -296,7 +312,20 @@ impl AppError {
         }
 
         if details.is_check_violation() {
-            return AppError::BadRequest("Invalid data violates a database constraint".to_string());
+            return match details.constraint.as_deref() {
+                Some("ck_tournaments_financial_nonnegative") => {
+                    AppError::BadRequest("Financial amounts must be non-negative".to_string())
+                }
+                Some("ck_tournaments_status_valid") => AppError::BadRequest(
+                    "Tournament status must be draft, active, or completed".to_string(),
+                ),
+                Some("ck_tournaments_date_order") => {
+                    AppError::BadRequest("End date cannot be before start date".to_string())
+                }
+                _ => {
+                    AppError::BadRequest("Invalid data violates a database constraint".to_string())
+                }
+            };
         }
 
         AppError::Database
@@ -459,6 +488,7 @@ impl IntoResponse for AppError {
             AppError::PlayerPairEmptyRequiredField(_) => StatusCode::BAD_REQUEST,
             AppError::PlayerPairAlreadyDeleted(_) => StatusCode::CONFLICT,
             AppError::PlayerPairNotDeleted(_) => StatusCode::CONFLICT,
+            AppError::PlayerPairAlreadyExists => StatusCode::CONFLICT,
             AppError::CourtNotFound(_) => StatusCode::NOT_FOUND,
             AppError::CourtEmptyRequiredField(_) => StatusCode::BAD_REQUEST,
             AppError::CourtAlreadyDeleted(_) => StatusCode::CONFLICT,
@@ -475,10 +505,12 @@ impl IntoResponse for AppError {
             AppError::PhaseEmptyRequiredField(_) => StatusCode::BAD_REQUEST,
             AppError::PhaseAlreadyDeleted(_) => StatusCode::CONFLICT,
             AppError::PhaseNotDeleted(_) => StatusCode::CONFLICT,
+            AppError::PhaseSequenceAlreadyExists => StatusCode::CONFLICT,
             AppError::RoundNotFound(_) => StatusCode::NOT_FOUND,
             AppError::RoundEmptyRequiredField(_) => StatusCode::BAD_REQUEST,
             AppError::RoundAlreadyDeleted(_) => StatusCode::CONFLICT,
             AppError::RoundNotDeleted(_) => StatusCode::CONFLICT,
+            AppError::RoundSequenceAlreadyExists => StatusCode::CONFLICT,
             AppError::MatchNotFound(_) => StatusCode::NOT_FOUND,
             AppError::TransactionTypeNotFound(_) => StatusCode::NOT_FOUND,
             AppError::TransactionNotFound(_) => StatusCode::NOT_FOUND,
@@ -628,7 +660,7 @@ mod tests {
 
     #[test]
     fn client_error_sqlstates_are_identified_for_log_severity() {
-        for sqlstate in ["23505", "23503", "23502"] {
+        for sqlstate in ["23505", "23503", "23502", "23514"] {
             let details = DatabaseErrorDetails {
                 sqlstate: Some(sqlstate.to_string()),
                 ..DatabaseErrorDetails::default()
