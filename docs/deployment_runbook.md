@@ -16,8 +16,8 @@ Before deployment, ensure the production environment deliberately sets:
 
 - `APP_ENV=production`
 - a strong unique `JWT_SECRET` from the deployment secret manager
-- `DATABASE_URL` using the Compose service host (`db`) or the intended external PostgreSQL endpoint, never a container-local `localhost` value
-- `REDIS_URL` using the Compose service host (`redis`) or the intended external Redis-compatible endpoint
+- `DATABASE_URL` using the Compose service host (`db`), or an external PostgreSQL endpoint only as an operator-owned adaptation outside the validated reference topology; never use a container-local `localhost` value
+- `REDIS_URL` using the Compose service host (`redis`), or an external Redis-compatible endpoint only as an operator-owned adaptation outside the validated reference topology
 - an exact production `CORS_ALLOWED_ORIGINS` allowlist
 - `RATE_LIMIT_TRUST_PROXY_HEADERS=true` only for the documented nginx-fronted topology described in `README.md`
 - `APP_IMAGE_TAG` as a unique release tag when image-level rollback without rebuilding is required; without it, Compose uses the mutable `tournament-api:local` tag and rollback requires rebuilding the previous release source
@@ -60,7 +60,7 @@ The script performs the rollout in this order:
 1. Build the API image (`tournament-api:${APP_IMAGE_TAG:-local}`), which also contains the `migration` binary.
 2. Start PostgreSQL and Redis, then poll their Docker healthchecks instead of sleeping for a fixed interval.
 3. Stop the API and nginx so application writes are quiesced before schema or data migration work.
-4. Run `./migration status`, then `./migration up`, then `./migration status` again in one-off containers. Any non-zero exit stops the deployment immediately; failures are not hidden or converted into success output.
+4. Run `./migration status`, then `./migration up`, then `./migration status` again in one-off containers. Any non-zero exit stops the deployment immediately, and the post-migration status check fails the rollout if any migration still reports `Pending`; failures are not hidden or converted into success output.
 5. Start the API and wait until its `/health/ready` Docker healthcheck reports healthy.
 6. Start nginx only after the API is healthy.
 7. Verify `/health/ready` through the external nginx endpoint before reporting success.

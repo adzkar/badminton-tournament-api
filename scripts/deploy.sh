@@ -59,6 +59,16 @@ wait_for_healthy() {
   return 1
 }
 
+verify_migration_status_applied() {
+  local output
+  output="$("${COMPOSE[@]}" run -T --rm --no-deps api ./migration status)"
+  printf '%s\n' "${output}"
+  if [[ "${output}" == *Pending* ]]; then
+    printf '%s\n' "Migration status still reports pending migrations after migration up; stopping rollout." >&2
+    return 1
+  fi
+}
+
 wait_for_http_ok() {
   local url="$1"
   local timeout_seconds="${2:-60}"
@@ -103,7 +113,7 @@ log "Applying pending migrations..."
 "${COMPOSE[@]}" run -T --rm --no-deps api ./migration up
 
 log "Verifying migration status after applying changes..."
-"${COMPOSE[@]}" run -T --rm --no-deps api ./migration status
+verify_migration_status_applied
 
 DEPLOYMENT_PHASE="rollout"
 log "Starting API..."

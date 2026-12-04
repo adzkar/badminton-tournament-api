@@ -287,7 +287,7 @@ Unexpected database errors are returned to clients only as the generic `Database
 
 ### Production Docker Compose
 
-`docker-compose.prod.yml` is the supported single-host Docker deployment path for the API. It runs the API with PostgreSQL, Redis, and nginx. Redis is required because distributed rate limiting fails closed when its store is unavailable. The API container is intentionally not published directly to the host; external HTTP traffic enters through nginx, which overwrites `X-Forwarded-For` with the direct client address. The compose default `RATE_LIMIT_TRUST_PROXY_HEADERS=true` is safe only for that nginx-fronted topology—override it to `false` if you expose the API directly or use a different proxy that does not overwrite forwarding headers. In the production `.env`, use service-host networking values such as `DATABASE_URL=postgresql://tournament_user:tournament_pass@db:5432/tournament_db` and `REDIS_URL=redis://redis:6379/0` unless you intentionally configure external services. Set `APP_ENV=production`, a strong unique `JWT_SECRET`, and an exact production `CORS_ALLOWED_ORIGINS` allowlist before deployment.
+`docker-compose.prod.yml` is the supported single-host Docker deployment path for the API. It runs the API with PostgreSQL, Redis, and nginx. Redis is required because distributed rate limiting fails closed when its store is unavailable. The API container is intentionally not published directly to the host; external HTTP traffic enters through nginx, which overwrites `X-Forwarded-For` with the direct client address. The compose default `RATE_LIMIT_TRUST_PROXY_HEADERS=true` is safe only for that nginx-fronted topology—override it to `false` if you expose the API directly or use a different proxy that does not overwrite forwarding headers. In the production `.env`, use service-host networking values such as `DATABASE_URL=postgresql://tournament_user:tournament_pass@db:5432/tournament_db` and `REDIS_URL=redis://redis:6379/0`; externally managed service endpoints are an operator-owned adaptation outside the validated reference topology. Set `APP_ENV=production`, a strong unique `JWT_SECRET`, and an exact production `CORS_ALLOWED_ORIGINS` allowlist before deployment.
 
 Production migrations are explicit deployment steps rather than hidden application-startup behavior. Run `bash scripts/deploy.sh` only after completing the backup and migration preflight in [docs/deployment_runbook.md](docs/deployment_runbook.md). The script waits for database health, fails fast if migrations fail, starts the API only after migration succeeds, and verifies `/health/ready` through nginx before reporting success.
 
@@ -313,6 +313,7 @@ badminton-tournament-api/
 │   └── services/          # Application services
 ├── migration/             # Database migrations
 ├── docs/                  # Project documentation
+│   ├── adr/               # Architecture decision records
 │   ├── features/          # Feature-specific documentation
 │   └── scenarios/         # Use case scenarios
 ├── postman/               # Generated API collections
