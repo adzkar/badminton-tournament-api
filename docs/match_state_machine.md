@@ -42,7 +42,7 @@ state, but they must not create or delete match rows.
 | `pending` or `ongoing` | walkover | `walkover` | **Currently enforced, provisional under DG-16.** Both pair slots must be filled, winner must be one of those pairs and belong to the tournament, and a non-blank `walkover_reason` is required. It uses the same transactional advancement/routing/standings contract as completion. Whether walkover from `pending` remains legal is unresolved. |
 | `completed` | correct-score | `completed` | **Enforced now as a limited operation.** Scores must pass the conservative invariant below. The row is rewritten in place, but the current implementation is not the full downstream reversal workflow. See the correction section before relying on it. |
 | `walkover` | correct-score | — | **Enforced now.** Rejected. Whether walkover correction should be allowed, and whether status remains `walkover`, is DG-17. |
-| `created` / `ongoing` / `completed` / `walkover` | reset | `pending` | **Legacy/accidental and decision-required.** Reset clears result fields and timestamps on this row only. It does not reverse bracket advancement, third-place routing, standings, rankings, or prize effects. Resetting `completed` or `walkover` can therefore corrupt downstream state. This behavior is deliberately documented rather than changed in WS-03.1 because safe terminal-state reversal belongs to #24. |
+| `created` / `ongoing` / `completed` / `walkover` | reset | `pending` | **Legacy/accidental and decision-required.** Reset clears result fields and timestamps on this row and removes a verified semifinal loser only from its deterministic third-place slot. It does not reverse bracket advancement, standings, rankings, or prize effects. Resetting `completed` or `walkover` can therefore corrupt downstream state. This behavior is deliberately documented rather than changed in WS-03.1 because safe terminal-state reversal belongs to #24. |
 | `pending` | reset | — | **Enforced now.** Rejected because there is no active result to reset. |
 | `created` / `pending` / `ongoing` | update scheduling/config | unchanged | **Enforced now as currently implemented.** Court ownership is validated. Completed and walkover matches are rejected. Updating an ongoing match is currently allowed and should be treated as legacy behavior until lifecycle mutation policy is finalized. |
 | `completed` / `walkover` | update scheduling/config | — | **Enforced now.** Rejected as terminal-state mutation. |
@@ -167,6 +167,13 @@ invariant instead:
    corrected result is re-applied or the source row is cleared. They preserve the sibling semifinal
    loser's slot. If the slot contains an unexpected occupant, the operation fails rather than
    treating unrelated bracket state as reversible.
+
+Topology resolution is preflighted before `complete`, `walkover`, or `correct-score` mutates the
+source row, so malformed or ambiguous bracket topology aborts before any lifecycle write. Completion
+and walkover roll back the whole transaction when occupancy or lifecycle checks fail. For
+`correct-score`, those checks remain write-time checks until #24 implements full correction
+reversal; those conflicts can therefore still surface after the source mutation or winner
+advancement.
 
 This is deliberately not a complete semantic round-identity mechanism. In particular, without a
 schema-backed round role it is impossible to distinguish a bracket intentionally generated without a
