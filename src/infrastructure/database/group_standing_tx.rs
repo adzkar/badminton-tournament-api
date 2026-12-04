@@ -162,46 +162,33 @@ pub(crate) async fn recompute_group_standings_in_txn(
     };
 
     for match_ in matches {
-        let (pair_a_id, pair_b_id, winner_pair_id, loser_pair_id, winner_score, loser_score) =
-            match (
-                match_.pair_a_id,
-                match_.pair_b_id,
-                match_.winner_id,
-                match_.loser_id,
-                match_.winner_score,
-                match_.loser_score,
-            ) {
-                (
-                    Some(pair_a_id),
-                    Some(pair_b_id),
-                    Some(winner_pair_id),
-                    Some(loser_pair_id),
-                    Some(winner_score),
-                    Some(loser_score),
-                ) => (
-                    pair_a_id,
-                    pair_b_id,
-                    winner_pair_id,
-                    loser_pair_id,
-                    winner_score,
-                    loser_score,
-                ),
-                _ => return Err(invalid_group_result(match_.id)),
-            };
+        let (Some(pair_a_id), Some(pair_b_id)) = (match_.pair_a_id, match_.pair_b_id) else {
+            continue;
+        };
+        if !member_pair_ids.contains(&pair_a_id) || !member_pair_ids.contains(&pair_b_id) {
+            continue;
+        }
+
+        let (Some(winner_pair_id), Some(loser_pair_id), Some(winner_score), Some(loser_score)) = (
+            match_.winner_id,
+            match_.loser_id,
+            match_.winner_score,
+            match_.loser_score,
+        ) else {
+            return Err(invalid_group_result(match_.id));
+        };
         let winner_loser_consistent = (winner_pair_id == pair_a_id && loser_pair_id == pair_b_id)
             || (winner_pair_id == pair_b_id && loser_pair_id == pair_a_id);
         if !winner_loser_consistent {
             return Err(invalid_group_result(match_.id));
         }
-        if member_pair_ids.contains(&winner_pair_id) && member_pair_ids.contains(&loser_pair_id) {
-            add_group_result_totals(
-                &mut totals,
-                winner_pair_id,
-                loser_pair_id,
-                winner_score,
-                loser_score,
-            );
-        }
+        add_group_result_totals(
+            &mut totals,
+            winner_pair_id,
+            loser_pair_id,
+            winner_score,
+            loser_score,
+        );
     }
 
     let mut pair_ids = totals.keys().copied().collect::<Vec<_>>();

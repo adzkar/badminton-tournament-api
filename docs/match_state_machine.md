@@ -221,8 +221,10 @@ overwrite:
    slot, and re-route the corrected semifinal loser into its deterministic third-place slot. No match
    rows are created or deleted.
 6. For an eligible group-stage match, recompute the affected group's standings exactly inside the
-   same transaction from all completed/walkover group-stage matches rather than subtracting and
-   re-adding incremental deltas. Positions and conservative two-way head-to-head ordering are then
+   same transaction from completed/walkover group-stage matches whose participant slots are both
+   current members of that group rather than subtracting and re-adding incremental deltas. Unrelated
+   corrupt legacy rows in other groups are ignored; inconsistent rows that do belong to the affected
+   group still reject correction. Positions and conservative two-way head-to-head ordering are then
    recalculated. This makes repeated correction idempotent and avoids drift/clamping errors.
 7. If second-place rankings were already generated for the tournament, correction explicitly
    invalidates their derived `rank` and `advancement` decisions in the same transaction while

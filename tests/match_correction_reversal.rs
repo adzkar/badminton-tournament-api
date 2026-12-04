@@ -631,6 +631,73 @@ async fn group_correction_recomputes_exact_standings_and_invalidates_rankings_re
 }
 
 #[tokio::test]
+async fn group_correction_ignores_inconsistent_completed_matches_outside_group() {
+    let test = TestDb::new().await;
+    let mut fixtures = FixtureBuilder::new(&test.db);
+    let tournament = fixtures.tournament(None).await;
+    let community = fixtures.community(tournament.id).await;
+    let admin = fixtures.admin_for_tournament(tournament.id).await;
+    let token = bearer_token(admin.id, &admin.email, &["admin"]);
+    let phase = fixtures.phase(tournament.id).await;
+    let round = fixtures.round(phase.id).await;
+    let group = fixtures.group(tournament.id).await;
+    let pair_a = insert_pair(&mut fixtures, tournament.id, community.id).await;
+    let pair_b = insert_pair(&mut fixtures, tournament.id, community.id).await;
+    let outside_pair_a = insert_pair(&mut fixtures, tournament.id, community.id).await;
+    let outside_pair_b = insert_pair(&mut fixtures, tournament.id, community.id).await;
+    fixtures.group_member(group.id, pair_a.id).await;
+    fixtures.group_member(group.id, pair_b.id).await;
+    let match_ = fixtures
+        .match_(tournament.id, round.id, Some(pair_a.id), Some(pair_b.id))
+        .await;
+    let unrelated_match = fixtures
+        .match_(
+            tournament.id,
+            round.id,
+            Some(outside_pair_a.id),
+            Some(outside_pair_b.id),
+        )
+        .await;
+    match_entity::ActiveModel {
+        id: sea_orm::ActiveValue::Unchanged(unrelated_match.id),
+        status: Set("completed".to_string()),
+        updated_at: Set(Utc::now().into()),
+        ..Default::default()
+    }
+    .update(&test.db)
+    .await
+    .expect("failed to corrupt unrelated completed match");
+
+    complete_match_success(&test, tournament.id, &token, match_.id, pair_a.id, 21, 10).await;
+    correct_score_success(&test, tournament.id, &token, match_.id, pair_b.id, 21, 18).await;
+
+    let pair_a_standing = standing_row(&test.db, group.id, pair_a.id).await;
+    let pair_b_standing = standing_row(&test.db, group.id, pair_b.id).await;
+    assert_eq!(
+        (1, 0, 1, 18, 21),
+        (
+            pair_a_standing.matches_played,
+            pair_a_standing.wins,
+            pair_a_standing.losses,
+            pair_a_standing.pf,
+            pair_a_standing.pa
+        )
+    );
+    assert_eq!(
+        (1, 1, 0, 21, 18),
+        (
+            pair_b_standing.matches_played,
+            pair_b_standing.wins,
+            pair_b_standing.losses,
+            pair_b_standing.pf,
+            pair_b_standing.pa
+        )
+    );
+
+    test.cleanup().await;
+}
+
+#[tokio::test]
 async fn inconsistent_downstream_occupant_rejects_without_partial_reversal() {
     let test = TestDb::new().await;
     let fixture = semifinal_fixture(&test).await;
