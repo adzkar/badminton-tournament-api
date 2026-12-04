@@ -22,7 +22,7 @@ Before deployment, ensure the production environment deliberately sets:
 - `RATE_LIMIT_TRUST_PROXY_HEADERS=true` only for the documented nginx-fronted topology described in `README.md`
 - `APP_IMAGE_TAG` as a unique release tag when image-level rollback without rebuilding is required; without it, Compose uses the mutable `tournament-api:local` tag and rollback requires rebuilding the previous release source
 
-Do not override the API container's internal `PORT` in this reference topology. nginx proxies to `api:3000`, and Compose pins the container port to 3000. Change the nginx host port mapping or `VERIFY_URL` for external exposure instead.
+Do not override the API container's internal `HOST` or `PORT` in this reference topology. nginx proxies to `api:3000`, and Compose pins the container bind address to `0.0.0.0:3000`. Change the nginx host port mapping or `VERIFY_URL` for external exposure instead.
 
 Do not paste production secret values into shell history, logs, pull requests, or this runbook.
 

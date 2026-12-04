@@ -9,6 +9,7 @@ services:
     env_file:
       - .env
     environment:
+      HOST: "0.0.0.0"
       PORT: "3000"
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
       RATE_LIMIT_TRUST_PROXY_HEADERS: ${RATE_LIMIT_TRUST_PROXY_HEADERS:-true}
