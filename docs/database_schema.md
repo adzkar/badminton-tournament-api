@@ -500,7 +500,7 @@ When generating migrations, queries, or Rust domain models from this schema, fol
 
 - **Soft deletes are the default.** All queries against soft-deletable tables must include `WHERE deleted_at IS NULL` unless explicitly fetching deleted records. Never omit this filter.
 - **`matches` have no delete operation.** Do not generate DELETE queries, soft or hard, for this table under any circumstances. Score corrections go through UPDATE on the `matches` row only.
-- **`roles` and `transaction_types` have no delete operation.** These are seed-only tables.
+- **`roles` and `transaction_type` have no delete operation.** These are seed-only tables.
 - **Never store derived values.** Running balance is always computed via window function at query time. Do not add a stored running balance column.
 - **PD must stay in sync.** Whenever `pf` or `pa` is updated on `group_standings`, the service layer must also recompute and write `pd = pf - pa` in the same UPDATE statement.
 - **Scoring config lives on `matches` only.** `points_to_win` is the only scoring parameter in the schema. Do not add scoring fields to `tournaments`, `phases`, or `rounds`.

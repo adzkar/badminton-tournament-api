@@ -9,7 +9,7 @@ This document defines all HTTP endpoints for the **Financial Ledger** module. Th
 - All amounts are **signed integers in IDR**: positive = money in, negative = money out.
 - Zero amount is rejected at the API boundary.
 - **Running balance is never stored** — always computed via SQL window function ordered by `transacted_at ASC, created_at ASC`.
-- Categorization uses the `transaction_types` seed table: `1=registration_fee`, `2=shuttle_deposit`, `3=refund`, `4=prize_payout`, `5=other`.
+- Categorization uses the `transaction_type` seed table: `1=registration_fee`, `2=shuttle_deposit`, `3=refund`, `4=prize_payout`, `5=other`.
 
 ---
 
