@@ -45,20 +45,25 @@ ORDER BY tablename, indexname;
 
 \echo '== 06. Row-count baseline =='
 SELECT 'users' AS table_name, count(*) AS rows FROM users
+UNION ALL SELECT 'roles', count(*) FROM roles
+UNION ALL SELECT 'user_roles', count(*) FROM user_roles
 UNION ALL SELECT 'tournaments', count(*) FROM tournaments
+UNION ALL SELECT 'tournament_admins', count(*) FROM tournament_admins
 UNION ALL SELECT 'communities', count(*) FROM communities
 UNION ALL SELECT 'players', count(*) FROM players
 UNION ALL SELECT 'player_pairs', count(*) FROM player_pairs
+UNION ALL SELECT 'courts', count(*) FROM courts
+UNION ALL SELECT 'player_registration', count(*) FROM player_registration
 UNION ALL SELECT 'groups', count(*) FROM groups
 UNION ALL SELECT 'group_members', count(*) FROM group_members
-UNION ALL SELECT 'group_standing', count(*) FROM group_standing
+UNION ALL SELECT 'transaction_type', count(*) FROM transaction_type
 UNION ALL SELECT 'phase', count(*) FROM phase
 UNION ALL SELECT 'round', count(*) FROM round
 UNION ALL SELECT 'match', count(*) FROM "match"
+UNION ALL SELECT 'group_standing', count(*) FROM group_standing
+UNION ALL SELECT 'second_place_ranking', count(*) FROM second_place_ranking
 UNION ALL SELECT 'transaction', count(*) FROM "transaction"
 UNION ALL SELECT 'prize_rank', count(*) FROM prize_rank
-UNION ALL SELECT 'second_place_ranking', count(*) FROM second_place_ranking
-UNION ALL SELECT 'player_registration', count(*) FROM player_registration
 ORDER BY table_name;
 
 \echo '== 07. Distinct enum-like values before choosing CHECK constraints =='
@@ -506,7 +511,7 @@ LIMIT 50;
 SELECT schemaname, tablename, indexname, indexdef
 FROM pg_indexes
 WHERE schemaname = current_schema()
-  AND tablename IN ('transaction', 'match', 'group_members', 'group_standing', 'players', 'player_pairs')
+  AND tablename IN ('transaction', 'match', 'group_members', 'group_standing', 'players', 'player_pairs', 'users', 'prize_rank', 'phase', 'round', 'second_place_ranking')
 ORDER BY tablename, indexname;
 
 \echo '== 30. Preflight complete =='
