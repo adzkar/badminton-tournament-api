@@ -162,6 +162,7 @@ For detailed schema information, see [docs/database_schema.md](docs/database_sch
 - [Database Integrity Preflight](docs/database_integrity_preflight.md) - Constraint preflight and migration-safety procedure
 - [Database Constraint Inventory](docs/database_constraint_inventory.md) - Constraint decisions, implementation status, and gate-pending rows
 - [Project Architecture](docs/axum_project_architecture.md) - Architecture patterns
+- [Architecture Decision Records](docs/adr/README.md) - Decision index, process, and ADR template
 - [RBAC System](docs/rbac_system.md) - Role-based access control implementation
 - [AI Development Guide](docs/ai_init_guide.md) - AI assistant development guidelines
 - [CRUD Operations Guide](docs/ai_crud_guide.md) - Database operation patterns

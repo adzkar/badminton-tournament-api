@@ -5,3 +5,8 @@ When executing commands in the terminal or modifying files, you MUST adhere to t
 1. **Strictly Relative Paths:** Never use absolute paths (e.g., `/Users/name/project/src/app.js`). You must always use relative paths starting from the project root (e.g., `./src/app.js` or `src/app.js`).
 2. **Assume Project Root:** Assume your terminal session is already located at the root directory of the current project workspace. 
 3. **Directory Changes:** Do not run `cd` commands unless absolutely necessary to navigate into a specific nested sub-project (like a separate backend/frontend folder). If you do change directories, ensure subsequent commands use paths relative to that new directory.
+
+# Architecture Decision Records
+
+1. **Check the Threshold:** Before implementing or reviewing a change, read the architectural-significance threshold in [docs/adr/README.md](docs/adr/README.md#when-an-adr-is-required). If the change crosses that threshold, the same pull request must include the ADR and index update.
+2. **Never Encode Decisions Silently:** Architectural decisions must not exist only in code, commit messages, or review comments. If unsure whether the threshold is crossed, ask rather than skipping the ADR.

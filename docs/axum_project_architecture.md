@@ -1,6 +1,6 @@
 # Project Architecture: Rust + Axum Layered Architecture
 
-This document outlines the architectural patterns used in this repository. It is intended to onboard new developers and provide structural context for AI coding assistants.
+This document outlines the architectural patterns used in this repository. It is intended to onboard new developers and provide structural context for AI coding assistants. Binding architectural decisions are recorded in the [architecture decision records](adr/README.md).
 
 ## 🏛 Core Philosophy
 
