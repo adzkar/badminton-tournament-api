@@ -132,7 +132,7 @@ HAVING count(*) > 1
 ORDER BY duplicate_count DESC, group_id, pair_id
 LIMIT 50;
 
-\echo '== 12. Duplicate group standings =='
+\echo '== 12. Group-standing duplicates and numeric violations =='
 SELECT group_id, pair_id, count(*) AS duplicate_count, array_agg(id ORDER BY id) AS standing_ids
 FROM group_standing
 GROUP BY group_id, pair_id
@@ -140,7 +140,26 @@ HAVING count(*) > 1
 ORDER BY duplicate_count DESC, group_id, pair_id
 LIMIT 50;
 
-\echo '== 13. Duplicate second-place rankings =='
+SELECT id, group_id, pair_id, matches_played, wins, losses, pf, pa, pd,
+       CASE
+           WHEN matches_played < 0 THEN 'negative matches_played'
+           WHEN wins < 0 THEN 'negative wins'
+           WHEN losses < 0 THEN 'negative losses'
+           WHEN pf < 0 THEN 'negative pf'
+           WHEN pa < 0 THEN 'negative pa'
+           ELSE 'pd does not equal pf - pa'
+       END AS violation
+FROM group_standing
+WHERE matches_played < 0
+   OR wins < 0
+   OR losses < 0
+   OR pf < 0
+   OR pa < 0
+   OR pd <> pf - pa
+ORDER BY group_id, pair_id
+LIMIT 50;
+
+\echo '== 13. Second-place ranking duplicates and rank violations =='
 SELECT tournament_id, pair_id, count(*) AS duplicate_count, array_agg(id ORDER BY id) AS ranking_ids
 FROM second_place_ranking
 GROUP BY tournament_id, pair_id
@@ -161,6 +180,12 @@ WHERE rank IS NOT NULL
 GROUP BY tournament_id, rank
 HAVING count(*) > 1
 ORDER BY duplicate_count DESC, tournament_id, rank
+LIMIT 50;
+
+SELECT id, tournament_id, pair_id, group_id, rank, 'non-positive rank' AS violation
+FROM second_place_ranking
+WHERE rank IS NOT NULL AND rank <= 0
+ORDER BY tournament_id, rank
 LIMIT 50;
 
 \echo '== 14. Player-pair self-pairing, noncanonical ordering, and duplicate combinations =='
@@ -186,7 +211,7 @@ HAVING count(*) FILTER (WHERE deleted_at IS NULL) > 1
 ORDER BY live_count DESC, tournament_id
 LIMIT 50;
 
-\echo '== 15. Prize-rank uniqueness and amount violations =='
+\echo '== 15. Prize-rank uniqueness, rank, and amount violations =='
 SELECT tournament_id, rank, count(*) FILTER (WHERE deleted_at IS NULL) AS live_count, array_agg(id ORDER BY id) AS prize_rank_ids
 FROM prize_rank
 GROUP BY tournament_id, rank
@@ -199,6 +224,12 @@ FROM prize_rank
 GROUP BY tournament_id, pair_id
 HAVING count(*) FILTER (WHERE deleted_at IS NULL) > 1
 ORDER BY live_count DESC, tournament_id, pair_id
+LIMIT 50;
+
+SELECT id, tournament_id, pair_id, rank, 'non-positive rank' AS violation
+FROM prize_rank
+WHERE rank <= 0
+ORDER BY tournament_id, rank
 LIMIT 50;
 
 SELECT id, tournament_id, pair_id, rank, gross_amount, shuttle_deduction, net_amount,
