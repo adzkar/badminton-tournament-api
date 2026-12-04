@@ -37,6 +37,7 @@ mod m20261203_010600_reconcile_soft_delete_uniqueness;
 mod m20261203_020000_add_tournament_scoped_unique_indexes;
 mod m20261203_020100_enforce_cross_tournament_integrity;
 mod m20261204_000000_add_query_driven_indexes;
+mod m20261204_010000_reconcile_transaction_ordering_indexes;
 
 pub struct Migrator;
 
@@ -80,6 +81,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261203_020000_add_tournament_scoped_unique_indexes::Migration),
             Box::new(m20261203_020100_enforce_cross_tournament_integrity::Migration),
             Box::new(m20261204_000000_add_query_driven_indexes::Migration),
+            Box::new(m20261204_010000_reconcile_transaction_ordering_indexes::Migration),
         ]
     }
 }

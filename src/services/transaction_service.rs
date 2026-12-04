@@ -171,7 +171,7 @@ impl TransactionService {
                 .transaction_repo
                 .find_running_balance(transaction.id, transaction.tournament_id)
                 .await?;
-            Some(balance as i32)
+            Some(balance)
         } else {
             None
         };
@@ -264,7 +264,7 @@ impl TransactionService {
                 .map(|tt| tt.name.clone())
                 .unwrap_or_else(|| "Unknown".to_string());
 
-            let running_balance = running_balance_map.get(&transaction.id).map(|&b| b as i32);
+            let running_balance = running_balance_map.get(&transaction.id).copied();
 
             result.push(TransactionDto {
                 id: transaction.id,

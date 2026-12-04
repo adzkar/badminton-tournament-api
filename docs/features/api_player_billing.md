@@ -15,6 +15,10 @@ This document describes the billing endpoints that provide comprehensive billing
 /tournaments/{tournament_id}/billing/communities/{community_id}
 ```
 
+## Numeric representation
+
+Individual ledger rows store `amount` as a signed 32-bit integer in IDR. Billing outputs that are calculated from multiple rows or priced shuttle usage — paid totals, outstanding totals, required totals, deposit consumption, and community aggregates — are represented as signed 64-bit integers so cumulative IDR values cannot silently wrap or truncate at the 32-bit boundary. Individual receipt rows still expose their stored transaction amount.
+
 ## Current Transaction Types
 
 Based on the existing transaction_type table:
