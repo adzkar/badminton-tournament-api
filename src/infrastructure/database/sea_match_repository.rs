@@ -1872,29 +1872,6 @@ impl MatchRepository for SeaMatchRepository {
         }))
     }
 
-    async fn route_loser_to_third_place(
-        &self,
-        match_id: Uuid,
-        loser_id: Uuid,
-    ) -> Result<Option<Match>, AppError> {
-        let source_match = match_entity::Entity::find_by_id(match_id)
-            .one(self.db.as_ref())
-            .await
-            .map_err(AppError::from_db_err)?
-            .ok_or(AppError::MatchNotFound(match_id))?;
-
-        let ThirdPlaceResolution::Route(route) =
-            resolve_third_place_route(self.db.as_ref(), &source_match).await?
-        else {
-            return Ok(None);
-        };
-
-        let third_place_match = self
-            .write_loser_to_resolved_third_place(&route, loser_id)
-            .await?;
-        Ok(Some(third_place_match))
-    }
-
     async fn check_tournament_access(
         &self,
         user_id: Uuid,
