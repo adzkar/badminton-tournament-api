@@ -112,7 +112,7 @@ Prefer `NOT VALID` plus `VALIDATE CONSTRAINT` for existing foreign keys and chec
 
 ## Local baseline
 
-The initial local baseline is intentionally limited: it verifies script syntax and the migrated local development schema only. It is not evidence that production data is clean. Production or sanitized production-like output remains an operational prerequisite for deploying constraint migrations.
+The initial local baseline is intentionally limited: it verifies script syntax and the migrated local development schema only. The inspected database had already advanced through later WS-02 enforcement migrations, so its constraint and index inventory is richer than a fresh build of this branch's migration chain; treat the clean result as a script and data-quality check, not proof of what a fresh chain enforces. It is not evidence that production data is clean. Production or sanitized production-like output remains an operational prerequisite for deploying constraint migrations.
 
 Local execution summary:
 
