@@ -95,9 +95,10 @@ added in WS-03.1.
 Completion and walkover share one transactional orchestration path:
 
 1. Static winner wiring and third-place topology are resolved, then the source, downstream, and
-   third-place rows that may be written are locked in ascending match-UUID order. This deterministic
-   ordering serializes sibling feeders and duplicate lifecycle attempts without overwriting one
-   another.
+   third-place rows that may be written are locked in ascending match-UUID order. The locked source
+   wiring and topology resolution are rechecked before any write; a mismatch rejects the operation
+   rather than applying side effects from stale topology. This deterministic ordering serializes
+   sibling feeders and duplicate lifecycle attempts without overwriting one another.
 2. The source status is changed with the WS-02 conditional status-transition primitive. A lost or
    invalid transition is a typed lifecycle conflict rather than a silent overwrite.
 3. Winner advancement requires the downstream match to remain `pending` and the wired slot to be

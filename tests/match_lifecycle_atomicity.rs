@@ -411,6 +411,32 @@ async fn nonpending_downstream_match_rejects_without_partial_source_write() {
 }
 
 #[tokio::test]
+async fn created_downstream_match_rejects_without_partial_source_write() {
+    let test = TestDb::new().await;
+    let fixture = knockout_fixture(&test).await;
+    set_match_status(&test.db, fixture.final_id, "created").await;
+    start_match(&test, &fixture, fixture.semifinal_a_id).await;
+
+    let (status, body) =
+        complete_match(&test, &fixture, fixture.semifinal_a_id, fixture.pairs[0].id).await;
+    assert_eq!(
+        StatusCode::CONFLICT,
+        status,
+        "created downstream unexpectedly succeeded: {body}"
+    );
+
+    let source = reload_match(&test.db, fixture.semifinal_a_id).await;
+    assert_eq!("ongoing", source.status);
+    assert_eq!(None, source.winner_id);
+    assert_eq!(None, source.completed_at);
+    let final_match = reload_match(&test.db, fixture.final_id).await;
+    assert_eq!(None, final_match.pair_a_id);
+    assert_eq!("created", final_match.status);
+
+    test.cleanup().await;
+}
+
+#[tokio::test]
 async fn group_phase_completion_updates_standings_atomically() {
     let test = TestDb::new().await;
     let (fixture, match_id, group_id, winner_pair_id, loser_pair_id) =
