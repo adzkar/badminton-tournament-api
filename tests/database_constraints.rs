@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use badminton_tournament_api::domain::repositories::player_pair_repository::PlayerPairRepository;
 use badminton_tournament_api::infrastructure::database::entities::{
-    group_members, group_standing, player_pairs, prize_rank, users,
+    group_members, group_standing, phase, player_pairs, prize_rank, round, users,
 };
 use badminton_tournament_api::infrastructure::database::sea_player_pair_repository::SeaPlayerPairRepository;
 use chrono::Utc;
@@ -122,7 +122,6 @@ async fn constraint_inventory_indexes_and_checks_exist() {
         "uq_group_standing_group_pair",
         "uq_second_place_ranking_tournament_pair",
         "uq_player_pairs_live_canonical",
-        "uq_prize_rank_live_tournament_rank",
         "uq_prize_rank_live_tournament_pair",
         "uq_phase_live_tournament_sequence",
         "uq_round_live_phase_sequence",
@@ -156,6 +155,8 @@ async fn constraint_inventory_indexes_and_checks_exist() {
     for expected in [
         "ck_player_pairs_distinct_players",
         "ck_player_pairs_canonical_order",
+        "ck_player_pairs_status_valid",
+        "ck_prize_rank_rank_positive",
         "ck_prize_rank_amounts_nonnegative",
         "ck_prize_rank_net_amount",
         "ck_match_numeric_values",
@@ -167,6 +168,8 @@ async fn constraint_inventory_indexes_and_checks_exist() {
         "ck_tournaments_status_valid",
         "ck_tournaments_date_order",
         "ck_phase_type_valid",
+        "ck_phase_sequence_positive",
+        "ck_round_sequence_positive",
         "ck_group_standing_tiebreak_valid",
         "ck_second_place_ranking_advancement_valid",
         "ck_player_registration_registered_by_valid",
@@ -275,6 +278,25 @@ async fn player_pair_constraints_reject_self_reversed_and_live_duplicates() {
         "DG-06 partial uniqueness should ignore deleted rows: {deleted_duplicate:?}"
     );
 
+    let status_player1 = fixtures
+        .player(fixture.tournament.id, fixture.community.id)
+        .await;
+    let status_player2 = fixtures
+        .player(fixture.tournament.id, fixture.community.id)
+        .await;
+    let (first, second) = if status_player1.id < status_player2.id {
+        (status_player1.id, status_player2.id)
+    } else {
+        (status_player2.id, status_player1.id)
+    };
+    let mut invalid_status = pair_model(fixture.tournament.id, first, second, false);
+    invalid_status.status = Set("suspended".to_string());
+    let result = invalid_status.insert(&test.db).await;
+    assert!(
+        result.is_err(),
+        "database accepted an undocumented player-pair status"
+    );
+
     test.cleanup().await;
 }
 
@@ -311,7 +333,7 @@ async fn player_pair_repository_normalizes_reversed_input_before_writing() {
 }
 
 #[tokio::test]
-async fn prize_rank_constraints_enforce_amounts_and_live_uniqueness() {
+async fn prize_rank_constraints_enforce_amounts_pair_uniqueness_and_shared_ranks() {
     let test = TestDb::new().await;
     let mut fixtures = FixtureBuilder::new(&test.db);
     let fixture = fixtures.tournament_with_pair(None).await;
@@ -319,7 +341,19 @@ async fn prize_rank_constraints_enforce_amounts_and_live_uniqueness() {
         .prize_rank(fixture.tournament.id, fixture.pair.id)
         .await;
 
+    let probe_player1 = fixtures
+        .player(fixture.tournament.id, fixture.community.id)
+        .await;
+    let probe_player2 = fixtures
+        .player(fixture.tournament.id, fixture.community.id)
+        .await;
+    let probe_pair = fixtures
+        .player_pair(fixture.tournament.id, probe_player1.id, probe_player2.id)
+        .await;
+
     for (rank, gross, deduction, net, label) in [
+        (0, 100, 0, 100, "zero rank"),
+        (-1, 100, 0, 100, "negative rank"),
         (2, -1, 0, -1, "negative gross amount"),
         (2, 100, -1, 101, "negative deduction"),
         (2, 100, 0, -1, "negative net amount"),
@@ -327,7 +361,7 @@ async fn prize_rank_constraints_enforce_amounts_and_live_uniqueness() {
     ] {
         let result = prize_rank_model(
             fixture.tournament.id,
-            fixture.pair.id,
+            probe_pair.id,
             rank,
             gross,
             deduction,
@@ -344,6 +378,70 @@ async fn prize_rank_constraints_enforce_amounts_and_live_uniqueness() {
     assert!(
         duplicate_pair.is_err(),
         "database accepted a duplicate live pair prize rank"
+    );
+
+    let joint_player1 = fixtures
+        .player(fixture.tournament.id, fixture.community.id)
+        .await;
+    let joint_player2 = fixtures
+        .player(fixture.tournament.id, fixture.community.id)
+        .await;
+    let joint_pair = fixtures
+        .player_pair(fixture.tournament.id, joint_player1.id, joint_player2.id)
+        .await;
+
+    for pair_id in [probe_pair.id, joint_pair.id] {
+        let joint_third = prize_rank_model(fixture.tournament.id, pair_id, 3, 100, 0, 100)
+            .insert(&test.db)
+            .await;
+        assert!(
+            joint_third.is_ok(),
+            "database rejected documented joint-third rank sharing: {joint_third:?}"
+        );
+    }
+
+    test.cleanup().await;
+}
+
+#[tokio::test]
+async fn phase_and_round_sequence_constraints_reject_non_positive_values() {
+    let test = TestDb::new().await;
+    let mut fixtures = FixtureBuilder::new(&test.db);
+    let fixture = fixtures.tournament_with_pair(None).await;
+
+    let invalid_phase = phase::ActiveModel {
+        id: Set(Uuid::new_v4()),
+        tournament_id: Set(fixture.tournament.id),
+        r#type: Set("group".to_string()),
+        name: Set("Invalid Phase".to_string()),
+        sequence: Set(0),
+        deleted_at: Set(None),
+        created_at: Set(now()),
+        updated_at: Set(now()),
+        second_place_slots: Set(None),
+    }
+    .insert(&test.db)
+    .await;
+    assert!(
+        invalid_phase.is_err(),
+        "database accepted a non-positive phase sequence"
+    );
+
+    let valid_phase = fixtures.phase(fixture.tournament.id).await;
+    let invalid_round = round::ActiveModel {
+        id: Set(Uuid::new_v4()),
+        phase_id: Set(valid_phase.id),
+        name: Set("Invalid Round".to_string()),
+        sequence: Set(0),
+        deleted_at: Set(None),
+        created_at: Set(now()),
+        updated_at: Set(now()),
+    }
+    .insert(&test.db)
+    .await;
+    assert!(
+        invalid_round.is_err(),
+        "database accepted a non-positive round sequence"
     );
 
     test.cleanup().await;

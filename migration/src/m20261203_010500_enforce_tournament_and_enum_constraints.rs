@@ -5,7 +5,7 @@ use crate::constraint_utils::execute_statements;
 #[derive(DeriveMigrationName)]
 pub struct Migration;
 
-/// Enforce tournament numeric/date invariants and documented enum values outside match lifecycle.
+/// Enforce tournament numeric/date invariants, positive phase/round sequences, and documented enum values outside match lifecycle.
 #[async_trait::async_trait]
 impl MigrationTrait for Migration {
     async fn up(&self, manager: &SchemaManager) -> Result<(), DbErr> {
@@ -31,6 +31,25 @@ impl MigrationTrait for Migration {
                         WHERE type NOT IN ('group', 'playoff', 'knockout')
                     ) THEN
                         RAISE EXCEPTION 'phase preflight failed: invalid type values exist';
+                    END IF;
+
+                    IF EXISTS (
+                        SELECT 1 FROM phase WHERE sequence < 1
+                    ) THEN
+                        RAISE EXCEPTION 'phase preflight failed: non-positive sequence values exist';
+                    END IF;
+
+                    IF EXISTS (
+                        SELECT 1 FROM round WHERE sequence < 1
+                    ) THEN
+                        RAISE EXCEPTION 'round preflight failed: non-positive sequence values exist';
+                    END IF;
+
+                    IF EXISTS (
+                        SELECT 1 FROM player_pairs
+                        WHERE status NOT IN ('active', 'disqualified')
+                    ) THEN
+                        RAISE EXCEPTION 'player pair preflight failed: invalid status values exist';
                     END IF;
 
                     IF EXISTS (
@@ -86,6 +105,27 @@ impl MigrationTrait for Migration {
                 "#,
                 r#"ALTER TABLE phase VALIDATE CONSTRAINT ck_phase_type_valid"#,
                 r#"
+                ALTER TABLE phase
+                    ADD CONSTRAINT ck_phase_sequence_positive
+                    CHECK (sequence >= 1)
+                    NOT VALID
+                "#,
+                r#"ALTER TABLE phase VALIDATE CONSTRAINT ck_phase_sequence_positive"#,
+                r#"
+                ALTER TABLE round
+                    ADD CONSTRAINT ck_round_sequence_positive
+                    CHECK (sequence >= 1)
+                    NOT VALID
+                "#,
+                r#"ALTER TABLE round VALIDATE CONSTRAINT ck_round_sequence_positive"#,
+                r#"
+                ALTER TABLE player_pairs
+                    ADD CONSTRAINT ck_player_pairs_status_valid
+                    CHECK (status IN ('active', 'disqualified'))
+                    NOT VALID
+                "#,
+                r#"ALTER TABLE player_pairs VALIDATE CONSTRAINT ck_player_pairs_status_valid"#,
+                r#"
                 ALTER TABLE group_standing
                     ADD CONSTRAINT ck_group_standing_tiebreak_valid
                     CHECK (tiebreak_method IS NULL OR tiebreak_method IN ('normal', 'arbitrary'))
@@ -118,6 +158,9 @@ impl MigrationTrait for Migration {
                 r#"ALTER TABLE player_registration DROP CONSTRAINT IF EXISTS ck_player_registration_registered_by_valid"#,
                 r#"ALTER TABLE second_place_ranking DROP CONSTRAINT IF EXISTS ck_second_place_ranking_advancement_valid"#,
                 r#"ALTER TABLE group_standing DROP CONSTRAINT IF EXISTS ck_group_standing_tiebreak_valid"#,
+                r#"ALTER TABLE player_pairs DROP CONSTRAINT IF EXISTS ck_player_pairs_status_valid"#,
+                r#"ALTER TABLE round DROP CONSTRAINT IF EXISTS ck_round_sequence_positive"#,
+                r#"ALTER TABLE phase DROP CONSTRAINT IF EXISTS ck_phase_sequence_positive"#,
                 r#"ALTER TABLE phase DROP CONSTRAINT IF EXISTS ck_phase_type_valid"#,
                 r#"ALTER TABLE tournaments DROP CONSTRAINT IF EXISTS ck_tournaments_date_order"#,
                 r#"ALTER TABLE tournaments DROP CONSTRAINT IF EXISTS ck_tournaments_status_valid"#,

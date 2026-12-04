@@ -218,14 +218,7 @@ HAVING count(*) FILTER (WHERE deleted_at IS NULL) > 1
 ORDER BY live_count DESC, tournament_id
 LIMIT 50;
 
-\echo '== 15. Prize-rank uniqueness, rank, and amount violations =='
-SELECT tournament_id, rank, count(*) FILTER (WHERE deleted_at IS NULL) AS live_count, array_agg(id ORDER BY id) AS prize_rank_ids
-FROM prize_rank
-GROUP BY tournament_id, rank
-HAVING count(*) FILTER (WHERE deleted_at IS NULL) > 1
-ORDER BY live_count DESC, tournament_id, rank
-LIMIT 50;
-
+\echo '== 15. Prize-rank pair uniqueness, positive rank, and amount violations =='
 SELECT tournament_id, pair_id, count(*) FILTER (WHERE deleted_at IS NULL) AS live_count, array_agg(id ORDER BY id) AS prize_rank_ids
 FROM prize_rank
 GROUP BY tournament_id, pair_id
@@ -289,7 +282,7 @@ WHERE (pair_a_id IS NOT NULL AND pair_b_id IS NOT NULL AND pair_a_id = pair_b_id
 ORDER BY tournament_id, id
 LIMIT 50;
 
-\echo '== 17. Phase/round sequence duplicates among live rows =='
+\echo '== 17. Phase/round sequence duplicates and non-positive sequences =='
 SELECT tournament_id, sequence, count(*) AS live_count, array_agg(id ORDER BY id) AS phase_ids
 FROM phase
 WHERE deleted_at IS NULL
@@ -304,6 +297,16 @@ WHERE deleted_at IS NULL
 GROUP BY phase_id, sequence
 HAVING count(*) > 1
 ORDER BY live_count DESC, phase_id, sequence
+LIMIT 50;
+
+SELECT 'phase' AS table_name, id, sequence
+FROM phase
+WHERE sequence < 1
+UNION ALL
+SELECT 'round', id, sequence
+FROM round
+WHERE sequence < 1
+ORDER BY table_name, sequence, id
 LIMIT 50;
 
 \echo '== 18. Invalid enum-like values against the documented WS-02 sets =='

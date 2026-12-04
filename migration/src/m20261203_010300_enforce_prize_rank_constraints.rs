@@ -5,7 +5,7 @@ use crate::constraint_utils::execute_statements;
 #[derive(DeriveMigrationName)]
 pub struct Migration;
 
-/// Enforce prize-rank live uniqueness, non-negative amounts, and net-amount arithmetic.
+/// Enforce prize-rank pair uniqueness, positive ranks, non-negative amounts, and net-amount arithmetic.
 #[async_trait::async_trait]
 impl MigrationTrait for Migration {
     async fn up(&self, manager: &SchemaManager) -> Result<(), DbErr> {
@@ -18,19 +18,6 @@ impl MigrationTrait for Migration {
                     IF EXISTS (
                         SELECT 1
                         FROM (
-                            SELECT tournament_id, rank
-                            FROM prize_rank
-                            WHERE deleted_at IS NULL
-                            GROUP BY tournament_id, rank
-                            HAVING count(*) > 1
-                        ) duplicates
-                    ) THEN
-                        RAISE EXCEPTION 'prize rank preflight failed: duplicate live (tournament_id, rank) rows exist';
-                    END IF;
-
-                    IF EXISTS (
-                        SELECT 1
-                        FROM (
                             SELECT tournament_id, pair_id
                             FROM prize_rank
                             WHERE deleted_at IS NULL
@@ -39,6 +26,12 @@ impl MigrationTrait for Migration {
                         ) duplicates
                     ) THEN
                         RAISE EXCEPTION 'prize rank preflight failed: duplicate live (tournament_id, pair_id) rows exist';
+                    END IF;
+
+                    IF EXISTS (
+                        SELECT 1 FROM prize_rank WHERE rank < 1
+                    ) THEN
+                        RAISE EXCEPTION 'prize rank preflight failed: non-positive rank values exist';
                     END IF;
 
                     IF EXISTS (
@@ -55,6 +48,13 @@ impl MigrationTrait for Migration {
                 "#,
                 r#"
                 ALTER TABLE prize_rank
+                    ADD CONSTRAINT ck_prize_rank_rank_positive
+                    CHECK (rank >= 1)
+                    NOT VALID
+                "#,
+                r#"ALTER TABLE prize_rank VALIDATE CONSTRAINT ck_prize_rank_rank_positive"#,
+                r#"
+                ALTER TABLE prize_rank
                     ADD CONSTRAINT ck_prize_rank_amounts_nonnegative
                     CHECK (gross_amount >= 0 AND shuttle_deduction >= 0 AND net_amount >= 0)
                     NOT VALID
@@ -67,11 +67,6 @@ impl MigrationTrait for Migration {
                     NOT VALID
                 "#,
                 r#"ALTER TABLE prize_rank VALIDATE CONSTRAINT ck_prize_rank_net_amount"#,
-                r#"
-                CREATE UNIQUE INDEX uq_prize_rank_live_tournament_rank
-                    ON prize_rank(tournament_id, rank)
-                    WHERE deleted_at IS NULL
-                "#,
                 r#"
                 CREATE UNIQUE INDEX uq_prize_rank_live_tournament_pair
                     ON prize_rank(tournament_id, pair_id)
@@ -87,9 +82,9 @@ impl MigrationTrait for Migration {
             manager,
             &[
                 r#"DROP INDEX IF EXISTS uq_prize_rank_live_tournament_pair"#,
-                r#"DROP INDEX IF EXISTS uq_prize_rank_live_tournament_rank"#,
                 r#"ALTER TABLE prize_rank DROP CONSTRAINT IF EXISTS ck_prize_rank_net_amount"#,
                 r#"ALTER TABLE prize_rank DROP CONSTRAINT IF EXISTS ck_prize_rank_amounts_nonnegative"#,
+                r#"ALTER TABLE prize_rank DROP CONSTRAINT IF EXISTS ck_prize_rank_rank_positive"#,
             ],
         )
         .await
