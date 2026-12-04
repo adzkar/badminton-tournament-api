@@ -31,17 +31,9 @@ pub async fn create_user(
     validate_password_strength(&password)?;
     let password_hash = hash_password(password).await?;
 
-    let user = user_repository.create(email, password_hash, name).await?;
-
-    user_repository.assign_role(user.id, role_id).await?;
-
-    if let Some(tournament_ids) = tournament_ids {
-        if !tournament_ids.is_empty() {
-            user_repository
-                .assign_tournament_admins(user.id, tournament_ids)
-                .await?;
-        }
-    }
+    let user = user_repository
+        .create_with_assignments(email, password_hash, name, role_id, tournament_ids)
+        .await?;
 
     let roles = user_repository.find_roles_by_user_id(user.id).await?;
     let role_names: Vec<String> = roles.into_iter().map(|r| r.name).collect();
@@ -162,27 +154,9 @@ pub async fn update_user(
     Path(id): Path<Uuid>,
     JsonExtractor(dto): JsonExtractor<UpdateUserDto>,
 ) -> Result<Json<SuccessResponse<UserDto>>, AppError> {
-    let user = user_repository.update(id, dto.name, dto.email).await?;
-
-    if let Some(role_id) = dto.role_id {
-        user_repository.update_role(user.id, role_id).await?;
-    }
-
-    if let Some(tournament_ids) = dto.tournament_ids {
-        // First, remove all existing tournament admin assignments for this user
-        // This is a simple approach - replace all assignments with the new list
-        // For a more sophisticated approach, we would diff the lists
-        user_repository
-            .remove_all_tournament_admins(user.id)
-            .await?;
-
-        // Then assign the new tournament admin assignments
-        if !tournament_ids.is_empty() {
-            user_repository
-                .assign_tournament_admins(user.id, tournament_ids)
-                .await?;
-        }
-    }
+    let user = user_repository
+        .update_with_assignments(id, dto.name, dto.email, dto.role_id, dto.tournament_ids)
+        .await?;
 
     let roles = user_repository.find_roles_by_user_id(user.id).await?;
     let role_names: Vec<String> = roles.into_iter().map(|r| r.name).collect();

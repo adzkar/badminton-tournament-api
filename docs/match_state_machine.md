@@ -8,9 +8,10 @@ It deliberately separates three kinds of behavior:
 - **Decision-required/blocked** — behavior whose final semantics depend on an explicit decision gate or a later workstream.
 
 Nothing in this document claims that lifecycle operations are atomic or concurrency-safe. Except for
-bracket generation, they are currently service-checked read-then-write operations. Conditional
-updates, row locking, and transaction-boundary redesign are owned by WS-02 and WS-03.2 (#22), not by
-this document's implementation slice.
+bracket generation, they are currently service-checked read-then-write operations. WS-02 has landed
+conditional-update and row-locking primitives, but these lifecycle operations do not consume them end
+to end yet; transactional orchestration remains owned by WS-03.2 (#22), not by this document's
+implementation slice.
 
 ## Status meanings
 
@@ -35,7 +36,7 @@ state, but they must not create or delete match rows.
 | `completed` / `walkover` | seed | — | **Enforced now.** Rejected as terminal-state mutation. |
 | `created` or `pending` | unseed one slot | same state | **Enforced now.** The selected slot is cleared. `pending` remains `pending` even when the match becomes partially or fully unseeded; legacy `created` rows remain `created`. |
 | `ongoing` / `completed` / `walkover` | unseed one slot | — | **Enforced now.** Rejected. |
-| `pending` | start | `ongoing` | **Enforced now.** Both pair slots must be filled. Sets `started_at`. The status update is not yet conditional/locked; atomic enforcement is blocked on WS-02 primitives and #22. |
+| `pending` | start | `ongoing` | **Enforced now.** Both pair slots must be filled. Sets `started_at`. The status update is not yet conditional/locked; the WS-02 primitives exist but are not consumed by this path yet, and end-to-end atomic enforcement is #22 work. |
 | `ongoing` | complete | `completed` | **Enforced now.** Both pair slots must be filled, winner must be one of those pairs and belong to the tournament, and scores must pass the conservative invariant below. Sets `completed_at` and triggers current advancement/standings side effects. Atomicity and overwrite protection are #22 work. |
 | `pending` or `ongoing` | walkover | `walkover` | **Currently enforced, provisional under DG-16.** Both pair slots must be filled, winner must be one of those pairs and belong to the tournament, and a non-blank `walkover_reason` is required. Whether walkover from `pending` remains legal is unresolved. |
 | `completed` | correct-score | `completed` | **Enforced now as a limited operation.** Scores must pass the conservative invariant below. The row is rewritten in place, but the current implementation is not the full downstream reversal workflow. See the correction section before relying on it. |
@@ -78,20 +79,22 @@ them server-side as `winner_score = points_to_win` (or the current fallback of 2
 `loser_score = 0`; clients cannot supply walkover scores. Final walkover scoring remains tied to
 DG-04 and DG-18.
 
-Shuttle-count validation and financial interpretation are outside WS-03.1. Nonnegative shuttle usage
-and walkover shuttle capture are tracked in WS-03.6 (#26) and the database-constraint workstream.
+Shuttle-count financial interpretation is outside WS-03.1. The database already enforces nonnegative
+`shuttles_used` through `ck_match_numeric_values`; walkover shuttle capture and financial semantics are
+tracked in WS-03.6 (#26).
 
-For the WS-02/DG-15 database-constraint handoff, the unconditional baseline candidates are:
-`winner_score` and `loser_score` nonnegative when present, `shuttles_used` nonnegative when present,
-and `points_to_win` positive when present. Status-value and score-ordering `CHECK` constraints remain
-explicitly deferred until DG-04/DG-15 resolve the exact contract; no migration is added in WS-03.1.
+WS-02 enforces the unconditional numeric floor through `ck_match_numeric_values`: `winner_score` and
+`loser_score` are nonnegative when present, `shuttles_used` is nonnegative when present, and
+`points_to_win` is positive when present. Status-value and winner/loser score-ordering `CHECK`
+constraints remain explicitly deferred until DG-04/DG-15 resolve the exact contract; no migration is
+added in WS-03.1.
 
 ## Reference ownership and bracket-wiring validation
 
 Current application-level ownership validation requires the following references to belong to the
 same tournament as the match:
 
-- the active round, through its phase, on create;
+- the non-deleted round and its non-deleted parent phase, on create;
 - `pair_a_id` and `pair_b_id` on create and seed;
 - `court_id` on create and update;
 - `next_match_id` on create;
@@ -119,8 +122,11 @@ Malformed `match_count` combinations are not currently validated and can produce
 overwritten wiring; explicit validation or formal bye semantics remain a bracket-generation policy
 gap rather than a lifecycle transition rule.
 
-These validations are application-level checks, not database-enforced cross-tournament integrity.
-DG-07 and WS-02 own what can be enforced in the database.
+Round-to-phase ownership remains transaction-local application validation because it is a derived
+relationship. WS-02 now also enforces direct pair, winner/loser, court, and next-match tournament scope
+with composite foreign keys. The service checks remain defense in depth and provide stable client-facing
+errors; denormalized player/community snapshot consistency remains application-owned under the DG-07
+hybrid matrix.
 
 ## Correction policy: current behavior versus required reversal workflow
 
@@ -157,12 +163,12 @@ by #24 and must not be inferred from the current blind-overwrite code.
 
 | Gate / owner | Current interim behavior |
 | --- | --- |
-| DG-04 exact scoring and `points_to_win = NULL` | Only nonnegative and strictly ordered winner/loser scores are enforced. No target-score, deuce, cap, or null-default policy is invented here. |
-| DG-07 database-level cross-tournament integrity | Application validation exists on the documented write paths; database enforcement inventory and constraints belong to WS-02. |
-| DG-15 exact status/score database checks | No new migration or database `CHECK` constraint is added in WS-03.1; unconditional nonnegative/positive-value candidates are documented above for WS-02. |
+| DG-04 exact scoring and `points_to_win = NULL` | The database enforces nonnegative numeric floors and the service enforces strict winner/loser ordering. No target-score, deuce, cap, or null-default policy is invented here. |
+| DG-07 database-level cross-tournament integrity | WS-02 implements the hybrid matrix: composite foreign keys for directly expressible match references and transaction-local validation for round/phase ownership. Service validation remains as defense in depth and for client-facing errors. |
+| DG-15 exact status/score database checks | WS-02 enforces nonnegative score/shuttle values and positive `points_to_win`; exact status values and winner/loser score-ordering database checks remain gate-pending. No status migration is added in WS-03.1. |
 | DG-16 walkover from `pending` | Current allowance is retained and is provisional. A pending walkover can have `completed_at` without `started_at`. |
 | DG-17 correction of walkover matches | Current rejection is retained. |
-| #22 transactional lifecycle operations | Status transitions are documented here but are not yet conditional/locked or atomic with side effects. |
+| #22 transactional lifecycle operations | WS-02 compare-and-swap and row-locking primitives are available, but status transitions are not yet conditional/locked end to end or atomic with side effects. |
 | #23 stable third-place routing | Current routing is display-name and first-empty-slot based; it is not corrected in WS-03.1. |
 | #24 full correction reversal | Current correction is limited blind overwrite plus partial standings reversal; the required workflow is documented above as future contract only. |
 | #26 prize-rank and shuttle behavior | Final-match prize-rank automation and walkover shuttle semantics are unresolved and unchanged. |

@@ -1,5 +1,6 @@
 pub use sea_orm_migration::prelude::*;
 
+mod constraint_utils;
 mod m20260424_031215_create_roles_table;
 mod m20260424_031314_create_users_table;
 mod m20260424_031334_create_user_roles_table;
@@ -25,6 +26,17 @@ mod m20260504_155700_create_transactions_table;
 mod m20260506_140903_create_prize_ranks_table;
 mod m20260511_061200_add_players_tournament_name_index;
 mod m20260512_000000_remove_known_test_users;
+mod m20261203_000100_enforce_transaction_integrity;
+mod m20261203_010000_enforce_group_membership_uniqueness;
+mod m20261203_010100_enforce_second_place_pair_uniqueness;
+mod m20261203_010200_enforce_player_pair_constraints;
+mod m20261203_010300_enforce_prize_rank_constraints;
+mod m20261203_010400_enforce_match_basic_constraints;
+mod m20261203_010500_enforce_tournament_and_enum_constraints;
+mod m20261203_010600_reconcile_soft_delete_uniqueness;
+mod m20261203_020000_add_tournament_scoped_unique_indexes;
+mod m20261203_020100_enforce_cross_tournament_integrity;
+mod m20261204_000000_add_query_driven_indexes;
 
 pub struct Migrator;
 
@@ -57,6 +69,17 @@ impl MigratorTrait for Migrator {
             Box::new(m20260506_140903_create_prize_ranks_table::Migration),
             Box::new(m20260511_061200_add_players_tournament_name_index::Migration),
             Box::new(m20260512_000000_remove_known_test_users::Migration),
+            Box::new(m20261203_000100_enforce_transaction_integrity::Migration),
+            Box::new(m20261203_010000_enforce_group_membership_uniqueness::Migration),
+            Box::new(m20261203_010100_enforce_second_place_pair_uniqueness::Migration),
+            Box::new(m20261203_010200_enforce_player_pair_constraints::Migration),
+            Box::new(m20261203_010300_enforce_prize_rank_constraints::Migration),
+            Box::new(m20261203_010400_enforce_match_basic_constraints::Migration),
+            Box::new(m20261203_010500_enforce_tournament_and_enum_constraints::Migration),
+            Box::new(m20261203_010600_reconcile_soft_delete_uniqueness::Migration),
+            Box::new(m20261203_020000_add_tournament_scoped_unique_indexes::Migration),
+            Box::new(m20261203_020100_enforce_cross_tournament_integrity::Migration),
+            Box::new(m20261204_000000_add_query_driven_indexes::Migration),
         ]
     }
 }

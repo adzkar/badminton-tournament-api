@@ -317,15 +317,9 @@ impl GroupService {
             ));
         }
 
-        // Create the group
-        let group = self.group_repo.create(tournament_id, name).await?;
-
-        // Add all members
-        for pair_id in pair_ids {
-            self.group_member_repo.create(group.id, pair_id).await?;
-        }
-
-        Ok(group)
+        self.group_repo
+            .create_with_members(tournament_id, name, pair_ids)
+            .await
     }
 
     pub async fn update(
@@ -379,25 +373,13 @@ impl GroupService {
             }
         }
 
-        // Update the group name if provided
-        let group = if name.is_some() {
-            self.group_repo.update(id, name).await?
-        } else {
-            existing_group
-        };
-
-        // Replace member list if pair_ids provided
-        if let Some(pair_ids) = pair_ids {
-            // Hard-delete all existing members
-            self.group_member_repo.delete_by_group(id).await?;
-
-            // Insert new members
-            for pair_id in pair_ids {
-                self.group_member_repo.create(id, pair_id).await?;
-            }
+        if name.is_none() && pair_ids.is_none() {
+            return Ok(existing_group);
         }
 
-        Ok(group)
+        self.group_repo
+            .update_with_members(id, name, pair_ids)
+            .await
     }
 
     pub async fn delete(
@@ -407,7 +389,7 @@ impl GroupService {
         user_id: Option<Uuid>,
         is_superadmin: bool,
     ) -> Result<(), AppError> {
-        self.authorize_group(id, path_tournament_id, user_id, is_superadmin, false)
+        self.authorize_group(id, path_tournament_id, user_id, is_superadmin, true)
             .await?;
 
         self.group_repo.delete(id).await

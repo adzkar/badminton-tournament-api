@@ -4,6 +4,7 @@ use super::handlers::community_handler;
 use super::handlers::court_handler;
 use super::handlers::group_handler;
 use super::handlers::group_standing_handler;
+use super::handlers::health_handler;
 use super::handlers::match_handler;
 use super::handlers::phase_handler;
 use super::handlers::player_handler;
@@ -42,6 +43,7 @@ use axum::{
     routing::{delete, get, patch, post, put},
     Router,
 };
+use sea_orm::DatabaseConnection;
 use std::sync::Arc;
 
 pub fn auth_routes(auth_service: Arc<AuthService>) -> Router {
@@ -66,6 +68,15 @@ pub fn auth_routes(auth_service: Arc<AuthService>) -> Router {
         .with_state(auth_service);
 
     public_routes.merge(protected_routes)
+}
+
+/// Create the intentionally unauthenticated operational health endpoints.
+pub fn health_routes(db: Arc<DatabaseConnection>) -> Router {
+    Router::new()
+        .route("/health", get(health_handler::liveness))
+        .route("/health/live", get(health_handler::liveness))
+        .route("/health/ready", get(health_handler::readiness))
+        .with_state(db)
 }
 
 /// Deliberately unauthenticated viewer and QR endpoints.
@@ -663,6 +674,10 @@ pub fn transaction_routes(
             "/tournaments/{tournament_id}/transactions/{id}",
             delete(transaction_handler::delete_transaction),
         )
+        .route(
+            "/tournaments/{tournament_id}/transactions/{id}/restore",
+            post(transaction_handler::restore_transaction),
+        )
         .route_layer(axum::middleware::from_fn(require_admin_or_superadmin))
         .route_layer(axum::middleware::from_fn_with_state(
             auth_service,
@@ -698,6 +713,10 @@ pub fn prize_rank_routes(
         .route(
             "/tournaments/{tournament_id}/prize-ranks/{id}",
             delete(prize_rank_handler::delete_prize_rank),
+        )
+        .route(
+            "/tournaments/{tournament_id}/prize-ranks/{id}/restore",
+            post(prize_rank_handler::restore_prize_rank),
         )
         .route_layer(axum::middleware::from_fn(require_admin_or_superadmin))
         .route_layer(axum::middleware::from_fn_with_state(

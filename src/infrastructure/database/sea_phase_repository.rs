@@ -286,7 +286,7 @@ impl PhaseRepository for SeaPhaseRepository {
             .ok_or(AppError::PhaseNotFound(id))?;
 
         if phase_entity.deleted_at.is_none() {
-            return Err(AppError::PhaseNotFound(id));
+            return Err(AppError::PhaseNotDeleted(id));
         }
 
         let mut phase_active: phase::ActiveModel = phase_entity.into_active_model();

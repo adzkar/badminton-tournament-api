@@ -2,7 +2,7 @@ mod common;
 
 use axum::http::{Method, StatusCode};
 use badminton_tournament_api::infrastructure::database::entities::{
-    player_pairs, r#match as match_entity, round, users,
+    phase, player_pairs, r#match as match_entity, round, users,
 };
 use chrono::Utc;
 use common::auth::{bearer_token, call_app};
@@ -60,6 +60,17 @@ async fn soft_delete_round(db: &DatabaseConnection, round_id: Uuid) {
     .update(db)
     .await
     .expect("failed to soft-delete round");
+}
+
+async fn soft_delete_phase(db: &DatabaseConnection, phase_id: Uuid) {
+    phase::ActiveModel {
+        id: Set(phase_id),
+        deleted_at: Set(Some(Utc::now().into())),
+        ..Default::default()
+    }
+    .update(db)
+    .await
+    .expect("failed to soft-delete phase");
 }
 
 async fn add_second_pair(
@@ -837,6 +848,64 @@ async fn match_create_rejects_soft_deleted_round() {
         before,
         tournament_match_count(&test.db, fixture.tournament.id).await,
         "rejected soft-deleted-round creation persisted a match"
+    );
+
+    test.cleanup().await;
+}
+
+#[tokio::test]
+async fn match_create_and_bracket_generation_reject_soft_deleted_phase() {
+    let test = TestDb::new().await;
+    let mut fixtures = FixtureBuilder::new(&test.db);
+    let superadmin = fixtures.superadmin().await;
+    let fixture = fixtures.tournament_with_pair(Some(superadmin.id)).await;
+    let group_phase = fixtures.phase(fixture.tournament.id).await;
+    let round = fixtures.round(group_phase.id).await;
+    let knockout_phase = fixtures.knockout_phase(fixture.tournament.id, 0).await;
+    soft_delete_phase(&test.db, group_phase.id).await;
+    soft_delete_phase(&test.db, knockout_phase.id).await;
+    let admin = fixtures.admin_for_tournament(fixture.tournament.id).await;
+    let token = admin_token(&admin);
+    let before = tournament_match_count(&test.db, fixture.tournament.id).await;
+
+    let create_uri = format!("/tournaments/{}/matches", fixture.tournament.id);
+    let (status, body) = call_app(
+        &test.app,
+        Method::POST,
+        &create_uri,
+        Some(&token),
+        Some(json!({"round_id": round.id})),
+    )
+    .await;
+    assert_eq!(
+        StatusCode::NOT_FOUND,
+        status,
+        "manual creation accepted a round below a soft-deleted phase: {body}"
+    );
+
+    let bracket_uri = format!("/tournaments/{}/brackets/generate", fixture.tournament.id);
+    let (status, body) = call_app(
+        &test.app,
+        Method::POST,
+        &bracket_uri,
+        Some(&token),
+        Some(json!({
+            "phase_id": knockout_phase.id,
+            "rounds": [{"name": "Final", "sequence": 1, "match_count": 1, "points_to_win": 21}],
+            "second_place_slots": 0,
+            "include_third_place_match": false
+        })),
+    )
+    .await;
+    assert_eq!(
+        StatusCode::NOT_FOUND,
+        status,
+        "bracket generation accepted a soft-deleted phase: {body}"
+    );
+    assert_eq!(
+        before,
+        tournament_match_count(&test.db, fixture.tournament.id).await,
+        "rejected soft-deleted-phase operations persisted a match"
     );
 
     test.cleanup().await;

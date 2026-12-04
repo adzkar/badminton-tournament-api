@@ -24,4 +24,10 @@ pub trait SecondPlaceRankingRepository: Send + Sync {
     // TODO: Method will be used for resetting tournament rankings in future implementations
     #[allow(dead_code)]
     async fn reset_tournament(&self, tournament_id: Uuid) -> Result<(), AppError>;
+    /// Replace every ranking for a tournament in one transaction.
+    async fn replace_tournament(
+        &self,
+        tournament_id: Uuid,
+        rankings: Vec<SecondPlaceRanking>,
+    ) -> Result<Vec<SecondPlaceRanking>, AppError>;
 }

@@ -90,6 +90,16 @@ impl PrizeRankRepository for SeaPrizeRankRepository {
         Ok(Self::to_domain(result))
     }
 
+    async fn find_by_id_including_deleted(&self, id: Uuid) -> Result<PrizeRank, AppError> {
+        let result = prize_rank::Entity::find_by_id(id)
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(AppError::PrizeRankNotFound(id))?;
+
+        Ok(Self::to_domain(result))
+    }
+
     async fn find_by_pair_id(
         &self,
         tournament_id: Uuid,
@@ -184,5 +194,27 @@ impl PrizeRankRepository for SeaPrizeRankRepository {
             .map_err(AppError::from_db_err)?;
 
         Ok(())
+    }
+
+    async fn restore(&self, id: Uuid) -> Result<PrizeRank, AppError> {
+        let prize_rank_model = prize_rank::Entity::find_by_id(id)
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(AppError::PrizeRankNotFound(id))?;
+
+        if prize_rank_model.deleted_at.is_none() {
+            return Err(AppError::PrizeRankNotDeleted(id));
+        }
+
+        let mut prize_rank_active: prize_rank::ActiveModel = prize_rank_model.into_active_model();
+        prize_rank_active.deleted_at = Set(None);
+        prize_rank_active.updated_at = Set(Utc::now().into());
+        let result = prize_rank_active
+            .update(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
+
+        Ok(Self::to_domain(result))
     }
 }

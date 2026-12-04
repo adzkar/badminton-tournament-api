@@ -4,7 +4,9 @@ use uuid::Uuid;
 use crate::domain::models::group::Group;
 use crate::domain::models::group_standing::{GroupStanding, TiebreakMethod};
 use crate::domain::repositories::group_repository::{GroupListParams, GroupRepository};
-use crate::domain::repositories::group_standing_repository::GroupStandingRepository;
+use crate::domain::repositories::group_standing_repository::{
+    GroupStandingRepository, MatchStandingResult, StandingPositionUpdate,
+};
 use crate::domain::repositories::match_repository::MatchRepository;
 use crate::error::AppError;
 use crate::services::tournament_access_policy::{TournamentAccessPolicy, TournamentActor};
@@ -154,61 +156,16 @@ impl GroupStandingService {
         old_winner_score: i16,
         old_loser_score: i16,
     ) -> Result<(), AppError> {
-        // Reverse winner's standing
-        if let Some(winner_standing) = self
-            .standing_repo
-            .find_by_group_and_pair(group_id, old_winner_pair_id)
-            .await?
-        {
-            let matches_played = (winner_standing.matches_played - 1).max(0);
-            let wins = (winner_standing.wins - 1).max(0);
-            let losses = winner_standing.losses;
-            let pf = winner_standing.pf - old_winner_score;
-            let pa = winner_standing.pa - old_loser_score;
-            let pd = pf - pa;
-            self.standing_repo
-                .update(
-                    group_id,
-                    old_winner_pair_id,
-                    matches_played,
-                    wins,
-                    losses,
-                    pf,
-                    pa,
-                    pd,
-                )
-                .await?;
-        }
-
-        // Reverse loser's standing
-        if let Some(loser_standing) = self
-            .standing_repo
-            .find_by_group_and_pair(group_id, old_loser_pair_id)
-            .await?
-        {
-            let matches_played = (loser_standing.matches_played - 1).max(0);
-            let wins = loser_standing.wins;
-            let losses = (loser_standing.losses - 1).max(0);
-            let pf = loser_standing.pf - old_loser_score;
-            let pa = loser_standing.pa - old_winner_score;
-            let pd = pf - pa;
-            self.standing_repo
-                .update(
-                    group_id,
-                    old_loser_pair_id,
-                    matches_played,
-                    wins,
-                    losses,
-                    pf,
-                    pa,
-                    pd,
-                )
-                .await?;
-        }
-
-        self.calculate_positions(group_id).await?;
-
-        Ok(())
+        self.standing_repo
+            .reverse_match_result(MatchStandingResult {
+                group_id,
+                winner_pair_id: old_winner_pair_id,
+                loser_pair_id: old_loser_pair_id,
+                winner_score: old_winner_score,
+                loser_score: old_loser_score,
+            })
+            .await?;
+        self.calculate_positions(group_id).await
     }
 
     /// Update standings incrementally after a match is completed
@@ -221,108 +178,16 @@ impl GroupStandingService {
         winner_score: i16,
         loser_score: i16,
     ) -> Result<(), AppError> {
-        // Update winner's standing
-        let winner_standing = self
-            .standing_repo
-            .find_by_group_and_pair(group_id, winner_pair_id)
-            .await?;
-
-        let winner_matches_played = winner_standing
-            .as_ref()
-            .map(|s| s.matches_played)
-            .unwrap_or(0)
-            + 1;
-        let winner_wins = winner_standing.as_ref().map(|s| s.wins).unwrap_or(0) + 1;
-        let winner_losses = winner_standing.as_ref().map(|s| s.losses).unwrap_or(0);
-        let winner_pf = winner_standing.as_ref().map(|s| s.pf).unwrap_or(0) + winner_score;
-        let winner_pa = winner_standing.as_ref().map(|s| s.pa).unwrap_or(0) + loser_score;
-        let winner_pd = winner_pf - winner_pa;
-
-        if let Some(_existing) = winner_standing {
-            self.standing_repo
-                .update(
-                    group_id,
-                    winner_pair_id,
-                    winner_matches_played,
-                    winner_wins,
-                    winner_losses,
-                    winner_pf,
-                    winner_pa,
-                    winner_pd,
-                )
-                .await?;
-        } else {
-            // Create new standing for winner
-            let new_standing = GroupStanding {
-                id: Uuid::new_v4(),
+        self.standing_repo
+            .apply_match_result(MatchStandingResult {
                 group_id,
-                pair_id: winner_pair_id,
-                matches_played: winner_matches_played,
-                wins: winner_wins,
-                losses: winner_losses,
-                pf: winner_pf,
-                pa: winner_pa,
-                pd: winner_pd,
-                position: None,
-                tiebreak_method: None,
-                updated_at: chrono::Utc::now(),
-            };
-            self.standing_repo.create_or_update(new_standing).await?;
-        }
-
-        // Update loser's standing
-        let loser_standing = self
-            .standing_repo
-            .find_by_group_and_pair(group_id, loser_pair_id)
+                winner_pair_id,
+                loser_pair_id,
+                winner_score,
+                loser_score,
+            })
             .await?;
-
-        let loser_matches_played = loser_standing
-            .as_ref()
-            .map(|s| s.matches_played)
-            .unwrap_or(0)
-            + 1;
-        let loser_wins = loser_standing.as_ref().map(|s| s.wins).unwrap_or(0);
-        let loser_losses = loser_standing.as_ref().map(|s| s.losses).unwrap_or(0) + 1;
-        let loser_pf = loser_standing.as_ref().map(|s| s.pf).unwrap_or(0) + loser_score;
-        let loser_pa = loser_standing.as_ref().map(|s| s.pa).unwrap_or(0) + winner_score;
-        let loser_pd = loser_pf - loser_pa;
-
-        if let Some(_existing) = loser_standing {
-            self.standing_repo
-                .update(
-                    group_id,
-                    loser_pair_id,
-                    loser_matches_played,
-                    loser_wins,
-                    loser_losses,
-                    loser_pf,
-                    loser_pa,
-                    loser_pd,
-                )
-                .await?;
-        } else {
-            // Create new standing for loser
-            let new_standing = GroupStanding {
-                id: Uuid::new_v4(),
-                group_id,
-                pair_id: loser_pair_id,
-                matches_played: loser_matches_played,
-                wins: loser_wins,
-                losses: loser_losses,
-                pf: loser_pf,
-                pa: loser_pa,
-                pd: loser_pd,
-                position: None,
-                tiebreak_method: None,
-                updated_at: chrono::Utc::now(),
-            };
-            self.standing_repo.create_or_update(new_standing).await?;
-        }
-
-        // Recalculate positions after updating standings
-        self.calculate_positions(group_id).await?;
-
-        Ok(())
+        self.calculate_positions(group_id).await
     }
 
     /// Calculate and update positions for all pairs in a group
@@ -335,19 +200,25 @@ impl GroupStandingService {
             .iter()
             .map(|standing| standing.pair_id)
             .collect::<HashSet<_>>();
+        let mut position_updates = Vec::new();
 
         for standing in all_standings {
             if !visible_pair_ids.contains(&standing.pair_id)
                 && (standing.position.is_some() || standing.tiebreak_method.is_some())
             {
-                self.standing_repo
-                    .clear_position(group_id, standing.pair_id)
-                    .await?;
+                position_updates.push(StandingPositionUpdate {
+                    pair_id: standing.pair_id,
+                    position: None,
+                    tiebreak_method: None,
+                });
             }
         }
 
         if standings.is_empty() {
-            return Ok(());
+            return self
+                .standing_repo
+                .replace_positions(group_id, position_updates)
+                .await;
         }
 
         // Sort by tiebreaker order: wins (desc) → pd (desc) → pf (desc)
@@ -418,21 +289,20 @@ impl GroupStandingService {
 
             // Assign positions
             for standing in tied_group {
-                self.standing_repo
-                    .set_position(
-                        group_id,
-                        standing.pair_id,
-                        position,
-                        tiebreak_method.clone(),
-                    )
-                    .await?;
+                position_updates.push(StandingPositionUpdate {
+                    pair_id: standing.pair_id,
+                    position: Some(position),
+                    tiebreak_method: tiebreak_method.clone(),
+                });
                 position += 1;
             }
 
             i = j;
         }
 
-        Ok(())
+        self.standing_repo
+            .replace_positions(group_id, position_updates)
+            .await
     }
 
     /// Get the winner of a head-to-head match between two pairs in a group

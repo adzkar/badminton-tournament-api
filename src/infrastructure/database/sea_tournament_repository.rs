@@ -93,6 +93,7 @@ impl TournamentRepository for SeaTournamentRepository {
         search: Option<&str>,
         user_id: Option<Uuid>,
         is_superadmin: bool,
+        include_deleted: bool,
     ) -> Result<u64, AppError> {
         let mut query = tournaments::Entity::find();
 
@@ -110,8 +111,10 @@ impl TournamentRepository for SeaTournamentRepository {
             }
         }
 
-        // Apply soft delete filter (consistent with list default behavior)
-        query = query.filter(tournaments::Column::DeletedAt.is_null());
+        // Apply soft delete filter consistently with list behavior
+        if !include_deleted {
+            query = query.filter(tournaments::Column::DeletedAt.is_null());
+        }
 
         // Apply search filter (case-insensitive)
         if let Some(search) = search {
@@ -275,7 +278,7 @@ impl TournamentRepository for SeaTournamentRepository {
             .ok_or(AppError::TournamentNotFound(id))?;
 
         if tournament.deleted_at.is_none() {
-            return Err(AppError::TournamentNotFound(id));
+            return Err(AppError::TournamentNotDeleted(id));
         }
 
         let mut tournament_active: tournaments::ActiveModel = tournament.into_active_model();

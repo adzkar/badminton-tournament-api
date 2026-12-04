@@ -4,6 +4,7 @@ pub mod community_handler;
 pub mod court_handler;
 pub mod group_handler;
 pub mod group_standing_handler;
+pub mod health_handler;
 pub mod match_handler;
 pub mod phase_handler;
 pub mod player_handler;

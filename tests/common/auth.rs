@@ -14,6 +14,76 @@ use uuid::Uuid;
 
 use super::test_db::TEST_JWT_SECRET;
 
+/// How one authorization-matrix case is expected to affect observable state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SideEffectExpectation {
+    Any,
+    Unchanged,
+    Changed,
+}
+
+type BodyAssertion = Box<dyn Fn(&str, &Value) + Send + Sync>;
+
+/// Response-body expectation for one authorization-matrix case.
+enum BodyExpectation {
+    Exact(Value),
+    Assert(BodyAssertion),
+}
+
+/// One caller expectation in an authorization-matrix scenario.
+pub struct AuthorizationMatrixCase {
+    label: String,
+    token: Option<String>,
+    expected_status: StatusCode,
+    body_expectation: Option<BodyExpectation>,
+    side_effect_expectation: SideEffectExpectation,
+}
+
+impl AuthorizationMatrixCase {
+    /// Create a matrix case for one caller token and expected HTTP status.
+    pub fn new(
+        label: impl Into<String>,
+        token: Option<String>,
+        expected_status: StatusCode,
+    ) -> Self {
+        Self {
+            label: label.into(),
+            token,
+            expected_status,
+            body_expectation: None,
+            side_effect_expectation: SideEffectExpectation::Any,
+        }
+    }
+
+    /// Require the response body to equal an exact JSON value.
+    pub fn exact_body(mut self, expected: Value) -> Self {
+        self.body_expectation = Some(BodyExpectation::Exact(expected));
+        self
+    }
+
+    /// Require the response body to satisfy a caller-specific assertion. The assertion
+    /// receives the case label and response body so failures can identify the caller.
+    pub fn body_assertion(
+        mut self,
+        assertion: impl Fn(&str, &Value) + Send + Sync + 'static,
+    ) -> Self {
+        self.body_expectation = Some(BodyExpectation::Assert(Box::new(assertion)));
+        self
+    }
+
+    /// Require the observable state snapshot to remain unchanged.
+    pub fn expect_state_unchanged(mut self) -> Self {
+        self.side_effect_expectation = SideEffectExpectation::Unchanged;
+        self
+    }
+
+    /// Require the observable state snapshot to change.
+    pub fn expect_state_changed(mut self) -> Self {
+        self.side_effect_expectation = SideEffectExpectation::Changed;
+        self
+    }
+}
+
 /// Mint a short-lived JWT that matches the application's test signing secret.
 pub fn bearer_token(user_id: Uuid, email: &str, roles: &[&str]) -> String {
     let claims = Claims {
@@ -115,6 +185,59 @@ pub async fn assert_status_matrix(
             *expected, status,
             "{label} returned unexpected status with body {body}"
         );
+    }
+}
+
+/// Execute the same endpoint scenario across caller types and assert response status,
+/// response body, and observable database side effects for each case.
+pub async fn assert_authorization_matrix<T, F, Fut>(
+    app: &Router,
+    method: Method,
+    uri: &str,
+    body: Option<Value>,
+    cases: Vec<AuthorizationMatrixCase>,
+    mut snapshot: F,
+) where
+    T: Debug + PartialEq,
+    F: FnMut() -> Fut,
+    Fut: Future<Output = T>,
+{
+    for case in cases {
+        let AuthorizationMatrixCase {
+            label,
+            token,
+            expected_status,
+            body_expectation,
+            side_effect_expectation,
+        } = case;
+
+        let before = snapshot().await;
+        let (status, response_body) =
+            call_app(app, method.clone(), uri, token.as_deref(), body.clone()).await;
+        assert_eq!(
+            expected_status, status,
+            "{label} returned unexpected status with body {response_body}"
+        );
+
+        if let Some(expectation) = body_expectation {
+            match expectation {
+                BodyExpectation::Exact(expected) => {
+                    assert_eq!(expected, response_body, "{label} returned unexpected body")
+                }
+                BodyExpectation::Assert(assertion) => assertion(&label, &response_body),
+            }
+        }
+
+        let after = snapshot().await;
+        match side_effect_expectation {
+            SideEffectExpectation::Any => {}
+            SideEffectExpectation::Unchanged => {
+                assert_eq!(before, after, "{label} changed observable state")
+            }
+            SideEffectExpectation::Changed => {
+                assert_ne!(before, after, "{label} did not change observable state")
+            }
+        }
     }
 }
 

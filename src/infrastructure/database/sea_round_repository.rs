@@ -290,7 +290,7 @@ impl RoundRepository for SeaRoundRepository {
             .ok_or(AppError::RoundNotFound(id))?;
 
         if round_entity.deleted_at.is_none() {
-            return Err(AppError::RoundNotFound(id));
+            return Err(AppError::RoundNotDeleted(id));
         }
 
         let mut round_active: round::ActiveModel = round_entity.into_active_model();

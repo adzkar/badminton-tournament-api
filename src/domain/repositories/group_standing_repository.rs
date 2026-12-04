@@ -3,6 +3,24 @@ use crate::error::AppError;
 use async_trait::async_trait;
 use uuid::Uuid;
 
+/// Score information needed to apply or reverse one completed match in group standings.
+#[derive(Debug, Clone)]
+pub struct MatchStandingResult {
+    pub group_id: Uuid,
+    pub winner_pair_id: Uuid,
+    pub loser_pair_id: Uuid,
+    pub winner_score: i16,
+    pub loser_score: i16,
+}
+
+/// One atomic position or tiebreak assignment in a group-standing recalculation.
+#[derive(Debug, Clone)]
+pub struct StandingPositionUpdate {
+    pub pair_id: Uuid,
+    pub position: Option<i16>,
+    pub tiebreak_method: Option<TiebreakMethod>,
+}
+
 #[async_trait]
 pub trait GroupStandingRepository: Send + Sync {
     async fn list_by_group(
@@ -49,6 +67,16 @@ pub trait GroupStandingRepository: Send + Sync {
         group_id: Uuid,
         pair_id: Uuid,
     ) -> Result<GroupStanding, AppError>;
+    /// Apply both sides of a completed match to standings in one transaction.
+    async fn apply_match_result(&self, result: MatchStandingResult) -> Result<(), AppError>;
+    /// Reverse both sides of a previously completed match in one transaction.
+    async fn reverse_match_result(&self, result: MatchStandingResult) -> Result<(), AppError>;
+    /// Apply every position and tiebreak assignment for a group in one transaction.
+    async fn replace_positions(
+        &self,
+        group_id: Uuid,
+        updates: Vec<StandingPositionUpdate>,
+    ) -> Result<(), AppError>;
     // TODO: Method will be used for resetting group standings in future implementations
     async fn reset_group(&self, group_id: Uuid) -> Result<(), AppError>;
 }

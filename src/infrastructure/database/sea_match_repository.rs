@@ -3,7 +3,7 @@ use chrono::Utc;
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, FromQueryResult,
     IntoActiveModel, Order, PaginatorTrait, QueryFilter, QueryOrder, QuerySelect, QueryTrait, Set,
-    Statement,
+    Statement, TransactionTrait,
 };
 use std::str::FromStr;
 use std::sync::Arc;
@@ -21,6 +21,7 @@ use crate::infrastructure::database::entities::{
     communities, phase, player_pairs, players, r#match as match_entity, round,
 };
 use crate::infrastructure::database::tournament_access::check_tournament_access;
+use crate::infrastructure::database::tournament_integrity::ensure_round_in_tournament;
 
 pub struct SeaMatchRepository {
     db: Arc<DatabaseConnection>,
@@ -730,6 +731,9 @@ impl MatchRepository for SeaMatchRepository {
         tournament_id: Uuid,
         params: CreateMatchParams,
     ) -> Result<Match, AppError> {
+        let txn = self.db.begin().await.map_err(AppError::from_db_err)?;
+        ensure_round_in_tournament(&txn, params.round_id, tournament_id).await?;
+
         let new_match = match_entity::ActiveModel {
             id: Set(Uuid::new_v4()),
             tournament_id: Set(tournament_id),
@@ -761,9 +765,10 @@ impl MatchRepository for SeaMatchRepository {
         };
 
         let result = new_match
-            .insert(self.db.as_ref())
+            .insert(&txn)
             .await
             .map_err(AppError::from_db_err)?;
+        txn.commit().await.map_err(AppError::from_db_err)?;
 
         // Update denormalized fields if pairs are provided
         if params.pair_a_id.is_some() || params.pair_b_id.is_some() {
@@ -1955,6 +1960,7 @@ impl MatchRepository for SeaMatchRepository {
 
     async fn find_phase_by_id(&self, phase_id: Uuid) -> Result<(Uuid, String, Uuid), AppError> {
         let phase = phase::Entity::find_by_id(phase_id)
+            .filter(phase::Column::DeletedAt.is_null())
             .one(self.db.as_ref())
             .await
             .map_err(AppError::from_db_err)?
@@ -2121,8 +2127,6 @@ impl MatchRepository for SeaMatchRepository {
         second_place_slots: i16,
         include_third_place_match: bool,
     ) -> Result<Vec<(Uuid, String, i16, Vec<(Uuid, Option<Uuid>, Option<String>)>)>, AppError> {
-        use sea_orm::TransactionTrait;
-
         let txn = self.db.begin().await.map_err(AppError::from_db_err)?;
 
         // Sort rounds by sequence to ensure proper order (Final first, then backwards)

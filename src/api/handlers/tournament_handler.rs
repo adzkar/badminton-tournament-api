@@ -41,7 +41,12 @@ pub async fn list_tournaments(
 
     let tournaments = tournament_service.list(context).await?;
     let total = tournament_service
-        .count(params.search, Some(user_id), is_superadmin)
+        .count(
+            params.search,
+            Some(user_id),
+            is_superadmin,
+            params.include_deleted,
+        )
         .await?;
 
     let response = ListResponse::new(
@@ -134,12 +139,16 @@ pub async fn delete_tournament(
 /// Restores a soft-deleted tournament.
 pub async fn restore_tournament(
     State(tournament_service): State<Arc<TournamentService>>,
-    Extension(_claims): Extension<Claims>,
+    Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> Result<Json<SuccessResponse<TournamentDto>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
-    let tournament = tournament_service.restore(id).await?;
+    let user_id = Uuid::parse_str(&claims.sub).map_err(|_| AppError::Unauthorized)?;
+    let is_superadmin = claims.roles.iter().any(|role| role == "superadmin");
+    let tournament = tournament_service
+        .restore(id, Some(user_id), is_superadmin)
+        .await?;
 
     Ok(Json(SuccessResponse::new(
         "Tournament restored successfully",

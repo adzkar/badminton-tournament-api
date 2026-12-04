@@ -9,7 +9,9 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::api::dto::player_pair_dto::PlayerPairStatus;
-use crate::domain::models::player_pair::{PlayerPairWithPlayers, PlayerRegistrationInfo};
+use crate::domain::models::player_pair::{
+    canonical_player_order, PlayerPairWithPlayers, PlayerRegistrationInfo,
+};
 use crate::domain::repositories::player_pair_repository::{
     PlayerPairListParams, PlayerPairRepository,
 };
@@ -432,6 +434,7 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
                 "player1_id and player2_id must be different",
             ));
         }
+        let (player1_id, player2_id) = canonical_player_order(player1_id, player2_id);
 
         let status_str = match status {
             PlayerPairStatus::Active => "active",
@@ -480,33 +483,19 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
             .map_err(AppError::from_db_err)?
             .ok_or(AppError::PlayerPairNotFound(id))?;
 
+        let requested_player1_id = player1_id.unwrap_or(player_pair.player1_id);
+        let requested_player2_id = player2_id.unwrap_or(player_pair.player2_id);
+        if requested_player1_id == requested_player2_id {
+            return Err(AppError::PlayerPairEmptyRequiredField(
+                "player1_id and player2_id must be different",
+            ));
+        }
+        let (canonical_player1_id, canonical_player2_id) =
+            canonical_player_order(requested_player1_id, requested_player2_id);
+
         let mut player_pair_active: player_pairs::ActiveModel = player_pair.into_active_model();
-
-        if let Some(player1_id) = player1_id {
-            // Validate constraint: player1_id <> player2_id
-            let current_player2_id = player_pair_active.player2_id.clone();
-            if let Set(current_p2) = current_player2_id {
-                if player1_id == current_p2 {
-                    return Err(AppError::PlayerPairEmptyRequiredField(
-                        "player1_id and player2_id must be different",
-                    ));
-                }
-            }
-            player_pair_active.player1_id = Set(player1_id);
-        }
-
-        if let Some(player2_id) = player2_id {
-            // Validate constraint: player1_id <> player2_id
-            let current_player1_id = player_pair_active.player1_id.clone();
-            if let Set(current_p1) = current_player1_id {
-                if player2_id == current_p1 {
-                    return Err(AppError::PlayerPairEmptyRequiredField(
-                        "player1_id and player2_id must be different",
-                    ));
-                }
-            }
-            player_pair_active.player2_id = Set(player2_id);
-        }
+        player_pair_active.player1_id = Set(canonical_player1_id);
+        player_pair_active.player2_id = Set(canonical_player2_id);
 
         if let Some(status) = status {
             let status_str = match status {
@@ -585,7 +574,7 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
             .ok_or(AppError::PlayerPairNotFound(id))?;
 
         if player_pair.deleted_at.is_none() {
-            return Err(AppError::PlayerPairNotFound(id));
+            return Err(AppError::PlayerPairNotDeleted(id));
         }
 
         let mut player_pair_active: player_pairs::ActiveModel = player_pair.into_active_model();

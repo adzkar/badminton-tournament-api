@@ -68,7 +68,7 @@ impl CourtService {
         search: Option<&str>,
     ) -> Result<u64, AppError> {
         self.court_repo
-            .count(search, Some(tournament_id), None, true)
+            .count(search, Some(tournament_id), None, true, false)
             .await
     }
 
@@ -136,6 +136,7 @@ impl CourtService {
         tournament_id: Option<uuid::Uuid>,
         user_id: Option<uuid::Uuid>,
         is_superadmin: bool,
+        include_deleted: bool,
     ) -> Result<u64, AppError> {
         let actor = Self::actor(user_id, is_superadmin);
         if let Some(tournament_id) = tournament_id {
@@ -147,7 +148,13 @@ impl CourtService {
         }
 
         self.court_repo
-            .count(search.as_deref(), tournament_id, user_id, is_superadmin)
+            .count(
+                search.as_deref(),
+                tournament_id,
+                user_id,
+                is_superadmin,
+                include_deleted,
+            )
             .await
     }
 
@@ -219,7 +226,7 @@ impl CourtService {
         user_id: Option<uuid::Uuid>,
         is_superadmin: bool,
     ) -> Result<(), AppError> {
-        self.authorize_court(id, tournament_id, user_id, is_superadmin, false)
+        self.authorize_court(id, tournament_id, user_id, is_superadmin, true)
             .await?;
 
         self.court_repo.delete(id).await

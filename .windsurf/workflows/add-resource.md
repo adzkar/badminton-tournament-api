@@ -22,7 +22,7 @@ Before starting, you need to gather the following information about the entity y
 4. **Delete policy** (refer to database_schema.md):
    - `soft` - uses `deleted_at` column (default for most tables)
    - `hard` - permanent delete (for junction tables like `user_roles`, `group_members`)
-   - `none` - no delete operation at all (for `matches`, `match_sets`, `roles`, `transaction_types`)
+   - `none` - no delete operation at all (for `matches`, `match_sets`, `roles`, `transaction_type`)
 
 **Validate against schema rules:**
 
@@ -33,7 +33,7 @@ Before starting, you need to gather the following information about the entity y
 - **Soft delete tables**: Must include `deleted_at TIMESTAMPTZ NULL` column
 - **Cascade deletes**: Tournament-scoped tables need `ON DELETE CASCADE` on foreign keys
 - **No delete tables**: `matches` and `match_sets` have no delete operation
-- **Seed tables**: `roles` and `transaction_types` have no delete operation
+- **Seed tables**: `roles` and `transaction_type` have no delete operation
 
 ---
 

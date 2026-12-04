@@ -1,4 +1,5 @@
 pub mod entities;
+pub mod match_concurrency;
 pub mod sea_community_repository;
 pub mod sea_court_repository;
 pub mod sea_group_member_repository;
@@ -20,3 +21,4 @@ pub mod sea_user_repository;
 pub mod search_filters;
 pub mod superadmin_seed;
 pub mod tournament_access;
+pub mod tournament_integrity;

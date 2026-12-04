@@ -11,7 +11,10 @@ pub struct PhaseQueryParams {
     pub page: u64,
     #[serde(default = "default_page_size")]
     pub page_size: u64,
+    #[serde(default)]
     pub search: Option<String>,
+    #[serde(default)]
+    pub include_deleted: bool,
 }
 
 #[derive(Serialize)]

@@ -101,6 +101,15 @@ cargo run
 
 The server will start on `http://0.0.0.0:3000`
 
+### Operational Health Checks
+
+The API exposes intentionally public, lightweight health endpoints for load balancers and orchestrators:
+
+- `GET /health` and `GET /health/live` report process liveness. They return HTTP 200 with `{"status":"ok"}` whenever the process can answer and do not depend on external services.
+- `GET /health/ready` reports readiness by checking PostgreSQL connectivity. It returns HTTP 200 with `{"status":"ok"}` when the database is reachable and HTTP 503 with `{"status":"unavailable"}` when it is not. The failure body is deliberately generic and does not include database errors, hosts, credentials, connection strings, or SQL.
+
+Redis is not part of the readiness result; Redis-backed rate limiting has its own fail-closed behavior for the limited authentication and public mutation endpoints documented in [docs/api_endpoints.md](docs/api_endpoints.md).
+
 ## Architecture
 
 This project follows a strict **Layered Architecture** pattern:
@@ -150,6 +159,8 @@ For detailed schema information, see [docs/database_schema.md](docs/database_sch
 - [API Endpoints](docs/api_endpoints.md) - Complete API reference
 - [Database Schema](docs/database_schema.md) - Complete database design
 - [Match State Machine](docs/match_state_machine.md) - Match lifecycle states, transitions, validation, and decision gates
+- [Database Integrity Preflight](docs/database_integrity_preflight.md) - Constraint preflight and migration-safety procedure
+- [Database Constraint Inventory](docs/database_constraint_inventory.md) - Constraint decisions, implementation status, and gate-pending rows
 - [Project Architecture](docs/axum_project_architecture.md) - Architecture patterns
 - [RBAC System](docs/rbac_system.md) - Role-based access control implementation
 - [AI Development Guide](docs/ai_init_guide.md) - AI assistant development guidelines

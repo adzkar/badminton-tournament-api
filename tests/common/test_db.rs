@@ -8,6 +8,10 @@ use badminton_tournament_api::config::{
 use badminton_tournament_api::infrastructure::redis_rate_limiter::RedisRateLimiter;
 use migration::{Migrator, MigratorTrait};
 use sea_orm::{ConnectionTrait, Database, DatabaseConnection, DbBackend, Statement};
+use tokio::io::copy_bidirectional;
+use tokio::net::{TcpListener, TcpStream};
+use tokio::sync::watch;
+use tokio::task::JoinHandle;
 use url::Url;
 use uuid::Uuid;
 
@@ -29,13 +33,27 @@ impl TestDb {
 
     /// Create a test application with customized security configuration.
     pub async fn new_with_customization(customize: impl FnOnce(&mut AppConfig)) -> Self {
-        dotenvy::dotenv().ok();
-        let base_url = env::var("TEST_DATABASE_URL").unwrap_or_else(|_| {
-            panic!("TEST_DATABASE_URL must point to a PostgreSQL database for integration tests")
-        });
+        let base_url = test_database_url();
+        Self::new_with_database_urls(base_url.clone(), base_url, customize).await
+    }
 
+    /// Create a test application whose PostgreSQL traffic can be interrupted and restored.
+    pub async fn new_with_postgres_proxy() -> (Self, TestPostgresProxy) {
+        let direct_base_url = test_database_url();
+        let proxy = TestPostgresProxy::start(&direct_base_url).await;
+        let proxied_base_url = proxy.proxied_database_url(&direct_base_url);
+        let test = Self::new_with_database_urls(proxied_base_url, direct_base_url, |_| {}).await;
+
+        (test, proxy)
+    }
+
+    async fn new_with_database_urls(
+        connect_base_url: String,
+        cleanup_base_url: String,
+        customize: impl FnOnce(&mut AppConfig),
+    ) -> Self {
         let schema_name = format!("badminton_test_{}", Uuid::new_v4().simple());
-        let admin = Database::connect(&base_url)
+        let admin = Database::connect(&connect_base_url)
             .await
             .expect("failed to connect to test database");
         admin
@@ -46,7 +64,7 @@ impl TestDb {
             .await
             .expect("failed to create disposable test schema");
 
-        let test_url = database_url_with_search_path(&base_url, &schema_name);
+        let test_url = database_url_with_search_path(&connect_base_url, &schema_name);
         let db = Database::connect(&test_url)
             .await
             .expect("failed to connect to disposable test schema");
@@ -56,7 +74,7 @@ impl TestDb {
             .await
             .expect("failed to migrate disposable test schema");
 
-        let mut config = test_app_config(&base_url, &schema_name);
+        let mut config = test_app_config(&connect_base_url, &schema_name);
         customize(&mut config);
         let rate_limiter = RedisRateLimiter::connect(&config.rate_limit, &config.jwt_secret)
             .await
@@ -67,7 +85,7 @@ impl TestDb {
             app,
             db,
             schema_name,
-            base_url,
+            base_url: cleanup_base_url,
         }
     }
 
@@ -96,6 +114,115 @@ impl TestDb {
             .await
             .expect("failed to drop disposable test schema");
     }
+}
+
+/// A loopback TCP proxy that can temporarily interrupt PostgreSQL connectivity in tests.
+pub struct TestPostgresProxy {
+    port: u16,
+    enabled: watch::Sender<bool>,
+    listener_task: JoinHandle<()>,
+}
+
+impl TestPostgresProxy {
+    async fn start(database_url: &str) -> Self {
+        let url = Url::parse(database_url).expect("TEST_DATABASE_URL must be a valid URL");
+        let target_host = url
+            .host_str()
+            .filter(|host| !host.is_empty())
+            .expect("proxied PostgreSQL tests require a TCP database host")
+            .to_string();
+        let target_port = url.port().unwrap_or(5432);
+        let listener = TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("failed to bind PostgreSQL test proxy");
+        let port = listener
+            .local_addr()
+            .expect("failed to inspect PostgreSQL test proxy address")
+            .port();
+        let (enabled, enabled_rx) = watch::channel(true);
+        let enabled_for_listener = enabled.clone();
+
+        let listener_task = tokio::spawn(async move {
+            loop {
+                let Ok((mut client, _)) = listener.accept().await else {
+                    continue;
+                };
+                if !*enabled_rx.borrow() {
+                    continue;
+                }
+
+                let target_host = target_host.clone();
+                let connection_enabled = enabled_for_listener.subscribe();
+                tokio::spawn(async move {
+                    if !*connection_enabled.borrow() {
+                        return;
+                    }
+                    let Ok(mut server) =
+                        TcpStream::connect((target_host.as_str(), target_port)).await
+                    else {
+                        return;
+                    };
+                    if !*connection_enabled.borrow() {
+                        return;
+                    }
+
+                    tokio::select! {
+                        _ = copy_bidirectional(&mut client, &mut server) => {},
+                        _ = wait_until_disabled(connection_enabled) => {},
+                    }
+                });
+            }
+        });
+
+        Self {
+            port,
+            enabled,
+            listener_task,
+        }
+    }
+
+    /// Drop active proxied connections and reject new connections.
+    pub fn disable(&self) {
+        let _ = self.enabled.send(false);
+    }
+
+    /// Allow new proxied connections after an interruption.
+    pub fn enable(&self) {
+        let _ = self.enabled.send(true);
+    }
+
+    fn proxied_database_url(&self, database_url: &str) -> String {
+        let mut url = Url::parse(database_url).expect("TEST_DATABASE_URL must be a valid URL");
+        url.set_host(Some("127.0.0.1"))
+            .expect("failed to point test database URL at proxy host");
+        url.set_port(Some(self.port))
+            .expect("failed to point test database URL at proxy port");
+        url.into()
+    }
+}
+
+impl Drop for TestPostgresProxy {
+    fn drop(&mut self) {
+        self.listener_task.abort();
+    }
+}
+
+async fn wait_until_disabled(mut enabled: watch::Receiver<bool>) {
+    loop {
+        if !*enabled.borrow_and_update() {
+            return;
+        }
+        if enabled.changed().await.is_err() {
+            return;
+        }
+    }
+}
+
+fn test_database_url() -> String {
+    dotenvy::dotenv().ok();
+    env::var("TEST_DATABASE_URL").unwrap_or_else(|_| {
+        panic!("TEST_DATABASE_URL must point to a PostgreSQL database for integration tests")
+    })
 }
 
 fn test_app_config(database_url: &str, schema_name: &str) -> AppConfig {

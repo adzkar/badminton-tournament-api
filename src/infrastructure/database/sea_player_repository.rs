@@ -83,6 +83,7 @@ impl PlayerRepository for SeaPlayerRepository {
         search: Option<&str>,
         community_id: Option<Uuid>,
         tournament_id: Option<Uuid>,
+        include_deleted: bool,
     ) -> Result<u64, AppError> {
         let mut query = players::Entity::find();
 
@@ -96,8 +97,10 @@ impl PlayerRepository for SeaPlayerRepository {
             query = query.filter(players::Column::CommunityId.eq(community_id));
         }
 
-        // Apply soft delete filter (consistent with list default behavior)
-        query = query.filter(players::Column::DeletedAt.is_null());
+        // Apply soft delete filter consistently with list behavior
+        if !include_deleted {
+            query = query.filter(players::Column::DeletedAt.is_null());
+        }
 
         // Apply search filter (case-insensitive)
         if let Some(search) = search {
@@ -250,7 +253,7 @@ impl PlayerRepository for SeaPlayerRepository {
             .ok_or(AppError::PlayerNotFound(id))?;
 
         if player.deleted_at.is_none() {
-            return Err(AppError::PlayerNotFound(id));
+            return Err(AppError::PlayerNotDeleted(id));
         }
 
         let mut player_active: players::ActiveModel = player.into_active_model();

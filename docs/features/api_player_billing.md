@@ -388,8 +388,8 @@ Based on the existing transaction_type table:
 **Database Level:**
 ```sql
 -- Critical indexes for performance
-CREATE INDEX idx_transactions_tournament_player ON transactions(tournament_id, player_id, deleted_at);
-CREATE INDEX idx_transactions_tournament_type ON transactions(tournament_id, transaction_type, deleted_at);
+CREATE INDEX idx_transaction_tournament_player ON "transaction" (tournament_id, player_id, deleted_at);
+CREATE INDEX idx_transaction_tournament_type ON "transaction" (tournament_id, transaction_type, deleted_at);
 CREATE INDEX idx_players_tournament_community ON players(tournament_id, community_id, deleted_at);
 ```
 

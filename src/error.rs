@@ -37,6 +37,9 @@ pub enum AppError {
     #[error("User already deleted: {0}")]
     UserAlreadyDeleted(uuid::Uuid),
 
+    #[error("User is not deleted: {0}")]
+    UserNotDeleted(uuid::Uuid),
+
     // Tournament domain errors
     #[error("Tournament not found: {0}")]
     TournamentNotFound(uuid::Uuid),
@@ -46,6 +49,9 @@ pub enum AppError {
 
     #[error("Tournament already deleted: {0}")]
     TournamentAlreadyDeleted(uuid::Uuid),
+
+    #[error("Tournament is not deleted: {0}")]
+    TournamentNotDeleted(uuid::Uuid),
 
     // Community domain errors
     #[error("Community not found: {0}")]
@@ -57,6 +63,9 @@ pub enum AppError {
     #[error("Community already deleted: {0}")]
     CommunityAlreadyDeleted(uuid::Uuid),
 
+    #[error("Community is not deleted: {0}")]
+    CommunityNotDeleted(uuid::Uuid),
+
     // Player domain errors
     #[error("Player not found: {0}")]
     PlayerNotFound(uuid::Uuid),
@@ -66,6 +75,9 @@ pub enum AppError {
 
     #[error("Player already deleted: {0}")]
     PlayerAlreadyDeleted(uuid::Uuid),
+
+    #[error("Player is not deleted: {0}")]
+    PlayerNotDeleted(uuid::Uuid),
 
     // PlayerPair domain errors
     #[error("Player pair not found: {0}")]
@@ -77,6 +89,9 @@ pub enum AppError {
     #[error("Player pair already deleted: {0}")]
     PlayerPairAlreadyDeleted(uuid::Uuid),
 
+    #[error("Player pair is not deleted: {0}")]
+    PlayerPairNotDeleted(uuid::Uuid),
+
     // Court domain errors
     #[error("Court not found: {0}")]
     CourtNotFound(uuid::Uuid),
@@ -86,6 +101,9 @@ pub enum AppError {
 
     #[error("Court already deleted: {0}")]
     CourtAlreadyDeleted(uuid::Uuid),
+
+    #[error("Court is not deleted: {0}")]
+    CourtNotDeleted(uuid::Uuid),
 
     // PlayerRegistration domain errors
     #[error("Player registration not found: {0}")]
@@ -104,9 +122,19 @@ pub enum AppError {
     #[error("Group already deleted: {0}")]
     GroupAlreadyDeleted(uuid::Uuid),
 
+    #[error("Group is not deleted: {0}")]
+    GroupNotDeleted(uuid::Uuid),
+
     // GroupMember domain errors
     #[error("Group member not found: {0}")]
     GroupMemberNotFound(uuid::Uuid),
+
+    // GroupStanding domain errors
+    #[error("Group standing not found for group {group_id} and pair {pair_id}")]
+    GroupStandingNotFound {
+        group_id: uuid::Uuid,
+        pair_id: uuid::Uuid,
+    },
 
     // Phase domain errors
     #[error("Phase not found: {0}")]
@@ -118,6 +146,9 @@ pub enum AppError {
     #[error("Phase already deleted: {0}")]
     PhaseAlreadyDeleted(uuid::Uuid),
 
+    #[error("Phase is not deleted: {0}")]
+    PhaseNotDeleted(uuid::Uuid),
+
     // Round domain errors
     #[error("Round not found: {0}")]
     RoundNotFound(uuid::Uuid),
@@ -127,6 +158,9 @@ pub enum AppError {
 
     #[error("Round already deleted: {0}")]
     RoundAlreadyDeleted(uuid::Uuid),
+
+    #[error("Round is not deleted: {0}")]
+    RoundNotDeleted(uuid::Uuid),
 
     // Match domain errors
     #[error("Match not found: {0}")]
@@ -146,6 +180,9 @@ pub enum AppError {
     #[error("Transaction already deleted: {0}")]
     TransactionAlreadyDeleted(uuid::Uuid),
 
+    #[error("Transaction is not deleted: {0}")]
+    TransactionNotDeleted(uuid::Uuid),
+
     #[error("Invalid transaction type: {0}")]
     TransactionInvalidType(i32),
 
@@ -155,12 +192,18 @@ pub enum AppError {
     #[error("Transaction amount cannot be zero")]
     TransactionAmountZero,
 
+    #[error("Invalid amount {amount} for transaction type {transaction_type}")]
+    TransactionInvalidAmountForType { transaction_type: i16, amount: i32 },
+
     // PrizeRank domain errors
     #[error("Prize rank not found: {0}")]
     PrizeRankNotFound(uuid::Uuid),
 
     #[error("Prize rank already deleted: {0}")]
     PrizeRankAlreadyDeleted(uuid::Uuid),
+
+    #[error("Prize rank is not deleted: {0}")]
+    PrizeRankNotDeleted(uuid::Uuid),
 
     #[error("Pair already has an active prize rank entry")]
     PrizeRankPairAlreadyExists,
@@ -202,7 +245,12 @@ impl AppError {
 
         if details.is_unique_violation() {
             match details.constraint.as_deref() {
-                Some("users_email_key") => return AppError::EmailAlreadyTaken,
+                Some("users_email_key") | Some("uq_users_live_email") => {
+                    return AppError::EmailAlreadyTaken
+                }
+                Some("uq_prize_rank_live_tournament_pair") => {
+                    return AppError::PrizeRankPairAlreadyExists
+                }
                 Some("users_pkey") => return AppError::BadRequest("Invalid user ID".to_string()),
                 Some("idx_player_registrations_unique") => {
                     return AppError::PlayerAlreadyRegistered
@@ -245,6 +293,10 @@ impl AppError {
 
         if details.is_not_null_violation() {
             return AppError::BadRequest("Required field cannot be empty".to_string());
+        }
+
+        if details.is_check_violation() {
+            return AppError::BadRequest("Invalid data violates a database constraint".to_string());
         }
 
         AppError::Database
@@ -305,10 +357,15 @@ impl DatabaseErrorDetails {
         self.sqlstate.as_deref() == Some("23502")
     }
 
+    fn is_check_violation(&self) -> bool {
+        self.sqlstate.as_deref() == Some("23514")
+    }
+
     fn maps_to_client_error(&self) -> bool {
         self.is_unique_violation()
             || self.is_foreign_key_violation()
             || self.is_not_null_violation()
+            || self.is_check_violation()
     }
 }
 
@@ -385,43 +442,56 @@ impl IntoResponse for AppError {
             AppError::UserNotFound(_) => StatusCode::NOT_FOUND,
             AppError::EmailAlreadyTaken => StatusCode::CONFLICT,
             AppError::UserAlreadyDeleted(_) => StatusCode::CONFLICT,
+            AppError::UserNotDeleted(_) => StatusCode::CONFLICT,
             AppError::TournamentNotFound(_) => StatusCode::NOT_FOUND,
             AppError::TournamentEmptyRequiredField(_) => StatusCode::BAD_REQUEST,
             AppError::TournamentAlreadyDeleted(_) => StatusCode::CONFLICT,
+            AppError::TournamentNotDeleted(_) => StatusCode::CONFLICT,
             AppError::CommunityNotFound(_) => StatusCode::NOT_FOUND,
             AppError::CommunityEmptyRequiredField(_) => StatusCode::BAD_REQUEST,
             AppError::CommunityAlreadyDeleted(_) => StatusCode::CONFLICT,
+            AppError::CommunityNotDeleted(_) => StatusCode::CONFLICT,
             AppError::PlayerNotFound(_) => StatusCode::NOT_FOUND,
             AppError::PlayerEmptyRequiredField(_) => StatusCode::BAD_REQUEST,
             AppError::PlayerAlreadyDeleted(_) => StatusCode::CONFLICT,
+            AppError::PlayerNotDeleted(_) => StatusCode::CONFLICT,
             AppError::PlayerPairNotFound(_) => StatusCode::NOT_FOUND,
             AppError::PlayerPairEmptyRequiredField(_) => StatusCode::BAD_REQUEST,
             AppError::PlayerPairAlreadyDeleted(_) => StatusCode::CONFLICT,
+            AppError::PlayerPairNotDeleted(_) => StatusCode::CONFLICT,
             AppError::CourtNotFound(_) => StatusCode::NOT_FOUND,
             AppError::CourtEmptyRequiredField(_) => StatusCode::BAD_REQUEST,
             AppError::CourtAlreadyDeleted(_) => StatusCode::CONFLICT,
+            AppError::CourtNotDeleted(_) => StatusCode::CONFLICT,
             AppError::PlayerRegistrationNotFound(_) => StatusCode::NOT_FOUND,
             AppError::PlayerAlreadyRegistered => StatusCode::CONFLICT,
             AppError::GroupNotFound(_) => StatusCode::NOT_FOUND,
             AppError::GroupEmptyRequiredField(_) => StatusCode::BAD_REQUEST,
             AppError::GroupAlreadyDeleted(_) => StatusCode::CONFLICT,
+            AppError::GroupNotDeleted(_) => StatusCode::CONFLICT,
             AppError::GroupMemberNotFound(_) => StatusCode::NOT_FOUND,
+            AppError::GroupStandingNotFound { .. } => StatusCode::NOT_FOUND,
             AppError::PhaseNotFound(_) => StatusCode::NOT_FOUND,
             AppError::PhaseEmptyRequiredField(_) => StatusCode::BAD_REQUEST,
             AppError::PhaseAlreadyDeleted(_) => StatusCode::CONFLICT,
+            AppError::PhaseNotDeleted(_) => StatusCode::CONFLICT,
             AppError::RoundNotFound(_) => StatusCode::NOT_FOUND,
             AppError::RoundEmptyRequiredField(_) => StatusCode::BAD_REQUEST,
             AppError::RoundAlreadyDeleted(_) => StatusCode::CONFLICT,
+            AppError::RoundNotDeleted(_) => StatusCode::CONFLICT,
             AppError::MatchNotFound(_) => StatusCode::NOT_FOUND,
             AppError::TransactionTypeNotFound(_) => StatusCode::NOT_FOUND,
             AppError::TransactionNotFound(_) => StatusCode::NOT_FOUND,
             AppError::TransactionEmptyRequiredField(_) => StatusCode::BAD_REQUEST,
             AppError::TransactionAlreadyDeleted(_) => StatusCode::CONFLICT,
+            AppError::TransactionNotDeleted(_) => StatusCode::CONFLICT,
             AppError::TransactionInvalidType(_) => StatusCode::BAD_REQUEST,
             AppError::TransactionInvalidPaymentMethod(_) => StatusCode::BAD_REQUEST,
             AppError::TransactionAmountZero => StatusCode::BAD_REQUEST,
+            AppError::TransactionInvalidAmountForType { .. } => StatusCode::BAD_REQUEST,
             AppError::PrizeRankNotFound(_) => StatusCode::NOT_FOUND,
             AppError::PrizeRankAlreadyDeleted(_) => StatusCode::CONFLICT,
+            AppError::PrizeRankNotDeleted(_) => StatusCode::CONFLICT,
             AppError::PrizeRankPairAlreadyExists => StatusCode::CONFLICT,
             AppError::PrizeRankInvalidRank => StatusCode::BAD_REQUEST,
             AppError::PrizeRankInvalidGrossAmount => StatusCode::BAD_REQUEST,
@@ -527,6 +597,19 @@ mod tests {
         assert!(!body.contains("secret_table"));
         assert!(!body.contains("sensitive-user@example.com"));
         assert!(!body.contains("SQLSTATE"));
+    }
+
+    #[test]
+    fn group_standing_not_found_is_not_found_and_identifies_group_and_pair() {
+        let group_id = uuid::Uuid::new_v4();
+        let pair_id = uuid::Uuid::new_v4();
+        let error = AppError::GroupStandingNotFound { group_id, pair_id };
+
+        assert_eq!(
+            error.to_string(),
+            format!("Group standing not found for group {group_id} and pair {pair_id}")
+        );
+        assert_eq!(StatusCode::NOT_FOUND, error.into_response().status());
     }
 
     #[test]

@@ -49,7 +49,7 @@ MODULE_DEFINITIONS = {
     "Groups & Standings": ["groups", "group_members", "group_standings", "second_place_rankings"],
     "Courts": ["courts"],
     "Phases, Rounds & Matches": ["phases", "rounds", "matches", "match_sets"],
-    "Financial Ledger": ["transaction_types", "transactions"],
+    "Financial Ledger": ["transaction_type", "transaction"],
     "Prizes": ["prize_ranks"],
 }
 
@@ -227,8 +227,6 @@ def group_entities_by_module(entities: Dict[str, EntityStatus]) -> Dict[str, Lis
                 # Handle special cases first
                 if module_entity == "player_registrations":
                     detected_entity = "player_registration"
-                elif module_entity == "transaction_types":
-                    detected_entity = "transaction_type"
                 elif module_entity == "second_place_rankings":
                     detected_entity = "second_place_ranking"
                 elif module_entity == "group_standings":
@@ -257,8 +255,6 @@ def group_entities_by_module(entities: Dict[str, EntityStatus]) -> Dict[str, Lis
                     detected_entity = "match"
                 elif module_entity == "match_sets":
                     detected_entity = "match_set"
-                elif module_entity == "transactions":
-                    detected_entity = "transaction"
                 elif module_entity == "prize_ranks":
                     detected_entity = "prize_rank"
                 elif module_entity == "users":
