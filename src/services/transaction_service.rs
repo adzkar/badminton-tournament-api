@@ -4,7 +4,7 @@ use std::sync::Arc;
 use crate::api::dto::transaction_dto::TransactionDto;
 use crate::domain::models::community::Community;
 use crate::domain::models::player::Player;
-use crate::domain::models::transaction::Transaction;
+use crate::domain::models::transaction::{transaction_amount_sign_valid, Transaction};
 use crate::domain::models::transaction_type::TransactionType;
 use crate::domain::repositories::community_repository::CommunityRepository;
 use crate::domain::repositories::player_repository::PlayerRepository;
@@ -80,12 +80,36 @@ impl TransactionService {
         }
     }
 
-    fn validate_transaction_type(&self, transaction_type: i32) -> Result<(), AppError> {
-        // Valid transaction types are 1-5 per the seed table
-        if !(1..=5).contains(&transaction_type) {
-            return Err(AppError::TransactionInvalidType(transaction_type));
+    async fn validate_transaction_type(&self, transaction_type: i32) -> Result<i16, AppError> {
+        let transaction_type_id = i16::try_from(transaction_type)
+            .map_err(|_| AppError::TransactionInvalidType(transaction_type))?;
+
+        self.transaction_type_repo
+            .find_by_id(transaction_type_id)
+            .await
+            .map_err(|error| match error {
+                AppError::TransactionTypeNotFound(_) => {
+                    AppError::TransactionInvalidType(transaction_type)
+                }
+                error => error,
+            })?;
+
+        Ok(transaction_type_id)
+    }
+
+    fn validate_amount_for_type(&self, transaction_type: i16, amount: i32) -> Result<(), AppError> {
+        if amount == 0 {
+            return Err(AppError::TransactionAmountZero);
         }
-        Ok(())
+
+        if transaction_amount_sign_valid(transaction_type, amount) {
+            Ok(())
+        } else {
+            Err(AppError::TransactionInvalidAmountForType {
+                transaction_type,
+                amount,
+            })
+        }
     }
 
     fn validate_payment_method(&self, payment_method: &str) -> Result<(), AppError> {
@@ -109,10 +133,10 @@ impl TransactionService {
         Ok(player)
     }
 
-    async fn get_transaction_type_name(&self, transaction_type: i32) -> String {
+    async fn get_transaction_type_name(&self, transaction_type: i16) -> String {
         match self
             .transaction_type_repo
-            .find_by_id(transaction_type as i16)
+            .find_by_id(transaction_type)
             .await
         {
             Ok(tt) => tt.name,
@@ -208,10 +232,7 @@ impl TransactionService {
             communities.into_iter().map(|c| (c.id, c)).collect();
 
         // Batch fetch all unique transaction types
-        let type_ids: Vec<i16> = transactions
-            .iter()
-            .map(|t| t.transaction_type as i16)
-            .collect();
+        let type_ids: Vec<i16> = transactions.iter().map(|t| t.transaction_type).collect();
         let transaction_types = self.transaction_type_repo.find_by_ids(type_ids).await?;
         let type_map: HashMap<i16, TransactionType> = transaction_types
             .into_iter()
@@ -239,7 +260,7 @@ impl TransactionService {
                 .unwrap_or_else(|| "Unknown".to_string());
 
             let transaction_type_name = type_map
-                .get(&(transaction.transaction_type as i16))
+                .get(&(transaction.transaction_type))
                 .map(|tt| tt.name.clone())
                 .unwrap_or_else(|| "Unknown".to_string());
 
@@ -280,6 +301,7 @@ impl TransactionService {
                 ctx.player_id,
                 ctx.community_id,
                 ctx.transaction_type,
+                ctx.include_deleted,
             )
             .await
     }
@@ -310,16 +332,16 @@ impl TransactionService {
             .require_access(context.actor, context.tournament_id)
             .await?;
 
-        // Validate transaction type
-        self.validate_transaction_type(params.transaction_type)?;
+        // Validate transaction type against the current reference rows.
+        let transaction_type = self
+            .validate_transaction_type(params.transaction_type)
+            .await?;
 
         // Validate payment method
         self.validate_payment_method(&params.payment_method)?;
 
-        // Validate amount is not zero
-        if params.amount == 0 {
-            return Err(AppError::TransactionAmountZero);
-        }
+        // Validate amount zero/sign semantics before writing.
+        self.validate_amount_for_type(transaction_type, params.amount)?;
 
         // Validate player belongs to tournament
         self.validate_player_belongs_to_tournament(params.player_id, context.tournament_id)
@@ -328,7 +350,7 @@ impl TransactionService {
         let repo_params = TransactionCreateParams {
             tournament_id: context.tournament_id,
             player_id: params.player_id,
-            transaction_type: params.transaction_type,
+            transaction_type,
             payment_method: params.payment_method,
             amount: params.amount,
             notes: params.notes,
@@ -357,21 +379,20 @@ impl TransactionService {
             return Err(AppError::TransactionNotFound(id));
         }
 
-        // Validate transaction type if provided
-        if let Some(transaction_type) = params.transaction_type {
-            self.validate_transaction_type(transaction_type)?;
-        }
+        let validated_transaction_type = match params.transaction_type {
+            Some(transaction_type) => Some(self.validate_transaction_type(transaction_type).await?),
+            None => None,
+        };
+        let effective_transaction_type =
+            validated_transaction_type.unwrap_or(transaction.transaction_type);
+        let effective_amount = params.amount.unwrap_or(transaction.amount);
+
+        // Validate the final type/amount pair, including when only one side is updated.
+        self.validate_amount_for_type(effective_transaction_type, effective_amount)?;
 
         // Validate payment method if provided
         if let Some(payment_method) = &params.payment_method {
             self.validate_payment_method(payment_method)?;
-        }
-
-        // Validate amount if provided
-        if let Some(amount) = params.amount {
-            if amount == 0 {
-                return Err(AppError::TransactionAmountZero);
-            }
         }
 
         // Validate player_id if provided
@@ -382,7 +403,7 @@ impl TransactionService {
 
         let repo_params = TransactionUpdateParams {
             player_id: params.player_id,
-            transaction_type: params.transaction_type,
+            transaction_type: validated_transaction_type,
             payment_method: params.payment_method,
             amount: params.amount,
             notes: params.notes,
@@ -404,11 +425,35 @@ impl TransactionService {
             .require_access(context.actor, context.tournament_id)
             .await?;
 
-        let transaction = self.transaction_repo.find_by_id(id).await?;
+        let transaction = self
+            .transaction_repo
+            .find_by_id_including_deleted(id)
+            .await?;
         if transaction.tournament_id != context.tournament_id {
             return Err(AppError::TransactionNotFound(id));
         }
 
         self.transaction_repo.delete(id).await
+    }
+
+    pub async fn restore(
+        &self,
+        id: uuid::Uuid,
+        context: TransactionOperationContext,
+    ) -> Result<TransactionDto, AppError> {
+        self.access_policy
+            .require_access(context.actor, context.tournament_id)
+            .await?;
+
+        let transaction = self
+            .transaction_repo
+            .find_by_id_including_deleted(id)
+            .await?;
+        if transaction.tournament_id != context.tournament_id {
+            return Err(AppError::TransactionNotFound(id));
+        }
+
+        let restored = self.transaction_repo.restore(id).await?;
+        self.to_dto(restored, true).await
     }
 }

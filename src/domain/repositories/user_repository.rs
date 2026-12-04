@@ -26,11 +26,29 @@ pub trait UserRepository: Send + Sync {
         password_hash: String,
         name: String,
     ) -> Result<User, AppError>;
+    /// Create a user, role assignment, and optional tournament-admin assignments atomically.
+    async fn create_with_assignments(
+        &self,
+        email: String,
+        password_hash: String,
+        name: String,
+        role_id: i16,
+        tournament_ids: Option<Vec<Uuid>>,
+    ) -> Result<User, AppError>;
     async fn update(
         &self,
         id: Uuid,
         name: Option<String>,
         email: Option<String>,
+    ) -> Result<User, AppError>;
+    /// Update user fields and replace role/tournament-admin assignments in one transaction.
+    async fn update_with_assignments(
+        &self,
+        id: Uuid,
+        name: Option<String>,
+        email: Option<String>,
+        role_id: Option<i16>,
+        tournament_ids: Option<Vec<Uuid>>,
     ) -> Result<User, AppError>;
     async fn delete(&self, id: Uuid) -> Result<(), AppError>;
     async fn restore(&self, id: Uuid) -> Result<User, AppError>;

@@ -4,8 +4,9 @@ use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use badminton_tournament_api::error::AppError;
 use badminton_tournament_api::infrastructure::database::entities::{user_roles, users};
+use common::builders::FixtureBuilder;
 use common::test_db::TestDb;
-use sea_orm::{ActiveModelTrait, ConnectionTrait, DbBackend, Set, Statement};
+use sea_orm::{ActiveModelTrait, ConnectionTrait, DbBackend, IntoActiveModel, Set, Statement};
 use uuid::Uuid;
 
 #[tokio::test]
@@ -67,6 +68,30 @@ async fn postgres_not_null_constraint_maps_to_safe_validation_error() {
     match error {
         AppError::BadRequest(message) => assert_eq!("Required field cannot be empty", message),
         other => panic!("expected required-field error, got {other}"),
+    }
+
+    test.cleanup().await;
+}
+
+#[tokio::test]
+async fn postgres_check_constraint_maps_to_safe_validation_error() {
+    let test = TestDb::new().await;
+    let mut fixtures = FixtureBuilder::new(&test.db);
+    let tournament = fixtures.tournament(None).await;
+
+    let mut invalid_tournament = tournament.into_active_model();
+    invalid_tournament.registration_fee = Set(-1);
+    let error = invalid_tournament
+        .update(&test.db)
+        .await
+        .expect_err("negative registration fee should violate the tournament check");
+    let error = AppError::from_db_err(error);
+
+    match error {
+        AppError::BadRequest(message) => {
+            assert_eq!("Invalid data violates a database constraint", message)
+        }
+        other => panic!("expected check-constraint validation error, got {other}"),
     }
 
     test.cleanup().await;

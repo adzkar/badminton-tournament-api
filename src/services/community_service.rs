@@ -73,7 +73,7 @@ impl CommunityService {
         search: Option<&str>,
     ) -> Result<u64, AppError> {
         self.community_repo
-            .count(search, Some(tournament_id), None, true)
+            .count(search, Some(tournament_id), None, true, false)
             .await
     }
 
@@ -118,6 +118,7 @@ impl CommunityService {
         tournament_id: Option<uuid::Uuid>,
         user_id: Option<uuid::Uuid>,
         is_superadmin: bool,
+        include_deleted: bool,
     ) -> Result<u64, AppError> {
         let actor = Self::actor(user_id, is_superadmin);
         if let Some(tournament_id) = tournament_id {
@@ -129,7 +130,13 @@ impl CommunityService {
         }
 
         self.community_repo
-            .count(search.as_deref(), tournament_id, user_id, is_superadmin)
+            .count(
+                search.as_deref(),
+                tournament_id,
+                user_id,
+                is_superadmin,
+                include_deleted,
+            )
             .await
     }
 
@@ -225,7 +232,7 @@ impl CommunityService {
             .require_access(actor, context.tournament_id)
             .await?;
 
-        let existing_community = self.community_repo.find_by_id(id).await?;
+        let existing_community = self.community_repo.find_by_id_including_deleted(id).await?;
         if existing_community.tournament_id != context.tournament_id {
             return Err(AppError::CommunityNotFound(id));
         }

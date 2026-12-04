@@ -137,3 +137,23 @@ pub async fn delete_prize_rank(
         serde_json::json!({}),
     )))
 }
+
+/// POST /tournaments/{tournament_id}/prize-ranks/:id/restore
+/// Protected — requires valid Bearer token.
+/// Restores a soft-deleted prize rank.
+/// RBAC: superadmin (full access), admin (assigned tournaments only)
+pub async fn restore_prize_rank(
+    State(prize_rank_service): State<Arc<PrizeRankService>>,
+    Extension(claims): Extension<Claims>,
+    Path((tournament_id, id)): Path<(Uuid, String)>,
+) -> Result<Json<SuccessResponse<PrizeRankDto>>, AppError> {
+    let id = Uuid::parse_str(&id)
+        .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
+    let context = operation_context(tournament_id, &claims)?;
+    let prize_rank = prize_rank_service.restore(id, context).await?;
+
+    Ok(Json(SuccessResponse::new(
+        "Prize rank restored successfully",
+        prize_rank,
+    )))
+}

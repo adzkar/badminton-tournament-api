@@ -180,7 +180,7 @@ Create `src/infrastructure/database/<entity>_repo_impl.rs`.
   - **Period-locked tables** (financial transactions): Additional validation:
     - Before any INSERT, UPDATE, or soft DELETE, check if the associated ledger period is locked.
     - If period is locked (non-null `locked_at`), reject the operation with a domain error.
-    - Example: `transactions` table.
+    - Example: `transaction` table.
 
 **Repository Pattern for Soft-Delete Safety:**
 

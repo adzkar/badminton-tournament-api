@@ -45,6 +45,7 @@ pub trait TournamentRepository: Send + Sync {
         search: Option<&str>,
         user_id: Option<Uuid>,
         is_superadmin: bool,
+        include_deleted: bool,
     ) -> Result<u64, AppError>;
     async fn find_by_id(&self, id: Uuid) -> Result<Tournament, AppError>;
     async fn create(&self, params: TournamentCreateParams) -> Result<Tournament, AppError>;

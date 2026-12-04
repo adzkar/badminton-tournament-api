@@ -355,8 +355,8 @@ PUT    /matches/:id/assign-court
 
 **Schema Tables:**
 
-- `transaction_types` - Transaction categories (seed data, no delete)
-- `transactions` - Financial events (soft delete)
+- `transaction_type` - Transaction categories (seed data, no delete)
+- `transaction` - Financial events (soft delete)
 
 **Required API Routes:**
 
@@ -384,7 +384,7 @@ GET    /players/:player_id/transactions
 **Seed Data for Transaction Types:**
 
 ```sql
-INSERT INTO transaction_types (id, name) VALUES
+INSERT INTO transaction_type (id, name) VALUES
   (1, 'registration_fee'),
   (2, 'shuttle_deposit'),
   (3, 'refund'),
@@ -394,8 +394,8 @@ INSERT INTO transaction_types (id, name) VALUES
 
 **Implementation Status:**
 
-- ✅ transaction_types - Fully implemented with service layer
-- ✅ transactions - Fully implemented with CRUD operations
+- ✅ transaction_type - Fully implemented with service layer
+- ✅ transaction - Fully implemented with CRUD operations
 - ✅ billing - Business logic layer implemented on top of transactions
 
 **Business Logic Layer - Billing (✅ Complete):**
@@ -481,9 +481,9 @@ DELETE /tournaments/:tournament_id/prize-ranks/:id
 | player_pairs          | Soft delete        | ✅ Implemented           | ✅     |
 | courts                | Soft delete        | ✅ Implemented           | ✅     |
 | groups                | Soft delete        | ✅ Implemented           | ✅     |
-| phases                | Soft delete        | ❌ Not implemented       | ❌     |
-| rounds                | Soft delete        | ❌ Not implemented       | ❌     |
-| transactions          | Soft delete        | ❌ Not implemented       | ❌     |
+| phases                | Soft delete        | ✅ Implemented           | ✅     |
+| rounds                | Soft delete        | ✅ Implemented           | ✅     |
+| transaction           | Soft delete        | ✅ Implemented           | ✅     |
 | prize_ranks           | Soft delete        | ✅ Implemented           | ✅     |
 | user_roles            | Hard delete        | ✅ Implemented           | ✅     |
 | tournament_admins     | Hard delete        | ✅ Implemented           | ✅     |
@@ -493,7 +493,7 @@ DELETE /tournaments/:tournament_id/prize-ranks/:id
 | second_place_rankings | No delete          | ✅ Implemented           | ✅     |
 | matches               | No delete          | ❌ Not implemented       | ❌     |
 | roles                 | Seed only          | ✅ Implemented           | ✅     |
-| transaction_types     | Seed only          | ⚠️ Partial (routes only) | ⚠️     |
+| transaction_type      | Seed only          | ⚠️ Partial (routes only) | ⚠️     |
 
 ### RBAC Implementation
 

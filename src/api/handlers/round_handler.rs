@@ -35,14 +35,20 @@ pub async fn list_rounds(
         page: params.page,
         page_size: params.page_size,
         phase_id,
-        include_deleted: false,
+        include_deleted: params.include_deleted,
         search: search.clone(),
         user_id: Some(user_id),
         is_superadmin,
     };
     let rounds = round_service.list_with_phase(list_params).await?;
     let total = round_service
-        .count(phase_id, false, search, Some(user_id), is_superadmin)
+        .count(
+            phase_id,
+            params.include_deleted,
+            search,
+            Some(user_id),
+            is_superadmin,
+        )
         .await?;
 
     // Convert to DTOs

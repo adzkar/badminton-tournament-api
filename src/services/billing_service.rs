@@ -182,7 +182,7 @@ impl BillingService {
         for transaction in transactions {
             if transaction.amount > 0 {
                 let transaction_type_name = type_map
-                    .get(&(transaction.transaction_type as i16))
+                    .get(&(transaction.transaction_type))
                     .map(|tt| tt.name.clone())
                     .unwrap_or_else(|| "Unknown".to_string());
 
@@ -353,10 +353,7 @@ impl BillingService {
             .list_by_player_ids(&ids, tournament_id)
             .await?;
 
-        let type_ids: Vec<i16> = transactions
-            .iter()
-            .map(|t| t.transaction_type as i16)
-            .collect();
+        let type_ids: Vec<i16> = transactions.iter().map(|t| t.transaction_type).collect();
         let transaction_types = self.transaction_type_repo.find_by_ids(type_ids).await?;
         let type_map: HashMap<i16, TransactionType> = transaction_types
             .into_iter()
@@ -451,7 +448,7 @@ impl BillingService {
 
         let total_players = self
             .player_repo
-            .count(None, Some(community_id), Some(tournament_id))
+            .count(None, Some(community_id), Some(tournament_id), false)
             .await?;
 
         let player_ids: Vec<uuid::Uuid> = players.iter().map(|p| p.id).collect();
@@ -554,7 +551,7 @@ impl BillingService {
 
         let total_players = self
             .player_repo
-            .count(None, Some(community_id), Some(tournament_id))
+            .count(None, Some(community_id), Some(tournament_id), false)
             .await?;
 
         let player_ids: Vec<uuid::Uuid> = players.iter().map(|p| p.id).collect();
@@ -565,7 +562,7 @@ impl BillingService {
 
         let type_ids: Vec<i16> = all_transactions
             .iter()
-            .map(|t| t.transaction_type as i16)
+            .map(|t| t.transaction_type)
             .collect();
         let transaction_types = self.transaction_type_repo.find_by_ids(type_ids).await?;
         let type_map: HashMap<i16, TransactionType> = transaction_types

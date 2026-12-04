@@ -233,7 +233,7 @@ impl PhaseService {
         user_id: Option<Uuid>,
         is_superadmin: bool,
     ) -> Result<(), AppError> {
-        self.authorize_phase(id, path_tournament_id, user_id, is_superadmin, false)
+        self.authorize_phase(id, path_tournament_id, user_id, is_superadmin, true)
             .await?;
 
         self.phase_repo.delete(id).await

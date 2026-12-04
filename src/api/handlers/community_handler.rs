@@ -47,7 +47,13 @@ pub async fn list_communities(
 
     let communities = community_service.list(context).await?;
     let total = community_service
-        .count(params.search, Some(tournament_id), user_id, is_superadmin)
+        .count(
+            params.search,
+            Some(tournament_id),
+            user_id,
+            is_superadmin,
+            params.include_deleted,
+        )
         .await?;
 
     let response = ListResponse::new(

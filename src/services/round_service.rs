@@ -205,9 +205,12 @@ impl RoundService {
         user_id: Option<Uuid>,
         is_superadmin: bool,
     ) -> Result<(), AppError> {
-        self.require_path_phase_access(path_phase_id, user_id, is_superadmin, false)
+        self.require_path_phase_access(path_phase_id, user_id, is_superadmin, true)
             .await?;
-        let existing_round_with_phase = self.round_repo.find_by_id_with_phase(id).await?;
+        let existing_round_with_phase = self
+            .round_repo
+            .find_by_id_with_phase_including_deleted(id)
+            .await?;
         Self::require_phase_binding(&existing_round_with_phase, path_phase_id)?;
 
         self.round_repo.delete(id).await

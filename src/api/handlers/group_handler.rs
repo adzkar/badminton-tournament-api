@@ -33,14 +33,20 @@ pub async fn list_groups(
         page: params.page,
         page_size: params.page_size,
         tournament_id,
-        include_deleted: false,
+        include_deleted: params.include_deleted,
         search: search.clone(),
         user_id: Some(user_id),
         is_superadmin,
     };
     let groups = group_service.list_with_enrichment(list_params).await?;
     let total = group_service
-        .count(tournament_id, false, search, Some(user_id), is_superadmin)
+        .count(
+            tournament_id,
+            params.include_deleted,
+            search,
+            Some(user_id),
+            is_superadmin,
+        )
         .await?;
 
     // Convert to DTOs with member enrichment

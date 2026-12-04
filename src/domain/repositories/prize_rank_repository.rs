@@ -35,6 +35,7 @@ pub trait PrizeRankRepository: Send + Sync {
     async fn list(&self, params: PrizeRankListParams) -> Result<Vec<PrizeRank>, AppError>;
     async fn count(&self, tournament_id: Uuid, include_deleted: bool) -> Result<u64, AppError>;
     async fn find_by_id(&self, id: Uuid) -> Result<PrizeRank, AppError>;
+    async fn find_by_id_including_deleted(&self, id: Uuid) -> Result<PrizeRank, AppError>;
     async fn find_by_pair_id(
         &self,
         tournament_id: Uuid,
@@ -43,4 +44,5 @@ pub trait PrizeRankRepository: Send + Sync {
     async fn create(&self, params: PrizeRankCreateParams) -> Result<PrizeRank, AppError>;
     async fn update(&self, id: Uuid, params: PrizeRankUpdateParams) -> Result<PrizeRank, AppError>;
     async fn delete(&self, id: Uuid) -> Result<(), AppError>;
+    async fn restore(&self, id: Uuid) -> Result<PrizeRank, AppError>;
 }

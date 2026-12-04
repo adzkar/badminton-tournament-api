@@ -166,7 +166,7 @@ impl PlayerRegistrationService {
         // Get total players count from player repository
         let total_players = self
             .player_repo
-            .count(None, None, Some(tournament_id))
+            .count(None, None, Some(tournament_id), false)
             .await?;
 
         let unregistered = total_players.saturating_sub(registered_count);

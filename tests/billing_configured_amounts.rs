@@ -77,8 +77,8 @@ async fn configured_tournament_fixture(
     )
     .await;
 
-    let registration_type = fixtures.transaction_type_id("registration_fee").await as i32;
-    let shuttle_deposit_type = fixtures.transaction_type_id("shuttle_deposit").await as i32;
+    let registration_type = fixtures.transaction_type_id("registration_fee").await;
+    let shuttle_deposit_type = fixtures.transaction_type_id("shuttle_deposit").await;
     for player in [&player1, &player2, &player3, &player4] {
         fixtures
             .transaction_with_amount(

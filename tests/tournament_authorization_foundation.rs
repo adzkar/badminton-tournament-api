@@ -249,7 +249,7 @@ async fn unassigned_direct_resource_reads_do_not_leak_existence() {
     let superadmin = fixtures.superadmin().await;
     let fixture = fixtures.tournament_with_pair(Some(superadmin.id)).await;
     let unassigned_admin = fixtures.unassigned_admin().await;
-    let transaction_type = fixtures.transaction_type_id("registration_fee").await as i32;
+    let transaction_type = fixtures.transaction_type_id("registration_fee").await;
     let transaction = fixtures
         .transaction(
             fixture.tournament.id,
@@ -334,7 +334,7 @@ async fn transactions_require_assignment_and_path_binding() {
     let superadmin = fixtures.superadmin().await;
     let fixture = fixtures.tournament_with_pair(Some(superadmin.id)).await;
     let other_fixture = fixtures.tournament_with_pair(Some(superadmin.id)).await;
-    let transaction_type = fixtures.transaction_type_id("registration_fee").await as i32;
+    let transaction_type = fixtures.transaction_type_id("registration_fee").await;
     let transaction = fixtures
         .transaction(
             other_fixture.tournament.id,

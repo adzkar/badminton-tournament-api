@@ -39,7 +39,7 @@ The workflow recognizes these modules and their entities:
 - **Groups & Standings**: groups, group_members, group_standings, second_place_rankings
 - **Courts**: courts
 - **Phases, Rounds & Matches**: phases, rounds, matches, match_sets
-- **Financial Ledger**: transaction_types, transactions
+- **Financial Ledger**: transaction_type, transaction
 - **Prizes**: prize_ranks
 
 ## Special Handling

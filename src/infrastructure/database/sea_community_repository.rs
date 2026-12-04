@@ -77,6 +77,7 @@ impl CommunityRepository for SeaCommunityRepository {
         tournament_id: Option<Uuid>,
         _user_id: Option<Uuid>,
         _is_superadmin: bool,
+        include_deleted: bool,
     ) -> Result<u64, AppError> {
         let mut query = communities::Entity::find();
 
@@ -85,8 +86,10 @@ impl CommunityRepository for SeaCommunityRepository {
             query = query.filter(communities::Column::TournamentId.eq(tournament_id));
         }
 
-        // Apply soft delete filter (consistent with list default behavior)
-        query = query.filter(communities::Column::DeletedAt.is_null());
+        // Apply soft delete filter consistently with list behavior
+        if !include_deleted {
+            query = query.filter(communities::Column::DeletedAt.is_null());
+        }
 
         // Apply search filter (case-insensitive)
         if let Some(search) = search {
@@ -219,7 +222,7 @@ impl CommunityRepository for SeaCommunityRepository {
             .ok_or(AppError::CommunityNotFound(id))?;
 
         if community.deleted_at.is_none() {
-            return Err(AppError::CommunityNotFound(id));
+            return Err(AppError::CommunityNotDeleted(id));
         }
 
         let mut community_active: communities::ActiveModel = community.into_active_model();

@@ -74,6 +74,7 @@ impl CourtRepository for SeaCourtRepository {
         tournament_id: Option<Uuid>,
         _user_id: Option<Uuid>,
         _is_superadmin: bool,
+        include_deleted: bool,
     ) -> Result<u64, AppError> {
         let mut query = courts::Entity::find();
 
@@ -82,8 +83,10 @@ impl CourtRepository for SeaCourtRepository {
             query = query.filter(courts::Column::TournamentId.eq(tournament_id));
         }
 
-        // Apply soft delete filter (consistent with list default behavior)
-        query = query.filter(courts::Column::DeletedAt.is_null());
+        // Apply soft delete filter consistently with list behavior
+        if !include_deleted {
+            query = query.filter(courts::Column::DeletedAt.is_null());
+        }
 
         // Apply search filter (case-insensitive)
         if let Some(search) = search {
@@ -198,7 +201,7 @@ impl CourtRepository for SeaCourtRepository {
             .ok_or(AppError::CourtNotFound(id))?;
 
         if court.deleted_at.is_none() {
-            return Err(AppError::CourtNotFound(id));
+            return Err(AppError::CourtNotDeleted(id));
         }
 
         let mut court_active: courts::ActiveModel = court.into_active_model();

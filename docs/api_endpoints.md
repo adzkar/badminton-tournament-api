@@ -17,6 +17,19 @@ Unless an endpoint is explicitly documented as public, endpoints marked for admi
 - Routes that do not include a tournament ID derive the effective tournament from their parent resource before applying the same authorization policy.
 - Tournament-scoped IDs supplied in request bodies (for example players, communities, pairs, rounds, courts, phases, or matches) must belong to the same effective tournament. Cross-tournament references are rejected before any mutation.
 
+## Soft-delete visibility and restore behavior
+
+Administrative list endpoints that document `include_deleted` apply the same visibility filter to both the returned page and the `total` count. The default is `include_deleted=false`; public endpoints always behave as if it were false. Soft deletion is a visibility state rather than a cascading timestamp copy: child rows remain bound to their original tournament and may retain administrative audit visibility when `include_deleted=true`, while public and active operational queries omit deleted rows.
+
+Delete and restore operations are state-aware:
+
+- Deleting an already-deleted row returns `409 Conflict` rather than silently succeeding or reporting `404`.
+- Restoring a row that is not deleted returns a distinct `409 Conflict`.
+- Restores first validate tournament access and path/resource tournament binding, then mutate. Failed authorization or binding checks leave `deleted_at` unchanged.
+- Restoring a row must satisfy the live-row uniqueness rules. If another live row now occupies the same unique identity, the database rejects the restore instead of replacing or hiding either row.
+- Tournament restore is superadmin-only. User restore is superadmin-only through the user-management route surface. Tournament-scoped resources use the same admin/superadmin assignment rules as their other mutations.
+- Transaction and prize-rank restore endpoints undo only the soft-deleted visibility state; they do not alter amounts, ranks, or payment allocations.
+
 ---
 
 ## Public viewer and QR surface
@@ -196,6 +209,8 @@ Logout is a semantic client contract: clients must discard the access token. The
 
 `password` must contain at least 12 characters and must not be whitespace-only. Validation errors do not echo the submitted password.
 
+User creation is atomic: if role or tournament-admin assignment fails, no partial user or assignment rows remain.
+
 **Response:** `UserDto`
 
 ---
@@ -218,6 +233,8 @@ Logout is a semantic client contract: clients must discard the access token. The
   "tournament_ids": ["uuid (O)"]
 }
 ```
+
+When `role_id` or `tournament_ids` is supplied, user-field updates and assignment replacement are atomic. A failure preserves the prior user, role, and tournament-admin state.
 
 **Response:** `UserDto`
 
@@ -566,6 +583,7 @@ Logout is a semantic client contract: clients must discard the access token. The
 - `page` - number (O, default: 1)
 - `page_size` - number (O, default: 10)
 - `search` - string (O) - Search by name
+- `include_deleted` - boolean (O, default: false)
 
 **Response:** `ListResponse<GroupDto>`
 
@@ -616,6 +634,8 @@ Logout is a semantic client contract: clients must discard the access token. The
 }
 ```
 
+Group creation is atomic: if any member cannot be inserted, no partial group or member rows remain.
+
 **Response:** `GroupDto`
 
 ---
@@ -636,6 +656,8 @@ Logout is a semantic client contract: clients must discard the access token. The
   "pair_ids": ["uuid (O) - if provided, replaces all existing members"]
 }
 ```
+
+Member replacement is atomic: if replacement fails, the prior group name and member list are preserved.
 
 **Response:** `GroupDto`
 
@@ -748,6 +770,8 @@ Logout is a semantic client contract: clients must discard the access token. The
 
 ## Player Pairs
 
+Player-pair member order is canonical rather than semantic: the API stores and returns the lower UUID as `player1_id` and the higher UUID as `player2_id`. Reversed input is normalized before writing, and only one live pair may exist for the same two players in a tournament.
+
 ### `GET /tournaments/{tournament_id}/player-pairs` - List player pairs (authenticated, admin and superadmin)
 
 **Query Parameters:**
@@ -847,11 +871,15 @@ Logout is a semantic client contract: clients must discard the access token. The
 
 ### `DELETE /tournaments/{tournament_id}/player-pairs/{id}` - Soft delete player pair (authenticated, admin and superadmin)
 
+Deleting a pair withdraws it from standing calculations and clears the pair's stored standing `position` and `tiebreak_method`. Positions are recalculated from active standings rather than automatically restored later.
+
 **Response:** Success message
 
 ---
 
 ### `POST /tournaments/{tournament_id}/player-pairs/{id}/restore` - Restore deleted player pair (authenticated, admin and superadmin)
+
+Restore fails if another live pair already uses the same canonical player pair in the tournament.
 
 **Response:** `PlayerPairDto`
 
@@ -866,6 +894,7 @@ Logout is a semantic client contract: clients must discard the access token. The
 - `page` - number (O, default: 1)
 - `page_size` - number (O, default: 10)
 - `search` - string (O) - Search by name
+- `include_deleted` - boolean (O, default: false)
 
 **Response:** `ListResponse<PhaseDto>`
 
@@ -951,6 +980,7 @@ Logout is a semantic client contract: clients must discard the access token. The
 - `page` - number (O, default: 1)
 - `page_size` - number (O, default: 10)
 - `search` - string (O) - Search by name
+- `include_deleted` - boolean (O, default: false)
 
 **Response:** `ListResponse<RoundDto>`
 
@@ -1581,9 +1611,112 @@ Returns minimized ranking display data. Administrative row IDs, tournament IDs, 
 
 ### `POST /tournaments/{tournament_id}/second-place-rankings/generate` - Generate second place rankings (authenticated, assigned admin and superadmin)
 
-Generation requires the admin or superadmin role and tournament assignment for non-superadmins. It is not public.
+Generation requires the admin or superadmin role and tournament assignment for non-superadmins. It is not public. Replacing the tournament's generated rankings is atomic: if generation cannot complete, the prior rankings are preserved.
 
 **Response:** `Array<SecondPlaceRankingDto>`
+
+---
+
+## Prize Ranks
+
+Prize-rank data is administrative only; viewers have no access. Amounts are integer IDR values.
+
+### `GET /tournaments/{tournament_id}/prize-ranks` - List prize ranks (authenticated, admin and superadmin)
+
+**Query Parameters:**
+
+- `page` - number (O, default: 1)
+- `page_size` - number (O, default: 10)
+- `include_deleted` - boolean (O, default: false)
+
+**Response:** `ListResponse<PrizeRankDto>`
+
+```json
+{
+  "items": [
+    {
+      "id": "uuid",
+      "tournament_id": "uuid",
+      "rank": 1,
+      "pair_id": "uuid",
+      "player1": {
+        "id": "uuid",
+        "name": "string",
+        "community": "string"
+      },
+      "player2": {
+        "id": "uuid",
+        "name": "string",
+        "community": "string"
+      },
+      "gross_amount": 0,
+      "shuttle_deduction": 0,
+      "net_amount": 0,
+      "created_at": "datetime",
+      "deleted_at": "datetime"
+    }
+  ],
+  "total": 0,
+  "page": 1,
+  "limit": 10
+}
+```
+
+---
+
+### `GET /tournaments/{tournament_id}/prize-ranks/{id}` - Get prize rank by ID (authenticated, admin and superadmin)
+
+**Response:** `PrizeRankDto`
+
+---
+
+### `POST /tournaments/{tournament_id}/prize-ranks` - Create prize rank (authenticated, admin and superadmin)
+
+`net_amount` is derived as `gross_amount - shuttle_deduction`; clients do not submit it.
+
+**Request Payload:**
+
+```json
+{
+  "rank": "number (R)",
+  "pair_id": "uuid (R)",
+  "gross_amount": "number (R)",
+  "shuttle_deduction": "number (O)"
+}
+```
+
+**Response:** `PrizeRankDto`
+
+---
+
+### `PUT /tournaments/{tournament_id}/prize-ranks/{id}` - Update prize rank (authenticated, admin and superadmin)
+
+**Request Payload:**
+
+```json
+{
+  "rank": "number (O)",
+  "pair_id": "uuid (O)",
+  "gross_amount": "number (O)",
+  "shuttle_deduction": "number (O)"
+}
+```
+
+**Response:** `PrizeRankDto`
+
+---
+
+### `DELETE /tournaments/{tournament_id}/prize-ranks/{id}` - Soft delete prize rank (authenticated, admin and superadmin)
+
+**Response:** Success message
+
+---
+
+### `POST /tournaments/{tournament_id}/prize-ranks/{id}/restore` - Restore deleted prize rank (authenticated, admin and superadmin)
+
+Restores the prize rank's soft-deleted visibility state without changing its rank, pair, or amounts. Live uniqueness rules still apply, and restoring a live prize rank returns `409 Conflict`.
+
+**Response:** `PrizeRankDto`
 
 ---
 
@@ -1678,6 +1811,14 @@ Generation requires the admin or superadmin role and tournament assignment for n
 ### `DELETE /tournaments/{tournament_id}/transactions/{id}` - Soft delete transaction (authenticated, admin and superadmin)
 
 **Response:** Success message
+
+---
+
+### `POST /tournaments/{tournament_id}/transactions/{id}/restore` - Restore deleted transaction (authenticated, admin and superadmin)
+
+Restores the transaction's soft-deleted visibility state without changing its type, amount, payment method, player, or transaction date. Restoring a live transaction returns `409 Conflict`.
+
+**Response:** `TransactionDto`
 
 ---
 

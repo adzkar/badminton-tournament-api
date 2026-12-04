@@ -24,7 +24,21 @@ pub trait GroupRepository: Send + Sync {
     async fn find_by_id(&self, id: Uuid) -> Result<Group, AppError>;
     async fn find_by_id_including_deleted(&self, id: Uuid) -> Result<Group, AppError>;
     async fn create(&self, tournament_id: Uuid, name: String) -> Result<Group, AppError>;
+    /// Create a group and all initial member rows in one transaction.
+    async fn create_with_members(
+        &self,
+        tournament_id: Uuid,
+        name: String,
+        pair_ids: Vec<Uuid>,
+    ) -> Result<Group, AppError>;
     async fn update(&self, id: Uuid, name: Option<String>) -> Result<Group, AppError>;
+    /// Update the group name and atomically replace its member rows when supplied.
+    async fn update_with_members(
+        &self,
+        id: Uuid,
+        name: Option<String>,
+        pair_ids: Option<Vec<Uuid>>,
+    ) -> Result<Group, AppError>;
     async fn delete(&self, id: Uuid) -> Result<(), AppError>;
     async fn restore(&self, id: Uuid) -> Result<Group, AppError>;
     async fn check_tournament_access(
