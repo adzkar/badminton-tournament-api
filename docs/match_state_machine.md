@@ -104,10 +104,11 @@ Completion and walkover share one transactional orchestration path:
    empty. The sibling slot is never overwritten. Third-place routing uses the conservative
    topology-derived slot contract documented below.
 4. Group standings are updated only when the match's round belongs to an active `group` phase and
-   both participants share a group. The standing deltas and position recalculation run inside the
-   same transaction. Membership, integrity, and position errors propagate; they are not swallowed.
-   A match merely involving two group members in a knockout or playoff phase does not update group
-   standings.
+   both participants share a group. If the round or phase is missing or soft-deleted, completion
+   and walkover still succeed but no standings update is applied. The standing deltas and position
+   recalculation run inside the same transaction. Membership, integrity, and position errors
+   propagate; they are not swallowed. A match merely involving two group members in a knockout or
+   playoff phase does not update group standings.
 5. Any failure rolls back the source result and all bracket/standings side effects together.
 
 `correct-score` and `reset` do not yet use this full reversal contract; their remaining behavior is
