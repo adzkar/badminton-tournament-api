@@ -1,4 +1,5 @@
 use crate::domain::models::match_model::{Match, MatchStatus, MatchWithDetails, NextMatchSlot};
+use crate::domain::repositories::group_standing_repository::MatchStandingResult;
 use crate::error::AppError;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
@@ -93,8 +94,18 @@ pub trait MatchRepository: Send + Sync {
     async fn seed(&self, id: Uuid, params: SeedMatchParams) -> Result<Match, AppError>;
     async fn unseed_slot(&self, id: Uuid, slot: char) -> Result<Match, AppError>;
     async fn start(&self, id: Uuid) -> Result<Match, AppError>;
-    async fn complete(&self, id: Uuid, params: CompleteMatchParams) -> Result<Match, AppError>;
-    async fn walkover(&self, id: Uuid, params: WalkoverMatchParams) -> Result<Match, AppError>;
+    async fn complete(
+        &self,
+        id: Uuid,
+        params: CompleteMatchParams,
+        standing_effect: Option<MatchStandingResult>,
+    ) -> Result<Match, AppError>;
+    async fn walkover(
+        &self,
+        id: Uuid,
+        params: WalkoverMatchParams,
+        standing_effect: Option<MatchStandingResult>,
+    ) -> Result<Match, AppError>;
     async fn correct_score(&self, id: Uuid, params: CorrectScoreParams) -> Result<Match, AppError>;
     async fn reset(&self, id: Uuid) -> Result<Match, AppError>;
     async fn clear_schedule(&self, id: Uuid) -> Result<Match, AppError>;

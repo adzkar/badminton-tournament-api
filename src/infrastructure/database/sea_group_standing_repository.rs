@@ -45,7 +45,7 @@ impl SeaGroupStandingRepository {
         }
     }
 
-    async fn lock_group_for_update(
+    pub(crate) async fn lock_group_for_update(
         connection: &impl ConnectionTrait,
         group_id: Uuid,
     ) -> Result<(), AppError> {
@@ -137,7 +137,7 @@ impl SeaGroupStandingRepository {
         Ok(())
     }
 
-    async fn apply_match_result_inner(
+    pub(crate) async fn apply_match_result_inner(
         connection: &impl ConnectionTrait,
         result: MatchStandingResult,
         reverse: bool,
@@ -194,7 +194,7 @@ impl SeaGroupStandingRepository {
         Ok(existing.into_active_model())
     }
 
-    async fn apply_position_update(
+    pub(crate) async fn apply_position_update(
         connection: &impl ConnectionTrait,
         group_id: Uuid,
         update: StandingPositionUpdate,
