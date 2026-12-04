@@ -72,6 +72,28 @@ fn slot_value(model: &match_entity::Model, slot: &NextMatchSlot) -> Option<Uuid>
     }
 }
 
+async fn activate_created_shell_if_both_slots_filled(
+    connection: &impl ConnectionTrait,
+    third_place_match: match_entity::Model,
+) -> Result<match_entity::Model, AppError> {
+    if third_place_match.status != MatchStatus::Created.as_str()
+        || third_place_match.pair_a_id.is_none()
+        || third_place_match.pair_b_id.is_none()
+    {
+        return Ok(third_place_match);
+    }
+
+    match_entity::ActiveModel {
+        id: sea_orm::ActiveValue::Unchanged(third_place_match.id),
+        status: Set(MatchStatus::Pending.as_str().to_string()),
+        updated_at: Set(chrono::Utc::now().into()),
+        ..Default::default()
+    }
+    .update(connection)
+    .await
+    .map_err(AppError::from_db_err)
+}
+
 /// Resolve third-place routing from bracket topology rather than display names.
 ///
 /// The conservative schema-less semifinal invariant is:
@@ -297,7 +319,7 @@ pub(crate) async fn write_third_place_loser(
 
     let target_slot = slot_value(&third_place_match, &route.slot);
     if target_slot == Some(loser_id) {
-        return Ok(third_place_match);
+        return activate_created_shell_if_both_slots_filled(connection, third_place_match).await;
     }
     if target_slot.is_some() {
         return Err(route_lifecycle_conflict(
@@ -319,8 +341,6 @@ pub(crate) async fn write_third_place_loser(
         ));
     }
 
-    let activate_legacy_created_shell = third_place_match.status == MatchStatus::Created.as_str()
-        && slot_value(&third_place_match, &sibling_slot).is_some();
     let mut active = match_entity::ActiveModel {
         id: sea_orm::ActiveValue::Unchanged(third_place_match.id),
         updated_at: Set(chrono::Utc::now().into()),
@@ -330,14 +350,12 @@ pub(crate) async fn write_third_place_loser(
         NextMatchSlot::PairA => active.pair_a_id = Set(Some(loser_id)),
         NextMatchSlot::PairB => active.pair_b_id = Set(Some(loser_id)),
     }
-    if activate_legacy_created_shell {
-        active.status = Set(MatchStatus::Pending.as_str().to_string());
-    }
 
-    active
+    let result = active
         .update(connection)
         .await
-        .map_err(AppError::from_db_err)
+        .map_err(AppError::from_db_err)?;
+    activate_created_shell_if_both_slots_filled(connection, result).await
 }
 
 /// Clear the deterministic third-place slot for a reversed semifinal loser.

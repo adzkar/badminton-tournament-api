@@ -440,6 +440,105 @@ async fn legacy_created_third_place_shell_is_populated_and_activated_by_routing(
 }
 
 #[tokio::test]
+async fn concurrent_semifinal_completions_activate_legacy_created_shell() {
+    let test = TestDb::new().await;
+    let bracket = setup_semifinal_bracket(&test).await;
+    set_match_status(&test.db, bracket.third_place_match_id, "created").await;
+    let semifinal_a = bracket.semifinal_by_slot("pair_a");
+    let semifinal_b = bracket.semifinal_by_slot("pair_b");
+    seed_match(
+        &test,
+        &bracket,
+        semifinal_a,
+        bracket.pairs[0].id,
+        bracket.pairs[1].id,
+    )
+    .await;
+    seed_match(
+        &test,
+        &bracket,
+        semifinal_b,
+        bracket.pairs[2].id,
+        bracket.pairs[3].id,
+    )
+    .await;
+    start_match(&test, &bracket, semifinal_a).await;
+    start_match(&test, &bracket, semifinal_b).await;
+
+    let ((status_a, body_a), (status_b, body_b)) = tokio::join!(
+        complete_match(&test, &bracket, semifinal_a, bracket.pairs[0].id),
+        complete_match(&test, &bracket, semifinal_b, bracket.pairs[2].id),
+    );
+    assert_eq!(
+        StatusCode::OK,
+        status_a,
+        "first concurrent completion failed: {body_a}"
+    );
+    assert_eq!(
+        StatusCode::OK,
+        status_b,
+        "second concurrent completion failed: {body_b}"
+    );
+
+    let third_place = reload_match(&test.db, bracket.third_place_match_id).await;
+    assert_eq!("pending", third_place.status);
+    assert_eq!(Some(bracket.pairs[1].id), third_place.pair_a_id);
+    assert_eq!(Some(bracket.pairs[3].id), third_place.pair_b_id);
+    start_match(&test, &bracket, bracket.third_place_match_id).await;
+
+    test.cleanup().await;
+}
+
+#[tokio::test]
+async fn legacy_created_shell_with_both_slots_is_activated_when_loser_is_already_routed() {
+    let test = TestDb::new().await;
+    let bracket = setup_semifinal_bracket(&test).await;
+    set_match_status(&test.db, bracket.third_place_match_id, "created").await;
+    let semifinal_a = bracket.semifinal_by_slot("pair_a");
+    let semifinal_b = bracket.semifinal_by_slot("pair_b");
+    seed_start_and_complete(
+        &test,
+        &bracket,
+        semifinal_a,
+        bracket.pairs[0].id,
+        bracket.pairs[1].id,
+        bracket.pairs[0].id,
+    )
+    .await;
+
+    match_entity::ActiveModel {
+        id: sea_orm::ActiveValue::Unchanged(bracket.third_place_match_id),
+        pair_b_id: Set(Some(bracket.pairs[3].id)),
+        updated_at: Set(Utc::now().into()),
+        ..Default::default()
+    }
+    .update(&test.db)
+    .await
+    .expect("failed to emulate an unactivated sibling-slot write");
+    let third_place = reload_match(&test.db, bracket.third_place_match_id).await;
+    assert_eq!("created", third_place.status);
+    assert_eq!(Some(bracket.pairs[1].id), third_place.pair_a_id);
+    assert_eq!(Some(bracket.pairs[3].id), third_place.pair_b_id);
+
+    seed_start_and_complete(
+        &test,
+        &bracket,
+        semifinal_b,
+        bracket.pairs[2].id,
+        bracket.pairs[3].id,
+        bracket.pairs[2].id,
+    )
+    .await;
+
+    let third_place = reload_match(&test.db, bracket.third_place_match_id).await;
+    assert_eq!("pending", third_place.status);
+    assert_eq!(Some(bracket.pairs[1].id), third_place.pair_a_id);
+    assert_eq!(Some(bracket.pairs[3].id), third_place.pair_b_id);
+
+    test.cleanup().await;
+}
+
+#[tokio::test]
 async fn reset_unroutes_a_loser_from_a_legacy_created_third_place_shell() {
     let test = TestDb::new().await;
     let bracket = setup_semifinal_bracket(&test).await;
@@ -500,6 +599,12 @@ async fn progressed_third_place_match_is_refused_without_overwriting_it() {
     assert_eq!("ongoing", third_place.status);
     assert_eq!(None, third_place.pair_a_id);
     assert_eq!(None, third_place.pair_b_id);
+    let source = reload_match(&test.db, semifinal_a).await;
+    assert_eq!("completed", source.status);
+    assert_eq!(Some(bracket.pairs[0].id), source.winner_id);
+    assert_eq!(Some(bracket.pairs[1].id), source.loser_id);
+    let final_match = reload_match(&test.db, bracket.single_match("Final")).await;
+    assert_eq!(Some(bracket.pairs[0].id), final_match.pair_a_id);
 
     test.cleanup().await;
 }
