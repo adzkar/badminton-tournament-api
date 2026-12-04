@@ -21,7 +21,7 @@ Unless an endpoint is explicitly documented as public, endpoints marked for admi
 
 ## Public viewer and QR surface
 
-Only endpoints under the `/public` prefix are intentionally available without authentication. They expose the minimum schedule and QR-check-in data needed by the viewer application. The unprefixed endpoints remain the administrative API: they require authentication, enforce tournament assignment where applicable, and retain the full administrative response shape.
+The viewer and QR endpoints under the `/public` prefix are intentionally available without authentication and expose the minimum schedule and QR-check-in data needed by the viewer application. The unauthenticated `/auth/login`, `/auth/logout`, and disabled `/auth/register` endpoints and the operational health endpoints in the matrix are also intentionally exposed without authentication. The remaining unprefixed resource endpoints remain the administrative API: they require authentication, enforce tournament assignment where applicable, and retain the full administrative response shape.
 
 Public responses follow these rules:
 
@@ -36,6 +36,9 @@ Public responses follow these rules:
 
 | Endpoint | Method | Purpose | Accepted inputs |
 | --- | --- | --- | --- |
+| `/health` | GET | Legacy-compatible process liveness | None |
+| `/health/live` | GET | Process liveness | None |
+| `/health/ready` | GET | PostgreSQL connectivity readiness | None |
 | `/public/tournaments/{tournament_id}` | GET | Minimized tournament detail | Path IDs only |
 | `/public/tournaments/{tournament_id}/communities` | GET | Active community list | `page`, `page_size`, `search` |
 | `/public/tournaments/{tournament_id}/courts` | GET | Active court list | `page`, `page_size`, `search` |
@@ -53,6 +56,8 @@ Public responses follow these rules:
 | `/public/tournaments/{tournament_id}/player-registrations/{player_id}/register` | POST | QR self-registration | Optional JSON body: `device_info` (maximum 512 bytes) |
 
 The same query parameter names are validated as on their administrative counterparts, but `include_deleted` is deliberately ignored by the public implementation. Unknown filters never broaden the tournament scope.
+
+Operational health endpoints are intentionally unauthenticated so load balancers and orchestrators can probe the service. `GET /health` is the compatibility alias for process liveness, and `GET /health/live` has the same liveness semantics: both return HTTP 200 with `{"status":"ok"}` whenever the process can answer, without checking external dependencies. `GET /health/ready` performs a lightweight PostgreSQL connectivity check; it returns HTTP 200 with `{"status":"ok"}` when the database is reachable and HTTP 503 with `{"status":"unavailable"}` otherwise. Health responses intentionally omit raw errors, connection strings, credentials, SQL, and other internal dependency details. Health endpoints are not subject to the distributed rate limits listed below.
 
 ---
 
