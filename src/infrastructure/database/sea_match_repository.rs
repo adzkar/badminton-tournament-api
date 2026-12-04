@@ -1983,7 +1983,7 @@ impl MatchRepository for SeaMatchRepository {
         &self,
         player_ids: &[Uuid],
         tournament_id: Uuid,
-    ) -> Result<std::collections::HashMap<Uuid, i32>, AppError> {
+    ) -> Result<std::collections::HashMap<Uuid, i64>, AppError> {
         if player_ids.is_empty() {
             return Ok(std::collections::HashMap::new());
         }
@@ -2032,7 +2032,7 @@ impl MatchRepository for SeaMatchRepository {
 
         Ok(rows
             .into_iter()
-            .map(|r| (r.player_id, r.total_shuttles as i32))
+            .map(|r| (r.player_id, r.total_shuttles))
             .collect())
     }
 

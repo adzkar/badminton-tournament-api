@@ -129,6 +129,7 @@ impl TransactionRepository for SeaTransactionRepository {
         let results = query
             .order_by(transaction::Column::TransactedAt, Order::Asc)
             .order_by(transaction::Column::CreatedAt, Order::Asc)
+            .order_by(transaction::Column::Id, Order::Asc)
             .paginate(self.db.as_ref(), page_size)
             .fetch_page(page - 1)
             .await
@@ -354,7 +355,7 @@ impl TransactionRepository for SeaTransactionRepository {
                     id,
                     SUM(amount) OVER (
                         PARTITION BY tournament_id
-                        ORDER BY transacted_at ASC, created_at ASC
+                        ORDER BY transacted_at ASC, created_at ASC, id ASC
                         ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
                     )::BIGINT AS running_balance
                 FROM transaction
@@ -394,7 +395,7 @@ impl TransactionRepository for SeaTransactionRepository {
                     id,
                     SUM(amount) OVER (
                         PARTITION BY tournament_id
-                        ORDER BY transacted_at ASC, created_at ASC
+                        ORDER BY transacted_at ASC, created_at ASC, id ASC
                         ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
                     )::BIGINT AS running_balance
                 FROM transaction
@@ -444,6 +445,7 @@ impl TransactionRepository for SeaTransactionRepository {
             .filter(transaction::Column::DeletedAt.is_null())
             .order_by(transaction::Column::TransactedAt, Order::Asc)
             .order_by(transaction::Column::CreatedAt, Order::Asc)
+            .order_by(transaction::Column::Id, Order::Asc)
             .all(self.db.as_ref())
             .await
             .map_err(AppError::from_db_err)?;
