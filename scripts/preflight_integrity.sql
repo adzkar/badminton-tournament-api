@@ -415,6 +415,72 @@ JOIN LATERAL (
     FROM player_pairs pp
     WHERE pp.id = m.loser_id AND pp.tournament_id <> m.tournament_id
     UNION ALL
+    SELECT CASE
+               WHEN pa.id IS NULL THEN 'player_a reference is dangling'
+               ELSE 'player_a belongs to another tournament'
+           END,
+           m.player_a_id,
+           pa.tournament_id
+    FROM (SELECT 1) AS driver
+    LEFT JOIN players pa ON pa.id = m.player_a_id
+    WHERE m.player_a_id IS NOT NULL
+      AND (pa.id IS NULL OR pa.tournament_id <> m.tournament_id)
+    UNION ALL
+    SELECT CASE
+               WHEN pa2.id IS NULL THEN 'player_a2 reference is dangling'
+               ELSE 'player_a2 belongs to another tournament'
+           END,
+           m.player_a2_id,
+           pa2.tournament_id
+    FROM (SELECT 1) AS driver
+    LEFT JOIN players pa2 ON pa2.id = m.player_a2_id
+    WHERE m.player_a2_id IS NOT NULL
+      AND (pa2.id IS NULL OR pa2.tournament_id <> m.tournament_id)
+    UNION ALL
+    SELECT CASE
+               WHEN pb.id IS NULL THEN 'player_b reference is dangling'
+               ELSE 'player_b belongs to another tournament'
+           END,
+           m.player_b_id,
+           pb.tournament_id
+    FROM (SELECT 1) AS driver
+    LEFT JOIN players pb ON pb.id = m.player_b_id
+    WHERE m.player_b_id IS NOT NULL
+      AND (pb.id IS NULL OR pb.tournament_id <> m.tournament_id)
+    UNION ALL
+    SELECT CASE
+               WHEN pb2.id IS NULL THEN 'player_b2 reference is dangling'
+               ELSE 'player_b2 belongs to another tournament'
+           END,
+           m.player_b2_id,
+           pb2.tournament_id
+    FROM (SELECT 1) AS driver
+    LEFT JOIN players pb2 ON pb2.id = m.player_b2_id
+    WHERE m.player_b2_id IS NOT NULL
+      AND (pb2.id IS NULL OR pb2.tournament_id <> m.tournament_id)
+    UNION ALL
+    SELECT CASE
+               WHEN ca.id IS NULL THEN 'community_a reference is dangling'
+               ELSE 'community_a belongs to another tournament'
+           END,
+           m.community_a_id,
+           ca.tournament_id
+    FROM (SELECT 1) AS driver
+    LEFT JOIN communities ca ON ca.id = m.community_a_id
+    WHERE m.community_a_id IS NOT NULL
+      AND (ca.id IS NULL OR ca.tournament_id <> m.tournament_id)
+    UNION ALL
+    SELECT CASE
+               WHEN cb.id IS NULL THEN 'community_b reference is dangling'
+               ELSE 'community_b belongs to another tournament'
+           END,
+           m.community_b_id,
+           cb.tournament_id
+    FROM (SELECT 1) AS driver
+    LEFT JOIN communities cb ON cb.id = m.community_b_id
+    WHERE m.community_b_id IS NOT NULL
+      AND (cb.id IS NULL OR cb.tournament_id <> m.tournament_id)
+    UNION ALL
     SELECT 'court belongs to another tournament', m.court_id, c.tournament_id
     FROM courts c
     WHERE c.id = m.court_id AND c.tournament_id <> m.tournament_id
