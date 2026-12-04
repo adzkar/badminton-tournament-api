@@ -14,9 +14,9 @@ This document defines the full normalized PostgreSQL schema for the tournament m
 - Timestamps use `TIMESTAMPTZ` (timezone-aware). Dates without time use `DATE`.
 - `NULL` on a foreign key or timestamp means "not yet assigned / not yet occurred."
 - **Soft deletes** are used across most tables via a `deleted_at TIMESTAMPTZ NULL` column. A non-null value means the record is deleted. All queries must filter `WHERE deleted_at IS NULL` unless explicitly fetching deleted records.
-- `matches` have **no delete operation at all** — not soft, not hard. Once created, they are permanent. Score corrections are made via UPDATE on the `matches` row only.
+- `match` rows have **no delete operation at all** — not soft, not hard. Once created, match identity is permanent. Score corrections preserve the match row but may also perform the limited downstream reapplication documented in the match state machine.
 - Lookup/seed tables (`roles`, `transaction_type`) are never deleted.
-- Tournament format (group-only, group+playoff+knockout, pure knockout) is determined entirely by which `phases` rows exist and how `matches.next_match_id` is wired — not by any enum or flag on the tournament itself.
+- Tournament format (group-only, group+playoff+knockout, pure knockout) is determined entirely by which `phases` rows exist and how `"match".next_match_id` is wired — not by any enum or flag on the tournament itself.
 
 ---
 
@@ -347,28 +347,30 @@ A round within a phase. E.g. the knockout phase has Round of 32, Quarterfinals, 
 | `sequence`   | SMALLINT     | NOT NULL                           | Ordering within the phase                |
 | `deleted_at` | TIMESTAMPTZ  | NULL                               | Soft delete                              |
 
-### `matches`
+### `"match"`
 
-One row per match. Self-referential via `next_match_id` to wire the bracket. **No delete ever** — not soft, not hard. Score corrections are made via UPDATE directly on this table. `points_to_win` is the only scoring config in the schema and lives here since it can vary per match.
+One row per match. Self-referential via `next_match_id` to wire the bracket. **No delete ever** — not soft, not hard. Score corrections preserve the existing row identity; the current implementation also performs limited downstream reapplication rather than full reversal. Both current behavior and the future full-reversal contract are documented in [Match State Machine](match_state_machine.md). `points_to_win` is the only scoring config in the schema and lives here since it can vary per match.
 
 | Column            | Type        | Constraints                             | Notes                                                                         |
 | ----------------- | ----------- | --------------------------------------- | ----------------------------------------------------------------------------- |
 | `id`              | UUID        | PK                                      |                                                                               |
 | `tournament_id`   | UUID        | FK → `tournaments.id` ON DELETE CASCADE |                                                                               |
-| `round_id`        | UUID        | FK → `rounds.id`                        |                                                                               |
-| `pair_a_id`       | UUID        | FK → `player_pairs.id` NULL             | NULL until bracket is seeded                                                  |
-| `pair_b_id`       | UUID        | FK → `player_pairs.id` NULL             | NULL until bracket is seeded                                                  |
-| `winner_id`       | UUID        | FK → `player_pairs.id` NULL             | NULL until match is completed                                                 |
-| `loser_id`        | UUID        | FK → `player_pairs.id` NULL             | NULL until match is completed                                                 |
-| `next_match_id`   | UUID        | FK → `matches.id` NULL                  | Where the winner advances to. NULL for the Final                              |
+| `round_id`        | UUID        | FK → `round.id`                         | Round→phase tournament alignment is validated in the writing transaction      |
+| `pair_a_id`       | UUID        | FK → `player_pairs.id` NULL plus composite `(tournament_id, pair_a_id)` FK | NULL until bracket is seeded                   |
+| `pair_b_id`       | UUID        | FK → `player_pairs.id` NULL plus composite `(tournament_id, pair_b_id)` FK | NULL until bracket is seeded                   |
+| `winner_id`       | UUID        | FK → `player_pairs.id` NULL plus composite `(tournament_id, winner_id)` FK | NULL until match is completed                  |
+| `loser_id`        | UUID        | FK → `player_pairs.id` NULL plus composite `(tournament_id, loser_id)` FK | NULL until match is completed                   |
+| `winner_score`    | SMALLINT    | NULL                                    | Winner score recorded on completion/walkover; nonnegative at the database level, with exact ordering/score semantics gate-pending under DG-15 |
+| `loser_score`     | SMALLINT    | NULL                                    | Loser score recorded on completion/walkover; nonnegative at the database level, with exact ordering/score semantics gate-pending under DG-15 |
+| `next_match_id`   | UUID        | FK → `"match".id` NULL plus composite `(tournament_id, next_match_id)` FK | Where the winner advances to. NULL for the Final |
 | `next_match_slot` | VARCHAR(10) | NULL                                    | `pair_a` or `pair_b` — slot to fill in the next match                         |
-| `court_id`        | UUID        | FK → `courts.id` NULL                   | Assigned court                                                                |
+| `court_id`        | UUID        | FK → `courts.id` NULL plus composite `(tournament_id, court_id)` FK | Assigned court                                                 |
 | `points_to_win`   | SMALLINT    | NULL                                    | Points needed to win a set e.g. 21, 30, 42. NULL = decided at match time      |
 | `shuttles_used`   | SMALLINT    | NULL                                    | Number of shuttlecocks used in this match                                     |
 | `scheduled_at`    | TIMESTAMPTZ | NULL                                    |                                                                               |
 | `started_at`      | TIMESTAMPTZ | NULL                                    |                                                                               |
 | `completed_at`    | TIMESTAMPTZ | NULL                                    |                                                                               |
-| `status`          | VARCHAR(20) | NOT NULL, DEFAULT 'pending'             | `created`, `pending`, `ongoing`, `completed`, `walkover`                                 |
+| `status`          | VARCHAR(20) | NOT NULL, DEFAULT 'pending'             | `created` (legacy), `pending`, `ongoing`, `completed`, `walkover`; see [Match State Machine](match_state_machine.md) |
 | `walkover_reason` | TEXT        | NULL                                    | Populated only when `status = 'walkover'`. e.g. "Pair B did not show up"      |
 | `player_a_id`     | UUID        | NULL                                    | **Denormalized:** Direct reference to pair_a's player1_id (for performance)   |
 | `player_a2_id`    | UUID        | NULL                                    | **Denormalized:** Direct reference to pair_a's player2_id (for performance)   |
@@ -386,11 +388,11 @@ When a match is marked `completed`, the service layer:
 1. Sets `winner_id` and `loser_id` on the current match
 2. Reads `next_match_id` and `next_match_slot`
 3. Writes `winner_id` into `pair_a_id` or `pair_b_id` of the next match accordingly
-4. If both slots of the next match are now filled, its status becomes `pending` (ready to schedule)
+4. New downstream shells are already `pending`; legacy `created` rows become `pending` when both slots are filled
 
-When a match is marked `walkover`, the service layer follows the same progression steps (1–4) but must also set `walkover_reason` explaining why. The winning pair still advances normally.
+When a match is marked `walkover`, the service layer follows the same progression steps (1–4) but must also set `walkover_reason` explaining why. The winning pair still advances normally. Current advancement does not yet protect occupied downstream slots or non-`pending` downstream matches; transactional guards are owned by later integrity work.
 
-For the **Final**, `next_match_id` is NULL. The winner is written to `prize_ranks` instead.
+For the **Final**, `next_match_id` is NULL. No downstream match is updated. Automatic prize-rank writes are not currently implemented; that behavior is decision-gated and tracked separately.
 
 ## 7. Financial Ledger
 

@@ -158,6 +158,7 @@ For detailed schema information, see [docs/database_schema.md](docs/database_sch
 
 - [API Endpoints](docs/api_endpoints.md) - Complete API reference
 - [Database Schema](docs/database_schema.md) - Complete database design
+- [Match State Machine](docs/match_state_machine.md) - Match lifecycle states, transitions, validation, and decision gates
 - [Database Integrity Preflight](docs/database_integrity_preflight.md) - Constraint preflight and migration-safety procedure
 - [Database Constraint Inventory](docs/database_constraint_inventory.md) - Constraint decisions, implementation status, and gate-pending rows
 - [Project Architecture](docs/axum_project_architecture.md) - Architecture patterns

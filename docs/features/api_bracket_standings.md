@@ -30,7 +30,7 @@ All routes are scoped under `/api/v1/tournaments/:tournament_id`.
 { "message": "Match not found", "error": { ... } }
 ```
 
-Pagination query params for list endpoints: `?page=1&limit=20` (both optional, server provides defaults).
+Pagination query params for list endpoints: `?page=1&page_size=20` (both optional, server provides defaults).
 
 **Key business rules baked into these endpoints:**
 
@@ -39,7 +39,7 @@ Pagination query params for list endpoints: `?page=1&limit=20` (both optional, s
 - Matches cannot be deleted. Ever.
 - Knockout bracket advancement (seeding the winner into the next match) is always done server-side. Group-to-knockout transition is manual via `/seed` after admin reviews standings.
 - Knockout brackets must be fully pre-wired before any match is played. All match shells are created upfront (**Final first, then backwards**), with `next_match_id` forming a linked chain. Pairs are seeded in separately after group stage completes.
-- When both pair slots of a knockout match become filled via bracket advancement, the server automatically transitions that match's `status` to `pending` (ready to schedule).
+- New match shells use `pending` for both unseeded and fully seeded states; readiness is determined by whether both pair slots are filled. See [Match State Machine](../match_state_machine.md) for the authoritative lifecycle, validation, reset, correction, and decision-gate contract.
 
 ---
 
@@ -49,12 +49,12 @@ The `GET /matches` endpoint returns deeply nested data (phase → round → cour
 
 ### Eager Loading with Joins
 
-**Critical:** The service layer MUST use SeaORM's `join_left` with `select_always` to load all relations in a single query. Without eager loading, each GET /matches request could trigger 200+ N+1 queries instead of 1.
+**Design target:** eager loading should use SeaORM joins to avoid N+1 query behavior. The current implementation uses a custom aggregate query for list rows plus additional lookups while assembling nested details; treat the exact query plan as implementation-dependent rather than a documented single-query guarantee.
 
-**Implementation requirement:**
+**Illustrative pattern, not a current API contract:**
 
 ```rust
-// Correct: Single query with eager loading
+// Illustrative single-query eager-loading pattern
 Match::find()
     .find_also_related(Phase)
     .find_also_related(Round)
@@ -64,18 +64,18 @@ Match::find()
 
 ### Selective Loading with `?include=` Parameter
 
-Frontends can request only the data they need using the `?include=` query parameter. This reduces payload size and join complexity for views that don't need full nesting.
+Selective loading through an `?include=` query parameter is a proposed optimization and is **not currently implemented**. Current list endpoints accept the filters documented below; unrecognized include parameters must not be treated as part of the API contract.
 
-**Query params:**
+**Proposed shape, if implemented later:**
 
 ```
 GET /matches?include=phase,round,court,status,scheduled_at
 GET /matches?include=full  // All fields (default for bracket views)
 ```
 
-**Important:** Excluded fields are returned as `null`, not omitted. This ensures consistent response structure for frontend type safety.
+If selective loading is implemented later, excluded fields should be returned as `null`, not omitted, to preserve response-shape stability.
 
-**Example response with selective loading:**
+**Illustrative response shape for that proposal:**
 
 ```json
 {
@@ -92,7 +92,7 @@ GET /matches?include=full  // All fields (default for bracket views)
 
 ### Database Indexes
 
-The following indexes are required for acceptable query performance:
+The following index list is a historical design inventory, not a verified description of the current schema. In particular, `matches` has no direct `phase_id` column; phase filtering currently goes through `round_id`. Audit actual migrations before relying on any index listed here.
 
 **On `matches` table:**
 
@@ -127,8 +127,9 @@ To avoid joining through pairs/players for the most common filters, the `matches
 These columns are populated:
 
 - When a match is created (if pairs are known)
-- When a match is seeded via `/seed`
-- Updated automatically if a pair's composition changes (rare)
+- When a match is seeded via `/seed` or filled through bracket advancement
+
+They are not currently recomputed automatically if a pair's composition changes after those writes.
 
 **Indexes on denormalized columns:**
 
@@ -268,17 +269,17 @@ If creating manually, the order matters: Always create from the Final backwards 
 
 **`next_match_id` and `next_match_slot` rules:**
 
-| Phase                              | `next_match_id`                                                            | `next_match_slot`                       |
-| ---------------------------------- | -------------------------------------------------------------------------- | --------------------------------------- |
-| `group`                            | **always `null`** — group advancement is via standings, not bracket wiring | **always `null`**                       |
-| `knockout` / `playoff` (non-Final) | **required** — UUID of the next match in the bracket                       | **required** — `"pair_a"` or `"pair_b"` |
-| Final (`next_match_id = null`)     | `null` — winner writes to `prize_ranks` instead                            | `null`                                  |
+| Phase / round | `next_match_id` | `next_match_slot` |
+| --- | --- | --- |
+| `group` | **always `null`** — group advancement is via standings, not bracket wiring | **always `null`** |
+| `knockout` / `playoff` non-final round | **required** — UUID of the next match in the bracket | **required** — `"pair_a"` or `"pair_b"` |
+| `knockout` / `playoff` final round | **always `null`** | **always `null`** |
 
-The service rejects a group match with a non-null `next_match_id`, and rejects a non-final knockout match with a null `next_match_id`.
+For manual creation, the service treats the highest active round `sequence` in the phase as the final round. The two wiring fields must be provided together, invalid slot values are rejected, and the referenced next match must belong to the same tournament. This sequence-only inference is conservative but not a stable semantic round identity: generated third-place rounds currently use `max_sequence + 1`, so manual additions in phases containing third-place side branches are ambiguous and should be avoided until stable routing is implemented in WS-03.3.
 
-Both pair slots are always `null` at creation time — pairs are seeded separately via `/seed`.
+Pair slots may be supplied at creation time, but bracket shells are normally created unseeded and filled later via `/seed` or winner advancement.
 
-**Response `201`:** Returns the created match object.
+**Response `200`:** Returns the created match object.
 
 ---
 
@@ -297,7 +298,7 @@ Update scheduling or court assignment. For pre-match logistics only.
 }
 ```
 
-**Conflict detection:** If the requested `court_id` and `scheduled_at` conflict with an existing `ongoing` or `scheduled` match on the same court, the service rejects with `409 Conflict` and returns details of the conflicting match.
+The current implementation validates court ownership and lifecycle state, but does **not** implement court/time conflict detection.
 
 **Response `200`:** Returns updated match.
 
@@ -305,7 +306,7 @@ Update scheduling or court assignment. For pre-match logistics only.
 
 ### `POST /matches/:match_id/seed`
 
-Manually assign pair(s) into a knockout match's bracket slots. Used after group stage completes to seed the first knockout round. Only applies to knockout/playoff matches — group matches never need seeding.
+Manually assign pair(s) into a knockout match's bracket slots. Used after group stage completes to seed the first knockout round. The intended use is knockout/playoff seeding, but the current service does not enforce a phase-type restriction.
 
 **Request:**
 
@@ -316,7 +317,7 @@ Manually assign pair(s) into a knockout match's bracket slots. Used after group 
 }
 ```
 
-Either field can be omitted if only one slot is being filled at a time. After seeding, if both slots are now filled the match status automatically becomes `pending`.
+Either field can be omitted if only one slot is being filled at a time. New matches are already `pending` whether seeded or not; for legacy `created` rows, filling both slots writes `pending`. Start readiness still requires both slots to be filled.
 
 From this point on, bracket slots are filled automatically by the server on each `complete` or `walkover` call — no further `seed` calls are needed during the knockout phase.
 
@@ -348,12 +349,13 @@ Mark the match as `completed` and trigger bracket advancement.
 }
 ```
 
-**Constraint:** Both `pair_a_id` and `pair_b_id` must be non-null. The service rejects walkover on unseeded matches with error `MATCH_NOT_FULLY_SEEDED`. The server derives `loser_id` as the non-winning pair.
+**Constraints:** The match must be `ongoing`, both `pair_a_id` and `pair_b_id` must be non-null, and the winner must be one of those pairs. The service rejects unseeded matches with `Match not fully seeded`. Scores must be nonnegative and `winner_score` must be greater than `loser_score`; stricter badminton scoring rules remain decision-gated under DG-04. The server derives `loser_id` as the non-winning pair.
 
 **Server-side effects:**
 
 - Sets `winner_id`, `loser_id`, `winner_score`, `loser_score`, `completed_at`, `status = "completed"` on this match.
-- **If `phase.type = "group"`:**
+- **Implementation note:** current group-standings eligibility is inferred from shared pair membership in a group, not from the match round's phase type. Phase-aware eligibility and non-swallowed standings errors are tracked in WS-03.5 (#25) and WS-03.2 (#22).
+- **When both pairs are members of the same group:**
   - Incrementally updates `group_standings` for both pairs immediately:
     - Winner: `matches_played +1`, `wins +1`, `pf += winner_score`, `pa += loser_score`, `pd = pf - pa`
     - Loser: `matches_played +1`, `losses +1`, `pf += loser_score`, `pa += winner_score`, `pd = pf - pa`
@@ -363,9 +365,9 @@ Mark the match as `completed` and trigger bracket advancement.
   - ⚠️ **Note**: `second_place_rankings` are no longer automatically computed when all groups are done. Admins must manually trigger generation via `POST /tournaments/{tournament_id}/second-place-rankings/generate` after reviewing standings. The generation logic reads the knockout phase's `second_place_slots` column to determine how many runner-ups advance directly to knockout.
   - ⚠️ No bracket wiring happens — group advancement is handled manually via `/seed` after the admin reviews standings.
 - **If `phase.type != "group"` (knockout/playoff):**
-  - Writes `winner_id` into the `next_match_id` slot (`pair_a_id` or `pair_b_id`) of the next match.
-  - If both slots of the next match are now filled → next match `status` auto-transitions to `pending`.
-- **If this is the Final** (`next_match_id = null`): writes the winner to `prize_ranks` instead.
+  - Writes `winner_id` into the `next_match_id` slot (`pair_a_id` or `pair_b_id`) of the next match. Current code does not yet protect an occupied downstream slot or a non-`pending` downstream match; those atomic guards are owned by WS-03.2 (#22).
+  - New downstream shells are already `pending`; legacy `created` rows become `pending` when both slots are filled.
+- **If this is the Final** (`next_match_id = null`): no downstream match is updated. Automatic prize-rank writes are **not currently implemented**; final prize-rank behavior is decision-gated and tracked in WS-03.6 (#26).
 
 **Response `200`:** Returns the completed match.
 
@@ -384,18 +386,65 @@ Mark the match as `walkover`. Follows same bracket progression as `complete`.
 }
 ```
 
-**Constraint:** Both `pair_a_id` and `pair_b_id` must be non-null. The service rejects walkover on unseeded matches with error `MATCH_NOT_FULLY_SEEDED`. The server derives `loser_id` as the non-winning pair.
+**Constraints:** The match must currently be `pending` or `ongoing`, both `pair_a_id` and `pair_b_id` must be non-null, and the winner must be one of those pairs. The service rejects unseeded matches with `Match not fully seeded`. The server derives `loser_id` as the non-winning pair. Walkover from `pending` is currently allowed but remains provisional under DG-16.
 
-`walkover_reason` is **required**.
+`walkover_reason` is **required** and must not be blank.
 
-**Server-side effects:** Identical to `/complete` — including group standings update or knockout bracket advancement depending on the phase. The only differences are:
+**Server-side effects:** Identical to `/complete` — group standings are updated when both pairs are found in the same group, and winner advancement runs whenever next-match wiring exists. The only differences are:
 
 - `status = "walkover"`
 - `walkover_reason` is persisted
 - `loser_id` is derived server-side as the non-winning pair
-- Scores are auto-calculated: `winner_score = points_to_win` (from match config), `loser_score = 0`
+- Scores are auto-calculated: `winner_score = points_to_win` from match config (currently falling back to 21 when null), `loser_score = 0`; final null semantics remain DG-04
 
 **Response `200`:** Returns updated match with `status: "walkover"`.
+
+---
+
+### `DELETE /matches/:match_id/seed/:slot`
+
+Clear one bracket slot, where `:slot` is `a` or `b`. Ongoing, completed, and walkover matches are rejected. Clearing a slot no longer changes a new match away from `pending`; `pending` covers both unseeded shells and ready matches. Legacy `created` rows remain `created` until both slots are filled again.
+
+**Response `200`:** Returns updated match.
+
+---
+
+### `POST /matches/:match_id/correct-score`
+
+Rewrite the recorded result of a `completed` match. Walkover matches are currently rejected because their correction semantics are unresolved under DG-17.
+
+**Request:**
+
+```json
+{
+  "winner_id": "...",
+  "winner_score": 21,
+  "loser_score": 18,
+  "shuttles_used": 2
+}
+```
+
+Scores use the same conservative invariant as completion: nonnegative and `winner_score > loser_score`. The current implementation is a limited in-place rewrite with partial downstream reapplication, **not** the full correction reversal workflow. See [Match State Machine](../match_state_machine.md#correction-policy-current-behavior-versus-required-reversal-workflow) before relying on correction semantics.
+
+**Response `200`:** Returns updated match.
+
+---
+
+### `POST /matches/:match_id/reset`
+
+Clear result fields and result timestamps on this match row and set status to `pending`. Pending matches are rejected.
+
+> **Current limitation:** reset does **not** reverse winner advancement, third-place routing, standings, rankings, or prize effects. Resetting a completed or walkover match can therefore leave downstream state inconsistent. Terminal-state reset semantics are deliberately decision-required and belong to the correction-reversal workflow in WS-03.4 (#24).
+
+**Response `200`:** Returns updated match.
+
+---
+
+### `POST /matches/:match_id/clear-schedule`
+
+Clear `court_id` and `scheduled_at` without changing lifecycle status.
+
+**Response `200`:** Returns updated match.
 
 ---
 
@@ -496,41 +545,35 @@ Generate an entire knockout bracket atomically. Creates all rounds and match she
 {
   "phase_id": "...",
   "rounds": [
-    { "name": "Round of 16", "sequence": 1, "match_count": 8 },
-    { "name": "Quarterfinal", "sequence": 2, "match_count": 4 },
-    { "name": "Semifinal", "sequence": 3, "match_count": 2 },
-    { "name": "Final", "sequence": 4, "match_count": 1 }
+    { "name": "Round of 16", "sequence": 1, "match_count": 8, "points_to_win": 21 },
+    { "name": "Quarterfinal", "sequence": 2, "match_count": 4, "points_to_win": 21 },
+    { "name": "Semifinal", "sequence": 3, "match_count": 2, "points_to_win": 21 },
+    { "name": "Final", "sequence": 4, "match_count": 1, "points_to_win": 21 }
   ],
-  "points_to_win": 21,
-  "second_place_slots": 2
+  "second_place_slots": 2,
+  "include_third_place_match": false
 }
 ```
 
 **`second_place_slots` (required):** Number of runner-ups from the group stage that advance directly to the knockout phase. The service uses this to determine how many second-place teams get `direct_knockout` vs `playoff` vs `eliminated` in the rankings computation.
 
-**Response `201`:**
+**Response `200`:** Returns the generated bracket object directly (not a `SuccessResponse` envelope). Rounds are returned in descending sequence order (Final first):
 
 ```json
 {
-  "message": "Bracket generated successfully",
-  "data": {
-    "phase_id": "...",
-    "rounds_created": 4,
-    "matches_created": 15,
-    "rounds": [
-      {
-        "id": "...",
-        "name": "Round of 16",
-        "sequence": 1,
-        "matches": [
-          { "id": "...", "next_match_id": "...", "next_match_slot": "pair_a" },
-          { "id": "...", "next_match_id": "...", "next_match_slot": "pair_b" },
-          ...
-        ]
-      },
-      ...
-    ]
-  }
+  "phase_id": "...",
+  "rounds_created": 4,
+  "matches_created": 15,
+  "rounds": [
+    {
+      "id": "...",
+      "name": "Final",
+      "sequence": 4,
+      "matches": [
+        { "id": "...", "next_match_id": null, "next_match_slot": null }
+      ]
+    }
+  ]
 }
 ```
 
@@ -617,17 +660,21 @@ Returns all runner-ups ranked against each other across groups.
 
 ## Route Summary
 
-| Method  | Path                          | Description                          |
-| ------- | ----------------------------- | ------------------------------------ |
-| `GET`   | `/matches`                    | List matches (filterable)            |
-| `GET`   | `/matches/:match_id`          | Get single match                     |
-| `POST`  | `/matches`                    | Create match shell (edge cases only) |
-| `POST`  | `/brackets/generate`          | Generate knockout bracket atomically |
-| `PATCH` | `/matches/:match_id`          | Update scheduling / court            |
-| `POST`  | `/matches/:match_id/seed`     | Seed pair(s) into bracket slots      |
-| `POST`  | `/matches/:match_id/start`    | Start match                          |
-| `POST`  | `/matches/:match_id/complete` | Complete match + advance bracket     |
-| `POST`  | `/matches/:match_id/walkover` | Walkover match + advance bracket     |
-| `GET`   | `/groups/:group_id/standings` | Standings for one group              |
-| `GET`   | `/groups/standings`           | Standings for all groups             |
-| `GET`   | `/second-place-rankings`      | All runner-up rankings               |
+| Method   | Path                              | Description                             |
+| -------- | --------------------------------- | --------------------------------------- |
+| `GET`    | `/matches`                        | List matches (filterable)               |
+| `GET`    | `/matches/:match_id`              | Get single match                        |
+| `POST`   | `/matches`                        | Create match shell (edge cases only)    |
+| `POST`   | `/brackets/generate`              | Generate knockout bracket atomically    |
+| `PATCH`  | `/matches/:match_id`              | Update scheduling / court               |
+| `POST`   | `/matches/:match_id/seed`         | Seed pair(s) into bracket slots         |
+| `DELETE` | `/matches/:match_id/seed/:slot`   | Unseed one bracket slot (`a` or `b`)    |
+| `POST`   | `/matches/:match_id/start`        | Start match                             |
+| `POST`   | `/matches/:match_id/complete`     | Complete match + advance bracket        |
+| `POST`   | `/matches/:match_id/walkover`     | Walkover match + advance bracket        |
+| `POST`   | `/matches/:match_id/correct-score` | Correct a completed match result       |
+| `POST`   | `/matches/:match_id/reset`        | Reset row-local result fields           |
+| `POST`   | `/matches/:match_id/clear-schedule` | Clear court and schedule              |
+| `GET`    | `/groups/:group_id/standings`     | Standings for one group                 |
+| `GET`    | `/groups/standings`               | Standings for all groups                |
+| `GET`    | `/second-place-rankings`          | All runner-up rankings                  |

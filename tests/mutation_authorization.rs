@@ -1602,7 +1602,10 @@ async fn match_mutations_enforce_path_binding_and_child_tournament_ownership() {
         ("round", json!({"round_id": other_round.id})),
         ("pair", json!({"pair_a_id": other_fixture.pair.id})),
         ("court", json!({"court_id": other_court.id})),
-        ("next_match", json!({"next_match_id": other_match.id})),
+        (
+            "next_match",
+            json!({"next_match_id": other_match.id, "next_match_slot": "pair_a"}),
+        ),
     ];
     for (label, patch) in invalid_creates {
         let mut body = base_create.clone();
@@ -1957,35 +1960,35 @@ async fn match_lifecycle_updates_preserve_bracket_wiring() {
     .await;
     assert_eq!(StatusCode::OK, status, "wiring unseed failed: {body}");
     assert_eq!(
-        "created", body["data"]["status"],
-        "unseeded match status was not exposed as created: {body}"
+        "pending", body["data"]["status"],
+        "unseeded match status was not preserved as pending: {body}"
     );
     assert_match_wiring(&test.db, source_match.id, target_match.id, "unseed").await;
 
-    let created_list_uri = format!(
-        "/tournaments/{}/matches?status=created",
+    let pending_list_uri = format!(
+        "/tournaments/{}/matches?status=pending",
         fixture.tournament.id
     );
-    let (created_status, created_body) = call_app(
+    let (pending_status, pending_body) = call_app(
         &test.app,
         Method::GET,
-        &created_list_uri,
+        &pending_list_uri,
         Some(&assigned_token),
         None,
     )
     .await;
     assert_eq!(
         StatusCode::OK,
-        created_status,
-        "created match status filter failed: {created_body}"
+        pending_status,
+        "pending match status filter failed: {pending_body}"
     );
     assert!(
-        created_body["data"]["items"]
+        pending_body["data"]["items"]
             .as_array()
-            .expect("created match list must be an array")
+            .expect("pending match list must be an array")
             .iter()
             .any(|item| item["id"] == source_match.id.to_string()),
-        "created match missing from created status filter: {created_body}"
+        "unseeded match missing from pending status filter: {pending_body}"
     );
 
     let (status, body) = call_app(

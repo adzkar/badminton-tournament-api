@@ -1,4 +1,4 @@
-use sea_orm::{ConnectionTrait, EntityTrait};
+use sea_orm::{ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter};
 use uuid::Uuid;
 
 use crate::error::AppError;
@@ -42,11 +42,13 @@ pub(crate) async fn ensure_round_in_tournament(
     tournament_id: Uuid,
 ) -> Result<(), AppError> {
     let round = round::Entity::find_by_id(round_id)
+        .filter(round::Column::DeletedAt.is_null())
         .one(connection)
         .await
         .map_err(AppError::from_db_err)?
         .ok_or(AppError::RoundNotFound(round_id))?;
     let phase = phase::Entity::find_by_id(round.phase_id)
+        .filter(phase::Column::DeletedAt.is_null())
         .one(connection)
         .await
         .map_err(AppError::from_db_err)?

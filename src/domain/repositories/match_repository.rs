@@ -114,6 +114,10 @@ pub trait MatchRepository: Send + Sync {
         tournament_id: Uuid,
     ) -> Result<bool, AppError>;
     async fn find_phase_by_round_id(&self, round_id: Uuid) -> Result<Uuid, AppError>;
+    async fn find_round_sequence_and_max_in_phase(
+        &self,
+        round_id: Uuid,
+    ) -> Result<(i16, i16), AppError>;
     async fn find_phase_by_id(&self, phase_id: Uuid) -> Result<(Uuid, String, Uuid), AppError>; // (phase_id, phase_type, tournament_id)
                                                                                                 // TODO: Method will be used for phase type validation in future implementations
     #[allow(dead_code)]
