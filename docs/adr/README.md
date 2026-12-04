@@ -9,6 +9,8 @@ Update this table in the same pull request as any new ADR or ADR status change.
 | ADR | Title | Status | Date | Related issue/gate |
 | --- | --- | --- | --- | --- |
 | [0001](0001-record-architecture-decisions.md) | Record architecture decisions | accepted | 2026-12-04 | #60 / — |
+| [0002](0002-support-single-host-docker-deployment.md) | Support single-host Docker deployment | accepted | 2026-12-04 | #46 / DG-21 |
+| [0003](0003-use-forward-only-explicit-production-migrations.md) | Use forward-only explicit production migrations | accepted | 2026-12-04 | #46 / DG-11, DG-23 |
 
 ## When an ADR is required
 

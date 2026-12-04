@@ -22,7 +22,7 @@ A comprehensive tournament management system built with Rust, Axum, and PostgreS
 ## Prerequisites
 
 - Rust 1.88+
-- Docker & Docker Compose
+- Docker Engine & Docker Compose v2 (`docker compose`)
 - PostgreSQL 16 and Redis 7 (if running services locally)
 
 ## Quick Start
@@ -61,7 +61,7 @@ CORS_ALLOWED_ORIGINS=http://localhost:5173
 Using Docker Compose (recommended):
 
 ```bash
-docker-compose up -d
+docker compose up -d
 ```
 
 This will start PostgreSQL 16 with the required database and user plus Redis for distributed rate limiting.
@@ -161,6 +161,7 @@ For detailed schema information, see [docs/database_schema.md](docs/database_sch
 - [Match State Machine](docs/match_state_machine.md) - Match lifecycle states, transitions, validation, and decision gates
 - [Database Integrity Preflight](docs/database_integrity_preflight.md) - Constraint preflight and migration-safety procedure
 - [Database Constraint Inventory](docs/database_constraint_inventory.md) - Constraint decisions, implementation status, and gate-pending rows
+- [Deployment and Migration Runbook](docs/deployment_runbook.md) - Container rollout, migration, backup, rollback, and verification procedure
 - [Project Architecture](docs/axum_project_architecture.md) - Architecture patterns
 - [Architecture Decision Records](docs/adr/README.md) - Decision index, process, and ADR template
 - [RBAC System](docs/rbac_system.md) - Role-based access control implementation
@@ -264,7 +265,7 @@ sea-orm-cli generate entity -o src/infrastructure/database/entities
 
 `DATABASE_URL` is the preferred database configuration form and takes precedence when both configuration styles are present. When it is unset, the application constructs a PostgreSQL URL from the `POSTGRES_*` component variables. The migration CLI and application both honor `DATABASE_URL`, so the same documented environment points both tools at the same database, including non-localhost database hosts. Unix-socket PostgreSQL URLs are supported when they explicitly include a `host` query parameter, such as `postgres:///tournament_db?host=/var/run/postgresql`.
 
-When running the application in Docker Compose, keep the `PORT` environment variable and the compose port mapping aligned. The application binds to `PORT` inside the container, while the compose file controls which host/container ports are published.
+When running the application directly, `HOST` and `PORT` control the bind address. In the production Compose topology, the API's internal container bind address is pinned to `0.0.0.0:3000` because nginx proxies to `api:3000`; change the nginx host port mapping rather than overriding the API container `HOST` or `PORT`.
 
 `APP_ENV` is required and has no implicit default. Use `APP_ENV=production` deliberately for deployed environments. `JWT_SECRET` must contain at least 32 bytes in every environment; production additionally rejects the `.env.example` placeholder, values containing obvious weak words such as `password`, `secret`, or `changeme`, trivial repeated or ordered sequences, and low-entropy values. Generate production secrets with a command such as `openssl rand -base64 48`, store them in the deployment secret manager, and never commit or log them.
 
@@ -286,7 +287,9 @@ Unexpected database errors are returned to clients only as the generic `Database
 
 ### Production Docker Compose
 
-`docker-compose.prod.yml` runs the API with PostgreSQL, Redis, and nginx. Redis is required because distributed rate limiting fails closed when its store is unavailable. The API container is intentionally not published directly to the host; external HTTP traffic enters through nginx, which overwrites `X-Forwarded-For` with the direct client address. The compose default `RATE_LIMIT_TRUST_PROXY_HEADERS=true` is safe only for that nginx-fronted topology—override it to `false` if you expose the API directly or use a different proxy that does not overwrite forwarding headers. In the production `.env`, use service-host networking values such as `DATABASE_URL=postgresql://tournament_user:tournament_pass@db:5432/tournament_db` and `REDIS_URL=redis://redis:6379/0` unless you intentionally configure external services. Set `APP_ENV=production`, a strong unique `JWT_SECRET`, and an exact production `CORS_ALLOWED_ORIGINS` allowlist before running `scripts/deploy.sh`.
+`docker-compose.prod.yml` is the supported single-host Docker deployment path for the API. It runs the API with PostgreSQL, Redis, and nginx. Redis is required because distributed rate limiting fails closed when its store is unavailable. The API container is intentionally not published directly to the host; external HTTP traffic enters through nginx, which overwrites `X-Forwarded-For` with the direct client address. The compose default `RATE_LIMIT_TRUST_PROXY_HEADERS=true` is safe only for that nginx-fronted topology—override it to `false` if you expose the API directly or use a different proxy that does not overwrite forwarding headers. In the production `.env`, use service-host networking values such as `DATABASE_URL=postgresql://tournament_user:tournament_pass@db:5432/tournament_db` and `REDIS_URL=redis://redis:6379/0`; externally managed service endpoints are an operator-owned adaptation outside the validated reference topology. Set `APP_ENV=production`, a strong unique `JWT_SECRET`, and an exact production `CORS_ALLOWED_ORIGINS` allowlist before deployment.
+
+Production migrations are explicit deployment steps rather than hidden application-startup behavior. Run `bash scripts/deploy.sh` only after completing the backup and migration preflight in [docs/deployment_runbook.md](docs/deployment_runbook.md). The script waits for database health, fails fast if migrations fail, starts the API only after migration succeeds, and verifies `/health/ready` through nginx before reporting success.
 
 ### Docker Configuration
 
@@ -310,6 +313,7 @@ badminton-tournament-api/
 │   └── services/          # Application services
 ├── migration/             # Database migrations
 ├── docs/                  # Project documentation
+│   ├── adr/               # Architecture decision records
 │   ├── features/          # Feature-specific documentation
 │   └── scenarios/         # Use case scenarios
 ├── postman/               # Generated API collections
@@ -341,13 +345,13 @@ This project is licensed under the MIT License.
 Ensure PostgreSQL is running and accessible:
 
 ```bash
-docker-compose ps
+docker compose ps
 ```
 
 Check database logs:
 
 ```bash
-docker-compose logs db
+docker compose logs db
 ```
 
 ### Migration Issues
