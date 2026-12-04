@@ -7,7 +7,7 @@ accepted — 2026-12-04
 ## References
 
 - GitHub issue: #46
-- Pull request: the implementing pull request for #46
+- Pull request: #63
 - Decision gate: DG-21
 
 ## Context
