@@ -190,7 +190,7 @@ impl SeaGroupStandingRepository {
             .one(connection)
             .await
             .map_err(AppError::from_db_err)?
-            .ok_or(AppError::GroupNotFound(group_id))?;
+            .ok_or(AppError::GroupStandingNotFound { group_id, pair_id })?;
         Ok(existing.into_active_model())
     }
 

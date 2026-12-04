@@ -129,6 +129,13 @@ pub enum AppError {
     #[error("Group member not found: {0}")]
     GroupMemberNotFound(uuid::Uuid),
 
+    // GroupStanding domain errors
+    #[error("Group standing not found for group {group_id} and pair {pair_id}")]
+    GroupStandingNotFound {
+        group_id: uuid::Uuid,
+        pair_id: uuid::Uuid,
+    },
+
     // Phase domain errors
     #[error("Phase not found: {0}")]
     PhaseNotFound(uuid::Uuid),
@@ -463,6 +470,7 @@ impl IntoResponse for AppError {
             AppError::GroupAlreadyDeleted(_) => StatusCode::CONFLICT,
             AppError::GroupNotDeleted(_) => StatusCode::CONFLICT,
             AppError::GroupMemberNotFound(_) => StatusCode::NOT_FOUND,
+            AppError::GroupStandingNotFound { .. } => StatusCode::NOT_FOUND,
             AppError::PhaseNotFound(_) => StatusCode::NOT_FOUND,
             AppError::PhaseEmptyRequiredField(_) => StatusCode::BAD_REQUEST,
             AppError::PhaseAlreadyDeleted(_) => StatusCode::CONFLICT,
@@ -589,6 +597,19 @@ mod tests {
         assert!(!body.contains("secret_table"));
         assert!(!body.contains("sensitive-user@example.com"));
         assert!(!body.contains("SQLSTATE"));
+    }
+
+    #[test]
+    fn group_standing_not_found_is_not_found_and_identifies_group_and_pair() {
+        let group_id = uuid::Uuid::new_v4();
+        let pair_id = uuid::Uuid::new_v4();
+        let error = AppError::GroupStandingNotFound { group_id, pair_id };
+
+        assert_eq!(
+            error.to_string(),
+            format!("Group standing not found for group {group_id} and pair {pair_id}")
+        );
+        assert_eq!(StatusCode::NOT_FOUND, error.into_response().status());
     }
 
     #[test]

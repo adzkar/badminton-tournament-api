@@ -3,6 +3,7 @@ mod common;
 use badminton_tournament_api::domain::repositories::group_standing_repository::{
     GroupStandingRepository, MatchStandingResult, StandingPositionUpdate,
 };
+use badminton_tournament_api::error::AppError;
 use badminton_tournament_api::infrastructure::database::entities::group_standing;
 use badminton_tournament_api::infrastructure::database::sea_group_standing_repository::SeaGroupStandingRepository;
 use common::builders::FixtureBuilder;
@@ -59,6 +60,19 @@ fn result(fixture: &PairFixture) -> MatchStandingResult {
         loser_pair_id: fixture.loser_pair_id,
         winner_score: 21,
         loser_score: 12,
+    }
+}
+
+fn assert_group_standing_not_found(error: AppError, group_id: Uuid, pair_id: Uuid) {
+    match error {
+        AppError::GroupStandingNotFound {
+            group_id: actual_group_id,
+            pair_id: actual_pair_id,
+        } => {
+            assert_eq!(group_id, actual_group_id);
+            assert_eq!(pair_id, actual_pair_id);
+        }
+        other => panic!("expected group standing not found, got {other:?}"),
     }
 }
 
@@ -154,6 +168,46 @@ async fn failed_match_result_update_rolls_back_the_winner_side() {
             .is_none(),
         "failed loser update left a partial winner standing"
     );
+
+    test.cleanup().await;
+}
+
+#[tokio::test]
+async fn missing_standing_row_reports_group_standing_not_found() {
+    let test = TestDb::new().await;
+    let fixture = pair_fixture(&test).await;
+    let repository = SeaGroupStandingRepository::new(Arc::new(test.db.clone()));
+
+    let error = repository
+        .update(fixture.group_id, fixture.winner_pair_id, 1, 1, 0, 21, 12, 9)
+        .await
+        .expect_err("missing standing row accepted for update");
+    assert_group_standing_not_found(error, fixture.group_id, fixture.winner_pair_id);
+
+    let error = repository
+        .set_position(fixture.group_id, fixture.winner_pair_id, 1, None)
+        .await
+        .expect_err("missing standing row accepted for position assignment");
+    assert_group_standing_not_found(error, fixture.group_id, fixture.winner_pair_id);
+
+    let error = repository
+        .clear_position(fixture.group_id, fixture.winner_pair_id)
+        .await
+        .expect_err("missing standing row accepted for position clearing");
+    assert_group_standing_not_found(error, fixture.group_id, fixture.winner_pair_id);
+
+    let error = repository
+        .replace_positions(
+            fixture.group_id,
+            vec![StandingPositionUpdate {
+                pair_id: fixture.winner_pair_id,
+                position: Some(1),
+                tiebreak_method: None,
+            }],
+        )
+        .await
+        .expect_err("missing standing row accepted for batch position replacement");
+    assert_group_standing_not_found(error, fixture.group_id, fixture.winner_pair_id);
 
     test.cleanup().await;
 }
