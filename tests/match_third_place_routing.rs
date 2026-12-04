@@ -281,6 +281,15 @@ async fn seed_start_and_complete(
     complete_match_success(test, bracket, match_id, winner_id).await;
 }
 
+async fn reset_match_success(test: &TestDb, bracket: &BracketFixture, match_id: Uuid) {
+    let uri = format!(
+        "/tournaments/{}/matches/{}/reset",
+        bracket.tournament_id, match_id
+    );
+    let (status, body) = call_app(&test.app, Method::POST, &uri, Some(&bracket.token), None).await;
+    assert_eq!(StatusCode::OK, status, "match reset failed: {body}");
+}
+
 async fn correct_match(
     test: &TestDb,
     bracket: &BracketFixture,
@@ -312,6 +321,18 @@ async fn reload_match(db: &DatabaseConnection, id: Uuid) -> match_entity::Model 
         .await
         .expect("failed to reload match")
         .expect("match missing")
+}
+
+async fn set_match_status(db: &DatabaseConnection, match_id: Uuid, status: &str) {
+    match_entity::ActiveModel {
+        id: sea_orm::ActiveValue::Unchanged(match_id),
+        status: Set(status.to_string()),
+        updated_at: Set(Utc::now().into()),
+        ..Default::default()
+    }
+    .update(db)
+    .await
+    .expect("failed to update match status");
 }
 
 async fn soft_delete_round(db: &DatabaseConnection, round_id: Uuid) {
@@ -375,6 +396,110 @@ async fn semifinal_losers_use_deterministic_slots_regardless_of_completion_order
     let third_place = reload_match(&test.db, bracket.third_place_match_id).await;
     assert_eq!(Some(bracket.pairs[1].id), third_place.pair_a_id);
     assert_eq!(Some(bracket.pairs[3].id), third_place.pair_b_id);
+
+    test.cleanup().await;
+}
+
+#[tokio::test]
+async fn legacy_created_third_place_shell_is_populated_and_activated_by_routing() {
+    let test = TestDb::new().await;
+    let bracket = setup_semifinal_bracket(&test).await;
+    set_match_status(&test.db, bracket.third_place_match_id, "created").await;
+    let semifinal_a = bracket.semifinal_by_slot("pair_a");
+    let semifinal_b = bracket.semifinal_by_slot("pair_b");
+
+    seed_start_and_complete(
+        &test,
+        &bracket,
+        semifinal_a,
+        bracket.pairs[0].id,
+        bracket.pairs[1].id,
+        bracket.pairs[0].id,
+    )
+    .await;
+    let third_place = reload_match(&test.db, bracket.third_place_match_id).await;
+    assert_eq!("created", third_place.status);
+    assert_eq!(Some(bracket.pairs[1].id), third_place.pair_a_id);
+    assert_eq!(None, third_place.pair_b_id);
+
+    seed_start_and_complete(
+        &test,
+        &bracket,
+        semifinal_b,
+        bracket.pairs[2].id,
+        bracket.pairs[3].id,
+        bracket.pairs[2].id,
+    )
+    .await;
+    let third_place = reload_match(&test.db, bracket.third_place_match_id).await;
+    assert_eq!("pending", third_place.status);
+    assert_eq!(Some(bracket.pairs[1].id), third_place.pair_a_id);
+    assert_eq!(Some(bracket.pairs[3].id), third_place.pair_b_id);
+
+    test.cleanup().await;
+}
+
+#[tokio::test]
+async fn reset_unroutes_a_loser_from_a_legacy_created_third_place_shell() {
+    let test = TestDb::new().await;
+    let bracket = setup_semifinal_bracket(&test).await;
+    set_match_status(&test.db, bracket.third_place_match_id, "created").await;
+    let semifinal_a = bracket.semifinal_by_slot("pair_a");
+
+    seed_start_and_complete(
+        &test,
+        &bracket,
+        semifinal_a,
+        bracket.pairs[0].id,
+        bracket.pairs[1].id,
+        bracket.pairs[0].id,
+    )
+    .await;
+    let third_place = reload_match(&test.db, bracket.third_place_match_id).await;
+    assert_eq!("created", third_place.status);
+    assert_eq!(Some(bracket.pairs[1].id), third_place.pair_a_id);
+
+    reset_match_success(&test, &bracket, semifinal_a).await;
+    let third_place = reload_match(&test.db, bracket.third_place_match_id).await;
+    assert_eq!("created", third_place.status);
+    assert_eq!(None, third_place.pair_a_id);
+    assert_eq!(None, third_place.pair_b_id);
+
+    test.cleanup().await;
+}
+
+#[tokio::test]
+async fn progressed_third_place_match_is_refused_without_overwriting_it() {
+    let test = TestDb::new().await;
+    let bracket = setup_semifinal_bracket(&test).await;
+    set_match_status(&test.db, bracket.third_place_match_id, "ongoing").await;
+    let semifinal_a = bracket.semifinal_by_slot("pair_a");
+    seed_match(
+        &test,
+        &bracket,
+        semifinal_a,
+        bracket.pairs[0].id,
+        bracket.pairs[1].id,
+    )
+    .await;
+    start_match(&test, &bracket, semifinal_a).await;
+
+    let (status, body) = complete_match(&test, &bracket, semifinal_a, bracket.pairs[0].id).await;
+    assert_eq!(
+        StatusCode::CONFLICT,
+        status,
+        "progressed third-place match did not conflict: {body}"
+    );
+    let message = body["message"].as_str().expect("message must be a string");
+    assert!(
+        message.contains("status=ongoing"),
+        "conflict missing progressed-status diagnostics: {message}"
+    );
+
+    let third_place = reload_match(&test.db, bracket.third_place_match_id).await;
+    assert_eq!("ongoing", third_place.status);
+    assert_eq!(None, third_place.pair_a_id);
+    assert_eq!(None, third_place.pair_b_id);
 
     test.cleanup().await;
 }
@@ -507,19 +632,7 @@ async fn reset_unroutes_only_the_source_semifinal_loser_slot() {
     )
     .await;
 
-    let reset_uri = format!(
-        "/tournaments/{}/matches/{}/reset",
-        bracket.tournament_id, semifinal_a
-    );
-    let (status, body) = call_app(
-        &test.app,
-        Method::POST,
-        &reset_uri,
-        Some(&bracket.token),
-        None,
-    )
-    .await;
-    assert_eq!(StatusCode::OK, status, "match reset failed: {body}");
+    reset_match_success(&test, &bracket, semifinal_a).await;
 
     let third_place = reload_match(&test.db, bracket.third_place_match_id).await;
     assert_eq!(None, third_place.pair_a_id);

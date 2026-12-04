@@ -135,12 +135,15 @@ invariant instead:
 3. The semifinal's championship slot determines the loser's third-place slot: the semifinal feeding
    championship `pair_a` routes its loser to third-place `pair_a`, and the semifinal feeding
    championship `pair_b` routes its loser to third-place `pair_b`. Routing refuses to overwrite an
-   occupied deterministic slot, refuses a third-place match that is no longer `pending`, and never
-   moves a loser into the sibling slot merely because it is empty.
+   occupied deterministic slot and never moves a loser into the sibling slot merely because it is
+   empty. Legacy `created` third-place shells remain routable and become `pending` once both slots
+   are filled, matching seed and winner-advancement repair behavior; `ongoing`, `completed`, and
+   `walkover` third-place matches are already progressed and are refused.
 4. Correction and reset remove the prior loser only from that same deterministic slot before the
    corrected result is re-applied or the source row is cleared. They preserve the sibling semifinal
-   loser's slot. If the slot contains an unexpected occupant, the operation fails rather than
-   treating unrelated bracket state as reversible.
+   loser's slot. Legacy `created` shells remain clearable so reversal does not strand a routed
+   occupant; progressed third-place matches are refused. If the slot contains an unexpected
+   occupant, the operation fails rather than treating unrelated bracket state as reversible.
 
 Topology resolution is preflighted before `complete`, `walkover`, or `correct-score` mutates the
 source row, so malformed or ambiguous bracket topology aborts before any lifecycle write. Slot
