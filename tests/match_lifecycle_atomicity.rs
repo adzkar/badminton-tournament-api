@@ -2,7 +2,7 @@ mod common;
 
 use axum::http::{Method, StatusCode};
 use badminton_tournament_api::infrastructure::database::entities::{
-    group_standing, player_pairs, r#match as match_entity,
+    group_standing, phase, player_pairs, r#match as match_entity, round,
 };
 use chrono::Utc;
 use common::auth::{bearer_token, call_app};
@@ -77,6 +77,30 @@ async fn set_match_status(db: &DatabaseConnection, match_id: Uuid, status: &str)
     .update(db)
     .await
     .expect("failed to update match status");
+}
+
+async fn soft_delete_round(db: &DatabaseConnection, round_id: Uuid) {
+    round::ActiveModel {
+        id: sea_orm::ActiveValue::Unchanged(round_id),
+        deleted_at: Set(Some(Utc::now().into())),
+        updated_at: Set(Utc::now().into()),
+        ..Default::default()
+    }
+    .update(db)
+    .await
+    .expect("failed to soft-delete round");
+}
+
+async fn soft_delete_phase(db: &DatabaseConnection, phase_id: Uuid) {
+    phase::ActiveModel {
+        id: sea_orm::ActiveValue::Unchanged(phase_id),
+        deleted_at: Set(Some(Utc::now().into())),
+        updated_at: Set(Utc::now().into()),
+        ..Default::default()
+    }
+    .update(db)
+    .await
+    .expect("failed to soft-delete phase");
 }
 
 async fn seed_pair_a(db: &DatabaseConnection, match_id: Uuid, pair_id: Uuid) {
@@ -387,6 +411,32 @@ async fn nonpending_downstream_match_rejects_without_partial_source_write() {
 }
 
 #[tokio::test]
+async fn created_downstream_match_rejects_without_partial_source_write() {
+    let test = TestDb::new().await;
+    let fixture = knockout_fixture(&test).await;
+    set_match_status(&test.db, fixture.final_id, "created").await;
+    start_match(&test, &fixture, fixture.semifinal_a_id).await;
+
+    let (status, body) =
+        complete_match(&test, &fixture, fixture.semifinal_a_id, fixture.pairs[0].id).await;
+    assert_eq!(
+        StatusCode::CONFLICT,
+        status,
+        "created downstream unexpectedly succeeded: {body}"
+    );
+
+    let source = reload_match(&test.db, fixture.semifinal_a_id).await;
+    assert_eq!("ongoing", source.status);
+    assert_eq!(None, source.winner_id);
+    assert_eq!(None, source.completed_at);
+    let final_match = reload_match(&test.db, fixture.final_id).await;
+    assert_eq!(None, final_match.pair_a_id);
+    assert_eq!("created", final_match.status);
+
+    test.cleanup().await;
+}
+
+#[tokio::test]
 async fn group_phase_completion_updates_standings_atomically() {
     let test = TestDb::new().await;
     let (fixture, match_id, group_id, winner_pair_id, loser_pair_id) =
@@ -425,6 +475,92 @@ async fn group_phase_completion_updates_standings_atomically() {
     );
     assert_eq!(Some(1), winner.position);
     assert_eq!(Some(2), loser.position);
+
+    test.cleanup().await;
+}
+
+#[tokio::test]
+async fn completion_in_soft_deleted_round_succeeds_without_standings() {
+    let test = TestDb::new().await;
+    let (fixture, match_id, group_id, winner_pair_id, loser_pair_id) =
+        group_match_fixture(&test, false).await;
+    start_match(&test, &fixture, match_id).await;
+    let round_id = reload_match(&test.db, match_id).await.round_id;
+    soft_delete_round(&test.db, round_id).await;
+
+    let (status, body) = complete_match(&test, &fixture, match_id, winner_pair_id).await;
+    assert_eq!(
+        StatusCode::OK,
+        status,
+        "completion in a soft-deleted round failed: {body}"
+    );
+
+    let source = reload_match(&test.db, match_id).await;
+    assert_eq!("completed", source.status);
+    assert!(
+        standing_row(&test.db, group_id, winner_pair_id)
+            .await
+            .is_none(),
+        "soft-deleted round completion created a winner standing"
+    );
+    assert!(
+        standing_row(&test.db, group_id, loser_pair_id)
+            .await
+            .is_none(),
+        "soft-deleted round completion created a loser standing"
+    );
+
+    test.cleanup().await;
+}
+
+#[tokio::test]
+async fn walkover_in_soft_deleted_phase_succeeds_without_standings() {
+    let test = TestDb::new().await;
+    let (fixture, match_id, group_id, winner_pair_id, loser_pair_id) =
+        group_match_fixture(&test, false).await;
+    let round_id = reload_match(&test.db, match_id).await.round_id;
+    let round_model = round::Entity::find_by_id(round_id)
+        .one(&test.db)
+        .await
+        .expect("failed to load round")
+        .expect("round missing");
+    soft_delete_phase(&test.db, round_model.phase_id).await;
+
+    let uri = format!(
+        "/tournaments/{}/matches/{}/walkover",
+        fixture.tournament_id, match_id
+    );
+    let (status, body) = call_app(
+        &test.app,
+        Method::POST,
+        &uri,
+        Some(&fixture.token),
+        Some(json!({
+            "winner_id": winner_pair_id,
+            "walkover_reason": "Opponent did not appear"
+        })),
+    )
+    .await;
+    assert_eq!(
+        StatusCode::OK,
+        status,
+        "walkover in a soft-deleted phase failed: {body}"
+    );
+
+    let source = reload_match(&test.db, match_id).await;
+    assert_eq!("walkover", source.status);
+    assert!(
+        standing_row(&test.db, group_id, winner_pair_id)
+            .await
+            .is_none(),
+        "soft-deleted phase walkover created a winner standing"
+    );
+    assert!(
+        standing_row(&test.db, group_id, loser_pair_id)
+            .await
+            .is_none(),
+        "soft-deleted phase walkover created a loser standing"
+    );
 
     test.cleanup().await;
 }

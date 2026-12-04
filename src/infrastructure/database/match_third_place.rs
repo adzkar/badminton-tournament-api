@@ -33,10 +33,18 @@ fn topology_error(match_id: Uuid, reason: impl Into<String>) -> AppError {
     }
 }
 
-fn lifecycle_conflict(match_id: Uuid, reason: impl Into<String>) -> AppError {
+fn route_lifecycle_conflict(
+    route: &ThirdPlaceRoute,
+    match_id: Uuid,
+    reason: impl Into<String>,
+) -> AppError {
+    let reason = reason.into();
     AppError::MatchLifecycleConflict {
         match_id,
-        reason: reason.into(),
+        reason: format!(
+            "{reason} (final_match_id={}, third_place_round_id={})",
+            route.final_match_id, route.third_place_round_id
+        ),
     }
 }
 
@@ -269,7 +277,8 @@ pub(crate) async fn write_third_place_loser(
         .ok_or(AppError::MatchNotFound(route.third_place_match_id))?;
 
     if third_place_match.status != MatchStatus::Pending.as_str() {
-        return Err(lifecycle_conflict(
+        return Err(route_lifecycle_conflict(
+            route,
             third_place_match.id,
             "third-place match is no longer pending",
         ));
@@ -280,7 +289,8 @@ pub(crate) async fn write_third_place_loser(
         return Ok(third_place_match);
     }
     if target_slot.is_some() {
-        return Err(lifecycle_conflict(
+        return Err(route_lifecycle_conflict(
+            route,
             third_place_match.id,
             "deterministic third-place slot is already occupied",
         ));
@@ -291,7 +301,8 @@ pub(crate) async fn write_third_place_loser(
         NextMatchSlot::PairB => NextMatchSlot::PairA,
     };
     if slot_value(&third_place_match, &sibling_slot) == Some(loser_id) {
-        return Err(lifecycle_conflict(
+        return Err(route_lifecycle_conflict(
+            route,
             third_place_match.id,
             "loser is already present in the sibling third-place slot",
         ));
@@ -331,7 +342,8 @@ pub(crate) async fn clear_third_place_loser(
         .ok_or(AppError::MatchNotFound(route.third_place_match_id))?;
 
     if third_place_match.status != MatchStatus::Pending.as_str() {
-        return Err(lifecycle_conflict(
+        return Err(route_lifecycle_conflict(
+            route,
             third_place_match.id,
             "third-place match is no longer pending",
         ));
@@ -340,7 +352,8 @@ pub(crate) async fn clear_third_place_loser(
     match slot_value(&third_place_match, &route.slot) {
         None => return Ok(third_place_match),
         Some(occupant) if occupant != loser_id => {
-            return Err(lifecycle_conflict(
+            return Err(route_lifecycle_conflict(
+                route,
                 third_place_match.id,
                 "deterministic third-place slot contains an unexpected occupant",
             ));

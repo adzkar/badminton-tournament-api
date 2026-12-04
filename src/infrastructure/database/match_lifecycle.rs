@@ -72,6 +72,16 @@ pub(crate) async fn lock_matches_in_order(
     Ok(locked)
 }
 
+fn same_static_wiring(
+    unlocked_source: &match_entity::Model,
+    locked_source: &match_entity::Model,
+) -> bool {
+    unlocked_source.tournament_id == locked_source.tournament_id
+        && unlocked_source.round_id == locked_source.round_id
+        && unlocked_source.next_match_id == locked_source.next_match_id
+        && unlocked_source.next_match_slot == locked_source.next_match_slot
+}
+
 /// Complete a scored match, its bracket effects, and its standings effect atomically.
 pub(crate) async fn complete_match_in_txn(
     txn: &DatabaseTransaction,
@@ -144,6 +154,21 @@ async fn persist_result_in_txn(
     let source_match = locked_matches
         .get(&id)
         .expect("source match must be present in deterministic lock set");
+
+    if !same_static_wiring(&unlocked_source, source_match) {
+        return Err(topology_error(
+            id,
+            "match wiring changed while the lifecycle operation was in progress",
+        ));
+    }
+    let locked_third_place_resolution = resolve_third_place_route(txn, source_match).await?;
+    if locked_third_place_resolution != third_place_resolution {
+        return Err(topology_error(
+            id,
+            "match topology changed while the lifecycle operation was in progress",
+        ));
+    }
+    let third_place_resolution = locked_third_place_resolution;
 
     if source_match.pair_a_id.is_none() || source_match.pair_b_id.is_none() {
         return Err(AppError::BadRequest("Match not fully seeded".to_string()));
@@ -255,6 +280,12 @@ pub(crate) async fn advance_winner_guarded_in_txn(
     })?;
 
     let next_match = lock_match_for_update(txn, next_match_id).await?;
+    if next_match.tournament_id != source_match.tournament_id {
+        return Err(topology_error(
+            source_match.id,
+            "match wiring crosses tournament boundaries",
+        ));
+    }
     if next_match.status != MatchStatus::Pending.as_str() {
         return Err(lifecycle_conflict(
             next_match.id,

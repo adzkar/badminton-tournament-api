@@ -104,12 +104,21 @@ impl MatchService {
     }
 
     async fn shared_group_stage_group(&self, match_: &Match) -> Result<Option<Uuid>, AppError> {
-        let phase_id = self
+        let phase_id = match self
             .match_repo
             .find_phase_by_round_id(match_.round_id)
-            .await?;
+            .await
+        {
+            Ok(phase_id) => phase_id,
+            Err(AppError::RoundNotFound(_)) => return Ok(None),
+            Err(error) => return Err(error),
+        };
         let (_, phase_type, phase_tournament_id) =
-            self.match_repo.find_phase_by_id(phase_id).await?;
+            match self.match_repo.find_phase_by_id(phase_id).await {
+                Ok(phase) => phase,
+                Err(AppError::PhaseNotFound(_)) => return Ok(None),
+                Err(error) => return Err(error),
+            };
         if phase_type != "group" {
             return Ok(None);
         }

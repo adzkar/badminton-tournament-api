@@ -355,7 +355,7 @@ Mark the match as `completed` and trigger bracket advancement.
 
 - Sets `winner_id`, `loser_id`, `winner_score`, `loser_score`, `completed_at`, `status = "completed"` on this match.
 - The source result, downstream bracket write, third-place routing, denormalized participant snapshots, and eligible standings updates are written in one database transaction. Any conflict or integrity error rolls back all of those effects together.
-- **When the match round belongs to a `group` phase and both pairs are members of the same group:**
+- **When the match round belongs to an active `group` phase and both pairs are members of the same group:**
   - Incrementally updates `group_standings` for both pairs in that transaction:
     - Winner: `matches_played +1`, `wins +1`, `pf += winner_score`, `pa += loser_score`, `pd = pf - pa`
     - Loser: `matches_played +1`, `losses +1`, `pf += loser_score`, `pa += winner_score`, `pd = pf - pa`
@@ -363,7 +363,7 @@ Mark the match as `completed` and trigger bracket advancement.
   - Standings membership, integrity, and position errors propagate rather than being swallowed.
   - ⚠️ **Note**: `second_place_rankings` are no longer automatically computed when all groups are done. Admins must manually trigger generation via `POST /tournaments/{tournament_id}/second-place-rankings/generate` after reviewing standings. The generation logic reads the knockout phase's `second_place_slots` column to determine how many runner-ups advance directly to knockout.
   - ⚠️ No bracket wiring happens — group advancement is handled manually via `/seed` after the admin reviews standings.
-- A knockout/playoff match involving two pairs that happen to be group members does **not** update group standings; eligibility comes from the match round's phase type, not pair membership alone.
+- A knockout/playoff match involving two pairs that happen to be group members does **not** update group standings; eligibility comes from the match round's phase type, not pair membership alone. If the match's round or phase is missing or soft-deleted, completion and walkover still succeed but no standings update is applied.
 - **If winner-advancement wiring exists:**
   - Writes `winner_id` into the `next_match_id` slot (`pair_a_id` or `pair_b_id`) of the next match only when that downstream match is still `pending` and the wired slot is empty. Occupied slots, sibling duplication, or a non-`pending` downstream match reject the whole completion transaction.
   - Generated downstream shells are already `pending`; legacy `created` rows are not automatically activated by normal completion.

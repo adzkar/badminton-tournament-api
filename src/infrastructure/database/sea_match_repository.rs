@@ -27,7 +27,7 @@ use crate::infrastructure::database::match_lifecycle::{
 };
 use crate::infrastructure::database::match_third_place::{
     clear_third_place_loser, resolve_third_place_route, write_third_place_loser,
-    ThirdPlaceResolution,
+    ThirdPlaceResolution, ThirdPlaceRoute,
 };
 use crate::infrastructure::database::tournament_access::check_tournament_access;
 use crate::infrastructure::database::tournament_integrity::ensure_round_in_tournament;
@@ -76,6 +76,28 @@ impl SeaMatchRepository {
         }
     }
 
+    async fn write_loser_to_resolved_third_place(
+        &self,
+        route: &ThirdPlaceRoute,
+        loser_id: Uuid,
+    ) -> Result<Match, AppError> {
+        let third_place_match = write_third_place_loser(self.db.as_ref(), route, loser_id).await?;
+        self.update_denormalized_fields(third_place_match.id)
+            .await?;
+        Ok(Self::match_from_model(&third_place_match))
+    }
+
+    async fn clear_loser_from_resolved_third_place(
+        &self,
+        route: &ThirdPlaceRoute,
+        loser_id: Uuid,
+    ) -> Result<Match, AppError> {
+        let third_place_match = clear_third_place_loser(self.db.as_ref(), route, loser_id).await?;
+        self.update_denormalized_fields(third_place_match.id)
+            .await?;
+        Ok(Self::match_from_model(&third_place_match))
+    }
+
     async fn unroute_loser_from_third_place(
         &self,
         match_id: Uuid,
@@ -93,10 +115,10 @@ impl SeaMatchRepository {
             return Ok(None);
         };
 
-        let third_place_match = clear_third_place_loser(self.db.as_ref(), &route, loser_id).await?;
-        self.update_denormalized_fields(third_place_match.id)
+        let third_place_match = self
+            .clear_loser_from_resolved_third_place(&route, loser_id)
             .await?;
-        Ok(Some(Self::match_from_model(&third_place_match)))
+        Ok(Some(third_place_match))
     }
 }
 
@@ -1606,10 +1628,10 @@ impl MatchRepository for SeaMatchRepository {
             return Ok(None);
         };
 
-        let third_place_match = write_third_place_loser(self.db.as_ref(), &route, loser_id).await?;
-        self.update_denormalized_fields(third_place_match.id)
+        let third_place_match = self
+            .write_loser_to_resolved_third_place(&route, loser_id)
             .await?;
-        Ok(Some(Self::match_from_model(&third_place_match)))
+        Ok(Some(third_place_match))
     }
 
     async fn check_tournament_access(

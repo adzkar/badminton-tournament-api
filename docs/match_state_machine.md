@@ -42,7 +42,7 @@ state, but they must not create or delete match rows.
 | `pending` or `ongoing` | walkover | `walkover` | **Currently enforced, provisional under DG-16.** Both pair slots must be filled, winner must be one of those pairs and belong to the tournament, and a non-blank `walkover_reason` is required. It uses the same transactional advancement/routing/standings contract as completion. Whether walkover from `pending` remains legal is unresolved. |
 | `completed` | correct-score | `completed` | **Enforced now.** Scores must pass the conservative invariant below. Correction reverses dependent downstream state, deterministic third-place placement, group standings, and generated second-place ranking decisions in one transaction before reapplying the corrected result. See the correction policy for exact invariants and observability. |
 | `walkover` | correct-score | — | **Enforced now.** Rejected. Whether walkover correction should be allowed, and whether status remains `walkover`, is DG-17. |
-| `created` / `ongoing` / `completed` / `walkover` | reset | `pending` | **Legacy/accidental and decision-required.** Reset clears result fields and timestamps on this row only. It does not reverse winner advancement, downstream match progression, standings, rankings, or prize effects; it only uses the deterministic third-place un-routing behavior documented below. Resetting a completed or walkover match can therefore corrupt downstream state. Correction, not reset, is the supported full-reversal workflow. |
+| `created` / `ongoing` / `completed` / `walkover` | reset | `pending` | **Legacy/accidental and decision-required.** Reset clears result fields and timestamps on this row and removes a verified semifinal loser only from its deterministic third-place slot. It does not reverse winner advancement, downstream match progression, standings, rankings, or prize effects. Resetting a completed or walkover match can therefore corrupt downstream state. Correction, not reset, is the supported full-reversal workflow. |
 | `pending` | reset | — | **Enforced now.** Rejected because there is no active result to reset. |
 | `created` / `pending` / `ongoing` | update scheduling/config | unchanged | **Enforced now as currently implemented.** Court ownership is validated. Completed and walkover matches are rejected. Updating an ongoing match is currently allowed and should be treated as legacy behavior until lifecycle mutation policy is finalized. |
 | `completed` / `walkover` | update scheduling/config | — | **Enforced now.** Rejected as terminal-state mutation. |
@@ -95,23 +95,25 @@ added in WS-03.1.
 Completion and walkover share one transactional orchestration path:
 
 1. Static winner wiring and third-place topology are resolved, then the source, downstream, and
-   third-place rows that may be written are locked in ascending match-UUID order. This deterministic
-   ordering serializes sibling feeders and duplicate lifecycle attempts without overwriting one
-   another.
+   third-place rows that may be written are locked in ascending match-UUID order. The locked source
+   wiring and topology resolution are rechecked before any write; a mismatch rejects the operation
+   rather than applying side effects from stale topology. This deterministic ordering serializes
+   sibling feeders and duplicate lifecycle attempts without overwriting one another.
 2. The source status is changed with the WS-02 conditional status-transition primitive. A lost or
    invalid transition is a typed lifecycle conflict rather than a silent overwrite.
 3. Winner advancement requires the downstream match to remain `pending` and the wired slot to be
    empty. The sibling slot is never overwritten. Third-place routing uses the conservative
    topology-derived slot contract documented below.
 4. Group standings are updated only when the match's round belongs to an active `group` phase and
-   both participants share a group. The standing deltas and position recalculation run inside the
-   same transaction. Membership, integrity, and position errors propagate; they are not swallowed.
-   A match merely involving two group members in a knockout or playoff phase does not update group
-   standings.
+   both participants share a group. If the round or phase is missing or soft-deleted, completion
+   and walkover still succeed but no standings update is applied. The standing deltas and position
+   recalculation run inside the same transaction. Membership, integrity, and position errors
+   propagate; they are not swallowed. A match merely involving two group members in a knockout or
+   playoff phase does not update group standings.
 5. Any failure rolls back the source result and all bracket/standings side effects together.
 
-`correct-score` and `reset` do not yet use this full reversal contract; their remaining behavior is
-covered below and owned by #24.
+`correct-score` uses the full correction-reversal contract documented below. Standalone `reset` does
+not; it remains a limited legacy operation.
 
 ## Reference ownership and bracket-wiring validation
 
@@ -165,6 +167,12 @@ invariant instead:
    corrected result is re-applied or the source row is cleared. They preserve the sibling semifinal
    loser's slot. If the slot contains an unexpected occupant, the operation fails rather than
    treating unrelated bracket state as reversible.
+
+Topology resolution is preflighted before `complete` or `walkover` mutates the source row and is
+rechecked after lifecycle locks are acquired. Correction builds and validates the same topology as
+part of its dependency graph before reversal writes begin. Malformed or ambiguous topology therefore
+aborts before any lifecycle write in all three operations, and occupancy or lifecycle conflicts roll
+back the whole transaction.
 
 This is deliberately not a complete semantic round-identity mechanism. In particular, without a
 schema-backed round role it is impossible to distinguish a bracket intentionally generated without a
