@@ -144,7 +144,7 @@ This is the most critical section. Before writing any repository method, look up
 | `courts`                | Soft delete        |                                                                                   |
 | `phases`                | Soft delete        |                                                                                   |
 | `rounds`                | Soft delete        |                                                                                   |
-| `transactions`          | Soft delete        |                                                                                   |
+| `transaction`           | Soft delete        |                                                                                   |
 | `prize_ranks`           | Soft delete        |                                                                                   |
 | `user_roles`            | Hard delete        | SQL `DELETE`; junction table, no audit trail needed                               |
 | `tournament_admins`     | Hard delete        | SQL `DELETE`; junction table                                                      |
@@ -154,7 +154,7 @@ This is the most critical section. Before writing any repository method, look up
 | `second_place_rankings` | No delete          | UPDATE only — never DELETE                                                        |
 | `matches`               | **No delete ever** | Not soft, not hard. Corrections via UPDATE only. Do not generate any DELETE path. |
 | `roles`                 | No delete          | Seed-only lookup table                                                            |
-| `transaction_types`     | No delete          | Seed-only lookup table                                                            |
+| `transaction_type`      | No delete          | Seed-only lookup table                                                            |
 
 **Soft delete rules for repository implementations:**
 
@@ -399,7 +399,7 @@ Create `scripts/gen_postman_<entity_plural>.py` that generates `postman/<entity_
 - Never use `.unwrap()` or `.expect()` in library code. Only `.expect()` is allowed in `main.rs` startup.
 - Never add a bare `String` error variant (except `BadRequest(String)` which already exists).
 - Never use `DELETE` SQL for soft-delete tables. Always `UPDATE SET deleted_at = now()`.
-- Never generate any DELETE path for `matches`, `group_standings`, `second_place_rankings`, `roles`, or `transaction_types`.
+- Never generate any DELETE path for `matches`, `group_standings`, `second_place_rankings`, `roles`, or `transaction_type`.
 - Never store a running balance column — always compute with SQL window function.
 - Never add `gen_random_uuid()` as a column default — UUIDs come from the app layer.
 - Never use `DECIMAL` or `FLOAT` for money — always `INTEGER` (IDR).
