@@ -1,6 +1,5 @@
 use axum::{
     http::{header, HeaderValue, Method},
-    routing::get,
     Router,
 };
 use sea_orm::DatabaseConnection;
@@ -184,6 +183,7 @@ pub fn build_app(
     };
 
     Router::new()
+        .merge(router::health_routes(db_arc.clone()))
         .merge(router::auth_routes(auth_service.clone()))
         .merge(router::public_routes(public_state))
         .merge(router::user_routes(user_repo, auth_service.clone()))
@@ -231,10 +231,6 @@ pub fn build_app(
             auth_service.clone(),
         ))
         .merge(router::billing_routes(billing_service, auth_service))
-        .route(
-            "/health",
-            get(|| async { axum::Json(serde_json::json!({ "status": "ok" })) }),
-        )
         .layer(axum::middleware::from_fn_with_state(
             rate_limiter,
             distributed_rate_limit_middleware,

@@ -17,33 +17,35 @@ use uuid::Uuid;
 async fn cors_exact_origins_apply_to_health_and_preflight() {
     let test = TestDb::new().await;
 
-    let response = cors_request(
-        &test.app,
-        Method::GET,
-        "/health",
-        Some("http://localhost:5173"),
-        None,
-    )
-    .await;
-    assert_eq!(StatusCode::OK, response.status());
-    assert_eq!(
-        Some(&HeaderValue::from_static("http://localhost:5173")),
-        response.headers().get(header::ACCESS_CONTROL_ALLOW_ORIGIN)
-    );
+    for health_path in ["/health", "/health/live", "/health/ready"] {
+        let response = cors_request(
+            &test.app,
+            Method::GET,
+            health_path,
+            Some("http://localhost:5173"),
+            None,
+        )
+        .await;
+        assert_eq!(StatusCode::OK, response.status());
+        assert_eq!(
+            Some(&HeaderValue::from_static("http://localhost:5173")),
+            response.headers().get(header::ACCESS_CONTROL_ALLOW_ORIGIN)
+        );
 
-    let response = cors_request(
-        &test.app,
-        Method::GET,
-        "/health",
-        Some("https://evil.example.com"),
-        None,
-    )
-    .await;
-    assert_eq!(StatusCode::OK, response.status());
-    assert!(response
-        .headers()
-        .get(header::ACCESS_CONTROL_ALLOW_ORIGIN)
-        .is_none());
+        let response = cors_request(
+            &test.app,
+            Method::GET,
+            health_path,
+            Some("https://evil.example.com"),
+            None,
+        )
+        .await;
+        assert_eq!(StatusCode::OK, response.status());
+        assert!(response
+            .headers()
+            .get(header::ACCESS_CONTROL_ALLOW_ORIGIN)
+            .is_none());
+    }
 
     let response = cors_request(
         &test.app,
