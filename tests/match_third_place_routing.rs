@@ -1,0 +1,590 @@
+mod common;
+
+use axum::http::{Method, StatusCode};
+use badminton_tournament_api::infrastructure::database::entities::{
+    player_pairs, r#match as match_entity, round,
+};
+use chrono::Utc;
+use common::auth::{bearer_token, call_app};
+use common::builders::FixtureBuilder;
+use common::test_db::TestDb;
+use sea_orm::{ActiveModelTrait, DatabaseConnection, EntityTrait, Set};
+use serde_json::{json, Value};
+use std::collections::HashMap;
+use uuid::Uuid;
+
+#[derive(Debug, Clone)]
+struct GeneratedMatch {
+    id: Uuid,
+    next_match_slot: Option<String>,
+}
+
+struct BracketFixture {
+    tournament_id: Uuid,
+    phase_id: Uuid,
+    token: String,
+    pairs: Vec<player_pairs::Model>,
+    matches_by_round: HashMap<String, Vec<GeneratedMatch>>,
+    third_place_round_id: Uuid,
+    third_place_match_id: Uuid,
+}
+
+impl BracketFixture {
+    fn matches(&self, round_name: &str) -> &[GeneratedMatch] {
+        self.matches_by_round
+            .get(round_name)
+            .unwrap_or_else(|| panic!("generated bracket missing {round_name} round"))
+    }
+
+    fn single_match(&self, round_name: &str) -> Uuid {
+        let matches = self.matches(round_name);
+        assert_eq!(1, matches.len(), "{round_name} must contain one match");
+        matches[0].id
+    }
+
+    fn semifinal_by_slot(&self, slot: &str) -> Uuid {
+        self.matches("Semifinal")
+            .iter()
+            .find(|match_| match_.next_match_slot.as_deref() == Some(slot))
+            .unwrap_or_else(|| panic!("semifinal feeding {slot} missing"))
+            .id
+    }
+}
+
+async fn add_pair(
+    fixtures: &mut FixtureBuilder<'_>,
+    tournament_id: Uuid,
+    community_id: Uuid,
+) -> player_pairs::Model {
+    let player1 = fixtures.player(tournament_id, community_id).await;
+    let player2 = fixtures.player(tournament_id, community_id).await;
+    fixtures
+        .player_pair(tournament_id, player1.id, player2.id)
+        .await
+}
+
+fn json_uuid(value: &Value) -> Uuid {
+    Uuid::parse_str(value.as_str().expect("expected UUID string"))
+        .expect("expected valid UUID string")
+}
+
+fn parse_generated_matches(body: &Value) -> HashMap<String, Vec<GeneratedMatch>> {
+    body["rounds"]
+        .as_array()
+        .expect("generated rounds must be an array")
+        .iter()
+        .map(|round| {
+            let name = round["name"]
+                .as_str()
+                .expect("round name must be a string")
+                .to_string();
+            let matches = round["matches"]
+                .as_array()
+                .expect("round matches must be an array")
+                .iter()
+                .map(|match_| GeneratedMatch {
+                    id: json_uuid(&match_["id"]),
+                    next_match_slot: match_["next_match_slot"].as_str().map(str::to_string),
+                })
+                .collect();
+            (name, matches)
+        })
+        .collect()
+}
+
+async fn setup_generated_bracket(
+    test: &TestDb,
+    rounds: Value,
+    pair_count: usize,
+    include_third_place_match: bool,
+) -> BracketFixture {
+    let mut fixtures = FixtureBuilder::new(&test.db);
+    let superadmin = fixtures.superadmin().await;
+    let fixture = fixtures.tournament_with_pair(Some(superadmin.id)).await;
+    let knockout_phase = fixtures.knockout_phase(fixture.tournament.id, 0).await;
+    let admin = fixtures.admin_for_tournament(fixture.tournament.id).await;
+    let token = bearer_token(admin.id, &admin.email, &["admin"]);
+
+    let mut pairs = vec![fixture.pair];
+    while pairs.len() < pair_count {
+        pairs.push(add_pair(&mut fixtures, fixture.tournament.id, fixture.community.id).await);
+    }
+
+    let bracket_uri = format!("/tournaments/{}/brackets/generate", fixture.tournament.id);
+    let (status, body) = call_app(
+        &test.app,
+        Method::POST,
+        &bracket_uri,
+        Some(&token),
+        Some(json!({
+            "phase_id": knockout_phase.id,
+            "rounds": rounds,
+            "second_place_slots": 0,
+            "include_third_place_match": include_third_place_match
+        })),
+    )
+    .await;
+    assert_eq!(StatusCode::OK, status, "bracket generation failed: {body}");
+
+    let matches_by_round = parse_generated_matches(&body);
+    let (third_place_round_id, third_place_match_id) = if include_third_place_match {
+        let third_place_round = body["rounds"]
+            .as_array()
+            .expect("generated rounds must be an array")
+            .iter()
+            .find(|round| round["name"] == "3rd Place")
+            .expect("generated bracket missing 3rd Place round");
+        (
+            json_uuid(&third_place_round["id"]),
+            json_uuid(&third_place_round["matches"][0]["id"]),
+        )
+    } else {
+        (Uuid::nil(), Uuid::nil())
+    };
+
+    BracketFixture {
+        tournament_id: fixture.tournament.id,
+        phase_id: knockout_phase.id,
+        token,
+        pairs,
+        matches_by_round,
+        third_place_round_id,
+        third_place_match_id,
+    }
+}
+
+async fn setup_semifinal_bracket(test: &TestDb) -> BracketFixture {
+    setup_generated_bracket(
+        test,
+        json!([
+            {"name": "Semifinal", "sequence": 1, "match_count": 2, "points_to_win": 21},
+            {"name": "Final", "sequence": 2, "match_count": 1, "points_to_win": 21}
+        ]),
+        4,
+        true,
+    )
+    .await
+}
+
+async fn seed_match(
+    test: &TestDb,
+    bracket: &BracketFixture,
+    match_id: Uuid,
+    pair_a_id: Uuid,
+    pair_b_id: Uuid,
+) {
+    let uri = format!(
+        "/tournaments/{}/matches/{}/seed",
+        bracket.tournament_id, match_id
+    );
+    let (status, body) = call_app(
+        &test.app,
+        Method::POST,
+        &uri,
+        Some(&bracket.token),
+        Some(json!({
+            "pair_a_id": pair_a_id,
+            "pair_b_id": pair_b_id
+        })),
+    )
+    .await;
+    assert_eq!(StatusCode::OK, status, "match seeding failed: {body}");
+}
+
+async fn start_match(test: &TestDb, bracket: &BracketFixture, match_id: Uuid) {
+    let uri = format!(
+        "/tournaments/{}/matches/{}/start",
+        bracket.tournament_id, match_id
+    );
+    let (status, body) = call_app(&test.app, Method::POST, &uri, Some(&bracket.token), None).await;
+    assert_eq!(StatusCode::OK, status, "match start failed: {body}");
+}
+
+async fn complete_match(
+    test: &TestDb,
+    bracket: &BracketFixture,
+    match_id: Uuid,
+    winner_id: Uuid,
+) -> (StatusCode, Value) {
+    let uri = format!(
+        "/tournaments/{}/matches/{}/complete",
+        bracket.tournament_id, match_id
+    );
+    call_app(
+        &test.app,
+        Method::POST,
+        &uri,
+        Some(&bracket.token),
+        Some(json!({
+            "winner_id": winner_id,
+            "winner_score": 21,
+            "loser_score": 18,
+            "shuttles_used": null
+        })),
+    )
+    .await
+}
+
+async fn complete_match_success(
+    test: &TestDb,
+    bracket: &BracketFixture,
+    match_id: Uuid,
+    winner_id: Uuid,
+) {
+    let (status, body) = complete_match(test, bracket, match_id, winner_id).await;
+    assert_eq!(StatusCode::OK, status, "match completion failed: {body}");
+}
+
+async fn walkover_match_success(
+    test: &TestDb,
+    bracket: &BracketFixture,
+    match_id: Uuid,
+    winner_id: Uuid,
+) {
+    let uri = format!(
+        "/tournaments/{}/matches/{}/walkover",
+        bracket.tournament_id, match_id
+    );
+    let (status, body) = call_app(
+        &test.app,
+        Method::POST,
+        &uri,
+        Some(&bracket.token),
+        Some(json!({
+            "winner_id": winner_id,
+            "walkover_reason": "Opponent did not appear"
+        })),
+    )
+    .await;
+    assert_eq!(StatusCode::OK, status, "match walkover failed: {body}");
+}
+
+async fn seed_start_and_complete(
+    test: &TestDb,
+    bracket: &BracketFixture,
+    match_id: Uuid,
+    pair_a_id: Uuid,
+    pair_b_id: Uuid,
+    winner_id: Uuid,
+) {
+    seed_match(test, bracket, match_id, pair_a_id, pair_b_id).await;
+    start_match(test, bracket, match_id).await;
+    complete_match_success(test, bracket, match_id, winner_id).await;
+}
+
+async fn reload_match(db: &DatabaseConnection, id: Uuid) -> match_entity::Model {
+    match_entity::Entity::find_by_id(id)
+        .one(db)
+        .await
+        .expect("failed to reload match")
+        .expect("match missing")
+}
+
+async fn soft_delete_round(db: &DatabaseConnection, round_id: Uuid) {
+    round::ActiveModel {
+        id: sea_orm::ActiveValue::Unchanged(round_id),
+        deleted_at: Set(Some(Utc::now().into())),
+        ..Default::default()
+    }
+    .update(db)
+    .await
+    .expect("failed to soft-delete round");
+}
+
+#[tokio::test]
+async fn semifinal_losers_use_deterministic_slots_regardless_of_completion_order() {
+    let test = TestDb::new().await;
+    let bracket = setup_semifinal_bracket(&test).await;
+    let semifinal_a = bracket.semifinal_by_slot("pair_a");
+    let semifinal_b = bracket.semifinal_by_slot("pair_b");
+
+    // Complete the pair_b-feeding semifinal first. First-empty-slot routing would
+    // incorrectly put its loser into pair_a even though that slot belongs to the other semifinal.
+    seed_start_and_complete(
+        &test,
+        &bracket,
+        semifinal_b,
+        bracket.pairs[2].id,
+        bracket.pairs[3].id,
+        bracket.pairs[2].id,
+    )
+    .await;
+    seed_start_and_complete(
+        &test,
+        &bracket,
+        semifinal_a,
+        bracket.pairs[0].id,
+        bracket.pairs[1].id,
+        bracket.pairs[0].id,
+    )
+    .await;
+
+    let third_place = reload_match(&test.db, bracket.third_place_match_id).await;
+    assert_eq!(Some(bracket.pairs[1].id), third_place.pair_a_id);
+    assert_eq!(Some(bracket.pairs[3].id), third_place.pair_b_id);
+
+    test.cleanup().await;
+}
+
+#[tokio::test]
+async fn walkover_semifinal_loser_uses_the_deterministic_slot() {
+    let test = TestDb::new().await;
+    let bracket = setup_semifinal_bracket(&test).await;
+    let semifinal_a = bracket.semifinal_by_slot("pair_a");
+    seed_match(
+        &test,
+        &bracket,
+        semifinal_a,
+        bracket.pairs[0].id,
+        bracket.pairs[1].id,
+    )
+    .await;
+    walkover_match_success(&test, &bracket, semifinal_a, bracket.pairs[0].id).await;
+
+    let third_place = reload_match(&test.db, bracket.third_place_match_id).await;
+    assert_eq!(Some(bracket.pairs[1].id), third_place.pair_a_id);
+    assert_eq!(None, third_place.pair_b_id);
+
+    test.cleanup().await;
+}
+
+#[tokio::test]
+async fn quarterfinal_and_final_losers_never_route_to_third_place() {
+    let test = TestDb::new().await;
+    let bracket = setup_generated_bracket(
+        &test,
+        json!([
+            {"name": "Quarterfinal", "sequence": 1, "match_count": 4, "points_to_win": 21},
+            {"name": "Semifinal", "sequence": 2, "match_count": 2, "points_to_win": 21},
+            {"name": "Final", "sequence": 3, "match_count": 1, "points_to_win": 21}
+        ]),
+        8,
+        true,
+    )
+    .await;
+
+    let quarterfinals = bracket.matches("Quarterfinal").to_vec();
+    for (index, quarterfinal) in quarterfinals.iter().enumerate() {
+        let pair_a = bracket.pairs[index * 2].id;
+        let pair_b = bracket.pairs[index * 2 + 1].id;
+        seed_start_and_complete(&test, &bracket, quarterfinal.id, pair_a, pair_b, pair_a).await;
+
+        if index == 0 {
+            let third_place = reload_match(&test.db, bracket.third_place_match_id).await;
+            assert_eq!(None, third_place.pair_a_id);
+            assert_eq!(None, third_place.pair_b_id);
+        }
+    }
+
+    let semifinal_a = bracket.semifinal_by_slot("pair_a");
+    let semifinal_b = bracket.semifinal_by_slot("pair_b");
+    start_match(&test, &bracket, semifinal_a).await;
+    complete_match_success(&test, &bracket, semifinal_a, bracket.pairs[0].id).await;
+    start_match(&test, &bracket, semifinal_b).await;
+    complete_match_success(&test, &bracket, semifinal_b, bracket.pairs[4].id).await;
+
+    let final_match = bracket.single_match("Final");
+    start_match(&test, &bracket, final_match).await;
+    complete_match_success(&test, &bracket, final_match, bracket.pairs[0].id).await;
+
+    let third_place = reload_match(&test.db, bracket.third_place_match_id).await;
+    assert_eq!(Some(bracket.pairs[2].id), third_place.pair_a_id);
+    assert_eq!(Some(bracket.pairs[6].id), third_place.pair_b_id);
+
+    test.cleanup().await;
+}
+
+#[tokio::test]
+async fn correction_reroutes_semifinal_loser_without_touching_sibling_slot() {
+    let test = TestDb::new().await;
+    let bracket = setup_semifinal_bracket(&test).await;
+    let semifinal_a = bracket.semifinal_by_slot("pair_a");
+    let semifinal_b = bracket.semifinal_by_slot("pair_b");
+    seed_start_and_complete(
+        &test,
+        &bracket,
+        semifinal_a,
+        bracket.pairs[0].id,
+        bracket.pairs[1].id,
+        bracket.pairs[0].id,
+    )
+    .await;
+    seed_start_and_complete(
+        &test,
+        &bracket,
+        semifinal_b,
+        bracket.pairs[2].id,
+        bracket.pairs[3].id,
+        bracket.pairs[2].id,
+    )
+    .await;
+
+    let correct_uri = format!(
+        "/tournaments/{}/matches/{}/correct-score",
+        bracket.tournament_id, semifinal_a
+    );
+    let (status, body) = call_app(
+        &test.app,
+        Method::POST,
+        &correct_uri,
+        Some(&bracket.token),
+        Some(json!({
+            "winner_id": bracket.pairs[1].id,
+            "winner_score": 21,
+            "loser_score": 19,
+            "shuttles_used": null
+        })),
+    )
+    .await;
+    assert_eq!(StatusCode::OK, status, "score correction failed: {body}");
+
+    let third_place = reload_match(&test.db, bracket.third_place_match_id).await;
+    assert_eq!(Some(bracket.pairs[0].id), third_place.pair_a_id);
+    assert_eq!(Some(bracket.pairs[3].id), third_place.pair_b_id);
+
+    test.cleanup().await;
+}
+
+#[tokio::test]
+async fn reset_unroutes_only_the_source_semifinal_loser_slot() {
+    let test = TestDb::new().await;
+    let bracket = setup_semifinal_bracket(&test).await;
+    let semifinal_a = bracket.semifinal_by_slot("pair_a");
+    let semifinal_b = bracket.semifinal_by_slot("pair_b");
+    seed_start_and_complete(
+        &test,
+        &bracket,
+        semifinal_a,
+        bracket.pairs[0].id,
+        bracket.pairs[1].id,
+        bracket.pairs[0].id,
+    )
+    .await;
+    seed_start_and_complete(
+        &test,
+        &bracket,
+        semifinal_b,
+        bracket.pairs[2].id,
+        bracket.pairs[3].id,
+        bracket.pairs[2].id,
+    )
+    .await;
+
+    let reset_uri = format!(
+        "/tournaments/{}/matches/{}/reset",
+        bracket.tournament_id, semifinal_a
+    );
+    let (status, body) = call_app(
+        &test.app,
+        Method::POST,
+        &reset_uri,
+        Some(&bracket.token),
+        None,
+    )
+    .await;
+    assert_eq!(StatusCode::OK, status, "match reset failed: {body}");
+
+    let third_place = reload_match(&test.db, bracket.third_place_match_id).await;
+    assert_eq!(None, third_place.pair_a_id);
+    assert_eq!(Some(bracket.pairs[3].id), third_place.pair_b_id);
+
+    test.cleanup().await;
+}
+
+#[tokio::test]
+async fn soft_deleted_third_place_round_is_ignored_by_routing() {
+    let test = TestDb::new().await;
+    let bracket = setup_semifinal_bracket(&test).await;
+    soft_delete_round(&test.db, bracket.third_place_round_id).await;
+
+    let semifinal_a = bracket.semifinal_by_slot("pair_a");
+    seed_start_and_complete(
+        &test,
+        &bracket,
+        semifinal_a,
+        bracket.pairs[0].id,
+        bracket.pairs[1].id,
+        bracket.pairs[0].id,
+    )
+    .await;
+
+    let third_place = reload_match(&test.db, bracket.third_place_match_id).await;
+    assert_eq!(None, third_place.pair_a_id);
+    assert_eq!(None, third_place.pair_b_id);
+
+    test.cleanup().await;
+}
+
+#[tokio::test]
+async fn duplicate_topology_candidates_fail_loudly() {
+    let test = TestDb::new().await;
+    let bracket = setup_semifinal_bracket(&test).await;
+
+    let extra_round = round::ActiveModel {
+        id: Set(Uuid::new_v4()),
+        phase_id: Set(bracket.phase_id),
+        name: Set("Extra terminal".to_string()),
+        sequence: Set(99),
+        deleted_at: Set(None),
+        created_at: Set(Utc::now().into()),
+        updated_at: Set(Utc::now().into()),
+    }
+    .insert(&test.db)
+    .await
+    .expect("failed to insert extra terminal round");
+    let mut fixtures = FixtureBuilder::new(&test.db);
+    fixtures
+        .match_(bracket.tournament_id, extra_round.id, None, None)
+        .await;
+
+    let semifinal_a = bracket.semifinal_by_slot("pair_a");
+    seed_match(
+        &test,
+        &bracket,
+        semifinal_a,
+        bracket.pairs[0].id,
+        bracket.pairs[1].id,
+    )
+    .await;
+    start_match(&test, &bracket, semifinal_a).await;
+    let (status, body) = complete_match(&test, &bracket, semifinal_a, bracket.pairs[0].id).await;
+
+    assert_eq!(
+        StatusCode::CONFLICT,
+        status,
+        "ambiguous third-place topology did not fail loudly: {body}"
+    );
+
+    test.cleanup().await;
+}
+
+#[tokio::test]
+async fn semifinal_completion_without_third_place_configuration_is_a_no_op() {
+    let test = TestDb::new().await;
+    let bracket = setup_generated_bracket(
+        &test,
+        json!([
+            {"name": "Semifinal", "sequence": 1, "match_count": 2, "points_to_win": 21},
+            {"name": "Final", "sequence": 2, "match_count": 1, "points_to_win": 21}
+        ]),
+        4,
+        false,
+    )
+    .await;
+    let semifinal_a = bracket.semifinal_by_slot("pair_a");
+
+    seed_start_and_complete(
+        &test,
+        &bracket,
+        semifinal_a,
+        bracket.pairs[0].id,
+        bracket.pairs[1].id,
+        bracket.pairs[0].id,
+    )
+    .await;
+
+    let completed = reload_match(&test.db, semifinal_a).await;
+    assert_eq!("completed", completed.status);
+
+    test.cleanup().await;
+}

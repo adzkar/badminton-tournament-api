@@ -1,5 +1,6 @@
 pub mod entities;
 pub mod match_concurrency;
+pub(crate) mod match_third_place;
 pub mod sea_community_repository;
 pub mod sea_court_repository;
 pub mod sea_group_member_repository;

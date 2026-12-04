@@ -125,10 +125,12 @@ function buildBracket(matches) {
 
 When `include_third_place_match: true` in bracket generation:
 - A separate "3rd Place" round is created with `sequence = max_sequence + 1`
-- Losers of semifinal matches advance to the third place match
-- The third place match has `next_match_id = null`
+- Losers of verified semifinal matches advance to the third-place match
+- The third-place match has `next_match_id = null` and no winner-driven incoming edge
 
-Because the third-place round is terminal but receives a higher sequence than the championship Final, round sequence alone is not a complete semantic round identity. Prefer generated brackets over manual additions in phases with third-place matches; stable semifinal/third-place identity is tracked separately in WS-03.3.
+Runtime routing does not trust the `"3rd Place"` display name. It verifies the semifinal shape from the winner-wiring graph and maps losers deterministically: the semifinal feeding championship `pair_a` supplies third-place `pair_a`, and the semifinal feeding championship `pair_b` supplies third-place `pair_b`. Completion order therefore does not affect slot assignment. A third-place candidate must be unique; duplicate topology-derived candidates fail loudly, while the absence of a candidate is treated as a bracket without third place configured.
+
+Because the third-place round is terminal but receives a higher sequence than the championship Final, round sequence alone is not a complete semantic round identity. The current implementation uses sequence only as part of the conservative generated-bracket topology check. Prefer generated brackets over manual additions in phases with third-place matches; DG-05 still owns the final schema-backed semantic identity contract.
 
 ### Second Place Slots
 
