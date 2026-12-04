@@ -1918,6 +1918,7 @@ impl MatchRepository for SeaMatchRepository {
 
     async fn find_phase_by_round_id(&self, round_id: Uuid) -> Result<Uuid, AppError> {
         let round = round::Entity::find_by_id(round_id)
+            .filter(round::Column::DeletedAt.is_null())
             .one(self.db.as_ref())
             .await
             .map_err(AppError::from_db_err)?
@@ -1931,6 +1932,7 @@ impl MatchRepository for SeaMatchRepository {
         round_id: Uuid,
     ) -> Result<(i16, i16), AppError> {
         let round = round::Entity::find_by_id(round_id)
+            .filter(round::Column::DeletedAt.is_null())
             .one(self.db.as_ref())
             .await
             .map_err(AppError::from_db_err)?

@@ -91,7 +91,7 @@ explicitly deferred until DG-04/DG-15 resolve the exact contract; no migration i
 Current application-level ownership validation requires the following references to belong to the
 same tournament as the match:
 
-- the round, through its phase, on create;
+- the active round, through its phase, on create;
 - `pair_a_id` and `pair_b_id` on create and seed;
 - `court_id` on create and update;
 - `next_match_id` on create;

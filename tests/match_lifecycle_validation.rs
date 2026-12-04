@@ -806,6 +806,43 @@ async fn match_create_validates_manual_bracket_wiring_contract() {
 }
 
 #[tokio::test]
+async fn match_create_rejects_soft_deleted_round() {
+    let test = TestDb::new().await;
+    let mut fixtures = FixtureBuilder::new(&test.db);
+    let superadmin = fixtures.superadmin().await;
+    let fixture = fixtures.tournament_with_pair(Some(superadmin.id)).await;
+    let phase = fixtures.phase(fixture.tournament.id).await;
+    let round = fixtures.round(phase.id).await;
+    soft_delete_round(&test.db, round.id).await;
+    let admin = fixtures.admin_for_tournament(fixture.tournament.id).await;
+    let token = admin_token(&admin);
+    let create_uri = format!("/tournaments/{}/matches", fixture.tournament.id);
+    let before = tournament_match_count(&test.db, fixture.tournament.id).await;
+
+    let (status, body) = call_app(
+        &test.app,
+        Method::POST,
+        &create_uri,
+        Some(&token),
+        Some(json!({"round_id": round.id})),
+    )
+    .await;
+
+    assert_eq!(
+        StatusCode::NOT_FOUND,
+        status,
+        "manual creation accepted a soft-deleted round: {body}"
+    );
+    assert_eq!(
+        before,
+        tournament_match_count(&test.db, fixture.tournament.id).await,
+        "rejected soft-deleted-round creation persisted a match"
+    );
+
+    test.cleanup().await;
+}
+
+#[tokio::test]
 async fn bracket_generation_creates_pending_wired_shells_and_rejects_invalid_input() {
     let test = TestDb::new().await;
     let mut fixtures = FixtureBuilder::new(&test.db);
