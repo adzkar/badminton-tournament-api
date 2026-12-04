@@ -17,6 +17,10 @@ You are working on a **Rust web API** for a Badminton Tournament Management Syst
 
 Read every section before writing any code. All rules here are non-negotiable.
 
+## Architecture Decision Records
+
+Before writing or reviewing code, check the architectural-significance threshold in [docs/adr/README.md](../../../docs/adr/README.md#when-an-adr-is-required). If the change crosses that threshold, the same pull request must include the ADR and index update. Never encode architectural decisions silently only in code, commit messages, or review comments. If unsure whether the threshold is crossed, ask rather than skipping the ADR.
+
 ---
 
 ## 1. Tech Stack & Versions
