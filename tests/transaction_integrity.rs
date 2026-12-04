@@ -111,7 +111,10 @@ async fn database_rejects_invalid_transaction_rows_and_accepts_valid_signed_rows
     let superadmin = fixtures.superadmin().await;
     let fixture = fixtures.tournament_with_pair(Some(superadmin.id)).await;
     let registration_type = fixtures.transaction_type_id("registration_fee").await;
+    let shuttle_deposit_type = fixtures.transaction_type_id("shuttle_deposit").await;
     let refund_type = fixtures.transaction_type_id("refund").await;
+    let prize_payout_type = fixtures.transaction_type_id("prize_payout").await;
+    let other_type = fixtures.transaction_type_id("other").await;
 
     for (transaction_type, payment_method, amount, label) in [
         (99, "cash", 100, "invalid transaction type"),
@@ -134,7 +137,11 @@ async fn database_rejects_invalid_transaction_rows_and_accepts_valid_signed_rows
 
     for (transaction_type, amount, label) in [
         (registration_type, 100, "positive registration fee"),
+        (shuttle_deposit_type, 100, "positive shuttle deposit"),
         (refund_type, -100, "negative refund"),
+        (prize_payout_type, -100, "negative prize payout"),
+        (other_type, 100, "positive legacy other"),
+        (other_type, -100, "negative legacy other"),
     ] {
         insert_transaction_row(
             &test,
@@ -189,6 +196,81 @@ async fn application_rejects_invalid_type_zero_amount_and_type_sign_conflicts() 
             "{label} mutated the ledger"
         );
     }
+
+    test.cleanup().await;
+}
+
+#[tokio::test]
+async fn out_of_range_transaction_types_keep_the_documented_wire_contract() {
+    let test = TestDb::new().await;
+    let mut fixtures = FixtureBuilder::new(&test.db);
+    let superadmin = fixtures.superadmin().await;
+    let fixture = fixtures.tournament_with_pair(Some(superadmin.id)).await;
+    let registration_type = fixtures.transaction_type_id("registration_fee").await;
+    let existing = fixtures
+        .transaction(
+            fixture.tournament.id,
+            fixture.player1.id,
+            registration_type,
+            superadmin.id,
+        )
+        .await;
+    let token = bearer_token(superadmin.id, &superadmin.email, &["superadmin"]);
+    let collection_uri = format!("/tournaments/{}/transactions", fixture.tournament.id);
+
+    let (status, body) = call_app(
+        &test.app,
+        Method::POST,
+        &collection_uri,
+        Some(&token),
+        Some(json!({
+            "player_id": fixture.player1.id,
+            "transaction_type": 99999,
+            "payment_method": "cash",
+            "amount": 100,
+            "transacted_at": "2026-01-02"
+        })),
+    )
+    .await;
+    assert_eq!(StatusCode::BAD_REQUEST, status, "{body}");
+    assert_eq!(
+        "Invalid transaction type: 99999",
+        body["message"]
+            .as_str()
+            .expect("message should be a string")
+    );
+
+    let update_uri = format!("{collection_uri}/{}", existing.id);
+    let (status, body) = call_app(
+        &test.app,
+        Method::PUT,
+        &update_uri,
+        Some(&token),
+        Some(json!({ "transaction_type": 99999 })),
+    )
+    .await;
+    assert_eq!(StatusCode::BAD_REQUEST, status, "{body}");
+    assert_eq!(
+        "Invalid transaction type: 99999",
+        body["message"]
+            .as_str()
+            .expect("message should be a string")
+    );
+
+    let (status, body) = call_app(
+        &test.app,
+        Method::GET,
+        &format!("{collection_uri}?transaction_type=99999"),
+        Some(&token),
+        None,
+    )
+    .await;
+    assert_eq!(StatusCode::OK, status, "{body}");
+    assert_eq!(0, body["data"]["total"].as_i64().expect("numeric total"));
+    assert!(body["data"]["items"]
+        .as_array()
+        .expect("items array")
+        .is_empty());
 
     test.cleanup().await;
 }

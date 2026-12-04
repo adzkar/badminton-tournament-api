@@ -14,7 +14,7 @@ pub struct TransactionListParams {
     pub tournament_id: Uuid,
     pub player_id: Option<Uuid>,
     pub community_id: Option<Uuid>,
-    pub transaction_type: Option<i16>,
+    pub transaction_type: Option<i32>,
 }
 
 #[derive(Clone)]
@@ -48,7 +48,7 @@ pub trait TransactionRepository: Send + Sync {
         search: Option<&str>,
         player_id: Option<Uuid>,
         community_id: Option<Uuid>,
-        transaction_type: Option<i16>,
+        transaction_type: Option<i32>,
     ) -> Result<u64, AppError>;
     async fn find_by_id(&self, id: Uuid) -> Result<Transaction, AppError>;
     async fn create(&self, params: TransactionCreateParams) -> Result<Transaction, AppError>;

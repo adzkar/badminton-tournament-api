@@ -23,7 +23,7 @@ pub struct TransactionListContext {
     pub include_deleted: bool,
     pub player_id: Option<uuid::Uuid>,
     pub community_id: Option<uuid::Uuid>,
-    pub transaction_type: Option<i16>,
+    pub transaction_type: Option<i32>,
     pub tournament_id: uuid::Uuid,
     pub actor: TournamentActor,
 }
@@ -37,7 +37,7 @@ pub struct TransactionOperationContext {
 #[derive(Debug, Clone)]
 pub struct TransactionCreateServiceParams {
     pub player_id: uuid::Uuid,
-    pub transaction_type: i16,
+    pub transaction_type: i32,
     pub payment_method: String,
     pub amount: i32,
     pub notes: Option<String>,
@@ -48,7 +48,7 @@ pub struct TransactionCreateServiceParams {
 #[derive(Debug, Clone)]
 pub struct TransactionUpdateServiceParams {
     pub player_id: Option<uuid::Uuid>,
-    pub transaction_type: Option<i16>,
+    pub transaction_type: Option<i32>,
     pub payment_method: Option<String>,
     pub amount: Option<i32>,
     pub notes: Option<String>,
@@ -80,12 +80,21 @@ impl TransactionService {
         }
     }
 
-    async fn validate_transaction_type(&self, transaction_type: i16) -> Result<(), AppError> {
-        self.transaction_type_repo
-            .find_by_id(transaction_type)
-            .await
+    async fn validate_transaction_type(&self, transaction_type: i32) -> Result<i16, AppError> {
+        let transaction_type_id = i16::try_from(transaction_type)
             .map_err(|_| AppError::TransactionInvalidType(transaction_type))?;
-        Ok(())
+
+        self.transaction_type_repo
+            .find_by_id(transaction_type_id)
+            .await
+            .map_err(|error| match error {
+                AppError::TransactionTypeNotFound(_) => {
+                    AppError::TransactionInvalidType(transaction_type)
+                }
+                error => error,
+            })?;
+
+        Ok(transaction_type_id)
     }
 
     fn validate_amount_for_type(&self, transaction_type: i16, amount: i32) -> Result<(), AppError> {
@@ -323,14 +332,15 @@ impl TransactionService {
             .await?;
 
         // Validate transaction type against the current reference rows.
-        self.validate_transaction_type(params.transaction_type)
+        let transaction_type = self
+            .validate_transaction_type(params.transaction_type)
             .await?;
 
         // Validate payment method
         self.validate_payment_method(&params.payment_method)?;
 
         // Validate amount zero/sign semantics before writing.
-        self.validate_amount_for_type(params.transaction_type, params.amount)?;
+        self.validate_amount_for_type(transaction_type, params.amount)?;
 
         // Validate player belongs to tournament
         self.validate_player_belongs_to_tournament(params.player_id, context.tournament_id)
@@ -339,7 +349,7 @@ impl TransactionService {
         let repo_params = TransactionCreateParams {
             tournament_id: context.tournament_id,
             player_id: params.player_id,
-            transaction_type: params.transaction_type,
+            transaction_type,
             payment_method: params.payment_method,
             amount: params.amount,
             notes: params.notes,
@@ -368,14 +378,15 @@ impl TransactionService {
             return Err(AppError::TransactionNotFound(id));
         }
 
-        let effective_transaction_type = params
-            .transaction_type
-            .unwrap_or(transaction.transaction_type);
+        let validated_transaction_type = match params.transaction_type {
+            Some(transaction_type) => Some(self.validate_transaction_type(transaction_type).await?),
+            None => None,
+        };
+        let effective_transaction_type =
+            validated_transaction_type.unwrap_or(transaction.transaction_type);
         let effective_amount = params.amount.unwrap_or(transaction.amount);
 
-        // Validate transaction type if provided, then validate the final type/amount pair.
-        self.validate_transaction_type(effective_transaction_type)
-            .await?;
+        // Validate the final type/amount pair, including when only one side is updated.
         self.validate_amount_for_type(effective_transaction_type, effective_amount)?;
 
         // Validate payment method if provided
@@ -391,7 +402,7 @@ impl TransactionService {
 
         let repo_params = TransactionUpdateParams {
             player_id: params.player_id,
-            transaction_type: params.transaction_type,
+            transaction_type: validated_transaction_type,
             payment_method: params.payment_method,
             amount: params.amount,
             notes: params.notes,

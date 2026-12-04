@@ -18,7 +18,7 @@ pub struct TransactionQueryParams {
     #[serde(default)]
     pub community_id: Option<Uuid>,
     #[serde(default)]
-    pub transaction_type: Option<i16>,
+    pub transaction_type: Option<i32>,
 }
 
 #[derive(Serialize)]
@@ -44,7 +44,7 @@ pub struct TransactionDto {
 #[derive(Deserialize)]
 pub struct CreateTransactionDto {
     pub player_id: Uuid,
-    pub transaction_type: i16,
+    pub transaction_type: i32,
     pub payment_method: String,
     pub amount: i32,
     pub notes: Option<String>,
@@ -54,7 +54,7 @@ pub struct CreateTransactionDto {
 #[derive(Deserialize)]
 pub struct UpdateTransactionDto {
     pub player_id: Option<Uuid>,
-    pub transaction_type: Option<i16>,
+    pub transaction_type: Option<i32>,
     pub payment_method: Option<String>,
     pub amount: Option<i32>,
     pub notes: Option<String>,

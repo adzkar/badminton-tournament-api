@@ -143,7 +143,7 @@ impl TransactionRepository for SeaTransactionRepository {
         search: Option<&str>,
         player_id: Option<Uuid>,
         community_id: Option<Uuid>,
-        transaction_type: Option<i16>,
+        transaction_type: Option<i32>,
     ) -> Result<u64, AppError> {
         let mut query = transaction::Entity::find();
 

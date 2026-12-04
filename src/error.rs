@@ -147,7 +147,7 @@ pub enum AppError {
     TransactionAlreadyDeleted(uuid::Uuid),
 
     #[error("Invalid transaction type: {0}")]
-    TransactionInvalidType(i16),
+    TransactionInvalidType(i32),
 
     #[error("Invalid payment method: {0}")]
     TransactionInvalidPaymentMethod(String),
