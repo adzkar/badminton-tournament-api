@@ -86,6 +86,13 @@ fn has_result_state(match_: &match_entity::Model) -> bool {
         || match_.walkover_reason.is_some()
 }
 
+fn manual_prize_review_required(
+    terminal_reset_count: usize,
+    corrected_next_match_id: Option<Uuid>,
+) -> bool {
+    terminal_reset_count > 0 || corrected_next_match_id.is_none()
+}
+
 async fn load_match(
     txn: &DatabaseTransaction,
     match_id: Uuid,
@@ -541,7 +548,10 @@ pub(crate) async fn correct_score_in_txn(
                 reset_actions = ?outcome.reset_actions,
                 reset_match_count = outcome.reset_match_count,
                 terminal_reset_count = outcome.terminal_reset_count,
-                manual_prize_review_required = outcome.terminal_reset_count > 0,
+                manual_prize_review_required = manual_prize_review_required(
+                    outcome.terminal_reset_count,
+                    outcome.corrected_match.next_match_id,
+                ),
                 invalidated_second_place_count = outcome.invalidated_second_place_count,
                 correction_attempts = attempts,
                 correction_successes = successes,
@@ -566,5 +576,20 @@ pub(crate) async fn correct_score_in_txn(
             );
             Err(error)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::manual_prize_review_required;
+    use uuid::Uuid;
+
+    #[test]
+    fn manual_prize_review_covers_terminal_corrections_and_terminal_resets() {
+        let downstream_match_id = Uuid::new_v4();
+
+        assert!(manual_prize_review_required(0, None));
+        assert!(manual_prize_review_required(1, Some(downstream_match_id)));
+        assert!(!manual_prize_review_required(0, Some(downstream_match_id)));
     }
 }

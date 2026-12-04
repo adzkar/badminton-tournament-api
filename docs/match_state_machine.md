@@ -230,10 +230,11 @@ overwrite:
    invalidates their derived `rank` and `advancement` decisions in the same transaction while
    preserving the rows. Administrators must regenerate and review rankings after correction; silent
    automatic promotion is not performed.
-8. Prize-rank assignment is not automated today. Correction does not mutate prize-rank rows. When a
-   terminal downstream match is reset, the audit log includes a manual prize-review warning. If a
-   future financially settled prize integration makes reversal impossible, that must become an
-   explicit documented rejection invariant before such integration is enabled.
+8. Prize-rank assignment is not automated today. Correction does not mutate prize-rank rows. When
+   the corrected match itself has no downstream winner match (for example the final or third-place
+   match) or a terminal downstream match is reset, the audit log includes a manual prize-review
+   warning. If a future financially settled prize integration makes reversal impossible, that must
+   become an explicit documented rejection invariant before such integration is enabled.
 9. Recompute or reapply all effects in one database transaction. Any validation, topology,
    standings, ranking, or database error rolls back the entire correction.
 

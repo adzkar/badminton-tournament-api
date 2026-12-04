@@ -427,7 +427,7 @@ Rewrite the recorded result of a `completed` match. Walkover matches are current
 
 Scores use the same conservative invariant as completion: nonnegative and `winner_score > loser_score`. Correction uses the transactional full-reversal workflow documented in [Match State Machine](../match_state_machine.md#correction-policy-full-reversal-workflow): dependent downstream matches are recursively reset while sibling feeder slots are preserved, third-place participants are re-routed deterministically, group standings are recomputed exactly, and previously generated second-place ranking decisions are invalidated for manual regeneration. Any validation or topology failure rolls back the entire correction.
 
-Prize-rank rows are not automatically mutated because prize automation remains decision-gated under #26; resetting terminal downstream matches emits an audit warning requiring manual prize review.
+Prize-rank rows are not automatically mutated because prize automation remains decision-gated under #26; correcting a terminal match itself or resetting terminal downstream matches emits an audit warning requiring manual prize review.
 
 **Response `200`:** Returns updated match.
 

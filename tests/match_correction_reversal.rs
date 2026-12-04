@@ -420,6 +420,73 @@ async fn corrected_semifinal_reverses_completed_and_ongoing_downstream_matches_a
 }
 
 #[tokio::test]
+async fn corrected_terminal_final_rewrites_result_in_place() {
+    let test = TestDb::new().await;
+    let fixture = semifinal_fixture(&test).await;
+    complete_match_success(
+        &test,
+        fixture.tournament_id,
+        &fixture.token,
+        fixture.semifinal_a_id,
+        fixture.pairs[0].id,
+        21,
+        12,
+    )
+    .await;
+    complete_match_success(
+        &test,
+        fixture.tournament_id,
+        &fixture.token,
+        fixture.semifinal_b_id,
+        fixture.pairs[2].id,
+        21,
+        13,
+    )
+    .await;
+    complete_match_success(
+        &test,
+        fixture.tournament_id,
+        &fixture.token,
+        fixture.final_id,
+        fixture.pairs[0].id,
+        21,
+        10,
+    )
+    .await;
+
+    correct_score_success(
+        &test,
+        fixture.tournament_id,
+        &fixture.token,
+        fixture.final_id,
+        fixture.pairs[2].id,
+        21,
+        18,
+    )
+    .await;
+
+    let final_match = reload_match(&test.db, fixture.final_id).await;
+    assert_eq!(fixture.final_id, final_match.id);
+    assert_eq!("completed", final_match.status);
+    assert_eq!(Some(fixture.pairs[0].id), final_match.pair_a_id);
+    assert_eq!(Some(fixture.pairs[2].id), final_match.pair_b_id);
+    assert_eq!(Some(fixture.pairs[2].id), final_match.winner_id);
+    assert_eq!(Some(fixture.pairs[0].id), final_match.loser_id);
+    assert_eq!(Some(21), final_match.winner_score);
+    assert_eq!(Some(18), final_match.loser_score);
+    assert_eq!(Some(2), final_match.shuttles_used);
+
+    let semifinal_a = reload_match(&test.db, fixture.semifinal_a_id).await;
+    assert_eq!("completed", semifinal_a.status);
+    assert_eq!(Some(fixture.pairs[0].id), semifinal_a.winner_id);
+    let semifinal_b = reload_match(&test.db, fixture.semifinal_b_id).await;
+    assert_eq!("completed", semifinal_b.status);
+    assert_eq!(Some(fixture.pairs[2].id), semifinal_b.winner_id);
+
+    test.cleanup().await;
+}
+
+#[tokio::test]
 async fn multi_level_correction_reverses_transitive_chain_and_preserves_sibling_slots() {
     let test = TestDb::new().await;
     let fixture = multi_level_fixture(&test).await;
