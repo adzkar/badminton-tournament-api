@@ -166,6 +166,8 @@ Based on the existing transaction_type table:
 
 ### 2. Community Billing Endpoints
 
+For the paginated outstanding and receipts endpoints, `players` contains only the requested page and the summary aggregate fields (`players_with_outstanding`, `players_with_payments`, `total_outstanding_amount`, `total_paid_amount`, and `total_credit_amount`) are computed over that page only. `summary.total_players`, `pagination.total_items`, and `pagination.total_pages` still describe all players in the community.
+
 #### GET /tournaments/{tournament_id}/billing/communities/{community_id}/outstanding
 
 **Description**: Retrieves outstanding billing for all players in a community.
@@ -315,7 +317,7 @@ The receipts summary intentionally uses payment-specific field names. `players_w
    - Outstanding is `max(required - paid, 0)`.
    - Credit is `max(paid - required, 0)`.
 2. **Shuttle Usage**: Sum positive `shuttle_deposit` transactions (type = 2) and positive legacy `other` transactions (type = 5).
-   - Required amount is the tournament's configured shuttle deposit plus the cost of shuttle usage recorded on completed matches.
+   - Required amount is the tournament's configured shuttle deposit plus the cost of shuttle usage recorded on completed or walkover matches.
    - Positive `other` payments are reported as `overflow_payment` and count toward this bucket.
    - Outstanding and credit use the same non-negative bucket formulas.
 3. **Bucket independence**: Registration credit does not settle shuttle outstanding, and shuttle credit does not settle registration outstanding. Overall outstanding and overall credit are rollups of the two independent buckets.
@@ -335,7 +337,7 @@ The receipts summary intentionally uses payment-specific field names. `players_w
    - `unpaid` - No payments made
 2. **Shuttle Usage Tracking**: Track deposit consumption, overflow payments, and remaining deposit balance
 3. **Credit Representation**: Expose bucket-level credit and overall credit rollups without refunding or applying credit automatically
-4. **Community Aggregation**: Sum bucketed player data for community-level views; community totals therefore preserve simultaneous outstanding and credit rather than netting them away
+4. **Community Aggregation**: Sum bucketed player data for community-level views; community totals therefore preserve simultaneous outstanding and credit rather than netting them away. For the paginated outstanding and receipts endpoints, these aggregates are page-scoped as described under Community Billing Endpoints
 
 ## Implementation Requirements
 
