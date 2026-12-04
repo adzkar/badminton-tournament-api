@@ -44,7 +44,7 @@ fn topology_error(match_id: Uuid, reason: impl Into<String>) -> AppError {
     }
 }
 
-fn slot_value(model: &match_entity::Model, slot: &NextMatchSlot) -> Option<Uuid> {
+pub(crate) fn slot_value(model: &match_entity::Model, slot: &NextMatchSlot) -> Option<Uuid> {
     match slot {
         NextMatchSlot::PairA => model.pair_a_id,
         NextMatchSlot::PairB => model.pair_b_id,
@@ -58,7 +58,7 @@ fn sibling_slot(slot: &NextMatchSlot) -> NextMatchSlot {
     }
 }
 
-async fn lock_matches_in_order(
+pub(crate) async fn lock_matches_in_order(
     txn: &DatabaseTransaction,
     mut match_ids: Vec<Uuid>,
 ) -> Result<HashMap<Uuid, match_entity::Model>, AppError> {

@@ -1,5 +1,9 @@
-use sea_orm::{ColumnTrait, Condition, ConnectionTrait, EntityTrait, QueryFilter};
-use std::collections::HashSet;
+use chrono::Utc;
+use sea_orm::{
+    ActiveModelTrait, ColumnTrait, Condition, ConnectionTrait, EntityTrait, IntoActiveModel,
+    QueryFilter, Set,
+};
+use std::collections::{HashMap, HashSet};
 use uuid::Uuid;
 
 use crate::domain::models::group_standing::TiebreakMethod;
@@ -38,6 +42,206 @@ pub(crate) async fn apply_group_match_result_in_txn(
         ));
     }
     SeaGroupStandingRepository::apply_match_result_inner(connection, result, false).await?;
+    calculate_positions_in_txn(connection, group_id).await
+}
+
+#[derive(Clone, Copy, Default)]
+struct StandingTotals {
+    matches_played: i16,
+    wins: i16,
+    losses: i16,
+    pf: i16,
+    pa: i16,
+}
+
+impl StandingTotals {
+    fn pd(&self) -> i16 {
+        self.pf - self.pa
+    }
+}
+
+fn add_group_result_totals(
+    totals: &mut HashMap<Uuid, StandingTotals>,
+    winner_pair_id: Uuid,
+    loser_pair_id: Uuid,
+    winner_score: i16,
+    loser_score: i16,
+) {
+    let winner = totals.entry(winner_pair_id).or_default();
+    winner.matches_played += 1;
+    winner.wins += 1;
+    winner.pf += winner_score;
+    winner.pa += loser_score;
+
+    let loser = totals.entry(loser_pair_id).or_default();
+    loser.matches_played += 1;
+    loser.losses += 1;
+    loser.pf += loser_score;
+    loser.pa += winner_score;
+}
+
+fn invalid_group_result(match_id: Uuid) -> AppError {
+    AppError::MatchLifecycleConflict {
+        match_id,
+        reason: "completed group-stage match is missing a consistent winner, loser, or score"
+            .to_string(),
+    }
+}
+
+/// Recompute one group's standings exactly from current group-stage source matches.
+///
+/// This is intentionally not an incremental reverse-and-reapply operation. Correction can therefore
+/// be repeated any number of times without accumulating clamping or arithmetic drift. Rows that
+/// already exist are retained and rewritten to exact totals; rows are created for current group
+/// members once they have a counted result.
+pub(crate) async fn recompute_group_standings_in_txn(
+    connection: &impl ConnectionTrait,
+    group_id: Uuid,
+) -> Result<(), AppError> {
+    SeaGroupStandingRepository::lock_group_for_update(connection, group_id).await?;
+    let group = groups::Entity::find_by_id(group_id)
+        .one(connection)
+        .await
+        .map_err(AppError::from_db_err)?
+        .ok_or(AppError::GroupNotFound(group_id))?;
+    let member_pair_ids = group_members::Entity::find()
+        .filter(group_members::Column::GroupId.eq(group_id))
+        .all(connection)
+        .await
+        .map_err(AppError::from_db_err)?
+        .into_iter()
+        .map(|member| member.pair_id)
+        .collect::<HashSet<_>>();
+
+    let existing_rows = group_standing::Entity::find()
+        .filter(group_standing::Column::GroupId.eq(group_id))
+        .all(connection)
+        .await
+        .map_err(AppError::from_db_err)?;
+    let mut existing_by_pair = existing_rows
+        .into_iter()
+        .map(|standing| (standing.pair_id, standing))
+        .collect::<HashMap<_, _>>();
+    let mut totals = existing_by_pair
+        .keys()
+        .map(|pair_id| (*pair_id, StandingTotals::default()))
+        .collect::<HashMap<_, _>>();
+
+    let group_phases = phase::Entity::find()
+        .filter(phase::Column::TournamentId.eq(group.tournament_id))
+        .filter(phase::Column::Type.eq("group"))
+        .filter(phase::Column::DeletedAt.is_null())
+        .all(connection)
+        .await
+        .map_err(AppError::from_db_err)?;
+    let phase_ids = group_phases
+        .iter()
+        .map(|phase| phase.id)
+        .collect::<Vec<_>>();
+    let rounds = if phase_ids.is_empty() {
+        Vec::new()
+    } else {
+        round::Entity::find()
+            .filter(round::Column::PhaseId.is_in(phase_ids))
+            .filter(round::Column::DeletedAt.is_null())
+            .all(connection)
+            .await
+            .map_err(AppError::from_db_err)?
+    };
+    let round_ids = rounds.iter().map(|round| round.id).collect::<Vec<_>>();
+    let matches = if round_ids.is_empty() {
+        Vec::new()
+    } else {
+        match_entity::Entity::find()
+            .filter(match_entity::Column::TournamentId.eq(group.tournament_id))
+            .filter(match_entity::Column::RoundId.is_in(round_ids))
+            .filter(match_entity::Column::Status.is_in(vec!["completed", "walkover"]))
+            .all(connection)
+            .await
+            .map_err(AppError::from_db_err)?
+    };
+
+    for match_ in matches {
+        let (pair_a_id, pair_b_id, winner_pair_id, loser_pair_id, winner_score, loser_score) =
+            match (
+                match_.pair_a_id,
+                match_.pair_b_id,
+                match_.winner_id,
+                match_.loser_id,
+                match_.winner_score,
+                match_.loser_score,
+            ) {
+                (
+                    Some(pair_a_id),
+                    Some(pair_b_id),
+                    Some(winner_pair_id),
+                    Some(loser_pair_id),
+                    Some(winner_score),
+                    Some(loser_score),
+                ) => (
+                    pair_a_id,
+                    pair_b_id,
+                    winner_pair_id,
+                    loser_pair_id,
+                    winner_score,
+                    loser_score,
+                ),
+                _ => return Err(invalid_group_result(match_.id)),
+            };
+        let winner_loser_consistent = (winner_pair_id == pair_a_id && loser_pair_id == pair_b_id)
+            || (winner_pair_id == pair_b_id && loser_pair_id == pair_a_id);
+        if !winner_loser_consistent {
+            return Err(invalid_group_result(match_.id));
+        }
+        if member_pair_ids.contains(&winner_pair_id) && member_pair_ids.contains(&loser_pair_id) {
+            add_group_result_totals(
+                &mut totals,
+                winner_pair_id,
+                loser_pair_id,
+                winner_score,
+                loser_score,
+            );
+        }
+    }
+
+    let mut pair_ids = totals.keys().copied().collect::<Vec<_>>();
+    pair_ids.sort_unstable();
+    for pair_id in pair_ids {
+        let exact = totals[&pair_id];
+        if let Some(existing) = existing_by_pair.remove(&pair_id) {
+            let mut active = existing.into_active_model();
+            active.matches_played = Set(exact.matches_played);
+            active.wins = Set(exact.wins);
+            active.losses = Set(exact.losses);
+            active.pf = Set(exact.pf);
+            active.pa = Set(exact.pa);
+            active.pd = Set(exact.pd());
+            active.updated_at = Set(Utc::now().into());
+            active
+                .update(connection)
+                .await
+                .map_err(AppError::from_db_err)?;
+        } else {
+            group_standing::ActiveModel {
+                id: Set(Uuid::new_v4()),
+                group_id: Set(group_id),
+                pair_id: Set(pair_id),
+                matches_played: Set(exact.matches_played),
+                wins: Set(exact.wins),
+                losses: Set(exact.losses),
+                pf: Set(exact.pf),
+                pa: Set(exact.pa),
+                pd: Set(exact.pd()),
+                position: Set(None),
+                tiebreak_method: Set(None),
+                updated_at: Set(Utc::now().into()),
+            }
+            .insert(connection)
+            .await
+            .map_err(AppError::from_db_err)?;
+        }
+    }
+
     calculate_positions_in_txn(connection, group_id).await
 }
 

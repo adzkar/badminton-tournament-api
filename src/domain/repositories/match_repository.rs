@@ -64,6 +64,12 @@ pub struct CorrectScoreParams {
     pub shuttles_used: Option<i16>,
 }
 
+#[derive(Clone, Copy)]
+pub struct CorrectScoreContext {
+    pub standing_group_id: Option<Uuid>,
+    pub corrected_by: Option<Uuid>,
+}
+
 #[derive(Clone)]
 pub struct WalkoverMatchParams {
     pub winner_id: Uuid,
@@ -106,7 +112,12 @@ pub trait MatchRepository: Send + Sync {
         params: WalkoverMatchParams,
         standing_effect: Option<MatchStandingResult>,
     ) -> Result<Match, AppError>;
-    async fn correct_score(&self, id: Uuid, params: CorrectScoreParams) -> Result<Match, AppError>;
+    async fn correct_score(
+        &self,
+        id: Uuid,
+        params: CorrectScoreParams,
+        context: CorrectScoreContext,
+    ) -> Result<Match, AppError>;
     async fn reset(&self, id: Uuid) -> Result<Match, AppError>;
     async fn clear_schedule(&self, id: Uuid) -> Result<Match, AppError>;
     async fn advance_winner(

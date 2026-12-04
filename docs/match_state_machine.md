@@ -10,9 +10,9 @@ It deliberately separates three kinds of behavior:
 Completion and walkover are transactional lifecycle operations: their source-row result, winner
 advancement, deterministic third-place routing, denormalized participant snapshots, and eligible
 group-standing updates are written in one database transaction using row locks and conditional status
-transitions. Other lifecycle operations — including start, seeding, correction, and reset — are not
-yet end-to-end transactional reversal workflows. In particular, correction/reset limitations remain
-owned by WS-03.4 (#24).
+transitions. Score correction is also transactional and uses the full reversal workflow documented
+below. Other lifecycle operations — including start, seeding, and reset — are not end-to-end
+transactional reversal workflows; reset limitations remain documented explicitly below.
 
 ## Status meanings
 
@@ -40,9 +40,9 @@ state, but they must not create or delete match rows.
 | `pending` | start | `ongoing` | **Enforced now.** Both pair slots must be filled. Sets `started_at`. The status update is not yet conditional/locked; start was outside the transactional completion/walkover slice and remains a separate lifecycle-hardening gap. |
 | `ongoing` | complete | `completed` | **Enforced now.** Both pair slots must be filled, winner must be one of those pairs and belong to the tournament, and scores must pass the conservative invariant below. The source result, winner advancement, deterministic semifinal-loser routing, participant snapshots, and eligible group-standing updates commit or roll back together. Downstream writes refuse occupied slots and non-`pending` downstream matches. |
 | `pending` or `ongoing` | walkover | `walkover` | **Currently enforced, provisional under DG-16.** Both pair slots must be filled, winner must be one of those pairs and belong to the tournament, and a non-blank `walkover_reason` is required. It uses the same transactional advancement/routing/standings contract as completion. Whether walkover from `pending` remains legal is unresolved. |
-| `completed` | correct-score | `completed` | **Enforced now as a limited operation.** Scores must pass the conservative invariant below. The row is rewritten in place, but the current implementation is not the full downstream reversal workflow. See the correction section before relying on it. |
+| `completed` | correct-score | `completed` | **Enforced now.** Scores must pass the conservative invariant below. Correction reverses dependent downstream state, deterministic third-place placement, group standings, and generated second-place ranking decisions in one transaction before reapplying the corrected result. See the correction policy for exact invariants and observability. |
 | `walkover` | correct-score | — | **Enforced now.** Rejected. Whether walkover correction should be allowed, and whether status remains `walkover`, is DG-17. |
-| `created` / `ongoing` / `completed` / `walkover` | reset | `pending` | **Legacy/accidental and decision-required.** Reset clears result fields and timestamps on this row only. It does not reverse bracket advancement, third-place routing, standings, rankings, or prize effects. Resetting `completed` or `walkover` can therefore corrupt downstream state. This behavior is deliberately documented rather than changed in WS-03.1 because safe terminal-state reversal belongs to #24. |
+| `created` / `ongoing` / `completed` / `walkover` | reset | `pending` | **Legacy/accidental and decision-required.** Reset clears result fields and timestamps on this row only. It does not reverse winner advancement, downstream match progression, standings, rankings, or prize effects; it only uses the deterministic third-place un-routing behavior documented below. Resetting a completed or walkover match can therefore corrupt downstream state. Correction, not reset, is the supported full-reversal workflow. |
 | `pending` | reset | — | **Enforced now.** Rejected because there is no active result to reset. |
 | `created` / `pending` / `ongoing` | update scheduling/config | unchanged | **Enforced now as currently implemented.** Court ownership is validated. Completed and walkover matches are rejected. Updating an ongoing match is currently allowed and should be treated as legacy behavior until lifecycle mutation policy is finalized. |
 | `completed` / `walkover` | update scheduling/config | — | **Enforced now.** Rejected as terminal-state mutation. |
@@ -185,37 +185,65 @@ with composite foreign keys. The service checks remain defense in depth and prov
 errors; denormalized player/community snapshot consistency remains application-owned under the DG-07
 hybrid matrix.
 
-## Correction policy: current behavior versus required reversal workflow
+## Correction policy: full reversal workflow
 
-### Current implemented behavior
+`correct-score` accepts only `completed` matches. Correction of `walkover` matches remains rejected
+under DG-17. The implemented workflow is transactional full reversal and reapplication, not blind
+overwrite:
 
-`correct-score` currently accepts only `completed` matches, validates the conservative score
-invariant, rewrites the match row in place, reverses and reapplies some group-standing increments,
-then blindly re-advances the corrected winner. Third-place routing now removes and re-routes the
-prior semifinal loser through the deterministic slot contract above, but correction still does not
-recursively reset downstream matches, does not reliably remove a previous winner from downstream
-slots, does not recompute all affected standings or rankings, does not handle prize effects, and
-swallows some standings errors. Repeat correction is therefore not guaranteed to be safe.
+1. Capture the source result and build the transitive downstream dependency graph. Winner-advancement
+   edges follow `next_match_id`/`next_match_slot`; third-place loser edges are resolved from the
+   conservative topology contract above for the source and for every downstream semifinal.
+2. Lock the source and every affected downstream match in ascending match-UUID order before writing.
+   This is the same lock ordering used by completion/walkover, so concurrent lifecycle operations
+   serialize rather than interleaving. Group rows are locked only after match rows.
+3. Validate the locked graph before making any write. Reversal is rejected when the bracket topology
+   cycles or converges ambiguously, when wiring changed while locks were being acquired, or when a
+   downstream slot occupant cannot be proved to be the feeder match's recorded participant effect.
+   A missing participant in an otherwise unprogressed downstream match is treated as already
+   reversed and is repaired by reapplication; a progressed match whose occupant is missing or
+   different is not guessed about and rejects the correction.
+4. Reset dependent downstream matches from leaves toward the source. Each reset returns the match to
+   `pending`, clears `winner_id`, `loser_id`, scores, `started_at`, `completed_at`, and
+   `walkover_reason`, and clears only the participant slot wired from the reversed feeder. The
+   sibling feeder slot is preserved. Court, schedule, scoring configuration, and `shuttles_used` are
+   preserved; shuttle financial semantics remain DG-18/#26 rather than being silently rewritten by
+   reversal. Denormalized player/community snapshots are refreshed after every participant change.
+5. Rewrite the source result in place, re-advance the corrected winner into its direct downstream
+   slot, and re-route the corrected semifinal loser into its deterministic third-place slot. No match
+   rows are created or deleted.
+6. For an eligible group-stage match, recompute the affected group's standings exactly inside the
+   same transaction from all completed/walkover group-stage matches rather than subtracting and
+   re-adding incremental deltas. Positions and conservative two-way head-to-head ordering are then
+   recalculated. This makes repeated correction idempotent and avoids drift/clamping errors.
+7. If second-place rankings were already generated for the tournament, correction explicitly
+   invalidates their derived `rank` and `advancement` decisions in the same transaction while
+   preserving the rows. Administrators must regenerate and review rankings after correction; silent
+   automatic promotion is not performed.
+8. Prize-rank assignment is not automated today. Correction does not mutate prize-rank rows. When a
+   terminal downstream match is reset, the audit log includes a manual prize-review warning. If a
+   future financially settled prize integration makes reversal impossible, that must become an
+   explicit documented rejection invariant before such integration is enabled.
+9. Recompute or reapply all effects in one database transaction. Any validation, topology,
+   standings, ranking, or database error rolls back the entire correction.
 
-No match rows are created or deleted by correction.
+Nested/repeated corrections are supported because every run derives reversal state from the current
+locked rows rather than relying on a correction history table. Progressed downstream matches are not
+by themselves a rejection reason; inconsistency that prevents proving ownership of a participant
+effect is.
 
-### Required full-reversal contract owned by #24
+### Correction audit and observability
 
-The following is the target contract, **not implemented behavior**:
+Every correction emits structured logs containing the actor, timestamp, source match id, old result
+fields (winner, loser, scores, shuttles, status, and result timestamps), new result fields, affected
+downstream match ids, per-match reset actions, second-place invalidation count, and any manual
+prize-review warning. Rejections emit a structured event with the specific reason. The
+process also keeps monotonic correction-attempt, correction-success, and correction-rejection
+counters for log-based metrics. DG-19 remains open for whether these events must also be persisted
+in a database-backed audit table; no such table is added here.
 
-1. Lock the corrected match and all affected downstream matches in deterministic order.
-2. Build the downstream dependency graph from bracket wiring and third-place routing.
-3. Reverse the prior result's bracket, third-place, standings, second-place-ranking, and prize-rank
-   effects before applying the corrected result.
-4. Reset only dependent downstream state while preserving unaffected sibling feeder slots.
-5. Reapply the corrected result transactionally, or reject before making any visible partial change.
-6. Preserve the identity and existence of every match row throughout the workflow.
-
-A correction must be rejected rather than partially applied when complete reversal is impossible
-under the final #24 policy. The invariant is “all downstream effects are reversed and reapplied, or
-nothing changes.” Exact rejection cases — including progressed downstream matches, nested
-corrections, and financially irreversible prize effects — are decision/implementation details owned
-by #24 and must not be inferred from the current blind-overwrite code.
+The standalone `reset` endpoint is not this workflow. It remains the limited legacy operation
+documented in the transition inventory and must not be treated as a safe terminal-state reversal.
 
 ## Decision gates and cross-workstream gaps
 
@@ -226,7 +254,7 @@ by #24 and must not be inferred from the current blind-overwrite code.
 | DG-15 exact status/score database checks | WS-02 enforces nonnegative score/shuttle values and positive `points_to_win`; exact status values and winner/loser score-ordering database checks remain gate-pending. No status migration is added in WS-03.1. |
 | DG-16 walkover from `pending` | Current allowance is retained and is provisional. A pending walkover can have `completed_at` without `started_at`. |
 | DG-17 correction of walkover matches | Current rejection is retained. |
-| #22 transactional lifecycle operations | Completion and walkover now use row locks, conditional status transitions, guarded downstream writes, and in-transaction standings updates as documented above. Start and correction/reset remain outside that transactional slice. |
+| #22 transactional lifecycle operations | Completion and walkover now use row locks, conditional status transitions, guarded downstream writes, and in-transaction standings updates as documented above. Start and the standalone reset endpoint remain outside that transactional slice. |
 | #23 stable third-place routing | Conservative topology-derived routing is implemented as documented above. DG-05 remains open because round identity is still inferred rather than schema-backed, and a missing configured third-place round cannot be distinguished from a bracket intentionally generated without one. |
-| #24 full correction reversal | Current correction is limited blind overwrite plus partial standings reversal; the required workflow is documented above as future contract only. |
+| #24 full correction reversal | Implemented for `correct-score` as documented above. DG-17 keeps walkover-source correction rejected, DG-19 keeps audit persistence log-only for now, and prize/shuttle financial automation remains outside this slice. |
 | #26 prize-rank and shuttle behavior | Final-match prize-rank automation and walkover shuttle semantics are unresolved and unchanged. |

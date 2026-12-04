@@ -14,13 +14,14 @@ use crate::domain::models::match_model::{
 };
 use crate::domain::repositories::group_standing_repository::MatchStandingResult;
 use crate::domain::repositories::match_repository::{
-    CompleteMatchParams, CorrectScoreParams, CreateMatchParams, MatchListParams, MatchRepository,
-    SeedMatchParams, UpdateMatchParams, WalkoverMatchParams,
+    CompleteMatchParams, CorrectScoreContext, CorrectScoreParams, CreateMatchParams,
+    MatchListParams, MatchRepository, SeedMatchParams, UpdateMatchParams, WalkoverMatchParams,
 };
 use crate::error::AppError;
 use crate::infrastructure::database::entities::{
     communities, phase, player_pairs, players, r#match as match_entity, round,
 };
+use crate::infrastructure::database::match_correction::correct_score_in_txn;
 use crate::infrastructure::database::match_lifecycle::{
     complete_match_in_txn, refresh_denormalized_fields, walkover_match_in_txn,
 };
@@ -1295,90 +1296,16 @@ impl MatchRepository for SeaMatchRepository {
         Ok(Self::match_from_model(&result))
     }
 
-    async fn correct_score(&self, id: Uuid, params: CorrectScoreParams) -> Result<Match, AppError> {
-        let match_entity = match_entity::Entity::find_by_id(id)
-            .one(self.db.as_ref())
-            .await
-            .map_err(AppError::from_db_err)?
-            .ok_or(AppError::MatchNotFound(id))?;
-
-        // Validate that both pairs are set
-        if match_entity.pair_a_id.is_none() || match_entity.pair_b_id.is_none() {
-            return Err(AppError::BadRequest("Match not fully seeded".to_string()));
-        }
-
-        // Determine loser
-        let loser_id = if match_entity.pair_a_id == Some(params.winner_id) {
-            match_entity.pair_b_id
-        } else if match_entity.pair_b_id == Some(params.winner_id) {
-            match_entity.pair_a_id
-        } else {
-            return Err(AppError::BadRequest(
-                "Winner must be one of the pairs in this match".to_string(),
-            ));
-        };
-
-        if let Some(old_loser) = match_entity.loser_id {
-            self.unroute_loser_from_third_place(id, old_loser).await?;
-        }
-
-        let mut match_active = match_entity::ActiveModel {
-            id: sea_orm::ActiveValue::Unchanged(match_entity.id),
-            winner_id: Set(Some(params.winner_id)),
-            loser_id: Set(loser_id),
-            winner_score: Set(Some(params.winner_score)),
-            loser_score: Set(Some(params.loser_score)),
-            updated_at: Set(Utc::now().into()),
-            ..Default::default()
-        };
-        if params.shuttles_used.is_some() {
-            match_active.shuttles_used = Set(params.shuttles_used);
-        }
-
-        let result = match_active
-            .update(self.db.as_ref())
-            .await
-            .map_err(AppError::from_db_err)?;
-
-        // Re-advance winner to next match with corrected winner
-        self.advance_winner(id, params.winner_id).await?;
-
-        // Re-route loser to 3rd place match if applicable
-        if let Some(loser) = loser_id {
-            self.route_loser_to_third_place(id, loser).await?;
-        }
-
-        Ok(Match {
-            id: result.id,
-            tournament_id: result.tournament_id,
-            round_id: result.round_id,
-            pair_a_id: result.pair_a_id,
-            pair_b_id: result.pair_b_id,
-            winner_id: result.winner_id,
-            loser_id: result.loser_id,
-            winner_score: result.winner_score,
-            loser_score: result.loser_score,
-            next_match_id: result.next_match_id,
-            next_match_slot: result
-                .next_match_slot
-                .and_then(|s| NextMatchSlot::from_str(&s).ok()),
-            court_id: result.court_id,
-            points_to_win: result.points_to_win,
-            shuttles_used: result.shuttles_used,
-            scheduled_at: result.scheduled_at.map(|dt| dt.to_utc()),
-            started_at: result.started_at.map(|dt| dt.to_utc()),
-            completed_at: result.completed_at.map(|dt| dt.to_utc()),
-            status: MatchStatus::from_str(&result.status).unwrap_or(MatchStatus::Pending),
-            walkover_reason: result.walkover_reason,
-            player_a_id: result.player_a_id,
-            player_a2_id: result.player_a2_id,
-            player_b_id: result.player_b_id,
-            player_b2_id: result.player_b2_id,
-            community_a_id: result.community_a_id,
-            community_b_id: result.community_b_id,
-            created_at: result.created_at.to_utc(),
-            updated_at: result.updated_at.to_utc(),
-        })
+    async fn correct_score(
+        &self,
+        id: Uuid,
+        params: CorrectScoreParams,
+        context: CorrectScoreContext,
+    ) -> Result<Match, AppError> {
+        let txn = self.db.begin().await.map_err(AppError::from_db_err)?;
+        let result = correct_score_in_txn(&txn, id, &params, context).await?;
+        txn.commit().await.map_err(AppError::from_db_err)?;
+        Ok(Self::match_from_model(&result))
     }
 
     async fn reset(&self, id: Uuid) -> Result<Match, AppError> {
