@@ -1,4 +1,6 @@
-use sea_orm::{ActiveModelTrait, ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter, Set};
+use sea_orm::{
+    ActiveModelTrait, ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter, QuerySelect, Set,
+};
 use std::collections::{HashMap, HashSet};
 use std::str::FromStr;
 use uuid::Uuid;
@@ -310,6 +312,7 @@ pub(crate) async fn write_third_place_loser(
     loser_id: Uuid,
 ) -> Result<match_entity::Model, AppError> {
     let third_place_match = match_entity::Entity::find_by_id(route.third_place_match_id)
+        .lock_exclusive()
         .one(connection)
         .await
         .map_err(AppError::from_db_err)?
@@ -374,6 +377,7 @@ pub(crate) async fn clear_third_place_loser(
     source_match: &match_entity::Model,
 ) -> Result<match_entity::Model, AppError> {
     let third_place_match = match_entity::Entity::find_by_id(route.third_place_match_id)
+        .lock_exclusive()
         .one(connection)
         .await
         .map_err(AppError::from_db_err)?

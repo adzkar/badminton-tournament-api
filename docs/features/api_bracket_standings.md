@@ -354,20 +354,20 @@ Mark the match as `completed` and trigger bracket advancement.
 **Server-side effects:**
 
 - Sets `winner_id`, `loser_id`, `winner_score`, `loser_score`, `completed_at`, `status = "completed"` on this match.
-- **Implementation note:** current group-standings eligibility is inferred from shared pair membership in a group, not from the match round's phase type. Phase-aware eligibility and non-swallowed standings errors are tracked in WS-03.5 (#25) and WS-03.2 (#22).
-- **When both pairs are members of the same group:**
-  - Incrementally updates `group_standings` for both pairs immediately:
+- The source result, downstream bracket write, third-place routing, denormalized participant snapshots, and eligible standings updates are written in one database transaction when third-place topology resolves to one valid route (or no route). Occupancy, lifecycle, standings, winner-advancement wiring, and integrity failures roll back those effects together. Malformed or ambiguous third-place route resolution is the explicit deferred exception described below: the result, advancement, snapshots, and standings can commit without third-place routing, after which the topology conflict is returned.
+- **When the match round belongs to an active `group` phase and both pairs are members of the same group:**
+  - Incrementally updates `group_standings` for both pairs in that transaction:
     - Winner: `matches_played +1`, `wins +1`, `pf += winner_score`, `pa += loser_score`, `pd = pf - pa`
     - Loser: `matches_played +1`, `losses +1`, `pf += loser_score`, `pa += winner_score`, `pd = pf - pa`
-  - Checks if all matches in this group are now `completed` or `walkover`.
-  - If **not all done**: stops here — standings are partially updated with incremental stats.
-  - If **all done**: applies tiebreakers in order: wins → pd → pf. Head-to-head is applied only when exactly two pairs are tied on all prior criteria (requires fetching their direct match result). If all tiebreakers are equal, positions are assigned arbitrarily by `pair_id` lexicographic order and the affected standings rows are flagged with `tiebreak_method: "arbitrary"` for frontend warning. Final `position` (1 = winner, 2 = runner-up) is written to standings.
+  - Recalculates positions in the same transaction using wins → pd → pf. Head-to-head is applied only for an exactly two-way tie when the available group-stage evidence agrees on the winner; otherwise tied rows use deterministic `pair_id` ordering and are flagged with `tiebreak_method: "arbitrary"`. Broader deterministic head-to-head correctness remains tracked in WS-03.5 (#25).
+  - Standings membership, integrity, and position errors propagate rather than being swallowed.
   - ⚠️ **Note**: `second_place_rankings` are no longer automatically computed when all groups are done. Admins must manually trigger generation via `POST /tournaments/{tournament_id}/second-place-rankings/generate` after reviewing standings. The generation logic reads the knockout phase's `second_place_slots` column to determine how many runner-ups advance directly to knockout.
   - ⚠️ No bracket wiring happens — group advancement is handled manually via `/seed` after the admin reviews standings.
-- **If `phase.type != "group"` (knockout/playoff):**
-  - Writes `winner_id` into the `next_match_id` slot (`pair_a_id` or `pair_b_id`) of the next match. Current code does not yet protect an occupied downstream slot or a non-`pending` downstream match; those atomic guards are owned by WS-03.2 (#22).
-  - New downstream shells are already `pending`; legacy `created` rows become `pending` when both slots are filled.
-- **If this is a verified semifinal with a configured third-place match:** routes the loser into the deterministic third-place slot matching the semifinal's championship-feeding slot (`pair_a` → `pair_a`, `pair_b` → `pair_b`). Matches that do not satisfy the semifinal topology invariant — including quarterfinals, finals, and non-semifinal playoff matches — are not routed, regardless of their round or phase label. Routing uses bracket topology rather than round display names, ignores soft-deleted rounds, accepts legacy `created` third-place shells and activates them once both slots are filled, refuses to overwrite an occupied deterministic slot or mutate a progressed third-place match, and fails loudly for duplicate topology candidates. See [Match State Machine](../match_state_machine.md#conservative-third-place-routing-identity).
+- A knockout/playoff match involving two pairs that happen to be group members does **not** update group standings; eligibility comes from the match round's phase type, not pair membership alone. If the match's round or phase is missing or soft-deleted, completion and walkover still succeed but no standings update is applied.
+- **If winner-advancement wiring exists:**
+  - Writes `winner_id` into the `next_match_id` slot (`pair_a_id` or `pair_b_id`) of the next match only when that downstream match is still `pending` and the wired slot is empty. Occupied slots, sibling duplication, or a non-`pending` downstream match reject the whole completion transaction.
+  - Generated downstream shells are already `pending`; legacy `created` rows are not automatically activated by normal completion.
+- **If this is a verified semifinal with a configured third-place match:** routes the loser into the deterministic third-place slot matching the semifinal's championship-feeding slot (`pair_a` → `pair_a`, `pair_b` → `pair_b`). Matches that do not satisfy the semifinal topology invariant — including quarterfinals, finals, and non-semifinal playoff matches — are not routed, regardless of their round or phase label. Routing uses bracket topology rather than round display names, ignores soft-deleted rounds, accepts legacy `created` third-place shells and activates them once both slots are filled, refuses to overwrite an occupied deterministic slot or mutate a progressed third-place match, and fails loudly for duplicate topology candidates. Malformed or ambiguous third-place route resolution does not block recording the source result and winner advancement; the topology conflict is returned after those core effects commit, leaving third-place routing for a later correction. See [Match State Machine](../match_state_machine.md#conservative-third-place-routing-identity).
 - **If this is the Final** (`next_match_id = null`): no downstream match is updated and its loser is not routed to third place. Automatic prize-rank writes are **not currently implemented**; final prize-rank behavior is decision-gated and tracked in WS-03.6 (#26).
 
 **Response `200`:** Returns the completed match.
@@ -391,7 +391,7 @@ Mark the match as `walkover`. Follows same bracket progression as `complete`.
 
 `walkover_reason` is **required** and must not be blank.
 
-**Server-side effects:** Identical to `/complete` — group standings are updated when both pairs are found in the same group, and winner advancement runs whenever next-match wiring exists. The only differences are:
+**Server-side effects:** Uses the same atomic bracket, third-place, and phase-aware standings transaction as `/complete`, including its deferred exception for malformed or ambiguous third-place route resolution. The only differences are:
 
 - `status = "walkover"`
 - `walkover_reason` is persisted
