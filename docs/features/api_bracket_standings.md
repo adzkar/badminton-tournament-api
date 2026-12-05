@@ -421,7 +421,9 @@ Rewrite the recorded result of a `completed` match. Walkover matches are current
 }
 ```
 
-Scores use the same conservative invariant as completion: nonnegative and `winner_score > loser_score`. The current implementation is a limited in-place rewrite with partial downstream reapplication, **not** the full correction reversal workflow. See [Match State Machine](../match_state_machine.md#correction-policy-current-behavior-versus-required-reversal-workflow) before relying on correction semantics.
+Scores use the same conservative invariant as completion: nonnegative and `winner_score > loser_score`. Correction uses the transactional full-reversal workflow documented in [Match State Machine](../match_state_machine.md#correction-policy-full-reversal-workflow): dependent downstream matches are recursively reset while sibling feeder slots are preserved, third-place participants are re-routed deterministically, group standings are recomputed exactly, and previously generated second-place ranking decisions are invalidated for manual regeneration. Any validation or topology failure rolls back the entire correction.
+
+Prize-rank rows are not automatically mutated because prize automation remains decision-gated under #26; correcting a terminal match itself or resetting terminal downstream matches emits an audit warning requiring manual prize review.
 
 **Response `200`:** Returns the flat `MatchListDto` for the updated match.
 
@@ -431,7 +433,7 @@ Scores use the same conservative invariant as completion: nonnegative and `winne
 
 Clear result fields and result timestamps on this match row and set status to `pending`. Pending matches are rejected.
 
-> **Current limitation:** reset removes a semifinal loser only from that semifinal's deterministic third-place slot while preserving the sibling slot. It does **not** reverse winner advancement, downstream match progression, standings, rankings, or prize effects. Resetting a completed or walkover match can therefore leave downstream state inconsistent. Terminal-state reset semantics are deliberately decision-required and belong to the correction-reversal workflow in WS-03.4 (#24).
+> **Current limitation:** reset removes a semifinal loser only from that semifinal's deterministic third-place slot while preserving the sibling slot. It does **not** reverse winner advancement, downstream match progression, standings, rankings, or prize effects. Resetting a completed or walkover match can therefore leave downstream state inconsistent. `correct-score` is the supported full-reversal workflow; standalone reset remains a limited legacy operation.
 
 **Response `200`:** Returns the flat `MatchListDto` for the updated match.
 
