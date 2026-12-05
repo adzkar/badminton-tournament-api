@@ -142,9 +142,13 @@ invariant instead:
 4. Correction removes the prior loser from that same deterministic slot after the corrected source
    row and winner advancement have been applied, then re-routes the corrected loser there. Reset
    removes the prior loser before the source row is cleared. Both preserve the sibling semifinal
-   loser's slot. Legacy `created` shells remain clearable so reversal does not strand a routed
-   occupant; progressed third-place matches are refused. If the slot contains an unexpected
-   occupant, the operation fails rather than treating unrelated bracket state as reversible.
+   loser's slot. Because a deferred correction can fail after a loser-changing rewrite while the
+   prior loser remains seated, correction and reset accept either source-semifinal participant —
+   not only the row's current loser — as reversible in that slot. This keeps third-place state
+   repairable through a lifecycle retry once the topology is corrected. Legacy `created` shells
+   remain clearable so reversal does not strand a routed occupant; progressed third-place matches
+   are refused rather than reversed. If the slot contains an unrelated occupant, the operation
+   fails rather than treating unrelated bracket state as reversible.
 
 Topology resolution is deferred until the third-place routing step in `complete`, `walkover`, and
 `correct-score`, after the source row has been mutated and winner advancement has been applied.

@@ -86,8 +86,10 @@ impl SeaMatchRepository {
         &self,
         route: &ThirdPlaceRoute,
         loser_id: Uuid,
+        source_match: &match_entity::Model,
     ) -> Result<Match, AppError> {
-        let third_place_match = clear_third_place_loser(self.db.as_ref(), route, loser_id).await?;
+        let third_place_match =
+            clear_third_place_loser(self.db.as_ref(), route, loser_id, source_match).await?;
         self.update_denormalized_fields(third_place_match.id)
             .await?;
         Ok(Self::match_from_model(&third_place_match))
@@ -111,7 +113,7 @@ impl SeaMatchRepository {
         };
 
         let third_place_match = self
-            .clear_loser_from_resolved_third_place(&route, loser_id)
+            .clear_loser_from_resolved_third_place(&route, loser_id, &source_match)
             .await?;
         Ok(Some(third_place_match))
     }
@@ -1543,7 +1545,7 @@ impl MatchRepository for SeaMatchRepository {
         if let (ThirdPlaceResolution::Route(route), Some(old_loser)) =
             (&third_place_resolution, match_entity.loser_id)
         {
-            self.clear_loser_from_resolved_third_place(route, old_loser)
+            self.clear_loser_from_resolved_third_place(route, old_loser, &match_entity)
                 .await?;
         }
 

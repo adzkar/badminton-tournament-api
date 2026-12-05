@@ -361,13 +361,17 @@ pub(crate) async fn write_third_place_loser(
 /// Clear the deterministic third-place slot for a reversed semifinal loser.
 ///
 /// The operation is deliberately conservative: it is a no-op when the slot is
-/// already empty, and it rejects rather than removing an unexpected occupant or
-/// rewriting a third-place match that has already progressed. Legacy `created`
-/// shells remain clearable so reversal does not strand a routed occupant.
+/// already empty, and it rejects rather than removing an unrelated occupant or
+/// rewriting a third-place match that has already progressed. Besides the
+/// reversed loser, either participant from the source semifinal is accepted so
+/// correction and reset retries can repair a participant stranded by a prior
+/// partial failure. Legacy `created` shells remain clearable so reversal does
+/// not strand a routed occupant.
 pub(crate) async fn clear_third_place_loser(
     connection: &impl ConnectionTrait,
     route: &ThirdPlaceRoute,
     loser_id: Uuid,
+    source_match: &match_entity::Model,
 ) -> Result<match_entity::Model, AppError> {
     let third_place_match = match_entity::Entity::find_by_id(route.third_place_match_id)
         .one(connection)
@@ -379,14 +383,18 @@ pub(crate) async fn clear_third_place_loser(
 
     match slot_value(&third_place_match, &route.slot) {
         None => return Ok(third_place_match),
-        Some(occupant) if occupant != loser_id => {
-            return Err(route_lifecycle_conflict(
-                route,
-                third_place_match.id,
-                "deterministic third-place slot contains an unexpected occupant",
-            ));
+        Some(occupant) => {
+            let source_participants = [source_match.pair_a_id, source_match.pair_b_id];
+            let reversible_occupant =
+                occupant == loser_id || source_participants.contains(&Some(occupant));
+            if !reversible_occupant {
+                return Err(route_lifecycle_conflict(
+                    route,
+                    third_place_match.id,
+                    "deterministic third-place slot contains an unexpected occupant",
+                ));
+            }
         }
-        Some(_) => {}
     }
 
     let mut active = match_entity::ActiveModel {
