@@ -58,7 +58,7 @@ pub async fn list_prize_ranks(
     )))
 }
 
-/// GET /tournaments/{tournament_id}/prize-ranks/:id
+/// GET /tournaments/{tournament_id}/prize-ranks/{id}
 /// Protected — requires valid Bearer token.
 /// Returns a single prize rank by ID.
 /// RBAC: superadmin (full access), admin (assigned tournaments only), viewer (none)
@@ -97,7 +97,7 @@ pub async fn create_prize_rank(
     )))
 }
 
-/// PUT /tournaments/{tournament_id}/prize-ranks/:id
+/// PUT /tournaments/{tournament_id}/prize-ranks/{id}
 /// Protected — requires valid Bearer token.
 /// Updates a prize rank.
 /// RBAC: superadmin (full access), admin (assigned tournaments only)
@@ -118,7 +118,7 @@ pub async fn update_prize_rank(
     )))
 }
 
-/// DELETE /tournaments/{tournament_id}/prize-ranks/:id
+/// DELETE /tournaments/{tournament_id}/prize-ranks/{id}
 /// Protected — requires valid Bearer token.
 /// Soft deletes a prize rank.
 /// RBAC: superadmin (full access), admin (assigned tournaments only)
@@ -138,7 +138,7 @@ pub async fn delete_prize_rank(
     )))
 }
 
-/// POST /tournaments/{tournament_id}/prize-ranks/:id/restore
+/// POST /tournaments/{tournament_id}/prize-ranks/{id}/restore
 /// Protected — requires valid Bearer token.
 /// Restores a soft-deleted prize rank.
 /// RBAC: superadmin (full access), admin (assigned tournaments only)

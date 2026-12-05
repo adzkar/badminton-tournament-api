@@ -61,7 +61,7 @@ fn to_dto(player_pair: PlayerPairWithPlayers) -> PlayerPairDto {
     }
 }
 
-/// GET /tournaments/{tournament_id}/player_pairs
+/// GET /tournaments/{tournament_id}/player-pairs
 /// Protected — requires valid Bearer token.
 /// Returns a paginated list of player pairs for a specific tournament.
 /// Contextual filtering: superadmin see all player pairs, admins only see player pairs from their assigned tournaments.
@@ -117,7 +117,7 @@ pub async fn list_player_pairs(
     )))
 }
 
-/// GET /tournaments/{tournament_id}/player_pairs/:id
+/// GET /tournaments/{tournament_id}/player-pairs/{id}
 /// Protected — requires valid Bearer token.
 /// Returns a single player pair by ID.
 pub async fn get_player_pair(
@@ -146,7 +146,7 @@ pub async fn get_player_pair(
     )))
 }
 
-/// POST /tournaments/{tournament_id}/player_pairs
+/// POST /tournaments/{tournament_id}/player-pairs
 /// Protected — requires valid Bearer token.
 /// Creates a new player pair.
 pub async fn create_player_pair(
@@ -181,7 +181,7 @@ pub async fn create_player_pair(
     )))
 }
 
-/// PUT /tournaments/{tournament_id}/player_pairs/:id
+/// PUT /tournaments/{tournament_id}/player-pairs/{id}
 /// Protected — requires valid Bearer token.
 /// Updates a player pair.
 pub async fn update_player_pair(
@@ -217,7 +217,7 @@ pub async fn update_player_pair(
     )))
 }
 
-/// DELETE /tournaments/{tournament_id}/player_pairs/:id
+/// DELETE /tournaments/{tournament_id}/player-pairs/{id}
 /// Protected — requires valid Bearer token.
 /// RBAC: Only superadmin or admin with tournament access can delete.
 /// Soft deletes a player pair.
@@ -244,7 +244,7 @@ pub async fn delete_player_pair(
     )))
 }
 
-/// POST /tournaments/{tournament_id}/player_pairs/:id/restore
+/// POST /tournaments/{tournament_id}/player-pairs/{id}/restore
 /// Protected — requires valid Bearer token.
 /// Restores a soft-deleted player pair.
 pub async fn restore_player_pair(

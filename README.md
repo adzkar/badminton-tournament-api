@@ -157,6 +157,7 @@ For detailed schema information, see [docs/database_schema.md](docs/database_sch
 ## Documentation
 
 - [API Endpoints](docs/api_endpoints.md) - Complete API reference
+- [Endpoint Policy Matrix](docs/endpoint_policy_matrix.md) - Canonical route authentication, authorization, public exposure, and rate-limit inventory
 - [Database Schema](docs/database_schema.md) - Complete database design
 - [Match State Machine](docs/match_state_machine.md) - Match lifecycle states, transitions, validation, and decision gates
 - [Database Integrity Preflight](docs/database_integrity_preflight.md) - Constraint preflight and migration-safety procedure

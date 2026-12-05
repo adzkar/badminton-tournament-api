@@ -36,7 +36,7 @@ Before writing or reviewing code, check the architectural-significance threshold
 **Critical constraints:**
 
 - `sea-orm-migration` belongs **only** in `migration/Cargo.toml`, never in the root `Cargo.toml`.
-- `src/infrastructure/database/entities/` is always gitignored — it is auto-generated from the live DB via `sea-orm-cli generate entity`. Never commit it, never write it by hand.
+- `src/infrastructure/database/entities/` is generated from the live database but is tracked in git. Regenerate it deliberately after schema changes, do not hand-write it, and commit the resulting canonical entity diff.
 - When running `cargo add`, do it from the correct directory (`migration/` or project root) depending on which crate needs the dependency.
 
 ---
@@ -45,11 +45,14 @@ Before writing or reviewing code, check the architectural-significance threshold
 
 ```
 src/
-├── main.rs                        # Entry point, DI, server startup
+├── main.rs                        # Process startup; calls application composition
+├── lib.rs                         # Library module root and `build_app` re-export
+├── app.rs                         # Dependency injection and router composition
 ├── config.rs                      # Environment config
 ├── error.rs                       # Centralized AppError with IntoResponse
 ├── api/
-│   ├── router.rs                  # All Axum routes
+│   ├── router.rs                  # Route definitions and auth/RBAC layering
+│   ├── middleware/                # Authentication, RBAC, and rate limiting
 │   ├── handlers/                  # One file per resource
 │   └── dto/                       # Request/response shapes (HTTP boundary)
 ├── services/                      # Business logic, one file per resource
@@ -58,8 +61,8 @@ src/
 │   └── repositories/              # Async traits defining data contracts
 └── infrastructure/
     └── database/
-        ├── entities/              # SeaORM generated — gitignored
-        └── <entity>_repo_impl.rs  # Implements domain traits
+        ├── entities/                  # SeaORM generated — tracked canonical output
+        └── sea_<entity>_repository.rs # Implements domain traits
 ```
 
 ---
@@ -77,7 +80,7 @@ API → Service → Domain trait ← implements — Infrastructure
 3. **Dependency inversion at the domain boundary.** Services depend on the _trait_ in `domain/repositories/`, not on the concrete infrastructure struct.
 4. **DTOs stay at the HTTP boundary.** Never leak SeaORM entity models or domain models directly to HTTP responses. Map domain models → DTOs in the API layer.
 5. **Do not pre-split DTOs into service inputs.** Pass DTOs directly into services until a second non-HTTP entry point (background job, CLI) actually exists. Premature splitting adds boilerplate with no payoff.
-6. **State management.** Services and repositories are initialized in `main.rs`, wrapped in `Arc`, and passed to handlers via `axum::extract::State`.
+6. **State management.** Services and repositories are initialized in `src/app.rs`, wrapped in `Arc`, and passed to handlers via `axum::extract::State`; `src/main.rs` is process startup only.
 
 ---
 
@@ -89,11 +92,10 @@ Use **typed variants with meaningful data** — never bare `String` variants.
 // ✅ CORRECT
 pub enum AppError {
     UserNotFound(Uuid),
-    GroupAlreadyFull { group: String, max: usize },
     TournamentNotFound(Uuid),
-    LedgerPeriodLocked(Uuid),
+    TransactionAmountZero,
     // Infrastructure
-    Database(sea_orm::DbErr),
+    Database,
 }
 
 // ❌ WRONG
@@ -166,12 +168,12 @@ This is the most critical section. Before writing any repository method, look up
 - `count()` — apply the same `deleted_at` filter as `list()`.
 - `find_by_id()` — filter `deleted_at IS NULL` by default.
 - `delete()` — `UPDATE SET deleted_at = now()`. First check `deleted_at IS NULL`; if already set, return `AppError::<Entity>AlreadyDeleted(id)`.
-- `restore()` — `UPDATE SET deleted_at = NULL`. First check `deleted_at IS Some`; if already null, return `AppError::<Entity>NotFound(id)`.
+- `restore()` — `UPDATE SET deleted_at = NULL`. First check `deleted_at IS Some`; if already null, return the entity-specific not-deleted conflict (for example `AppError::<Entity>NotDeleted(id)`).
 - `update()` — reject if `deleted_at IS Some`, return `AppError::<Entity>NotFound(id)`.
 
-**PD sync (group_standings only):** Whenever `pf` or `pa` is updated, the service must also recompute `pd = pf - pa` in the same UPDATE statement. Tiebreaker order (service-side, not DB): wins desc → PD desc → PF desc → head-to-head.
+**PD sync (group_standings only):** Whenever `pf` or `pa` is updated, the service must also recompute `pd = pf - pa` in the same UPDATE statement. Ranking starts with wins desc → PD desc → PF desc; exact two-way head-to-head and deterministic fallback behavior are documented in `docs/match_state_machine.md`.
 
-**Bracket progression (matches only):** When a match is marked `completed`, the service layer: (1) sets `winner_id` and `loser_id` on the current match, (2) reads `next_match_id` and `next_match_slot`, (3) writes the winner into `pair_a_id` or `pair_b_id` of the next match. For the Final (`next_match_id IS NULL`), write the winner to `prize_ranks` instead. This logic is app-side only — no DB triggers.
+**Bracket progression (matches only):** Completion and walkover are app-side transactional lifecycle operations — no DB triggers. When third-place topology resolves cleanly, the source result, winner advancement into an empty slot of a `pending` downstream match, deterministic third-place routing, participant snapshots, and eligible group-standing updates commit or roll back together; occupied slots, sibling duplication, non-`pending` downstream matches, and integrity failures reject the operation. Malformed or ambiguous third-place topology is the documented deferred exception. Automatic prize-rank creation on Final/3rd-place completion is decision-gated and not currently implemented; prize-rank rows are created manually through the prize-ranks API. See `docs/match_state_machine.md` for the authoritative lifecycle contract.
 
 ---
 
@@ -179,30 +181,29 @@ This is the most critical section. Before writing any repository method, look up
 
 Use this to understand what already exists before adding new code.
 
-| Module                                  | Status      | Notes                                                      |
-| --------------------------------------- | ----------- | ---------------------------------------------------------- |
-| Auth (login, register, logout, profile) | ✅ Complete | JWT-based                                                  |
-| Users CRUD                              | ✅ Complete | Soft delete, superadmin only                               |
-| Roles (read-only)                       | ✅ Complete | Seed data                                                  |
-| Tournament CRUD                         | ✅ Complete | Soft delete                                                |
-| Communities CRUD                        | ✅ Complete | Scoped to tournament                                       |
-| Players CRUD                            | ✅ Complete | Scoped to tournament                                       |
-| Player Pairs CRUD                       | ✅ Complete | Soft delete                                                |
-| Player Registrations                    | ✅ Complete | Hard delete, immutable event                               |
-| Courts CRUD                             | ✅ Complete | Soft delete                                                |
-| Groups CRUD                             | ✅ Complete | Soft delete                                                |
-| Group Members                           | ⚠️ Partial  | Handled in group_repository; no service/handler/routes yet |
-| Group Standings                         | ❌ Missing  | Update-only table, no delete                               |
-| Second Place Rankings                   | ❌ Missing  | Update-only table, no delete                               |
-| Transaction Types (read-only)           | ⚠️ Partial  | Routes only, service layer missing                         |
-| Phases CRUD                             | ❌ Missing  | Soft delete, scoped to tournament                          |
-| Rounds CRUD                             | ❌ Missing  | Soft delete, scoped to phase                               |
-| Matches                                 | ❌ Missing  | No delete ever; bracket progression logic required         |
-| Ledger Periods CRUD                     | ❌ Missing  | Soft delete + lock/unlock endpoints                        |
-| Transactions                            | ❌ Missing  | Soft delete + period-lock check in service                 |
-| Prize Ranks                             | ❌ Missing  | Soft delete, populated when Final match completes          |
+| Module                                  | Status      | Notes                                                                 |
+| --------------------------------------- | ----------- | --------------------------------------------------------------------- |
+| Auth (login, register, logout, profile) | ✅ Complete | JWT-based; public self-registration is mounted but disabled with 403 |
+| Users CRUD                              | ✅ Complete | Soft delete, superadmin only                                          |
+| Roles (read-only)                       | ✅ Complete | Seed data                                                             |
+| Tournament CRUD                         | ✅ Complete | Soft delete                                                           |
+| Communities CRUD                        | ✅ Complete | Scoped to tournament                                                  |
+| Players CRUD                            | ✅ Complete | Scoped to tournament                                                  |
+| Player Pairs CRUD                       | ✅ Complete | Soft delete                                                           |
+| Player Registrations                    | ✅ Complete | Hard delete, immutable event                                          |
+| Courts CRUD                             | ✅ Complete | Soft delete                                                           |
+| Groups CRUD                             | ✅ Complete | Soft delete                                                           |
+| Group Members                           | ✅ Complete | Managed as part of the group aggregate; no standalone member routes   |
+| Group Standings                         | ✅ Complete | Update-only table, no delete                                          |
+| Second Place Rankings                   | ✅ Complete | Update-only table, no delete                                          |
+| Transaction Types (read-only)           | ✅ Complete | Reference-data reads                                                  |
+| Phases CRUD                             | ✅ Complete | Soft delete, scoped to tournament                                     |
+| Rounds CRUD                             | ✅ Complete | Soft delete, scoped to phase                                          |
+| Matches                                 | ✅ Complete | No delete; bracket progression and operations implemented             |
+| Transactions                            | ✅ Complete | Soft delete and restore                                               |
+| Prize Ranks                             | ✅ Complete | Soft delete and restore; manual CRUD only                             |
 
-**Recommended implementation order:** Groups & Standings → Phases & Rounds → Matches → Ledger → Prizes.
+There is no implemented ledger-periods module; do not treat it as an existing API surface. Automatic prize-rank creation after match completion remains decision-gated and unimplemented.
 
 ---
 
@@ -229,8 +230,8 @@ pub struct Claims {
 
 **Two middleware layers** in `src/api/router.rs`:
 
-1. `auth_middleware` — validates JWT, extracts claims into request extensions. Returns 401 if invalid/missing.
-2. `require_role(role)` — checks role membership, respects hierarchy. Returns 403 if insufficient.
+1. `auth_middleware` — validates JWT, reloads fresh user/role state, and stores fresh claims in request extensions. Returns 401 if invalid/missing.
+2. `require_superadmin` or `require_admin_or_superadmin` — checks database-fresh role membership. Returns 403 if insufficient.
 
 **Contextual access for admins** — admin users can only access tournaments where a row exists in `tournament_admins` for their `user_id`. Superadmins bypass this check entirely. Services enforce this decision through `TournamentAccessPolicy` before repository access:
 
@@ -310,9 +311,9 @@ Add HTTP mappings to the existing `IntoResponse` impl.
 
 ### Step 5 — Infrastructure
 
-Create `src/infrastructure/database/<entity>_repo_impl.rs`:
+Create `src/infrastructure/database/sea_<entity>_repository.rs`:
 
-- Struct: `Postgres<Entity>Repository { pub db: DatabaseConnection }`.
+- Struct: `Sea<Entity>Repository { db: Arc<DatabaseConnection> }` with a `new(db: Arc<DatabaseConnection>)` constructor.
 - Implement the domain trait.
 - Map SeaORM models → domain models via a private `to_domain()` function. Never return raw SeaORM models up the stack.
 - Apply soft-delete filtering rules from Section 6.
@@ -341,14 +342,18 @@ Register in `src/services/mod.rs`.
 pub struct Create<Entity>Dto { /* required fields */ }       // Deserialize
 pub struct Update<Entity>Dto { /* all Option<> fields */ }   // Deserialize
 pub struct <Entity>QueryParams {                              // Deserialize
-    pub page: Option<u64>,
-    pub page_size: Option<u64>,
+    #[serde(default = "default_page")]
+    pub page: u64,
+    #[serde(default = "default_page_size")]
+    pub page_size: u64,
+    #[serde(default)]
     pub search: Option<String>,
-    pub include_deleted: Option<bool>,
+    #[serde(default)]
+    pub include_deleted: bool,
 }
 pub struct <Entity>Dto {                                      // Serialize
     /* all fields */
-    pub deleted_at: Option<String>,  // ISO 8601
+    pub deleted_at: Option<chrono::DateTime<chrono::Utc>>, // serialized as ISO 8601
 }
 ```
 
@@ -366,24 +371,25 @@ pub struct <Entity>Dto {                                      // Serialize
 | `delete_<entity>`  | DELETE | `/<entities>/{id}`         |
 | `restore_<entity>` | POST   | `/<entities>/{id}/restore` |
 
-- `list`: extract `Query<<Entity>QueryParams>`, call `service.list()` and `service.count()` concurrently with `tokio::join!`, return paginated response `{ results, page, page_size, total }`. Add inline comment: `// TODO: service.count() may become a bottleneck on large tables — consider caching or making optional`. **Pass `user_id` and `is_superadmin` to both `service.list()` and `service.count()` — they must receive identical RBAC context. Never call `count()` with fewer arguments than `list()`.**
-- `create`: return `StatusCode::CREATED`.
-- `delete`: return `StatusCode::NO_CONTENT`.
-- `restore`: return restored resource with `StatusCode::OK`.
+- `list`: extract `Query<<Entity>QueryParams>`, call `service.list()` and `service.count()` with identical filtering/authorization context, and return `SuccessResponse<ListResponse<<Entity>Dto>>` whose `data` is `{ items, total, page, limit }`. Current handlers generally perform those calls sequentially; do not describe concurrency as an existing invariant. **Pass `user_id` and `is_superadmin` to both `service.list()` and `service.count()` — they must receive identical RBAC context. Never call `count()` with fewer arguments than `list()`.**
+- Follow ADR-0005: successful create, update, delete, and restore endpoints return HTTP 200 in the unversioned API. Do not introduce 201 or 204 without a superseding compatibility decision.
+- `create` and `update`: return HTTP 200 with the resource inside the standard success envelope `data` field.
+- `delete`: return HTTP 200 with `data: {}`.
+- `restore`: return HTTP 200 with the restored resource in `data`.
 - All handlers return `Result<_, AppError>` — never `.unwrap()`.
 
 **Router** (`src/api/router.rs`): append a new `Router` and merge with `.merge()`. Never replace existing routes.
 
 Register DTO and handler modules in their `mod.rs` files.
 
-### Step 8 — Wire in `main.rs`
+### Step 8 — Wire in the application composition
 
-1. Instantiate `Postgres<Entity>Repository { db: db.clone() }`.
-2. Wrap in `Arc::new(...)`.
+1. Instantiate `Sea<Entity>Repository::new(db_arc.clone())` in `src/app.rs`.
+2. Wrap in `Arc::new(...)` if the constructor does not already return shared state.
 3. Pass into `Arc::new(<Entity>Service::new(repo))`.
-4. Pass service into `create_router()` (extend the signature).
+4. Merge the entity router in the `build_app` router composition, following the existing module pattern.
 
-Do not remove existing wiring — only add.
+Do not remove existing wiring — only add. `src/main.rs` remains process startup and calls the composition layer.
 
 ### Step 9 — Smoke Test
 
@@ -412,4 +418,4 @@ Create `scripts/gen_postman_<entity_plural>.py` that generates `postman/<entity_
 - Always use `JsonExtractor<T>` instead of `Json<T>` for request body extraction in handlers.
 - Always apply `WHERE deleted_at IS NULL` in repository queries for soft-delete tables (unless `include_deleted = true`).
 - Always run `cargo build` before considering any step done — it must pass with zero errors and zero warnings.
-- **Never implement `count()` without RBAC context (`user_id`, `is_superadmin`).** `list()` and `count()` must apply identical access filters — mismatched filtering produces a wrong `total` in paginated responses while `results` looks correct, making the bug invisible without inspecting the metadata.
+- **Never implement `count()` without RBAC context (`user_id`, `is_superadmin`).** `list()` and `count()` must apply identical access filters — mismatched filtering produces a wrong `total` in paginated responses while `items` looks correct, making the bug invisible without inspecting the metadata.

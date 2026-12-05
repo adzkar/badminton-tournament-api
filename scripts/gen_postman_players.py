@@ -7,9 +7,9 @@ then appends to a single Postman v2.1 compatible JSON collection with folder str
 
 import os
 import json
+import uuid
 import urllib.request
 import urllib.error
-from datetime import datetime
 
 # ==============================================================================
 # 1. CONFIGURATION & PAYLOADS
@@ -27,14 +27,11 @@ ENTITY_PLURAL = "players"
 FOLDER_NAME = ENTITY_PLURAL  # e.g., "users", "auth", "root"
 
 # Auth Configuration
+# Public self-registration is disabled (POST /auth/register returns 403), so the
+# smoke test authenticates only with the pre-provisioned TEST_LOGIN_EMAIL /
+# TEST_LOGIN_PASSWORD credentials.
 USE_AUTH = True
-REGISTER_PATH = "/auth/register"
 LOGIN_PATH = "/auth/login"
-REGISTER_PAYLOAD = {
-    "email": os.environ.get("TEST_REGISTER_EMAIL", ""),
-    "password": os.environ.get("TEST_REGISTER_PASSWORD", ""),
-    "name": "Super Admin"
-}
 LOGIN_PAYLOAD = {
     "email": os.environ.get("TEST_LOGIN_EMAIL", ""),
     "password": os.environ.get("TEST_LOGIN_PASSWORD", "")
@@ -97,18 +94,13 @@ def make_http_call(method, path, token=None, body=None):
 
 print(f"🚀 Starting Dynamic Smoke Test for '{ENTITY_PLURAL}' against {BASE_URL}...")
 
-token = None
-if USE_AUTH:
-    # First, try to register a user (may fail if already exists, that's ok)
-    print(f"🔑 Registering user via {REGISTER_PATH}...")
-    status_reg, reg_res = make_http_call("POST", REGISTER_PATH, body=REGISTER_PAYLOAD)
-    if status_reg not in (200, 201):
-        print(f"⚠️ Register returned {status_reg} (user may already exist). Response: {reg_res}")
-    
-    # Now login
+token = os.environ.get("TEST_AUTH_TOKEN")
+if token:
+    print("🔑 Using pre-authenticated TEST_AUTH_TOKEN for protected smoke-test setup.")
+elif USE_AUTH:
     print(f"🔑 Authenticating via {LOGIN_PATH}...")
     status, auth_res = make_http_call("POST", LOGIN_PATH, body=LOGIN_PAYLOAD)
-    if status not in (200, 201):
+    if status != 200:
         print(f"❌ Login failed! Status: {status}, Response: {auth_res}")
         exit(1)
 
@@ -143,7 +135,7 @@ tournament_create_body = {
     "status": "draft"
 }
 status_tourn, tourn_res = make_http_call("POST", "/tournaments", token, tournament_create_body)
-if status_tourn not in (200, 201):
+if status_tourn != 200:
     print(f"❌ Failed to create tournament. Status: {status_tourn}, Response: {tourn_res}")
     exit(1)
 tournament_id = tourn_res.get("data", {}).get("id") if isinstance(tourn_res, dict) else None
@@ -157,7 +149,7 @@ community_create_body = {
     "name": "Test Community"
 }
 status_comm, comm_res = make_http_call("POST", f"/tournaments/{tournament_id}/communities", token, community_create_body)
-if status_comm not in (200, 201):
+if status_comm != 200:
     print(f"❌ Failed to create community. Status: {status_comm}, Response: {comm_res}")
     exit(1)
 community_id = comm_res.get("data", {}).get("id") if isinstance(comm_res, dict) else None
@@ -178,11 +170,23 @@ CREATE_BODY_BAD_REQUEST_TEST = {
     # Missing required 'name' to trigger 400
 }
 
+UPDATE_BODY_TEST = {
+    "community_id": community_id,
+    "name": "John Doe (Updated)",
+    "phone": "+9876543210"
+}
+
+# Per ADR-0005, successful create/update/delete/restore operations return HTTP 200 exactly.
 print(f"🧪 Testing POST /tournaments/{{tournament_id}}/{ENTITY_PLURAL} (Success)...")
-status_201, example_single = make_http_call("POST", f"/tournaments/{tournament_id}/{ENTITY_PLURAL}", token, CREATE_BODY_SUCCESS_TEST)
-if status_201 not in (200, 201):
-    print(f"❌ Expected 200 or 201, got {status_201}. Response: {example_single}")
+status_create, example_single = make_http_call("POST", f"/tournaments/{tournament_id}/{ENTITY_PLURAL}", token, CREATE_BODY_SUCCESS_TEST)
+if status_create != 200:
+    print(f"❌ Expected 200, got {status_create}. Response: {example_single}")
     exit(1)
+entity_id = example_single.get("data", {}).get("id") if isinstance(example_single, dict) else None
+if not entity_id:
+    print("❌ Could not extract player id from create response")
+    exit(1)
+print(f"✔ {ENTITY.capitalize()} created with ID: {entity_id}")
 
 print(f"🧪 Testing POST /tournaments/{{tournament_id}}/{ENTITY_PLURAL} (Bad Request)...")
 status_400, example_400 = make_http_call("POST", f"/tournaments/{tournament_id}/{ENTITY_PLURAL}", token, CREATE_BODY_BAD_REQUEST_TEST)
@@ -213,12 +217,44 @@ status_200, example_list_community = make_http_call("GET", f"/tournaments/{tourn
 if status_200 != 200:
     print(f"❌ Expected 200, got {status_200}. Response: {example_list_community}")
     exit(1)
+
+print(f"🧪 Testing GET /tournaments/{{tournament_id}}/{ENTITY_PLURAL}/{{id}} (Get by ID)...")
+status_200, example_get = make_http_call("GET", f"/tournaments/{tournament_id}/{ENTITY_PLURAL}/{entity_id}", token)
+if status_200 != 200:
+    print(f"❌ Expected 200, got {status_200}. Response: {example_get}")
+    exit(1)
+
+# Capture a real 404 using a random UUID that does not exist (read-only, no mutation)
+print(f"🧪 Testing GET /tournaments/{{tournament_id}}/{ENTITY_PLURAL}/{{id}} (Not Found)...")
+missing_id = str(uuid.uuid4())
+status_404, example_404 = make_http_call("GET", f"/tournaments/{tournament_id}/{ENTITY_PLURAL}/{missing_id}", token)
+if status_404 != 404:
+    print(f"❌ Expected 404, got {status_404}. Response: {example_404}")
+    exit(1)
+
+print(f"🧪 Testing PUT /tournaments/{{tournament_id}}/{ENTITY_PLURAL}/{{id}} (Update)...")
+status_200, example_update = make_http_call("PUT", f"/tournaments/{tournament_id}/{ENTITY_PLURAL}/{entity_id}", token, UPDATE_BODY_TEST)
+if status_200 != 200:
+    print(f"❌ Expected 200, got {status_200}. Response: {example_update}")
+    exit(1)
+
+print(f"🧪 Testing DELETE /tournaments/{{tournament_id}}/{ENTITY_PLURAL}/{{id}} (Delete)...")
+status_200, example_delete = make_http_call("DELETE", f"/tournaments/{tournament_id}/{ENTITY_PLURAL}/{entity_id}", token)
+if status_200 != 200:
+    print(f"❌ Expected 200, got {status_200}. Response: {example_delete}")
+    exit(1)
+
+# Restore immediately after delete so the row is available again and the real
+# restore response can be captured; only the smoke-test player itself is
+# deleted/restored — prerequisite rows (tournament, community) are left untouched.
+print(f"🧪 Testing POST /tournaments/{{tournament_id}}/{ENTITY_PLURAL}/{{id}}/restore (Restore)...")
+status_200, example_restore = make_http_call("POST", f"/tournaments/{tournament_id}/{ENTITY_PLURAL}/{entity_id}/restore", token)
+if status_200 != 200:
+    print(f"❌ Expected 200, got {status_200}. Response: {example_restore}")
+    exit(1)
 # === END CUSTOM TESTS ===
 
 print("✅ Smoke tests passed. Real data captured successfully.")
-
-# Generate fallback for 404 manually to avoid creating/deleting unnecessary data during the run
-example_404 = {"error": f"{ENTITY} with id 999999 not found"}
 
 
 # ==============================================================================
@@ -226,7 +262,9 @@ example_404 = {"error": f"{ENTITY} with id 999999 not found"}
 # ==============================================================================
 # NOTE: Customize this section based on your API's actual endpoints.
 # The default below assumes standard CRUD operations.
-# For non-CRUD APIs (e.g., auth), you may need to add/remove items and set auth_required=False for public endpoints.
+# All endpoints in this script are protected administrative endpoints: they require
+# a Bearer token with admin or superadmin access to the path tournament. None of
+# them is public, so every request keeps auth_required=True.
 
 def build_pm_request(method, path, body=None, auth_required=True, query_params=None):
     headers = [
@@ -286,7 +324,7 @@ def load_or_create_collection():
         collection = {
             "info": {
                 "name": "Badminton Tournament API",
-                "description": f"Auto-generated dynamically from live smoke tests.\nGenerated: {datetime.utcnow().isoformat()}Z",
+                "description": f"Auto-generated dynamically from live smoke tests.\nExamples are captured from disposable fixtures.",
                 "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
             },
             "variable": [
@@ -316,7 +354,7 @@ def find_or_create_folder(collection, folder_name):
 
 def update_collection_timestamp(collection):
     """Update the collection timestamp."""
-    collection["info"]["description"] = f"Auto-generated dynamically from live smoke tests.\nGenerated: {datetime.utcnow().isoformat()}Z"
+    collection["info"]["description"] = f"Auto-generated dynamically from live smoke tests.\nExamples are captured from disposable fixtures."
 
 def update_collection_variables(collection):
     """Ensure collection has tournament_id and community_id variables."""
@@ -354,7 +392,8 @@ def build_id_extraction_script(entity, source="list"):
             "type": "text/javascript",
             "exec": [
                 f"// Automatically extract and set {entity}_id from successful response",
-                "if (pm.response.code === 200 || pm.response.code === 201) {",
+                "// Successful create/list operations return HTTP 200 exactly (ADR-0005).",
+                "if (pm.response.code === 200) {",
                 "    try {",
                 "        var jsonData = pm.response.json();",
                 extraction_code,
@@ -407,21 +446,21 @@ folder["item"] = [
         pm_response("200 OK — Filter by Community", "OK", 200, example_list_community, list_req_community),
     ]),
     pm_item(f"Create {ENTITY.capitalize()}", create_req, [
-        pm_response("201 Created", "Created", 201, example_single, create_req),
+        pm_response("200 OK", "OK", 200, example_single, create_req),
         pm_response("400 Bad Request", "Bad Request", 400, example_400, create_bad_req),
     ], event=[build_id_extraction_script(ENTITY, source="create")]),
     pm_item(f"Get {ENTITY.capitalize()} by ID", get_req, [
-        pm_response("200 OK", "OK", 200, example_single, get_req),
+        pm_response("200 OK", "OK", 200, example_get, get_req),
         pm_response("404 Not Found", "Not Found", 404, example_404, get_req),
     ]),
     pm_item(f"Update {ENTITY.capitalize()}", update_req, [
-        pm_response("200 OK", "OK", 200, {**example_single, **UPDATE_BODY}, update_req),
+        pm_response("200 OK", "OK", 200, example_update, update_req),
     ]),
     pm_item(f"Delete {ENTITY.capitalize()}", delete_req, [
-        pm_response("204 No Content", "No Content", 204, None, delete_req),
+        pm_response("200 OK", "OK", 200, example_delete, delete_req),
     ]),
     pm_item(f"Restore {ENTITY.capitalize()}", restore_req, [
-        pm_response("200 OK", "OK", 200, example_single, restore_req),
+        pm_response("200 OK", "OK", 200, example_restore, restore_req),
     ]),
 ]
 

@@ -349,7 +349,7 @@ A round within a phase. E.g. the knockout phase has Round of 32, Quarterfinals, 
 
 ### `"match"`
 
-One row per match. Self-referential via `next_match_id` to wire the bracket. **No delete ever** — not soft, not hard. Score corrections preserve the existing row identity; the current implementation also performs limited downstream reapplication rather than full reversal. Both current behavior and the future full-reversal contract are documented in [Match State Machine](match_state_machine.md). `points_to_win` is the only scoring config in the schema and lives here since it can vary per match.
+One row per match. Self-referential via `next_match_id` to wire the bracket. **No delete ever** — not soft, not hard. Score corrections preserve the existing row identity and use the transactional full-reversal workflow documented in [Match State Machine](match_state_machine.md): dependent downstream matches are recursively reset, affected group standings are recomputed, and validation or topology failure rolls back the correction. `points_to_win` is the only scoring config in the schema and lives here since it can vary per match.
 
 | Column            | Type        | Constraints                             | Notes                                                                         |
 | ----------------- | ----------- | --------------------------------------- | ----------------------------------------------------------------------------- |

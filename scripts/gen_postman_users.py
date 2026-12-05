@@ -9,7 +9,8 @@ import os
 import json
 import urllib.request
 import urllib.error
-from datetime import datetime
+
+from postman_smoke_fixture import fetch_operator_user_id, redact_operator_identity
 
 # ==============================================================================
 # 1. CONFIGURATION & PAYLOADS
@@ -27,14 +28,10 @@ ENTITY_PLURAL = "users"
 FOLDER_NAME = ENTITY_PLURAL  # e.g., "users", "auth", "root"
 
 # Auth Configuration
+# Public self-registration via /auth/register is disabled (always 403), so this
+# script authenticates only with operator-supplied login credentials.
 USE_AUTH = True
-REGISTER_PATH = "/auth/register"
 LOGIN_PATH = "/auth/login"
-REGISTER_PAYLOAD = {
-    "email": os.environ.get("TEST_REGISTER_EMAIL", ""),
-    "password": os.environ.get("TEST_REGISTER_PASSWORD", ""),
-    "name": "Super Admin"
-}
 LOGIN_PAYLOAD = {
     "email": os.environ.get("TEST_LOGIN_EMAIL", ""),
     "password": os.environ.get("TEST_LOGIN_PASSWORD", "")
@@ -45,16 +42,18 @@ import uuid
 CREATE_BODY = {
     "name": "New Test User",
     "email": f"newuser{uuid.uuid4().hex[:8]}@test.com",
-    "password": os.environ.get("TEST_CREATED_USER_PASSWORD", ""),
+    "password": os.environ.get("TEST_CREATED_USER_PASSWORD", "") or f"PostmanSmoke!{uuid.uuid4().hex[:12]}",
     "role_id": 3  # viewer role
 }
 
 UPDATE_BODY = {
-    "name": "Super Admin (Updated)"
+    "name": "New Test User (Updated)"
 }
 
-# Keep the live smoke-test credential out of the committed collection example.
+# Keep the live smoke-test credential and per-run unique email out of the
+# committed collection example so regenerating the collection does not create noise.
 COLLECTION_CREATE_BODY = dict(CREATE_BODY)
+COLLECTION_CREATE_BODY["email"] = "newuser@example.com"
 COLLECTION_CREATE_BODY["password"] = "{{test_created_user_password}}"
 
 
@@ -95,97 +94,105 @@ def make_http_call(method, path, token=None, body=None):
 
 print(f"🚀 Starting Dynamic Smoke Test for '{ENTITY_PLURAL}' against {BASE_URL}...")
 
-token = None
-if USE_AUTH:
-    # First, try to register a user (may fail if already exists, that's ok)
-    print(f"🔑 Registering user via {REGISTER_PATH}...")
-    status_reg, reg_res = make_http_call("POST", REGISTER_PATH, body=REGISTER_PAYLOAD)
-    if status_reg not in (200, 201):
-        print(f"⚠️ Register returned {status_reg} (user may already exist). Response: {reg_res}")
-    
-    # Now login
+token = os.environ.get("TEST_AUTH_TOKEN")
+if token:
+    print("🔑 Using pre-authenticated TEST_AUTH_TOKEN for protected smoke-test setup.")
+elif USE_AUTH:
+    # Login with the operator-supplied account (public registration is disabled).
     print(f"🔑 Authenticating via {LOGIN_PATH}...")
     status, auth_res = make_http_call("POST", LOGIN_PATH, body=LOGIN_PAYLOAD)
-    if status not in (200, 201):
-        print(f"❌ Login failed! Status: {status}, Response: {auth_res}")
+    if status != 200:
+        print(f"❌ Login failed! Expected 200 per ADR-0005, got {status}. Response: {auth_res}")
         exit(1)
 
-    # Extract token - try different response structures
+    # Extract token from the standard success envelope: data.token
     token = None
     if isinstance(auth_res, dict):
-        token = auth_res.get("token") or auth_res.get("access_token")
-        # Check if token is in data field
-        if not token and "data" in auth_res:
-            data = auth_res["data"]
-            if isinstance(data, dict):
-                token = data.get("token") or data.get("access_token")
+        data = auth_res.get("data")
+        if isinstance(data, dict):
+            token = data.get("token")
 
     if not token:
-        print("❌ Could not extract token from login response!")
+        print("❌ Could not extract token from login response data.token!")
         print(f"Available keys: {auth_res.keys() if isinstance(auth_res, dict) else 'Not a dict'}")
         exit(1)
     print("✔ Token acquired.")
 
+operator_user_id = fetch_operator_user_id(BASE_URL, token)
+print("✔ Operator identity loaded for example redaction (identifier not printed).")
+
 # === CUSTOMIZE YOUR TESTS BELOW ===
+# All /users endpoints are authenticated and superadmin-only.
 # Testing POST /users (create user)
-print(f"🧪 Testing POST /{ENTITY_PLURAL} (create user)...")
-status_201, example_created = make_http_call("POST", f"/{ENTITY_PLURAL}", token, CREATE_BODY)
-if status_201 not in (200, 201):
-    print(f"❌ Expected 200/201, got {status_201}. Response: {example_created}")
+print(f"🧪 Testing POST /{ENTITY_PLURAL} (superadmin only)...")
+status_create, example_created = make_http_call("POST", f"/{ENTITY_PLURAL}", token, CREATE_BODY)
+if status_create != 200:
+    print(f"❌ Expected 200 per ADR-0005, got {status_create}. Response: {example_created}")
     exit(1)
 
+# Extract the created user's ID so mutation tests only touch the smoke-test user
+created_user_id = None
+if isinstance(example_created, dict):
+    created_data = example_created.get("data")
+    if isinstance(created_data, dict):
+        created_user_id = created_data.get("id")
+if not created_user_id:
+    print(f"❌ Could not extract user id from create response! Response: {example_created}")
+    exit(1)
+print(f"✔ Created test user id: {created_user_id}")
+
 # Testing GET /users (list) with default pagination
-print(f"🧪 Testing GET /{ENTITY_PLURAL} (default pagination)...")
+print(f"🧪 Testing GET /{ENTITY_PLURAL} (superadmin only, default pagination)...")
 status_200, example_list = make_http_call("GET", f"/{ENTITY_PLURAL}", token)
 if status_200 != 200:
     print(f"❌ Expected 200, got {status_200}. Response: {example_list}")
     exit(1)
 
 # Testing GET /users with search parameter
-print(f"🧪 Testing GET /{ENTITY_PLURAL} (with search)...")
+print(f"🧪 Testing GET /{ENTITY_PLURAL} (superadmin only, with search)...")
 status_200, example_list_search = make_http_call("GET", f"/{ENTITY_PLURAL}?search=test", token)
 if status_200 != 200:
     print(f"❌ Expected 200, got {status_200}. Response: {example_list_search}")
     exit(1)
 
 # Testing GET /users with include_deleted parameter
-print(f"🧪 Testing GET /{ENTITY_PLURAL} (with include_deleted)...")
+print(f"🧪 Testing GET /{ENTITY_PLURAL} (superadmin only, with include_deleted)...")
 status_200, example_list_deleted = make_http_call("GET", f"/{ENTITY_PLURAL}?include_deleted=true", token)
 if status_200 != 200:
     print(f"❌ Expected 200, got {status_200}. Response: {example_list_deleted}")
     exit(1)
 
-# Get first user ID for subsequent tests
-if example_list and "data" in example_list and example_list["data"]["items"]:
-    first_user_id = example_list["data"]["items"][0]["id"]
-else:
-    print(f"❌ No users found in list. Create a user via auth/register first.")
+# Testing GET /users with combined search/include_deleted parameters
+print(f"🧪 Testing GET /{ENTITY_PLURAL} (superadmin only, combined filters)...")
+status_200, example_list_combined = make_http_call("GET", f"/{ENTITY_PLURAL}?search=test&include_deleted=true", token)
+if status_200 != 200:
+    print(f"❌ Expected 200, got {status_200}. Response: {example_list_combined}")
     exit(1)
 
 # Testing GET /users/:id
-print(f"🧪 Testing GET /{ENTITY_PLURAL}/{{id}}...")
-status_200, example_single = make_http_call("GET", f"/{ENTITY_PLURAL}/{first_user_id}", token)
+print(f"🧪 Testing GET /{ENTITY_PLURAL}/{{id}} (superadmin only)...")
+status_200, example_single = make_http_call("GET", f"/{ENTITY_PLURAL}/{created_user_id}", token)
 if status_200 != 200:
     print(f"❌ Expected 200, got {status_200}. Response: {example_single}")
     exit(1)
 
 # Testing PUT /users/:id
-print(f"🧪 Testing PUT /{ENTITY_PLURAL}/{{id}}...")
-status_200, example_updated = make_http_call("PUT", f"/{ENTITY_PLURAL}/{first_user_id}", token, UPDATE_BODY)
+print(f"🧪 Testing PUT /{ENTITY_PLURAL}/{{id}} (superadmin only)...")
+status_200, example_updated = make_http_call("PUT", f"/{ENTITY_PLURAL}/{created_user_id}", token, UPDATE_BODY)
 if status_200 != 200:
     print(f"❌ Expected 200, got {status_200}. Response: {example_updated}")
     exit(1)
 
 # Testing DELETE /users/:id (soft delete)
-print(f"🧪 Testing DELETE /{ENTITY_PLURAL}/{{id}}...")
-status_200, example_deleted = make_http_call("DELETE", f"/{ENTITY_PLURAL}/{first_user_id}", token)
+print(f"🧪 Testing DELETE /{ENTITY_PLURAL}/{{id}} (superadmin only)...")
+status_200, example_deleted = make_http_call("DELETE", f"/{ENTITY_PLURAL}/{created_user_id}", token)
 if status_200 != 200:
     print(f"❌ Expected 200, got {status_200}. Response: {example_deleted}")
     exit(1)
 
 # Testing POST /users/:id/restore
-print(f"🧪 Testing POST /{ENTITY_PLURAL}/{{id}}/restore...")
-status_200, example_restored = make_http_call("POST", f"/{ENTITY_PLURAL}/{first_user_id}/restore", token)
+print(f"🧪 Testing POST /{ENTITY_PLURAL}/{{id}}/restore (superadmin only)...")
+status_200, example_restored = make_http_call("POST", f"/{ENTITY_PLURAL}/{created_user_id}/restore", token)
 if status_200 != 200:
     print(f"❌ Expected 200, got {status_200}. Response: {example_restored}")
     exit(1)
@@ -193,8 +200,33 @@ if status_200 != 200:
 
 print("✅ Smoke tests passed. Real data captured successfully.")
 
-# Generate fallback for 404 manually
-example_404 = {"message": f"{ENTITY.capitalize()} not found"}
+# Generate fallback for 404 manually; errors use the {"message": ..., "error": {}} shape
+example_404 = {"message": f"{ENTITY.capitalize()} not found: <uuid>", "error": {}}
+
+
+def sanitize_user_examples(value):
+    """Redact user names/emails recursively while preserving the captured response shape."""
+    if isinstance(value, list):
+        return [sanitize_user_examples(item) for item in value]
+    if not isinstance(value, dict):
+        return value
+
+    sanitized = {key: sanitize_user_examples(item) for key, item in value.items()}
+    if "email" in sanitized:
+        sanitized["email"] = "user@example.com"
+    if "name" in sanitized and "email" in value:
+        sanitized["name"] = "Example User"
+    return sanitized
+
+
+example_created_safe = redact_operator_identity(sanitize_user_examples(example_created), operator_user_id)
+example_list_safe = redact_operator_identity(sanitize_user_examples(example_list), operator_user_id)
+example_list_search_safe = redact_operator_identity(sanitize_user_examples(example_list_search), operator_user_id)
+example_list_deleted_safe = redact_operator_identity(sanitize_user_examples(example_list_deleted), operator_user_id)
+example_list_combined_safe = redact_operator_identity(sanitize_user_examples(example_list_combined), operator_user_id)
+example_single_safe = redact_operator_identity(sanitize_user_examples(example_single), operator_user_id)
+example_updated_safe = redact_operator_identity(sanitize_user_examples(example_updated), operator_user_id)
+example_restored_safe = redact_operator_identity(sanitize_user_examples(example_restored), operator_user_id)
 
 
 # ==============================================================================
@@ -262,7 +294,7 @@ def load_or_create_collection():
         collection = {
             "info": {
                 "name": "Badminton Tournament API",
-                "description": f"Auto-generated dynamically from live smoke tests.\nGenerated: {datetime.utcnow().isoformat()}Z",
+                "description": f"Auto-generated dynamically from live smoke tests.\nExamples are captured from disposable fixtures.",
                 "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
             },
             "variable": [
@@ -297,7 +329,7 @@ def find_or_create_folder(collection, folder_name):
 
 def update_collection_timestamp(collection):
     """Update the collection timestamp."""
-    collection["info"]["description"] = f"Auto-generated dynamically from live smoke tests.\nGenerated: {datetime.utcnow().isoformat()}Z"
+    collection["info"]["description"] = f"Auto-generated dynamically from live smoke tests.\nExamples are captured from disposable fixtures."
 
 def build_id_extraction_script(entity, source="list"):
     """Generate Postman test script to extract entity ID from response.
@@ -317,7 +349,7 @@ def build_id_extraction_script(entity, source="list"):
             "type": "text/javascript",
             "exec": [
                 f"// Automatically extract and set {entity}_id from successful response",
-                "if (pm.response.code === 200 || pm.response.code === 201) {",
+                "if (pm.response.code === 200) {",
                 "    try {",
                 "        var jsonData = pm.response.json();",
                 extraction_code,
@@ -353,34 +385,35 @@ ensure_collection_variables(collection)
 folder = find_or_create_folder(collection, FOLDER_NAME)
 
 # Add items to folder
+# All /users endpoints are authenticated and superadmin-only.
 folder["item"] = [
-    pm_item(f"Create {ENTITY.capitalize()}", create_req, [
-        pm_response("201 Created", "Created", status_201, example_created, create_req),
+    pm_item(f"Create {ENTITY.capitalize()} (superadmin only)", create_req, [
+        pm_response("200 OK", "OK", status_create, example_created_safe, create_req),
     ], event=[build_id_extraction_script(ENTITY, source="create")]),
-    pm_item(f"List {ENTITY_PLURAL.capitalize()} (Default)", list_req_default, [
-        pm_response("200 OK", "OK", 200, example_list, list_req_default),
+    pm_item(f"List {ENTITY_PLURAL.capitalize()} (Default) (superadmin only)", list_req_default, [
+        pm_response("200 OK", "OK", 200, example_list_safe, list_req_default),
     ], event=[build_id_extraction_script(ENTITY, source="list")]),
-    pm_item(f"List {ENTITY_PLURAL.capitalize()} (With Search)", list_req_search, [
-        pm_response("200 OK", "OK", 200, example_list_search, list_req_search),
+    pm_item(f"List {ENTITY_PLURAL.capitalize()} (With Search) (superadmin only)", list_req_search, [
+        pm_response("200 OK", "OK", 200, example_list_search_safe, list_req_search),
     ]),
-    pm_item(f"List {ENTITY_PLURAL.capitalize()} (Include Deleted)", list_req_deleted, [
-        pm_response("200 OK", "OK", 200, example_list_deleted, list_req_deleted),
+    pm_item(f"List {ENTITY_PLURAL.capitalize()} (Include Deleted) (superadmin only)", list_req_deleted, [
+        pm_response("200 OK", "OK", 200, example_list_deleted_safe, list_req_deleted),
     ]),
-    pm_item(f"List {ENTITY_PLURAL.capitalize()} (Combined)", list_req_combined, [
-        pm_response("200 OK", "OK", 200, example_list, list_req_combined),
+    pm_item(f"List {ENTITY_PLURAL.capitalize()} (Combined) (superadmin only)", list_req_combined, [
+        pm_response("200 OK", "OK", 200, example_list_combined_safe, list_req_combined),
     ]),
-    pm_item(f"Get {ENTITY.capitalize()} by ID", get_req, [
-        pm_response("200 OK", "OK", 200, example_single, get_req),
+    pm_item(f"Get {ENTITY.capitalize()} by ID (superadmin only)", get_req, [
+        pm_response("200 OK", "OK", 200, example_single_safe, get_req),
         pm_response("404 Not Found", "Not Found", 404, example_404, get_req),
     ]),
-    pm_item(f"Update {ENTITY.capitalize()}", update_req, [
-        pm_response("200 OK", "OK", 200, example_updated, update_req),
+    pm_item(f"Update {ENTITY.capitalize()} (superadmin only)", update_req, [
+        pm_response("200 OK", "OK", 200, example_updated_safe, update_req),
     ]),
-    pm_item(f"Delete {ENTITY.capitalize()}", delete_req, [
+    pm_item(f"Delete {ENTITY.capitalize()} (superadmin only)", delete_req, [
         pm_response("200 OK", "OK", 200, example_deleted, delete_req),
     ]),
-    pm_item(f"Restore {ENTITY.capitalize()}", restore_req, [
-        pm_response("200 OK", "OK", 200, example_restored, restore_req),
+    pm_item(f"Restore {ENTITY.capitalize()} (superadmin only)", restore_req, [
+        pm_response("200 OK", "OK", 200, example_restored_safe, restore_req),
     ]),
 ]
 

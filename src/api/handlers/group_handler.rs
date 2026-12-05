@@ -91,7 +91,7 @@ pub async fn list_groups(
     )))
 }
 
-/// GET /tournaments/{tournament_id}/groups/:id
+/// GET /tournaments/{tournament_id}/groups/{id}
 /// Protected — requires valid Bearer token.
 /// Returns a single group by ID with its members.
 pub async fn get_group(
@@ -205,7 +205,7 @@ pub async fn create_group(
     )))
 }
 
-/// PUT /tournaments/{tournament_id}/groups/:id
+/// PUT /tournaments/{tournament_id}/groups/{id}
 /// Protected — requires valid Bearer token.
 /// Updates a group name and/or replaces member list.
 pub async fn update_group(
@@ -268,7 +268,7 @@ pub async fn update_group(
     )))
 }
 
-/// DELETE /tournaments/{tournament_id}/groups/:id
+/// DELETE /tournaments/{tournament_id}/groups/{id}
 /// Protected — requires valid Bearer token.
 /// Soft deletes a group (members are preserved).
 pub async fn delete_group(
@@ -296,7 +296,7 @@ pub async fn delete_group(
     )))
 }
 
-/// POST /tournaments/{tournament_id}/groups/:id/restore
+/// POST /tournaments/{tournament_id}/groups/{id}/restore
 /// Protected — requires valid Bearer token.
 /// Restores a soft-deleted group.
 pub async fn restore_group(

@@ -18,6 +18,41 @@ Instead of hardcoding examples or manually constructing collections in the Postm
 
 - **Python 3.x** (Uses built-in `json`, `os`, and `urllib` — no `pip install` required).
 - The API must be running locally (e.g., `http://localhost:3000`).
+- Use a disposable database and operator-chosen local credentials. The scripts perform mutating smoke tests and must not be run against production or data you need to keep.
+- Provide either `TEST_AUTH_TOKEN` or the `TEST_LOGIN_EMAIL`/`TEST_LOGIN_PASSWORD` pair. Supplying login credentials also lets the auth generator capture a truthful live login success example; token-only regeneration intentionally omits that one example rather than fabricating it. `TEST_CREATED_USER_PASSWORD` is an optional override for the disposable user-management fixture password; when omitted, that generator uses a random per-run password. Secrets stay in the environment and must never be written into the collection. Fixture setup must be able to create tournaments, so the account or token needs the `superadmin` role for a full canonical regeneration.
+
+## API contract requirements
+
+- Follow [ADR-0005](adr/0005-preserve-http-200-success-compatibility.md): successful create, update, delete, restore, generation, and lifecycle-action examples are HTTP 200 in the unversioned API. Do not label examples as `201 Created` or `204 No Content`.
+- Public self-registration is disabled. Do not use `POST /auth/register` to bootstrap smoke-test users; supply existing local credentials through `TEST_LOGIN_EMAIL` and `TEST_LOGIN_PASSWORD` instead.
+- Unprefixed tournament-resource endpoints are protected administrative routes. Only routes explicitly under `/public` — plus `/`, login, disabled register, logout, and health endpoints — are unauthenticated. Keep `auth_required` labels and Authorization headers consistent with [the endpoint policy matrix](endpoint_policy_matrix.md).
+- Error examples use the current wire shape `{"message": "...", "error": {}}`.
+- Never commit real bearer tokens, passwords, operator credentials, operator names/emails, or the authenticated operator's user identifier in captured examples. Redact tokens and operator identity values, and use collection variables for credential fields.
+- `postman/api_collection.json` is tracked API documentation. Regenerate it deliberately against a disposable environment and review the diff before committing.
+
+## Regenerating the canonical tracked collection
+
+Use the orchestrated runner when updating the tracked collection for a commit:
+
+```bash
+BASE_URL=http://localhost:3000 \
+TEST_LOGIN_EMAIL=<local-test-email> \
+TEST_LOGIN_PASSWORD=<local-test-password> \
+TEST_CREATED_USER_PASSWORD=<disposable-created-user-password> \
+python3 scripts/regenerate_postman_collection.py
+```
+
+The runner resets `postman/api_collection.json` to a minimal skeleton, authenticates once for protected fixture setup, runs every real generator in a stable order, and then runs `scripts/validate_postman_collection.py`. It intentionally excludes the `gen_postman_<resource_name>.py` template. If generation or validation fails, it restores the pre-run collection rather than leaving a partial tracked file. `BASE_URL` selects the disposable API used for live captures, while the committed `{{base_url}}` collection variable defaults to the canonical local URL `http://localhost:3000`; override that stored value only deliberately with `POSTMAN_COLLECTION_BASE_URL`. Most resource generators create their own disposable tournaments and rows through `scripts/postman_smoke_fixture.py`; they do not mutate arbitrary pre-existing tournament data. Fixture rows are generally left behind in the disposable database rather than deleted, because deleting tournament structures is not a supported cascade-safe cleanup operation.
+
+The validator is offline and can also be run independently:
+
+```bash
+python3 scripts/validate_postman_collection.py
+```
+
+It compares collection requests and router-mounted pairs with all 121 canonical method/path pairs in [the endpoint policy matrix](endpoint_policy_matrix.md), including all 22 intentionally unauthenticated pairs, and checks stale routes, missing routes, path-variable names, Authorization headers in primary and saved original requests, collection variables, 201/204 drift, error-example envelopes, forbidden administrative keys in minimized public success examples, unredacted operator `created_by` identifiers, duplicate exact requests, and common bearer-token leakage. The `public` folder is the single complete public-surface folder. In particular, the public QR detail/registration requests intentionally live only there; the `player_registrations` folder contains the protected staff workflow without duplicating those public requests.
+
+Individual generators still support append/update mode for focused development, but the canonical committed collection should come from the runner so stale folders and examples cannot accumulate.
 
 ## How to Use
 
@@ -103,6 +138,6 @@ The automatic extraction assumes your API follows this response structure:
 
 - **List responses**: `{"data": {"items": [{"id": "...", ...}], ...}}`
 - **Single item responses**: `{"data": {"id": "...", ...}}`
-- **Auth responses**: `{"data": {"token": "...}}` or `{"token": "..."}`
+- **Auth responses**: `{"message": "Login successful", "data": {"token": "...", "user": {}}}`
 
 If your API uses a different structure, you'll need to modify the `build_id_extraction_script()` function in the generator script.

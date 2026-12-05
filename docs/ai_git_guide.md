@@ -12,7 +12,7 @@
 2. **Separate unrelated changes.** If you have changes to different files that are not part of the same logical step, commit them separately. For example, a `.gitignore` change and a `README.md` documentation change should be two separate commits with their own commit messages.
 3. **Verify before committing.** Only commit after the step's own success condition is met (file exists, `cargo check` passes, migration applies, etc.). Never commit a broken state.
 4. **Never commit secrets.** `.env` is always in `.gitignore`. Never stage it under any circumstance.
-5. **Never commit generated or build artifacts.** `target/`, `src/entities/` (SeaORM generated), and DB volumes are always ignored.
+5. **Never commit build artifacts or secrets.** `target/`, DB volumes, and `.env` files are always ignored. SeaORM entities under `src/infrastructure/database/entities/` are generated but intentionally tracked as canonical schema-derived code.
 6. **Commit message format — Conventional Commits:**
 
 ```
@@ -64,9 +64,8 @@ migration/target/
 !.env.example
 
 # ── SeaORM generated entities ─────────────────────────────────────
-# Re-generated from DB on demand via sea-orm-cli generate entity.
-# Tracking these causes noise on every schema change.
-src/entities/
+# Generated entities are tracked in this repository as canonical schema-derived code.
+# Do not add src/infrastructure/database/entities/ to .gitignore.
 
 # ── IDE & editor ──────────────────────────────────────────────────
 .idea/
@@ -143,9 +142,9 @@ Each migration file gets its own commit when the file is created. The `migrate u
 | 3.4 — `users` migration file created      | File exists in `migration/src/`                           | `git add migration/` → `git commit -m "feat(migration): add users table"`                |
 | 3.5 — `user_roles` migration file created | File exists in `migration/src/`                           | `git add migration/` → `git commit -m "feat(migration): add user_roles junction table"`  |
 | 3.6 — Migrations run                      | `sea-orm-cli migrate status` shows all three as `Applied` | _(no commit — DB state, not a file change)_                                              |
-| 3.7 — Entities generated                  | `src/entities/` populated                                 | _(no commit — `src/entities/` is gitignored)_                                            |
+| 3.7 — Entities generated                  | `src/infrastructure/database/entities/` populated         | `git add src/infrastructure/database/entities/` → `git commit -m "feat(infra): generate initial seaorm entities"` |
 
-> **Why entities are not committed:** `src/entities/` is gitignored because it is auto-generated from the live DB. Any developer (or CI) re-runs `sea-orm-cli generate entity` against the database. Committing generated files creates merge conflicts and schema drift.
+> **Why entities are committed:** They are generated artifacts, but this repository tracks them as canonical schema-derived code so builds and reviews use identical entity definitions. Regenerate them deliberately after schema changes instead of editing them by hand.
 
 ---
 
@@ -199,17 +198,18 @@ Each domain file is its own commit — the domain layer is the most stable layer
 | Step                                     | Success Condition    | Commit                                                                                           |
 | ---------------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------ |
 | 9.1 — `src/api/dto/auth_dto.rs`          | `cargo check` passes | `git add src/api/dto/` → `git commit -m "feat(api): add auth DTOs"`                              |
-| 9.2 — `src/api/middleware/auth.rs`       | `cargo check` passes | `git add src/api/middleware/` → `git commit -m "feat(api): add JWT auth extractor middleware"`   |
+| 9.2 — `src/api/middleware/auth.rs`       | `cargo check` passes | `git add src/api/middleware/` → `git commit -m "feat(api): add JWT authentication middleware"`   |
 | 9.3 — `src/api/handlers/auth_handler.rs` | `cargo check` passes | `git add src/api/handlers/` → `git commit -m "feat(api): add login logout and profile handlers"` |
 | 9.4 — `src/api/router.rs`                | `cargo check` passes | `git add src/api/router.rs src/api/mod.rs` → `git commit -m "feat(api): add auth routes"`        |
 
 ---
 
-### Phase 10 — `main.rs`
+### Phase 10 — Application composition and startup
 
-| Step                    | Success Condition                     | Commit                                                                                          |
-| ----------------------- | ------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| 10 — `main.rs` wired up | `cargo build` succeeds with no errors | `git add src/main.rs` → `git commit -m "feat: wire up dependency injection and server in main"` |
+| Step                                      | Success Condition                     | Commit                                                                                     |
+| ----------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------ |
+| 10.1 — `src/app.rs` composition wired     | `cargo check` passes                  | `git add src/app.rs` → `git commit -m "feat: wire application dependency composition"`     |
+| 10.2 — `src/main.rs` process startup wired | `cargo build` succeeds with no errors | `git add src/main.rs` → `git commit -m "feat: add application process startup"`            |
 
 ---
 
@@ -254,4 +254,4 @@ Each domain file is its own commit — the domain layer is the most stable layer
 - **Do not amend a commit that has already been pushed.** If a fix is needed after a push, make a new `fix:` commit.
 - **Do not commit if `cargo check` fails.** Fix the error first, then commit.
 - **Do not skip the `.env.example` commit.** It is the only safe way to document required environment variables without exposing secrets.
-- **Do not commit `src/entities/`.** If the gitignore was added correctly this is impossible, but double-check with `git status` before every `git add`.
+- **Do commit deliberate entity regeneration diffs.** `src/infrastructure/database/entities/` is tracked canonical schema-derived code; do not hand-edit it, but do include regenerated output with the corresponding schema change.

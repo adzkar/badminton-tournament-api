@@ -40,10 +40,13 @@ Returns all players in the tournament with their registration status.
 
 **RBAC:** `superadmin`, `admin` (contextual — assigned tournament only)
 
+**Query parameters:** `page` (default 1), `page_size` (default 10, capped at 100), optional `search`, and optional `include_deleted` (default false).
+
 **Response shape:**
 
 ```json
 {
+  "message": "Players retrieved successfully",
   "data": {
     "items": [
       {
@@ -75,6 +78,7 @@ Returns a single player's detail + registration status. This is the page that op
 
 ```json
 {
+  "message": "Player retrieved successfully",
   "data": {
     "id": "uuid",
     "name": "John Doe",
@@ -107,7 +111,7 @@ The player taps "Register" on their phone. Creates a row in `player_registration
 
 - Requests are Redis-rate-limited by player+IP and aggregate IP before registration state is inspected
 - If already registered → return `409 Conflict` with a clear message
-- If the path tournament does not own the player → `403 Forbidden`
+- If the path tournament does not own the player → `404 Not Found` (missing and cross-tournament players are indistinguishable)
 - If tournament or player doesn't exist → `404 Not Found`
 - On success → `200 OK`
 
@@ -115,6 +119,7 @@ The player taps "Register" on their phone. Creates a row in `player_registration
 
 ```json
 {
+  "message": "Player registered successfully",
   "data": {
     "player_id": "uuid",
     "tournament_id": "uuid",
@@ -137,6 +142,7 @@ Staff registration for the backoffice. Tournament access is verified before the 
 
 ```json
 {
+  "message": "Player registered successfully",
   "data": {
     "player_id": "uuid",
     "tournament_id": "uuid",
@@ -155,7 +161,7 @@ Admin undoes a registration (e.g. player scanned by mistake, or wrong player). T
 
 **RBAC:** `superadmin`, `admin` (contextual)
 
-**Behavior:** Hard deletes the `player_registrations` row and returns a success response.
+**Behavior:** Hard deletes the `player_registrations` row and returns HTTP 200 with `{"message": "Registration deleted successfully", "data": {}}`.
 
 ---
 
@@ -169,6 +175,7 @@ Quick stats for the admin dashboard — how many have registered vs total.
 
 ```json
 {
+  "message": "Registration summary retrieved successfully",
   "data": {
     "total_players": 64,
     "registered": 47,
@@ -184,13 +191,13 @@ Quick stats for the admin dashboard — how many have registered vs total.
 
 | Endpoint                                                                             | Method | superadmin | admin | viewer | public |
 | ------------------------------------------------------------------------------------ | ------ | ---------- | ----- | ------ | ------ |
-| `/tournaments/{id}/player-registrations`                                             | GET    | ✓          | ✓\*   | ✗      | ✗      |
-| `/tournaments/{id}/player-registrations/{pid}`                                       | GET    | ✓          | ✓\*   | ✗      | ✗      |
-| `/tournaments/{id}/player-registrations/{pid}/register`                              | POST   | ✓          | ✓\*   | ✗      | ✗      |
-| `/tournaments/{id}/player-registrations/{pid}/register`                              | DELETE | ✓          | ✓\*   | ✗      | ✗      |
-| `/tournaments/{id}/player-registrations/summary`                                     | GET    | ✓          | ✓\*   | ✗      | ✗      |
-| `/public/tournaments/{id}/player-registrations/{pid}`                                | GET    | ✓          | ✓     | ✓      | ✓      |
-| `/public/tournaments/{id}/player-registrations/{pid}/register`                       | POST   | ✓          | ✓     | ✓      | ✓      |
+| `/tournaments/{tournament_id}/player-registrations`                                             | GET    | ✓          | ✓\*   | ✗      | ✗      |
+| `/tournaments/{tournament_id}/player-registrations/{player_id}`                                       | GET    | ✓          | ✓\*   | ✗      | ✗      |
+| `/tournaments/{tournament_id}/player-registrations/{player_id}/register`                              | POST   | ✓          | ✓\*   | ✗      | ✗      |
+| `/tournaments/{tournament_id}/player-registrations/{player_id}/register`                              | DELETE | ✓          | ✓\*   | ✗      | ✗      |
+| `/tournaments/{tournament_id}/player-registrations/summary`                                     | GET    | ✓          | ✓\*   | ✗      | ✗      |
+| `/public/tournaments/{tournament_id}/player-registrations/{player_id}`                                | GET    | ✓          | ✓     | ✓      | ✓      |
+| `/public/tournaments/{tournament_id}/player-registrations/{player_id}/register`                       | POST   | ✓          | ✓     | ✓      | ✓      |
 
 \* Contextual — admin must be assigned to the tournament via `tournament_admins`
 
@@ -210,28 +217,28 @@ The two public endpoints intentionally require no JWT. The QR code is the "crede
 
 ## Integration with Existing Endpoints
 
-The existing global endpoints (`/players`, `/player-pairs`) will be updated to include registration status for admin management use cases. This is separate from the tournament-scoped public endpoints designed for QR-based self-registration.
+The tournament-scoped admin endpoints (`/tournaments/{tournament_id}/players`, `/tournaments/{tournament_id}/player-pairs`) include registration status for administrative management use cases. This is separate from the public endpoints designed for QR-based self-registration.
 
 ### Updated Endpoints
 
-**`GET /players`** (admin/superadmin only)
+**`GET /tournaments/{tournament_id}/players`** (admin/superadmin only)
 
 - Add `registration` field to `PlayerDto` response
 - Query: LEFT JOIN `player_registrations` on `(tournament_id, player_id)`
 - Performance impact: ~1-2ms per query (indexed join)
 
-**`GET /players/{id}`** (admin/superadmin only)
+**`GET /tournaments/{tournament_id}/players/{id}`** (admin/superadmin only)
 
 - Add `registration` field to `PlayerDto` response
 - Same query pattern as above
 
-**`GET /player-pairs`** (admin/superadmin only)
+**`GET /tournaments/{tournament_id}/player-pairs`** (admin/superadmin only)
 
 - Add `registration` field to both `player1` and `player2` in `PlayerPairDto`
 - Query: Two LEFT JOINs or subquery approach
 - Performance impact: ~2-3ms per query
 
-**`GET /player-pairs/{id}`** (admin/superadmin only)
+**`GET /tournaments/{tournament_id}/player-pairs/{id}`** (admin/superadmin only)
 
 - Add `registration` field to both players
 - Same query pattern as above
@@ -259,7 +266,7 @@ pub struct RegistrationStatusDto {
 
 | Purpose                  | Endpoints                    | RBAC                  | Use Case                                               |
 | ------------------------ | ---------------------------- | --------------------- | ------------------------------------------------------ |
-| Admin management         | `/players`, `/player-pairs`, unprefixed registration endpoints | Admin/superadmin | Player/pair and staff-registration management |
-| Public self-registration | `/public/tournaments/:id/player-registrations/*` | Public QR only | Player self-registration via QR code                   |
+| Admin management         | `/tournaments/{tournament_id}/players`, `/tournaments/{tournament_id}/player-pairs`, unprefixed registration endpoints | Admin/superadmin | Player/pair and staff-registration management |
+| Public self-registration | `/public/tournaments/{tournament_id}/player-registrations/*` | Public QR only | Player self-registration via QR code                   |
 
 The two endpoint families serve different use cases and are kept separate to maintain clear RBAC boundaries and URL patterns.

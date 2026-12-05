@@ -9,7 +9,8 @@ import os
 import json
 import urllib.request
 import urllib.error
-from datetime import datetime
+
+from postman_smoke_fixture import fetch_operator_user_id, redact_operator_identity
 
 # ==============================================================================
 # 1. CONFIGURATION & PAYLOADS
@@ -25,14 +26,9 @@ ENTITY_PLURAL = "transactions"
 FOLDER_NAME = ENTITY_PLURAL
 
 # Auth Configuration
+# Public self-registration is disabled; use an existing admin/superadmin account.
 USE_AUTH = True
-REGISTER_PATH = "/auth/register"
 LOGIN_PATH = "/auth/login"
-REGISTER_PAYLOAD = {
-    "email": os.environ.get("TEST_REGISTER_EMAIL", ""),
-    "password": os.environ.get("TEST_REGISTER_PASSWORD", ""),
-    "name": "Super Admin"
-}
 LOGIN_PAYLOAD = {
     "email": os.environ.get("TEST_LOGIN_EMAIL", ""),
     "password": os.environ.get("TEST_LOGIN_PASSWORD", "")
@@ -53,7 +49,8 @@ CREATE_BODY_BAD_REQUEST = {
     "player_id": "{{player_id}}",
     "transaction_type": 1,
     "payment_method": "transfer",
-    "amount": 0  # Zero amount to trigger TRANSACTION_AMOUNT_ZERO
+    "amount": 0,  # Zero amount to trigger TRANSACTION_AMOUNT_ZERO
+    "transacted_at": "2026-06-01"
 }
 
 UPDATE_BODY = {
@@ -91,23 +88,38 @@ def make_http_call(method, path, token=None, body=None):
         except json.JSONDecodeError:
             return e.code, res_body if res_body else None
 
+
+def require_null_running_balance(response, label):
+    """Require create/update transaction responses to serialize running_balance as null."""
+    data = response.get("data") if isinstance(response, dict) else None
+    if not isinstance(data, dict) or "running_balance" not in data or data["running_balance"] is not None:
+        print(f"❌ Expected {label} response data.running_balance to be null. Response: {response}")
+        exit(1)
+
+
+def require_error_envelope(response, label):
+    """Require captured error examples to use the standard message/error envelope."""
+    error = response.get("error") if isinstance(response, dict) else None
+    if not isinstance(response, dict) or not isinstance(response.get("message"), str) or error != {}:
+        print(f"❌ Expected {label} error response to use message/error object shape. Response: {response}")
+        exit(1)
+
 # ==============================================================================
 # 3. SMOKE TEST RUNNER
 # ==============================================================================
+# These unprefixed endpoints are the protected administrative API. They require
+# an admin or superadmin actor with access to the tournament in the path.
 
 print(f"🚀 Starting Dynamic Smoke Test for '{ENTITY_PLURAL}' against {BASE_URL}...")
 
-token = None
-if USE_AUTH:
-    print(f"🔑 Registering user via {REGISTER_PATH}...")
-    status_reg, reg_res = make_http_call("POST", REGISTER_PATH, body=REGISTER_PAYLOAD)
-    if status_reg not in (200, 201):
-        print(f"⚠️ Register returned {status_reg} (user may already exist). Response: {reg_res}")
-
+token = os.environ.get("TEST_AUTH_TOKEN")
+if token:
+    print("🔑 Using pre-authenticated TEST_AUTH_TOKEN for protected smoke-test setup.")
+elif USE_AUTH:
     print(f"🔑 Authenticating via {LOGIN_PATH}...")
     status, auth_res = make_http_call("POST", LOGIN_PATH, body=LOGIN_PAYLOAD)
-    if status not in (200, 201):
-        print(f"❌ Login failed! Status: {status}, Response: {auth_res}")
+    if status != 200:
+        print(f"❌ Login failed! Expected 200, got {status}. Response: {auth_res}")
         exit(1)
 
     token = None
@@ -124,6 +136,9 @@ if USE_AUTH:
         exit(1)
     print("✔ Token acquired.")
 
+operator_user_id = fetch_operator_user_id(BASE_URL, token)
+print("✔ Operator identity loaded for example redaction (identifier not printed).")
+
 # Create a tournament for smoke test
 print("🧪 Creating a tournament for smoke test...")
 tournament_create_body = {
@@ -136,8 +151,8 @@ tournament_create_body = {
     "status": "draft"
 }
 status_tourn, tourn_res = make_http_call("POST", "/tournaments", token, tournament_create_body)
-if status_tourn not in (200, 201):
-    print(f"❌ Failed to create tournament. Status: {status_tourn}, Response: {tourn_res}")
+if status_tourn != 200:
+    print(f"❌ Failed to create tournament. Expected 200, got {status_tourn}. Response: {tourn_res}")
     exit(1)
 tournament_id = tourn_res.get("data", {}).get("id") if isinstance(tourn_res, dict) else None
 if not tournament_id:
@@ -148,8 +163,8 @@ print(f"✔ Tournament created with ID: {tournament_id}")
 # Create a community
 print("🧪 Creating a community for smoke test...")
 status_comm, comm_res = make_http_call("POST", f"/tournaments/{tournament_id}/communities", token, {"name": "Test Community"})
-if status_comm not in (200, 201):
-    print(f"❌ Failed to create community. Status: {status_comm}, Response: {comm_res}")
+if status_comm != 200:
+    print(f"❌ Failed to create community. Expected 200, got {status_comm}. Response: {comm_res}")
     exit(1)
 community_id = comm_res.get("data", {}).get("id") if isinstance(comm_res, dict) else None
 if not community_id:
@@ -164,8 +179,8 @@ status_player, player_res = make_http_call("POST", f"/tournaments/{tournament_id
     "name": "Test Player",
     "phone": "+6281234567890"
 })
-if status_player not in (200, 201):
-    print(f"❌ Failed to create player. Status: {status_player}, Response: {player_res}")
+if status_player != 200:
+    print(f"❌ Failed to create player. Expected 200, got {status_player}. Response: {player_res}")
     exit(1)
 player_id = player_res.get("data", {}).get("id") if isinstance(player_res, dict) else None
 if not player_id:
@@ -187,15 +202,20 @@ CREATE_BODY_BAD_REQUEST_TEST = {
     "player_id": player_id,
     "transaction_type": 1,
     "payment_method": "transfer",
-    "amount": 0  # Zero amount to trigger TRANSACTION_AMOUNT_ZERO
+    "amount": 0,  # Zero amount to trigger TRANSACTION_AMOUNT_ZERO
+    "transacted_at": "2026-06-01"
 }
 
 print(f"🧪 Testing POST /tournaments/{{tournament_id}}/{ENTITY_PLURAL} (Success)...")
-status_201, example_single = make_http_call("POST", f"/tournaments/{tournament_id}/{ENTITY_PLURAL}", token, CREATE_BODY_SUCCESS_TEST)
-if status_201 not in (200, 201):
-    print(f"❌ Expected 200 or 201, got {status_201}. Response: {example_single}")
+status_create, example_single = make_http_call("POST", f"/tournaments/{tournament_id}/{ENTITY_PLURAL}", token, CREATE_BODY_SUCCESS_TEST)
+if status_create != 200:
+    print(f"❌ Expected 200, got {status_create}. Response: {example_single}")
     exit(1)
+require_null_running_balance(example_single, "create")
 transaction_id = example_single.get("data", {}).get("id") if isinstance(example_single, dict) else None
+if not transaction_id:
+    print(f"❌ Could not extract transaction_id from create response: {example_single}")
+    exit(1)
 print(f"✔ Transaction created. ID: {transaction_id}")
 
 print(f"🧪 Testing POST /tournaments/{{tournament_id}}/{ENTITY_PLURAL} (Bad Request - zero amount)...")
@@ -203,6 +223,7 @@ status_400, example_400 = make_http_call("POST", f"/tournaments/{tournament_id}/
 if status_400 != 400:
     print(f"❌ Expected 400, got {status_400}. Response: {example_400}")
     exit(1)
+require_error_envelope(example_400, "create bad-request")
 
 print(f"🧪 Testing GET /tournaments/{{tournament_id}}/{ENTITY_PLURAL} (default pagination)...")
 status_200, example_list = make_http_call("GET", f"/tournaments/{tournament_id}/{ENTITY_PLURAL}?page=1&page_size=10", token)
@@ -222,12 +243,6 @@ if status_200 != 200:
     print(f"❌ Expected 200, got {status_200}. Response: {example_list_type}")
     exit(1)
 
-print(f"🧪 Testing GET /tournaments/{{tournament_id}}/{ENTITY_PLURAL} (with include_deleted)...")
-status_200, example_list_deleted = make_http_call("GET", f"/tournaments/{tournament_id}/{ENTITY_PLURAL}?page=1&page_size=10&include_deleted=true", token)
-if status_200 != 200:
-    print(f"❌ Expected 200, got {status_200}. Response: {example_list_deleted}")
-    exit(1)
-
 print(f"🧪 Testing GET /tournaments/{{tournament_id}}/{ENTITY_PLURAL}/{{id}} (Get by ID)...")
 status_200, example_get = make_http_call("GET", f"/tournaments/{tournament_id}/{ENTITY_PLURAL}/{transaction_id}", token)
 if status_200 != 200:
@@ -243,12 +258,37 @@ status_200, example_update = make_http_call("PUT", f"/tournaments/{tournament_id
 if status_200 != 200:
     print(f"❌ Expected 200, got {status_200}. Response: {example_update}")
     exit(1)
+require_null_running_balance(example_update, "update")
 
 print(f"🧪 Testing DELETE /tournaments/{{tournament_id}}/{ENTITY_PLURAL}/{{id}} (Delete)...")
-status_del, example_delete = make_http_call("DELETE", f"/tournaments/{tournament_id}/{ENTITY_PLURAL}/{transaction_id}", token)
-if status_del not in (200, 204):
-    print(f"❌ Expected 200 or 204, got {status_del}. Response: {example_delete}")
+status_delete, example_delete = make_http_call("DELETE", f"/tournaments/{tournament_id}/{ENTITY_PLURAL}/{transaction_id}", token)
+if status_delete != 200:
+    print(f"❌ Expected 200, got {status_delete}. Response: {example_delete}")
     exit(1)
+
+print(f"🧪 Testing GET /tournaments/{{tournament_id}}/{ENTITY_PLURAL} (with include_deleted)...")
+status_200, example_list_deleted = make_http_call("GET", f"/tournaments/{tournament_id}/{ENTITY_PLURAL}?page=1&page_size=10&include_deleted=true", token)
+if status_200 != 200:
+    print(f"❌ Expected 200, got {status_200}. Response: {example_list_deleted}")
+    exit(1)
+
+print(f"🧪 Testing POST /tournaments/{{tournament_id}}/{ENTITY_PLURAL}/{{id}}/restore (Restore)...")
+status_restore, example_restore = make_http_call("POST", f"/tournaments/{tournament_id}/{ENTITY_PLURAL}/{transaction_id}/restore", token)
+if status_restore != 200:
+    print(f"❌ Expected 200, got {status_restore}. Response: {example_restore}")
+    exit(1)
+
+# Redact the operator account identifier from captured examples while preserving
+# disposable transaction IDs and the truthful response shape.
+example_single = redact_operator_identity(example_single, operator_user_id)
+example_list = redact_operator_identity(example_list, operator_user_id)
+example_list_player = redact_operator_identity(example_list_player, operator_user_id)
+example_list_type = redact_operator_identity(example_list_type, operator_user_id)
+example_get = redact_operator_identity(example_get, operator_user_id)
+example_update = redact_operator_identity(example_update, operator_user_id)
+example_delete = redact_operator_identity(example_delete, operator_user_id)
+example_list_deleted = redact_operator_identity(example_list_deleted, operator_user_id)
+example_restore = redact_operator_identity(example_restore, operator_user_id)
 
 print("✅ Smoke tests passed. Real data captured successfully.")
 
@@ -316,7 +356,7 @@ def load_or_create_collection():
         collection = {
             "info": {
                 "name": "Badminton Tournament API",
-                "description": f"Auto-generated dynamically from live smoke tests.\nGenerated: {datetime.utcnow().isoformat()}Z",
+                "description": f"Auto-generated dynamically from live smoke tests.\nExamples are captured from disposable fixtures.",
                 "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
             },
             "variable": [
@@ -343,7 +383,7 @@ def find_or_create_folder(collection, folder_name):
     return new_folder
 
 def update_collection_timestamp(collection):
-    collection["info"]["description"] = f"Auto-generated dynamically from live smoke tests.\nGenerated: {datetime.utcnow().isoformat()}Z"
+    collection["info"]["description"] = f"Auto-generated dynamically from live smoke tests.\nExamples are captured from disposable fixtures."
 
 def update_collection_variables(collection):
     existing_keys = {v["key"] for v in collection.get("variable", [])}
@@ -374,7 +414,7 @@ def build_id_extraction_script(entity, source="list"):
             "type": "text/javascript",
             "exec": [
                 f"// Automatically extract and set {entity}_id from successful response",
-                "if (pm.response.code === 200 || pm.response.code === 201) {",
+                "if (pm.response.code === 200) {",
                 "    try {",
                 "        var jsonData = pm.response.json();",
                 extraction_code,
@@ -403,6 +443,7 @@ create_bad_req = build_pm_request("POST", BASE_PATH, CREATE_BODY_BAD_REQUEST)
 get_req = build_pm_request("GET", ITEM_PATH)
 update_req = build_pm_request("PUT", ITEM_PATH, UPDATE_BODY)
 delete_req = build_pm_request("DELETE", ITEM_PATH)
+restore_req = build_pm_request("POST", f"{ITEM_PATH}/restore")
 
 # Load or create collection and get/add folder
 collection, out_file = load_or_create_collection()
@@ -412,19 +453,19 @@ folder = find_or_create_folder(collection, FOLDER_NAME)
 # Add items to folder
 folder["item"] = [
     pm_item(f"List {ENTITY_PLURAL.capitalize()} (Default)", list_req_default, [
-        pm_response("200 OK — Default", "OK", 200, example_list, list_req_default),
+        pm_response("200 OK", "OK", 200, example_list, list_req_default),
     ], event=[build_id_extraction_script(ENTITY, source="list")]),
     pm_item(f"List {ENTITY_PLURAL.capitalize()} (Filter by Player)", list_req_player, [
-        pm_response("200 OK — Filter by Player", "OK", 200, example_list_player, list_req_player),
+        pm_response("200 OK", "OK", 200, example_list_player, list_req_player),
     ]),
     pm_item(f"List {ENTITY_PLURAL.capitalize()} (Filter by Type)", list_req_type, [
-        pm_response("200 OK — Filter by Type", "OK", 200, example_list_type, list_req_type),
+        pm_response("200 OK", "OK", 200, example_list_type, list_req_type),
     ]),
     pm_item(f"List {ENTITY_PLURAL.capitalize()} (Include Deleted)", list_req_deleted, [
-        pm_response("200 OK — Include Deleted", "OK", 200, example_list_deleted, list_req_deleted),
+        pm_response("200 OK", "OK", 200, example_list_deleted, list_req_deleted),
     ]),
     pm_item(f"Create {ENTITY.capitalize()}", create_req, [
-        pm_response("201 Created", "Created", 201, example_single, create_req),
+        pm_response("200 OK", "OK", 200, example_single, create_req),
         pm_response("400 Bad Request — Zero Amount", "Bad Request", 400, example_400, create_bad_req),
     ], event=[build_id_extraction_script(ENTITY, source="create")]),
     pm_item(f"Get {ENTITY.capitalize()} by ID", get_req, [
@@ -436,6 +477,9 @@ folder["item"] = [
     ]),
     pm_item(f"Delete {ENTITY.capitalize()}", delete_req, [
         pm_response("200 OK", "OK", 200, example_delete, delete_req),
+    ]),
+    pm_item(f"Restore {ENTITY.capitalize()}", restore_req, [
+        pm_response("200 OK", "OK", 200, example_restore, restore_req),
     ]),
 ]
 

@@ -99,9 +99,9 @@ sea-orm-cli generate entity \
 
 Register the new entity module in `src/infrastructure/database/entities/mod.rs` if it is not already present.
 
-> **Note:** The `src/infrastructure/database/entities/` directory is gitignored because it is auto-generated from the live database. Any developer can re-run the `sea-orm-cli generate entity` command against the database to regenerate these files.
+> **Note:** The `src/infrastructure/database/entities/` directory is generated but tracked in git. Regenerate it deliberately after schema changes and commit the resulting canonical entity diff so builds and reviews use the same definitions.
 
-**No commit** - `src/infrastructure/database/entities/` is gitignored.
+**Commit generated entities intentionally** — include the entity diff with the schema/model change that caused it.
 
 ---
 
@@ -119,7 +119,7 @@ Register the new entity module in `src/infrastructure/database/entities/mod.rs` 
 - Declare exactly these methods:
   ```rust
   async fn list(&self, params: <Entity>ListParams) -> Result<Vec<<Entity>>, AppError>;
-  async fn count(&self, search: Option<&str>) -> Result<u64, AppError>;
+  async fn count(&self, ...same filters and actor context as list...) -> Result<u64, AppError>;
   async fn find_by_id(&self, id: Uuid) -> Result<<Entity>, AppError>;
   async fn create(&self, ...) -> Result<<Entity>, AppError>;
   async fn update(&self, id: Uuid, ...) -> Result<<Entity>, AppError>;
@@ -136,7 +136,7 @@ Register the new entity module in `src/infrastructure/database/entities/mod.rs` 
   }
   ```
 - The trait must be `Send + Sync`
-- If delete policy is `hard` or `none`, omit `delete` and `restore` methods
+- If delete policy is `hard`, keep `delete` but omit `restore`; if delete policy is `none`, omit both `delete` and `restore`
 
 **3c. Register modules** — add the new model and repository to their respective `mod.rs` files under `src/domain/models/` and `src/domain/repositories/`.
 
@@ -198,9 +198,9 @@ JsonExtractor(dto): JsonExtractor<CreateDto>
 
 ## Step 6 — Infrastructure Layer
 
-Create `src/infrastructure/database/<entity>_repo_impl.rs`.
+Create `src/infrastructure/database/sea_<entity>_repository.rs`.
 
-- Define a struct `Postgres<Entity>Repository { pub db: DatabaseConnection }`
+- Define a struct `Sea<Entity>Repository { db: Arc<DatabaseConnection> }` with a `new(db: Arc<DatabaseConnection>)` constructor
 - Implement the domain repository trait on it
 - Map SeaORM entity models to domain models using a private `to_domain()` function — never return raw SeaORM models up the stack
 
@@ -210,18 +210,18 @@ Create `src/infrastructure/database/<entity>_repo_impl.rs`.
 - `count()`: apply the same `DeletedAt` filter to keep the total consistent with `list()`
 - `find_by_id()`: filter by `DeletedAt.is_null()` unless you have an explicit reason to include deleted records (e.g., inside `restore()`)
 - `delete()`: do **not** issue a SQL `DELETE`. Instead issue an `UPDATE` that sets `deleted_at = NOW()`. Before updating, check that `deleted_at` is currently `NULL`; if not, return `AppError::<Entity>AlreadyDeleted(id)`
-- `restore()`: issue an `UPDATE` that sets `deleted_at = NULL`. Before updating, check that `deleted_at` is currently `Some`; if it is `NULL` already, return `AppError::<Entity>NotFound(id)`
+- `restore()`: issue an `UPDATE` that sets `deleted_at = NULL`. Before updating, check that `deleted_at` is currently `Some`; if it is `NULL` already, return the entity-specific not-deleted conflict (for example `AppError::<Entity>NotDeleted(id)`)
 - `update()`: refuse to update a soft-deleted record — return `AppError::<Entity>NotFound(id)` if `deleted_at` is `Some`
 
 **Repository Pattern for Soft-Delete Safety:**
 
 To eliminate the risk of developers forgetting the `WHERE deleted_at IS NULL` clause, all database interactions must route through a dedicated Repository struct. This is a critical security measure:
 
-- **No raw SQL in handlers:** Search the codebase for `sqlx::query!` macros inside `src/handlers` or `src/controllers` and move them to repository implementations. Handlers should never contain database queries.
+- **No database queries in handlers:** Handlers should never contain SeaORM queries or raw SQL; all persistence operations belong in repository implementations.
 - **Centralized soft-delete logic:** All soft-delete filtering is encapsulated within the repository layer. This ensures consistency and prevents accidental exposure of deleted records.
 - **Standardized soft delete:** Ensure no repository uses `DELETE FROM` for tables that require soft deletes according to the database schema document. All deletions must be soft deletes via `UPDATE ... SET deleted_at = NOW()`.
 - **Security checklist:**
-  1. Verify no `sqlx::query!` macros exist in handlers or services
+  1. Verify no SeaORM or raw SQL queries exist in handlers or services
   2. Confirm all repository methods consistently apply `WHERE deleted_at IS NULL` for soft-delete tables
   3. Ensure `delete()` methods use `UPDATE` not `DELETE` for soft-delete tables
   4. Write integration tests verifying that deleted records are not accessible through standard queries
@@ -247,7 +247,7 @@ Register the new module in `src/infrastructure/database/mod.rs`.
 
 ```bash
 git add src/infrastructure/
-git commit -m "feat(infra): implement Postgres<Entity>Repository"
+git commit -m "feat(infra): implement Sea<Entity>Repository"
 ```
 
 ---
@@ -283,25 +283,25 @@ pub struct Update<Entity>Dto { /* all fields Optional<> */ }
 
 // Query params for list endpoint
 pub struct <Entity>QueryParams {
-    pub page: Option<u64>,
-    pub page_size: Option<u64>,
+    #[serde(default = "default_page")]
+    pub page: u64,
+    #[serde(default = "default_page_size")]
+    pub page_size: u64,
+    #[serde(default)]
     pub search: Option<String>,
-    pub include_deleted: Option<bool>,   // soft-delete filter
+    #[serde(default)]
+    pub include_deleted: bool,   // soft-delete filter
 }
 
 // Response — single item
 pub struct <Entity>ResponseDto {
     /* all fields */
-    pub deleted_at: Option<String>,      // ISO 8601, None when active
+    pub deleted_at: Option<chrono::DateTime<chrono::Utc>>, // serialized as ISO 8601, None when active
 }
 
-// Response — paginated list
-pub struct Paginated<Entity>ResponseDto {
-    pub results: Vec<<Entity>ResponseDto>,
-    pub page: u64,
-    pub page_size: u64,
-    pub total: u64,
-}
+// Responses use the shared types:
+// SuccessResponse<T> { message: String, data: T }
+// ListResponse<T> { items: Vec<T>, total: i64, page: i64, limit: i64 }
 ```
 
 - Derive `Deserialize` on inputs and query params, `Serialize` on responses
@@ -313,18 +313,19 @@ pub struct Paginated<Entity>ResponseDto {
 | Function           | Method | Path                      |
 | ------------------ | ------ | ------------------------- |
 | `list_<entities>`  | GET    | `/<entities>`             |
-| `get_<entity>`     | GET    | `/<entities>/:id`         |
+| `get_<entity>`     | GET    | `/<entities>/{id}`         |
 | `create_<entity>`  | POST   | `/<entities>`             |
-| `update_<entity>`  | PUT    | `/<entities>/:id`         |
-| `delete_<entity>`  | DELETE | `/<entities>/:id`         |
-| `restore_<entity>` | POST   | `/<entities>/:id/restore` |
+| `update_<entity>`  | PUT    | `/<entities>/{id}`         |
+| `delete_<entity>`  | DELETE | `/<entities>/{id}`         |
+| `restore_<entity>` | POST   | `/<entities>/{id}/restore` |
 
 - Import the custom extractor: `use crate::error::{AppError, JsonExtractor};`
 - For POST/PUT handlers that accept JSON bodies, use `JsonExtractor(dto): JsonExtractor<CreateDto>` instead of `Json(dto): Json<CreateDto>`
-- `list_<entities>` extracts `Query<<Entity>QueryParams>`, builds a `<Entity>ListParams` (applying defaults: page defaults to 1, page_size defaults to 10, include_deleted defaults to false), calls both `service.list()` and `service.count()` concurrently with `tokio::join!`, and returns `Paginated<Entity>ResponseDto`. **Crucially: Add an inline comment in this handler warning that `service.count()` may become a performance bottleneck on large tables and might need to be cached or made optional in the future.**
-- `create_<entity>` returns `StatusCode::CREATED` on success
-- `delete_<entity>` returns `StatusCode::NO_CONTENT` on success (soft delete — record is still in DB)
-- `restore_<entity>` returns the restored resource with `StatusCode::OK`
+- `list_<entities>` extracts `Query<<Entity>QueryParams>`, builds a `<Entity>ListParams` (applying defaults: page defaults to 1, page_size defaults to 10, include_deleted defaults to false), calls `service.list()` and `service.count()` with identical filtering/authorization context, and returns `SuccessResponse<ListResponse<<Entity>Dto>>` with `data.items`, `data.total`, `data.page`, and `data.limit`. Current handlers generally perform those calls sequentially; do not describe concurrency as an existing invariant.
+- Follow ADR-0005: successful create, update, delete, and restore endpoints return HTTP 200 in the unversioned API. Do not introduce 201 or 204 without a superseding compatibility decision.
+- `create_<entity>` and `update_<entity>` return the resource in `data` inside the standard success envelope
+- `delete_<entity>` returns HTTP 200 with `data: {}` on success (soft delete — record is still in DB)
+- `restore_<entity>` returns HTTP 200 with the restored resource in `data`
 - All handlers return `Result<_, AppError>` — never `.unwrap()`
 
 **7c. Router** — add routes for this entity inside `src/api/router.rs`. Do not replace existing routes — append a new `Router` and merge it with `.merge()`.
@@ -333,9 +334,9 @@ pub struct Paginated<Entity>ResponseDto {
 
 Choose the appropriate middleware based on the resource type:
 
-- **Tournament-scoped resources** (tournaments, communities, players, pairs, groups, courts, phases, rounds, matches, etc.): Use `require_superadmin`
-- **User/Role management** (users, roles): Use `require_superadmin`
-- **Auth endpoints** (login, register, logout, profile): Use only `auth_middleware` (no role middleware)
+- **Tournament-scoped resources** (communities, players, pairs, groups, courts, phases, rounds, matches, transactions, prize ranks, billing, etc.): Use `require_admin_or_superadmin` plus service-level tournament-assignment checks where applicable
+- **User/Role management and tournament mutations** (users, roles, tournament create/update/delete/restore): Use `require_superadmin`
+- **Auth endpoints:** login, disabled register, and logout are intentionally public compatibility routes; only `/auth/profile` uses `auth_middleware`
 
 Example for tournament-scoped resources:
 
@@ -347,7 +348,7 @@ let protected_routes = Router::new()
     .route("/<entities>/{id}", put(<entity>_handler::update_<entity>))
     .route("/<entities>/{id}", delete(<entity>_handler::delete_<entity>))
     .route("/<entities>/{id}/restore", post(<entity>_handler::restore_<entity>))
-    .route_layer(axum::middleware::from_fn(require_superadmin))
+    .route_layer(axum::middleware::from_fn(require_admin_or_superadmin))
     .route_layer(axum::middleware::from_fn_with_state(
         auth_service,
         auth_middleware,
@@ -366,22 +367,22 @@ git commit -m "feat(api): add <Entity> DTOs, handlers, and routes"
 
 ---
 
-## Step 9 — Wire in `main.rs`
+## Step 9 — Wire in the application composition
 
-In `src/main.rs`, after the existing dependency injection block:
+In `src/app.rs`, after the existing dependency injection block:
 
-1. Instantiate `Postgres<Entity>Repository { db: db.clone() }`
-2. Wrap it in `Arc::new(...)`
+1. Instantiate `Sea<Entity>Repository::new(db_arc.clone())`
+2. Wrap it in `Arc::new(...)` if the constructor does not already return shared state
 3. Pass it into `Arc::new(<Entity>Service::new(repo))`
-4. Pass the service into `create_router()` (update the router signature to accept the new service)
+4. Merge the entity router in the `build_app` router composition, following the existing module pattern
 
-Do not remove existing wiring — only add.
+Do not remove existing wiring — only add. `src/main.rs` remains responsible for process startup and calls the composition layer.
 
 **Commit:**
 
 ```bash
-git add src/main.rs
-git commit -m "feat: wire <Entity> dependency injection in main"
+git add src/app.rs src/api/router.rs
+git commit -m "feat: wire <Entity> application composition"
 ```
 
 ---
@@ -422,19 +423,19 @@ AUTH_HEADER=""
 
 **Scenarios to cover, in order:**
 
-1. **Create — valid payload** → expect `201`, capture `id` from response JSON
+1. **Create — valid payload** → expect `200`, capture `data.id` from the success envelope
 2. **Create — missing required field** → expect `400`
-3. **List — no filters** → expect `200`, assert `results` is an array and `total >= 1`
-4. **List — search filter** → `?search=<known_value>` → expect `200`, assert `results` is non-empty
-5. **List — pagination** → `?page=1&page_size=1` → expect `200`, assert `results` length equals `1`
-6. **Get by ID — existing** → expect `200`, assert `id` field matches
-7. **Get by ID — non-existent** → `id=999999` → expect `404`
+3. **List — no filters** → expect `200`, assert `data.items` is an array and `data.total >= 1`
+4. **List — search filter** → `?search=<known_value>` → expect `200`, assert `data.items` is non-empty
+5. **List — pagination** → `?page=1&page_size=1` → expect `200`, assert `data.items` length equals `1` and `data.limit` is `1`
+6. **Get by ID — existing** → expect `200`, assert `data.id` matches
+7. **Get by ID — non-existent** → use a valid random UUID such as `00000000-0000-0000-0000-000000000000` → expect `404`
 8. **Update — valid payload** → expect `200`
 9. **Update — non-existent** → expect `404`
-10. **Delete (soft)** → expect `204`, assert the row is gone from the default list
+10. **Delete (soft)** → expect `200`, assert `data` is an empty object and the row is gone from the default list
 11. **Delete — already deleted** → repeat the same id → expect `409` (only for soft-delete)
-12. **List with `include_deleted=true`** → expect `200`, assert the deleted record appears with a non-null `deleted_at` (only for soft-delete)
-13. **Restore** → `POST /<entities>/<id>/restore` → expect `200`, assert `deleted_at` is null (only for soft-delete)
+12. **List with `include_deleted=true`** → expect `200`, assert the deleted record appears in `data.items` with a non-null `deleted_at` (only for soft-delete)
+13. **Restore** → `POST /<entities>/<id>/restore` → expect `200`, assert `data.deleted_at` is null (only for soft-delete)
 14. **Update soft-deleted record** → expect `404` (only for soft-delete)
 
 Omit delete/restore scenarios if delete policy is hard or none.
@@ -631,7 +632,7 @@ The task is complete when all of the following are satisfied:
 - [ ] `cargo build` passes with no errors or warnings
 - [ ] Migration ran successfully and the table exists in PostgreSQL with proper schema
 - [ ] All endpoints respond correctly via `curl` or a REST client
-- [ ] The `GET /<entities>` endpoint returns `{ results, page, page_size, total }` and correctly filters via `?search=`, paginates via `?page=&page_size=`, and supports `?include_deleted=true` (if applicable)
+- [ ] The `GET /<entities>` endpoint returns `{ message, data: { items, total, page, limit } }` and correctly filters via `?search=`, paginates via `?page=&page_size=`, and supports `?include_deleted=true` (if applicable)
 - [ ] `scripts/smoke_test_<entity_plural>.sh` exits `0` with all scenarios green
 - [ ] `postman/api_collection.json` exists, imports into Postman cleanly, and all requests have correct success and error response examples
 - [ ] Documentation updated in `docs/api_endpoints.md` and `docs/rbac_system.md`

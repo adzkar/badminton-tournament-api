@@ -50,7 +50,7 @@ pub async fn list_transaction_types(
     )))
 }
 
-/// GET /transaction-types/:id
+/// GET /transaction-types/{id}
 /// Protected — requires valid Bearer token.
 /// Returns a single transaction type by ID.
 pub async fn get_transaction_type(

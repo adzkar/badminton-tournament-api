@@ -63,10 +63,14 @@ Before committing, verify the following:
 ### Files to NEVER Commit
 - `.env` or `.env.*` files (except `.env.example`)
 - Files in `target/` or `migration/target/`
-- Files in `src/entities/` (SeaORM generated)
 - IDE files: `.idea/`, `.vscode/`, `*.iml`
 - OS files: `.DS_Store`, `Thumbs.db`
 - Docker volumes: `pg_data/`
+- Other local artifacts explicitly ignored by the repository, such as Python cache files under `scripts/__pycache__/`
+
+`postman/api_collection.json` is tracked API documentation rather than an ignored artifact. Regenerate or update it deliberately and review the diff before committing it with related API documentation changes.
+
+`src/infrastructure/database/entities/` is generated but tracked as canonical schema-derived code. Do not treat deliberate entity regeneration diffs as forbidden files; review and commit them together with the schema change that caused them.
 
 ### Build Verification
 - `cargo check` must pass before committing
@@ -74,12 +78,12 @@ Before committing, verify the following:
 
 ## Common Mistakes to Avoid
 
-- **Do not use `git add .`** — Always stage specific files to prevent accidentally committing `.env`, `target/`, or generated entities
+- **Do not use `git add .`** — Always stage specific files to prevent accidentally committing `.env`, `target/`, or ignored local artifacts
 - **Do not batch unrelated changes** — Each commit should have a single, focused purpose
 - **Do not amend a commit that has already been pushed** — If a fix is needed after a push, make a new `fix:` commit
 - **Do not commit if `cargo check` fails** — Fix the error first, then commit
 - **Do not skip the `.env.example` commit** — It is the only safe way to document required environment variables
-- **Do not commit `src/entities/`** — Double-check with `git status` before every `git add`
+- **Do not drop tracked entity diffs by reflex** — `src/infrastructure/database/entities/` is tracked; inspect regeneration diffs and commit intentional schema-derived changes with their migration
 
 ## Step-by-Step Process
 
