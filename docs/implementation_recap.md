@@ -15,7 +15,7 @@ This document provides a comprehensive recap of the implementation status, mappi
 | Communities & Players    | 4      | 4                      | ✅ Complete | None |
 | Groups & Standings       | 4      | 4                      | ✅ Complete | Broader deterministic head-to-head correctness remains tracked in #25 |
 | Courts                   | 1      | 1                      | ✅ Complete | Court/time conflict detection is not implemented |
-| Phases, Rounds & Matches | 4      | 4                      | ✅ Complete | Correction/reset are not full downstream reversal workflows (#24) |
+| Phases, Rounds & Matches | 4      | 4                      | ✅ Complete | Reset remains the limited row-local operation; walkover correction is decision-gated (DG-17) |
 | Financial Ledger         | 2      | 2                      | ✅ Complete | None |
 | Prizes                   | 1      | 1                      | ✅ Complete | Automatic final prize-rank creation remains decision-gated and unimplemented |
 
@@ -345,10 +345,10 @@ POST   /tournaments/{tournament_id}/brackets/generate
 
 - ✅ phases - Fully implemented (model, repository, service, dto, handler, routes)
 - ✅ rounds - Fully implemented (model, repository, service, dto, handler, routes)
-- ✅ matches - Fully implemented (model, repository, service, dto, handler, routes) including bracket generation, seeding, start, complete, walkover, correction, reset, and schedule operations. Completion and walkover use transactional bracket/standings side effects; correction and reset remain limited reversal workflows documented in `docs/match_state_machine.md`.
+- ✅ matches - Fully implemented (model, repository, service, dto, handler, routes) including bracket generation, seeding, start, complete, walkover, correction, reset, and schedule operations. Completion and walkover use transactional bracket/standings side effects; correction performs the transactional full-reversal workflow, and reset remains the limited row-local operation documented in `docs/match_state_machine.md`.
 - ✅ match_sets - Not required by design; aggregate scores (winner_score/loser_score) on the matches table are sufficient; per-set breakdown is out of scope
 
-**Gaps:** Correction/reset are not yet full downstream reversal workflows (#24); court/time conflict detection is not implemented; automatic final prize-rank creation remains decision-gated and unimplemented.
+**Gaps:** Reset remains the limited row-local operation and does not reverse downstream state; walkover correction is decision-gated (DG-17); court/time conflict detection is not implemented; automatic final prize-rank creation remains decision-gated and unimplemented.
 
 **Priority:** Critical - Core tournament functionality
 
