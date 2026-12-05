@@ -124,8 +124,7 @@ pub fn build_app(
         match_repo.clone(),
         player_pair_repo.clone(),
         court_repo,
-        Some(group_member_repo.clone()),
-        Some(group_standing_service.clone()),
+        group_member_repo.clone(),
         access_policy.clone(),
     ));
     let second_place_ranking_service = Arc::new(SecondPlaceRankingService::new(

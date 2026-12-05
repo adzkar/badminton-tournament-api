@@ -934,13 +934,16 @@ async fn duplicate_topology_candidates_do_not_block_correction() {
     let (semifinal_a, extra_round_id) =
         correct_into_duplicate_topology_failure(&test, &bracket).await;
 
+    // Ambiguous topology rejects the whole correction transaction: the source
+    // result, winner advancement, and third-place routing all remain at their
+    // pre-correction state rather than committing partial reversal writes.
     let source = reload_match(&test.db, semifinal_a).await;
-    assert_eq!(Some(bracket.pairs[1].id), source.winner_id);
-    assert_eq!(Some(bracket.pairs[0].id), source.loser_id);
+    assert_eq!(Some(bracket.pairs[0].id), source.winner_id);
+    assert_eq!(Some(bracket.pairs[1].id), source.loser_id);
     assert_eq!(Some(21), source.winner_score);
-    assert_eq!(Some(19), source.loser_score);
+    assert_eq!(Some(18), source.loser_score);
     let final_match = reload_match(&test.db, bracket.single_match("Final")).await;
-    assert_eq!(Some(bracket.pairs[1].id), final_match.pair_a_id);
+    assert_eq!(Some(bracket.pairs[0].id), final_match.pair_a_id);
     let third_place = reload_match(&test.db, bracket.third_place_match_id).await;
     assert_eq!(Some(bracket.pairs[1].id), third_place.pair_a_id);
     assert_eq!(None, third_place.pair_b_id);
@@ -950,7 +953,7 @@ async fn duplicate_topology_candidates_do_not_block_correction() {
     assert_eq!(
         StatusCode::OK,
         status,
-        "correction did not repair the stranded semifinal participant: {body}"
+        "correction did not recover once third-place topology was repaired: {body}"
     );
     let third_place = reload_match(&test.db, bracket.third_place_match_id).await;
     assert_eq!(Some(bracket.pairs[0].id), third_place.pair_a_id);
@@ -966,8 +969,12 @@ async fn reset_repairs_stranded_semifinal_participant_after_topology_failure() {
     let (semifinal_a, extra_round_id) =
         correct_into_duplicate_topology_failure(&test, &bracket).await;
 
+    // The rolled-back correction leaves the recorded loser routed. Emulate a
+    // legacy partial-write residue by seating the source's other participant in
+    // the deterministic slot instead.
+    overwrite_pair_a_slot(&test.db, bracket.third_place_match_id, bracket.pairs[0].id).await;
     let third_place = reload_match(&test.db, bracket.third_place_match_id).await;
-    assert_eq!(Some(bracket.pairs[1].id), third_place.pair_a_id);
+    assert_eq!(Some(bracket.pairs[0].id), third_place.pair_a_id);
     assert_eq!(None, third_place.pair_b_id);
 
     soft_delete_round(&test.db, extra_round_id).await;
