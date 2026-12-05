@@ -6,6 +6,10 @@ Legend:
 - `O` = Optional field
 - Query params with defaults are marked as `(default: X)`
 
+## Canonical policy matrix
+
+The [Endpoint Policy Matrix](endpoint_policy_matrix.md) is the canonical inventory of mounted routes, authentication requirements, roles, tournament-scoped object policy, minimized public variants, and rate-limit classes. This document provides the request/response reference and must agree with that matrix.
+
 ## Tournament-scoped authorization
 
 Unless an endpoint is explicitly documented as public, endpoints marked for admins follow these rules:
@@ -30,11 +34,26 @@ Delete and restore operations are state-aware:
 - Tournament restore is superadmin-only. User restore is superadmin-only through the user-management route surface. Tournament-scoped resources use the same admin/superadmin assignment rules as their other mutations.
 - Transaction and prize-rank restore endpoints undo only the soft-deleted visibility state; they do not alter amounts, ranks, or payment allocations.
 
+## Success status and response compatibility
+
+[ADR-0005](adr/0005-preserve-http-200-success-compatibility.md) is the binding DG-22 compatibility policy for the current unversioned API. Successful create, update, delete, restore, generation, and state-transition endpoints return HTTP 200. They must not be changed ad hoc to HTTP 201, HTTP 204, or endpoint-specific hybrids; any future migration requires a deliberate versioning/compatibility/communication plan and a superseding ADR.
+
+Most CRUD endpoints use the `SuccessResponse` envelope:
+
+```json
+{
+  "message": "Human-readable success message",
+  "data": {}
+}
+```
+
+For those endpoints, list `data` contains `items`, `total`, `page`, and `limit`; create/update/restore/action responses place their resource or action payload in `data`; successful soft deletes use HTTP 200 with an empty object in `data`, not HTTP 204 or an empty body. When an endpoint section names a plain DTO, `ListResponse<T>`, or array type, the type and example describe the `data` payload inside this envelope rather than the complete body. Billing response types ending in `Response` are complete endpoint-specific bodies, while root and health responses are documented literally in their sections. Error statuses and error shapes are separate concerns and are not frozen by this success-status policy.
+
 ---
 
 ## Public viewer and QR surface
 
-The viewer and QR endpoints under the `/public` prefix are intentionally available without authentication and expose the minimum schedule and QR-check-in data needed by the viewer application. The unauthenticated `/auth/login`, `/auth/logout`, and disabled `/auth/register` endpoints and the operational health endpoints in the matrix are also intentionally exposed without authentication. The remaining unprefixed resource endpoints remain the administrative API: they require authentication, enforce tournament assignment where applicable, and retain the full administrative response shape.
+The viewer and QR endpoints under the `/public` prefix are intentionally available without authentication and expose the minimum schedule and QR-check-in data needed by the viewer application. The `/` root banner, unauthenticated `/auth/login`, `/auth/logout`, and disabled `/auth/register` endpoints, and the operational health endpoints in the matrix are also intentionally exposed without authentication. The remaining unprefixed resource endpoints remain the administrative API: they require authentication, enforce tournament assignment where applicable, and retain the full administrative response shape.
 
 Public responses follow these rules:
 
@@ -49,6 +68,10 @@ Public responses follow these rules:
 
 | Endpoint | Method | Purpose | Accepted inputs |
 | --- | --- | --- | --- |
+| `/` | GET | API root banner | None |
+| `/auth/login` | POST | Credential authentication | Required JSON body: `email`, `password` |
+| `/auth/register` | POST | Disabled public self-registration | No request body is used |
+| `/auth/logout` | POST | Semantic client logout | No request body |
 | `/health` | GET | Legacy-compatible process liveness | None |
 | `/health/live` | GET | Process liveness | None |
 | `/health/ready` | GET | PostgreSQL connectivity readiness | None |
@@ -66,7 +89,7 @@ Public responses follow these rules:
 | `/public/tournaments/{tournament_id}/groups/standings` | GET | All active group standings | Path IDs only |
 | `/public/tournaments/{tournament_id}/second-place-rankings` | GET | Minimized second-place ranking display data | Path IDs only |
 | `/public/tournaments/{tournament_id}/player-registrations/{player_id}` | GET | QR player detail | Path IDs only |
-| `/public/tournaments/{tournament_id}/player-registrations/{player_id}/register` | POST | QR self-registration | Optional JSON body: `device_info` (maximum 512 bytes) |
+| `/public/tournaments/{tournament_id}/player-registrations/{player_id}/register` | POST | QR self-registration | Optional JSON body: `device_info` (over 512 bytes rejected) |
 
 The same query parameter names are validated as on their administrative counterparts, but `include_deleted` is deliberately ignored by the public implementation. Unknown filters never broaden the tournament scope.
 
@@ -1942,10 +1965,60 @@ Provides a comprehensive billing summary for an entire community, including tota
 
 ### `GET /` - API root message (public)
 
-**Response:**
+**Response:** HTTP 200
 
 ```json
 {
   "message": "Badminton Tournament API"
+}
+```
+
+---
+
+### `GET /health` - Legacy process liveness (public)
+
+Returns HTTP 200 whenever the process can answer. This endpoint does not check external dependencies and is not subject to endpoint-specific distributed rate limiting.
+
+**Response:** HTTP 200
+
+```json
+{
+  "status": "ok"
+}
+```
+
+---
+
+### `GET /health/live` - Process liveness (public)
+
+Uses the same liveness semantics and response as `GET /health`.
+
+**Response:** HTTP 200
+
+```json
+{
+  "status": "ok"
+}
+```
+
+---
+
+### `GET /health/ready` - PostgreSQL readiness (public)
+
+Performs a lightweight PostgreSQL connectivity check. Dependency details and raw errors are intentionally omitted.
+
+**Response when reachable:** HTTP 200
+
+```json
+{
+  "status": "ok"
+}
+```
+
+**Response when unavailable:** HTTP 503
+
+```json
+{
+  "status": "unavailable"
 }
 ```
