@@ -295,8 +295,6 @@ print("✅ Smoke tests finished. Real data captured successfully.")
 # envelope. Live captures are preferred wherever the smoke test produced them.
 example_404_tournament = {"message": f"Tournament not found: {TOURNAMENT_ID}", "error": {}}
 example_404_player = {"message": f"Player not found: {PLAYER_ID}", "error": {}}
-example_400_device_info = {"message": "device_info must be at most 512 bytes", "error": {}}
-example_409_duplicate = {"message": "Player already registered for this tournament", "error": {}}
 
 
 # ==============================================================================

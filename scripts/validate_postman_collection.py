@@ -397,6 +397,10 @@ def main():
     if undefined:
         errors.append("collection variables used but not defined: " + ", ".join(undefined))
 
+    unused = sorted(variable_names - used_variables)
+    if unused:
+        warnings.append("collection variables defined but not used: " + ", ".join(unused))
+
     duplicates = {
         key: locations for key, locations in exact_requests.items() if len(locations) > 1
     }

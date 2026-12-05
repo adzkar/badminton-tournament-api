@@ -156,7 +156,12 @@ def main():
 
     collection_base_url = os.environ.get("POSTMAN_COLLECTION_BASE_URL", "http://localhost:3000")
     collection_backup = read_collection_backup()
-    write_base_collection(collection_base_url)
+    try:
+        write_base_collection(collection_base_url)
+    except (OSError, TypeError, ValueError) as error:
+        print(f"❌ Failed to write the base collection skeleton: {error}")
+        restore_collection_backup(collection_backup)
+        return 1
 
     env = os.environ.copy()
     env["BASE_URL"] = base_url
