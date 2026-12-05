@@ -21,7 +21,9 @@ use crate::error::AppError;
 use crate::infrastructure::database::entities::{
     communities, phase, player_pairs, players, r#match as match_entity, round,
 };
-use crate::infrastructure::database::match_correction::correct_score_in_txn;
+use crate::infrastructure::database::match_correction::{
+    correct_score_in_txn, CorrectionAudit, CorrectionOutcome,
+};
 use crate::infrastructure::database::match_lifecycle::{
     complete_match_in_txn, refresh_denormalized_fields, walkover_match_in_txn,
 };
@@ -72,6 +74,24 @@ impl SeaMatchRepository {
             community_b_id: result.community_b_id,
             created_at: result.created_at.to_utc(),
             updated_at: result.updated_at.to_utc(),
+        }
+    }
+
+    fn finish_correction(
+        commit_result: Result<(), sea_orm::DbErr>,
+        audit: CorrectionAudit,
+        outcome: Box<CorrectionOutcome>,
+    ) -> Result<Match, AppError> {
+        match commit_result {
+            Ok(()) => {
+                audit.log_success(&outcome);
+                Ok(Self::match_from_model(outcome.corrected_match()))
+            }
+            Err(error) => {
+                let error = AppError::from_db_err(error);
+                audit.log_commit_failure(&error);
+                Err(error)
+            }
         }
     }
 
@@ -1313,9 +1333,16 @@ impl MatchRepository for SeaMatchRepository {
         context: CorrectScoreContext,
     ) -> Result<Match, AppError> {
         let txn = self.db.begin().await.map_err(AppError::from_db_err)?;
-        let result = correct_score_in_txn(&txn, id, &params, context).await?;
-        txn.commit().await.map_err(AppError::from_db_err)?;
-        Ok(Self::match_from_model(&result))
+        let audit = CorrectionAudit::new(id, &params, context);
+        let outcome = correct_score_in_txn(&txn, id, &params, context)
+            .await
+            .inspect_err(|error| {
+                audit.log_correction_rejection(error);
+            })?;
+
+        let outcome = Box::new(outcome);
+        let commit_result = txn.commit().await;
+        Self::finish_correction(commit_result, audit, outcome)
     }
 
     async fn reset(&self, id: Uuid) -> Result<Match, AppError> {

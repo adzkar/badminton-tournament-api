@@ -248,10 +248,13 @@ effect is.
 Every correction emits structured logs containing the actor, timestamp, source match id, old result
 fields (winner, loser, scores, shuttles, status, and result timestamps), new result fields, affected
 downstream match ids, per-match reset actions, second-place invalidation count, and any manual
-prize-review warning. Rejections emit a structured event with the specific reason. The
-process also keeps monotonic correction-attempt, correction-success, and correction-rejection
-counters for log-based metrics. DG-19 remains open for whether these events must also be persisted
-in a database-backed audit table; no such table is added here.
+prize-review warning. Successful correction events are emitted only after the database transaction
+commit succeeds. Rejections emit a structured event with the specific reason: correction-stage
+failures use `failure_stage=correction` and `invariant_rejection=true`, while commit failures use
+`failure_stage=commit` and `invariant_rejection=false` so a failed commit is never recorded as a
+success. The process also keeps monotonic correction-attempt, correction-success, and
+correction-rejection counters for log-based metrics. DG-19 remains open for whether these events
+must also be persisted in a database-backed audit table; no such table is added here.
 
 The standalone `reset` endpoint is not this workflow. It remains the limited legacy operation
 documented in the transition inventory and must not be treated as a safe terminal-state reversal.

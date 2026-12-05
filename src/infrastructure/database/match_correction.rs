@@ -1,4 +1,4 @@
-use chrono::Utc;
+use chrono::{DateTime, Utc};
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, DatabaseTransaction, EntityTrait, QueryFilter, QueryOrder,
     QuerySelect, Set,
@@ -44,7 +44,7 @@ struct DependencyGraph {
     edges: Vec<DependencyEdge>,
 }
 
-struct CorrectionOutcome {
+pub(crate) struct CorrectionOutcome {
     corrected_match: match_entity::Model,
     affected_match_ids: Vec<Uuid>,
     reset_actions: Vec<String>,
@@ -59,6 +59,103 @@ struct CorrectionOutcome {
     old_status: String,
     old_started_at: Option<sea_orm::prelude::DateTimeWithTimeZone>,
     old_completed_at: Option<sea_orm::prelude::DateTimeWithTimeZone>,
+}
+
+impl CorrectionOutcome {
+    pub(crate) fn corrected_match(&self) -> &match_entity::Model {
+        &self.corrected_match
+    }
+}
+
+pub(crate) struct CorrectionAudit {
+    match_id: Uuid,
+    params: CorrectScoreParams,
+    context: CorrectScoreContext,
+    occurred_at: DateTime<Utc>,
+    attempts: u64,
+}
+
+impl CorrectionAudit {
+    pub(crate) fn new(
+        match_id: Uuid,
+        params: &CorrectScoreParams,
+        context: CorrectScoreContext,
+    ) -> Self {
+        Self {
+            match_id,
+            params: params.clone(),
+            context,
+            occurred_at: Utc::now(),
+            attempts: CORRECTION_ATTEMPTS.fetch_add(1, Ordering::Relaxed) + 1,
+        }
+    }
+
+    pub(crate) fn log_success(&self, outcome: &CorrectionOutcome) {
+        let successes = CORRECTION_SUCCESSES.fetch_add(1, Ordering::Relaxed) + 1;
+        tracing::info!(
+            target: "match_correction",
+            event = "match_score_correction",
+            match_id = %self.match_id,
+            actor = ?self.context.corrected_by,
+            occurred_at = %self.occurred_at,
+            invariant_rejection = false,
+            old_winner_id = %outcome.old_winner_id,
+            old_loser_id = %outcome.old_loser_id,
+            old_winner_score = ?outcome.old_winner_score,
+            old_loser_score = ?outcome.old_loser_score,
+            old_shuttles_used = ?outcome.old_shuttles_used,
+            old_status = %outcome.old_status,
+            old_started_at = ?outcome.old_started_at,
+            old_completed_at = ?outcome.old_completed_at,
+            new_winner_id = %self.params.winner_id,
+            new_winner_score = self.params.winner_score,
+            new_loser_score = self.params.loser_score,
+            new_shuttles_used = ?outcome.corrected_match.shuttles_used,
+            affected_match_ids = ?outcome.affected_match_ids,
+            reset_actions = ?outcome.reset_actions,
+            reset_match_count = outcome.reset_match_count,
+            terminal_reset_count = outcome.terminal_reset_count,
+            manual_prize_review_required = manual_prize_review_required(
+                outcome.terminal_reset_count,
+                outcome.corrected_match.next_match_id,
+            ),
+            invalidated_second_place_count = outcome.invalidated_second_place_count,
+            correction_attempts = self.attempts,
+            correction_successes = successes,
+        );
+    }
+
+    pub(crate) fn log_correction_rejection(&self, error: &AppError) {
+        self.log_rejection(error, true, "correction");
+    }
+
+    pub(crate) fn log_commit_failure(&self, error: &AppError) {
+        self.log_rejection(error, false, "commit");
+    }
+
+    fn log_rejection(
+        &self,
+        error: &AppError,
+        invariant_rejection: bool,
+        failure_stage: &'static str,
+    ) {
+        let rejections = CORRECTION_REJECTIONS.fetch_add(1, Ordering::Relaxed) + 1;
+        tracing::warn!(
+            target: "match_correction",
+            event = "match_score_correction_rejected",
+            match_id = %self.match_id,
+            actor = ?self.context.corrected_by,
+            occurred_at = %self.occurred_at,
+            invariant_rejection = invariant_rejection,
+            failure_stage = failure_stage,
+            new_winner_id = %self.params.winner_id,
+            new_winner_score = self.params.winner_score,
+            new_loser_score = self.params.loser_score,
+            rejection_reason = %error,
+            correction_attempts = self.attempts,
+            correction_rejections = rejections,
+        );
+    }
 }
 
 fn lifecycle_conflict(match_id: Uuid, reason: impl Into<String>) -> AppError {
@@ -517,71 +614,18 @@ pub(crate) async fn correct_score_in_txn(
     id: Uuid,
     params: &CorrectScoreParams,
     context: CorrectScoreContext,
-) -> Result<match_entity::Model, AppError> {
-    let attempts = CORRECTION_ATTEMPTS.fetch_add(1, Ordering::Relaxed) + 1;
-    let occurred_at = Utc::now();
-    let result = correct_score_inner(txn, id, params, context).await;
-
-    match result {
-        Ok(outcome) => {
-            let successes = CORRECTION_SUCCESSES.fetch_add(1, Ordering::Relaxed) + 1;
-            tracing::info!(
-                target: "match_correction",
-                event = "match_score_correction",
-                match_id = %id,
-                actor = ?context.corrected_by,
-                occurred_at = %occurred_at,
-                invariant_rejection = false,
-                old_winner_id = %outcome.old_winner_id,
-                old_loser_id = %outcome.old_loser_id,
-                old_winner_score = ?outcome.old_winner_score,
-                old_loser_score = ?outcome.old_loser_score,
-                old_shuttles_used = ?outcome.old_shuttles_used,
-                old_status = %outcome.old_status,
-                old_started_at = ?outcome.old_started_at,
-                old_completed_at = ?outcome.old_completed_at,
-                new_winner_id = %params.winner_id,
-                new_winner_score = params.winner_score,
-                new_loser_score = params.loser_score,
-                new_shuttles_used = ?outcome.corrected_match.shuttles_used,
-                affected_match_ids = ?outcome.affected_match_ids,
-                reset_actions = ?outcome.reset_actions,
-                reset_match_count = outcome.reset_match_count,
-                terminal_reset_count = outcome.terminal_reset_count,
-                manual_prize_review_required = manual_prize_review_required(
-                    outcome.terminal_reset_count,
-                    outcome.corrected_match.next_match_id,
-                ),
-                invalidated_second_place_count = outcome.invalidated_second_place_count,
-                correction_attempts = attempts,
-                correction_successes = successes,
-            );
-            Ok(outcome.corrected_match)
-        }
-        Err(error) => {
-            let rejections = CORRECTION_REJECTIONS.fetch_add(1, Ordering::Relaxed) + 1;
-            tracing::warn!(
-                target: "match_correction",
-                event = "match_score_correction_rejected",
-                match_id = %id,
-                actor = ?context.corrected_by,
-                occurred_at = %occurred_at,
-                invariant_rejection = true,
-                new_winner_id = %params.winner_id,
-                new_winner_score = params.winner_score,
-                new_loser_score = params.loser_score,
-                rejection_reason = %error,
-                correction_attempts = attempts,
-                correction_rejections = rejections,
-            );
-            Err(error)
-        }
-    }
+) -> Result<CorrectionOutcome, AppError> {
+    correct_score_inner(txn, id, params, context).await
 }
 
 #[cfg(test)]
 mod tests {
-    use super::manual_prize_review_required;
+    use super::{
+        manual_prize_review_required, CorrectionAudit, CORRECTION_REJECTIONS, CORRECTION_SUCCESSES,
+    };
+    use crate::domain::repositories::match_repository::{CorrectScoreContext, CorrectScoreParams};
+    use crate::error::AppError;
+    use std::sync::atomic::Ordering;
     use uuid::Uuid;
 
     #[test]
@@ -591,5 +635,36 @@ mod tests {
         assert!(manual_prize_review_required(0, None));
         assert!(manual_prize_review_required(1, Some(downstream_match_id)));
         assert!(!manual_prize_review_required(0, Some(downstream_match_id)));
+    }
+
+    #[test]
+    fn commit_failure_is_rejected_without_a_success() {
+        let params = CorrectScoreParams {
+            winner_id: Uuid::new_v4(),
+            winner_score: 21,
+            loser_score: 18,
+            shuttles_used: Some(1),
+        };
+        let audit = CorrectionAudit::new(
+            Uuid::new_v4(),
+            &params,
+            CorrectScoreContext {
+                standing_group_id: None,
+                corrected_by: None,
+            },
+        );
+        let successes_before = CORRECTION_SUCCESSES.load(Ordering::Relaxed);
+        let rejections_before = CORRECTION_REJECTIONS.load(Ordering::Relaxed);
+
+        audit.log_commit_failure(&AppError::Database);
+
+        assert_eq!(
+            CORRECTION_SUCCESSES.load(Ordering::Relaxed),
+            successes_before
+        );
+        assert_eq!(
+            CORRECTION_REJECTIONS.load(Ordering::Relaxed),
+            rejections_before + 1,
+        );
     }
 }
