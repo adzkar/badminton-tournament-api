@@ -9,7 +9,6 @@ import os
 import json
 import urllib.request
 import urllib.error
-from datetime import datetime
 
 # ==============================================================================
 # 1. CONFIGURATION & PAYLOADS
@@ -27,6 +26,9 @@ ENTITY_PLURAL = "transaction_types"
 FOLDER_NAME = "transaction-types"  # e.g., "users", "auth", "root"
 
 # Auth Configuration
+# Public self-registration via /auth/register is disabled (always 403), so this
+# script authenticates only with operator-supplied login credentials.
+# Note: /transaction-types endpoints require the admin or superadmin role.
 USE_AUTH = True
 LOGIN_PATH = "/auth/login"
 LOGIN_PAYLOAD = {
@@ -35,20 +37,7 @@ LOGIN_PAYLOAD = {
 }
 
 # --- Request Payloads for Smoke Test ---
-CREATE_BODY_SUCCESS = {
-    "name": "Jane Doe",
-    "email": "jane.doe@example.com",
-    "role": "admin"
-}
-
-CREATE_BODY_BAD_REQUEST = {
-    "name": "Jane Doe" # Missing required 'email' to trigger 400
-}
-
-UPDATE_BODY = {
-    "name": "Jane Doe (Updated)",
-    "role": "user"
-}
+# Transaction types are read-only reference data - only GET endpoints, no mutation payloads
 
 
 # ==============================================================================
@@ -88,37 +77,51 @@ def make_http_call(method, path, token=None, body=None):
 
 print(f"🚀 Starting Dynamic Smoke Test for '{ENTITY_PLURAL}' against {BASE_URL}...")
 
-token = None
-if USE_AUTH:
+token = os.environ.get("TEST_AUTH_TOKEN")
+if token:
+    print("🔑 Using pre-authenticated TEST_AUTH_TOKEN for protected smoke-test setup.")
+elif USE_AUTH:
+    # Login with the operator-supplied account (public registration is disabled).
     print(f"🔑 Authenticating via {LOGIN_PATH}...")
     status, auth_res = make_http_call("POST", LOGIN_PATH, body=LOGIN_PAYLOAD)
-    if status not in (200, 201):
-        print(f"❌ Login failed! Status: {status}, Response: {auth_res}")
+    if status != 200:
+        print(f"❌ Login failed! Expected 200 per ADR-0005, got {status}. Response: {auth_res}")
         exit(1)
 
-    # Adjust this key based on your actual login response structure (e.g., auth_res["data"]["token"])
-    token = auth_res.get("data", {}).get("token") or auth_res.get("token") or auth_res.get("access_token")
+    # Extract token from the standard success envelope: data.token
+    token = None
+    if isinstance(auth_res, dict):
+        data = auth_res.get("data")
+        if isinstance(data, dict):
+            token = data.get("token")
+
     if not token:
-        print("❌ Could not extract token from login response!")
+        print("❌ Could not extract token from login response data.token!")
+        print(f"Available keys: {auth_res.keys() if isinstance(auth_res, dict) else 'Not a dict'}")
         exit(1)
     print("✔ Token acquired.")
 
 # === CUSTOMIZE YOUR TESTS BELOW ===
-# transaction_types is read-only - only GET endpoints
-print(f"🧪 Testing GET /{FOLDER_NAME} (default pagination)...")
+# transaction_types is read-only (admin or superadmin) - only GET endpoints
+print(f"🧪 Testing GET /{FOLDER_NAME} (admin or superadmin, default pagination)...")
 status_200, example_list = make_http_call("GET", f"/{FOLDER_NAME}", token)
 if status_200 != 200:
     print(f"❌ Expected 200, got {status_200}. Response: {example_list}")
     exit(1)
 
-print(f"🧪 Testing GET /{FOLDER_NAME} (with search)...")
+print(f"🧪 Testing GET /{FOLDER_NAME} (admin or superadmin, with search)...")
 status_200, example_list_search = make_http_call("GET", f"/{FOLDER_NAME}?search=fee", token)
 if status_200 != 200:
     print(f"❌ Expected 200, got {status_200}. Response: {example_list_search}")
     exit(1)
 
-print(f"🧪 Testing GET /{FOLDER_NAME}/1 (single item)...")
-status_200, example_single = make_http_call("GET", f"/{FOLDER_NAME}/1", token)
+transaction_type_items = example_list.get("data", {}).get("items", []) if isinstance(example_list, dict) else []
+if not transaction_type_items:
+    print("❌ Transaction type list is empty; seeded reference data is required for the detail smoke test.")
+    exit(1)
+transaction_type_id = transaction_type_items[0].get("id")
+print(f"🧪 Testing GET /{FOLDER_NAME}/{transaction_type_id} (admin or superadmin, single item)...")
+status_200, example_single = make_http_call("GET", f"/{FOLDER_NAME}/{transaction_type_id}", token)
 if status_200 != 200:
     print(f"❌ Expected 200, got {status_200}. Response: {example_single}")
     exit(1)
@@ -126,8 +129,8 @@ if status_200 != 200:
 
 print("✅ Smoke tests passed. Real data captured successfully.")
 
-# Generate fallback for 404 manually to avoid creating/deleting unnecessary data during the run
-example_404 = {"error": f"{ENTITY} with id 999999 not found"}
+# Generate fallback for 404 manually; errors use the {"message": ..., "error": {}} shape
+example_404 = {"message": "Transaction type not found: <id>", "error": {}}
 
 
 # ==============================================================================
@@ -195,7 +198,7 @@ def load_or_create_collection():
         collection = {
             "info": {
                 "name": "Badminton Tournament API",
-                "description": f"Auto-generated dynamically from live smoke tests.\nGenerated: {datetime.utcnow().isoformat()}Z",
+                "description": f"Auto-generated dynamically from live smoke tests.\nExamples are captured from disposable fixtures.",
                 "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
             },
             "variable": [
@@ -223,7 +226,7 @@ def find_or_create_folder(collection, folder_name):
 
 def update_collection_timestamp(collection):
     """Update the collection timestamp."""
-    collection["info"]["description"] = f"Auto-generated dynamically from live smoke tests.\nGenerated: {datetime.utcnow().isoformat()}Z"
+    collection["info"]["description"] = f"Auto-generated dynamically from live smoke tests.\nExamples are captured from disposable fixtures."
 
 def build_id_extraction_script(entity, source="list"):
     """Generate Postman test script to extract entity ID from response.
@@ -243,7 +246,7 @@ def build_id_extraction_script(entity, source="list"):
             "type": "text/javascript",
             "exec": [
                 f"// Automatically extract and set {entity}_id from successful response",
-                "if (pm.response.code === 200 || pm.response.code === 201) {",
+                "if (pm.response.code === 200) {",
                 "    try {",
                 "        var jsonData = pm.response.json();",
                 extraction_code,
@@ -267,21 +270,25 @@ def build_id_extraction_script(entity, source="list"):
 # Note: Use 'page_size' not 'limit' to match common API conventions
 list_req_default = build_pm_request("GET", f"/{FOLDER_NAME}", query_params={"page": "1", "page_size": "10"})
 list_req_search = build_pm_request("GET", f"/{FOLDER_NAME}", query_params={"page": "1", "page_size": "10", "search": "fee"})
-get_req = build_pm_request("GET", f"/{FOLDER_NAME}/1")
+get_req = build_pm_request("GET", f"/{FOLDER_NAME}/{{{{transaction_type_id}}}}")
 
 # Load or create collection and get/add folder
 collection, out_file = load_or_create_collection()
+existing_variable_keys = {variable.get("key") for variable in collection.get("variable", [])}
+if "transaction_type_id" not in existing_variable_keys:
+    collection.setdefault("variable", []).append({"key": "transaction_type_id", "value": "", "type": "string"})
 folder = find_or_create_folder(collection, FOLDER_NAME)
 
 # Add items to folder (read-only endpoints only)
+# /transaction-types endpoints are authenticated and require the admin or superadmin role.
 folder["item"] = [
-    pm_item(f"List {ENTITY_PLURAL.replace('_', ' ').title()} (Default)", list_req_default, [
+    pm_item(f"List {ENTITY_PLURAL.replace('_', ' ').title()} (Default) (admin or superadmin)", list_req_default, [
         pm_response("200 OK — Default", "OK", 200, example_list, list_req_default),
-    ]),
-    pm_item(f"List {ENTITY_PLURAL.replace('_', ' ').title()} (With Search)", list_req_search, [
+    ], event=[build_id_extraction_script("transaction_type", source="list")]),
+    pm_item(f"List {ENTITY_PLURAL.replace('_', ' ').title()} (With Search) (admin or superadmin)", list_req_search, [
         pm_response("200 OK — With Search", "OK", 200, example_list_search, list_req_search),
     ]),
-    pm_item(f"Get {ENTITY.replace('_', ' ').title()} by ID", get_req, [
+    pm_item(f"Get {ENTITY.replace('_', ' ').title()} by ID (admin or superadmin)", get_req, [
         pm_response("200 OK", "OK", 200, example_single, get_req),
         pm_response("404 Not Found", "Not Found", 404, example_404, get_req),
     ]),

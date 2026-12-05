@@ -12,7 +12,8 @@ use crate::services::auth_service::Claims;
 use crate::services::player_service::{PlayerListContext, PlayerOperationContext, PlayerService};
 
 /// GET /tournaments/{tournament_id}/players
-/// Public — works with or without Bearer token.
+/// Protected — requires a Bearer token with admin or superadmin access to the tournament.
+/// The minimized unauthenticated viewer variant is GET /public/tournaments/{tournament_id}/players.
 /// Returns a paginated list of players for a specific tournament.
 /// Contextual filtering: superadmin see all players, admins only see players from their assigned tournaments.
 pub async fn list_players(
@@ -21,7 +22,7 @@ pub async fn list_players(
     Path(tournament_id): Path<Uuid>,
     Query(params): Query<PlayerQueryParams>,
 ) -> Result<Json<SuccessResponse<ListResponse<PlayerDto>>>, AppError> {
-    // Extract user_id and is_superadmin from claims if available (public access = no auth context)
+    // Extract user_id and is_superadmin from authenticated claims when present.
     let (user_id, is_superadmin) = match claims {
         Some(Extension(c)) => {
             let uid = uuid::Uuid::parse_str(&c.sub)
@@ -58,8 +59,8 @@ pub async fn list_players(
     )))
 }
 
-/// GET /tournaments/{tournament_id}/players/:id
-/// Public — works with or without Bearer token.
+/// GET /tournaments/{tournament_id}/players/{id}
+/// Protected — requires a Bearer token with admin or superadmin access to the tournament.
 /// Returns a single player by ID.
 pub async fn get_player(
     State(player_service): State<Arc<PlayerService>>,
@@ -69,7 +70,7 @@ pub async fn get_player(
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
 
-    // Extract user_id and is_superadmin from claims if available (public access = no auth context)
+    // Extract user_id and is_superadmin from authenticated claims when present.
     let (user_id, is_superadmin) = match claims {
         Some(Extension(c)) => {
             let uid = uuid::Uuid::parse_str(&c.sub)
@@ -124,7 +125,7 @@ pub async fn create_player(
     )))
 }
 
-/// PUT /tournaments/{tournament_id}/players/:id
+/// PUT /tournaments/{tournament_id}/players/{id}
 /// Protected — requires valid Bearer token.
 /// Updates a player.
 pub async fn update_player(
@@ -154,7 +155,7 @@ pub async fn update_player(
     )))
 }
 
-/// DELETE /tournaments/{tournament_id}/players/:id
+/// DELETE /tournaments/{tournament_id}/players/{id}
 /// Protected — requires valid Bearer token.
 /// Soft deletes a player.
 pub async fn delete_player(
@@ -185,7 +186,7 @@ pub async fn delete_player(
     )))
 }
 
-/// POST /tournaments/{tournament_id}/players/:id/restore
+/// POST /tournaments/{tournament_id}/players/{id}/restore
 /// Protected — requires valid Bearer token.
 /// Restores a soft-deleted player.
 pub async fn restore_player(

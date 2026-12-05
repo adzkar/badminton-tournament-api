@@ -15,6 +15,10 @@ This document describes the billing endpoints that provide comprehensive billing
 /tournaments/{tournament_id}/billing/communities/{community_id}
 ```
 
+## Response envelope
+
+Billing endpoints use endpoint-specific response wrappers containing only a top-level `data` field; they do not use the standard `message` success envelope. The JSON examples below show the payload inside that `data` field. For example, the player outstanding wire shape is `{"data": {"player_id": "...", "...": "..."}}`.
+
 ## Numeric representation
 
 Individual ledger rows store `amount` as a signed 32-bit integer in IDR. Billing outputs that are calculated from multiple rows or priced shuttle usage — paid totals, outstanding totals, required totals, deposit consumption, and community aggregates — are represented as signed 64-bit integers so cumulative IDR values cannot silently wrap or truncate at the 32-bit boundary. Individual receipt rows still expose their stored transaction amount.
@@ -50,6 +54,8 @@ Based on the existing transaction_type table:
 5. `other` - Other transactions (including shuttle usage and overflow payments)
 
 ## Endpoint Specifications
+
+All billing endpoints require authentication and the `admin` or `superadmin` role. Assigned admins are limited to their tournaments. Viewer-role users and public clients have no billing access.
 
 ### 1. Player Billing Endpoints
 
@@ -404,9 +410,10 @@ The receipts summary intentionally uses payment-specific field names. `players_w
 ### Use Cases
 
 1. **Tournament organizers**: Check outstanding payments across communities
-2. **Community managers**: Track payment status of their players
-3. **Players**: View their payment history and outstanding amounts
-4. **Accounting**: Generate reports and reconcile payments
+2. **Tournament staff**: Track payment status of players in assigned tournaments
+3. **Accounting staff**: Generate reports and reconcile payments
+
+Players and viewer-role users do not have direct API access to these billing endpoints.
 
 ## Error Handling
 
@@ -423,8 +430,8 @@ The receipts summary intentionally uses payment-specific field names. `players_w
 
 ```json
 {
-  "error": "Player not found",
-  "message": "Player with ID 456e7890-e12b-34d5-a456-426614174000 not found in tournament"
+  "message": "Player not found: 456e7890-e12b-34d5-a456-426614174000",
+  "error": {}
 }
 ```
 

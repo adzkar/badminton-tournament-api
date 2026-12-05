@@ -78,7 +78,7 @@ pub async fn list_phases(
     )))
 }
 
-/// GET /tournaments/{tournament_id}/phases/:id
+/// GET /tournaments/{tournament_id}/phases/{id}
 /// Protected — requires valid Bearer token.
 /// Returns a single phase by ID.
 pub async fn get_phase(
@@ -163,7 +163,7 @@ pub async fn create_phase(
     )))
 }
 
-/// PUT /tournaments/{tournament_id}/phases/:id
+/// PUT /tournaments/{tournament_id}/phases/{id}
 /// Protected — requires valid Bearer token.
 /// Updates a phase.
 pub async fn update_phase(
@@ -212,7 +212,7 @@ pub async fn update_phase(
     )))
 }
 
-/// DELETE /tournaments/{tournament_id}/phases/:id
+/// DELETE /tournaments/{tournament_id}/phases/{id}
 /// Protected — requires valid Bearer token.
 /// Soft deletes a phase.
 pub async fn delete_phase(
@@ -240,7 +240,7 @@ pub async fn delete_phase(
     )))
 }
 
-/// POST /tournaments/{tournament_id}/phases/:id/restore
+/// POST /tournaments/{tournament_id}/phases/{id}/restore
 /// Protected — requires valid Bearer token.
 /// Restores a soft-deleted phase.
 pub async fn restore_phase(

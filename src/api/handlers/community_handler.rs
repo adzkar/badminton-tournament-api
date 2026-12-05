@@ -16,7 +16,8 @@ use crate::services::community_service::{
 };
 
 /// GET /tournaments/{tournament_id}/communities
-/// Public — no authentication required.
+/// Protected — requires a Bearer token with admin or superadmin access to the tournament.
+/// The minimized unauthenticated viewer variant is GET /public/tournaments/{tournament_id}/communities.
 /// Returns a paginated list of communities for a specific tournament.
 pub async fn list_communities(
     State(community_service): State<Arc<CommunityService>>,
@@ -24,7 +25,7 @@ pub async fn list_communities(
     Path(tournament_id): Path<Uuid>,
     Query(params): Query<CommunityQueryParams>,
 ) -> Result<Json<SuccessResponse<ListResponse<CommunityDto>>>, AppError> {
-    // Extract user_id and is_superadmin from claims if available (public access = no auth context)
+    // Extract user_id and is_superadmin from authenticated claims when present.
     let (user_id, is_superadmin) = match claims {
         Some(Extension(c)) => {
             let uid = uuid::Uuid::parse_str(&c.sub)
@@ -68,8 +69,8 @@ pub async fn list_communities(
     )))
 }
 
-/// GET /tournaments/{tournament_id}/communities/:id
-/// Public — no authentication required.
+/// GET /tournaments/{tournament_id}/communities/{id}
+/// Protected — requires a Bearer token with admin or superadmin access to the tournament.
 /// Returns a single community by ID.
 pub async fn get_community(
     State(community_service): State<Arc<CommunityService>>,
@@ -79,7 +80,7 @@ pub async fn get_community(
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
 
-    // Extract user_id and is_superadmin from claims if available (public access = no auth context)
+    // Extract user_id and is_superadmin from authenticated claims when present.
     let (user_id, is_superadmin) = match claims {
         Some(Extension(c)) => {
             let uid = uuid::Uuid::parse_str(&c.sub)
@@ -134,7 +135,7 @@ pub async fn create_community(
     )))
 }
 
-/// PUT /tournaments/{tournament_id}/communities/:id
+/// PUT /tournaments/{tournament_id}/communities/{id}
 /// Protected — requires valid Bearer token.
 /// Updates a community.
 pub async fn update_community(
@@ -164,7 +165,7 @@ pub async fn update_community(
     )))
 }
 
-/// DELETE /tournaments/{tournament_id}/communities/:id
+/// DELETE /tournaments/{tournament_id}/communities/{id}
 /// Protected — requires valid Bearer token.
 /// Soft deletes a community.
 pub async fn delete_community(
@@ -195,7 +196,7 @@ pub async fn delete_community(
     )))
 }
 
-/// POST /tournaments/{tournament_id}/communities/:id/restore
+/// POST /tournaments/{tournament_id}/communities/{id}/restore
 /// Protected — requires valid Bearer token.
 /// Restores a soft-deleted community.
 pub async fn restore_community(

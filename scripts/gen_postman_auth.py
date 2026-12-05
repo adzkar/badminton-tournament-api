@@ -9,7 +9,6 @@ import os
 import json
 import urllib.request
 import urllib.error
-from datetime import datetime
 
 # ==============================================================================
 # 1. CONFIGURATION & PAYLOADS
@@ -29,13 +28,8 @@ LOGIN_PATH = "/auth/login"
 LOGOUT_PATH = "/auth/logout"
 PROFILE_PATH = "/auth/profile"
 
-# Test User Credentials
-REGISTER_PAYLOAD = {
-    "email": os.environ.get("TEST_REGISTER_EMAIL", ""),
-    "password": os.environ.get("TEST_REGISTER_PASSWORD", ""),
-    "name": "Test User"
-}
-
+# Operator-supplied credentials. Public self-registration is disabled (always 403),
+# so no register credentials are used anywhere in this script.
 LOGIN_PAYLOAD = {
     "email": os.environ.get("TEST_LOGIN_EMAIL", ""),
     "password": os.environ.get("TEST_LOGIN_PASSWORD", "")
@@ -57,9 +51,6 @@ def credential_placeholders(payload, email_variable, password_variable):
     return safe_payload
 
 
-COLLECTION_REGISTER_PAYLOAD = credential_placeholders(
-    REGISTER_PAYLOAD, "test_register_email", "test_register_password"
-)
 COLLECTION_LOGIN_PAYLOAD = credential_placeholders(
     LOGIN_PAYLOAD, "test_login_email", "test_login_password"
 )
@@ -100,42 +91,49 @@ def make_http_call(method, path, token=None, body=None):
 
 print(f"🚀 Starting Dynamic Smoke Test for 'Auth' against {BASE_URL}...")
 
-# Test Register (disabled public endpoint)
-print(f"🧪 Testing POST {REGISTER_PATH} (Disabled)...")
-status_register, register_response = make_http_call("POST", REGISTER_PATH, body=REGISTER_PAYLOAD)
+# Test Register (public endpoint, but disabled — always 403 and no request body is used)
+print(f"🧪 Testing POST {REGISTER_PATH} (public, disabled)...")
+status_register, register_response = make_http_call("POST", REGISTER_PATH)
 if status_register != 403:
     print(f"❌ Expected 403, got {status_register}. Response: {register_response}")
     exit(1)
 
-# Test Login (Public endpoint)
-print(f"🧪 Testing POST {LOGIN_PATH} (Success)...")
-status_200, login_success = make_http_call("POST", LOGIN_PATH, body=LOGIN_PAYLOAD)
-if status_200 not in (200, 201):
-    print(f"❌ Login failed! Status: {status_200}, Response: {login_success}")
-    exit(1)
+# Test Login (Public endpoint). A pre-authenticated token can be reused for the
+# protected profile capture, but only operator-supplied credentials can produce a
+# truthful live login success example.
+supplied_token = os.environ.get("TEST_AUTH_TOKEN")
+login_success = None
+status_login = None
+token = supplied_token
+if LOGIN_PAYLOAD["email"] and LOGIN_PAYLOAD["password"]:
+    print(f"🧪 Testing POST {LOGIN_PATH} (Success)...")
+    status_login, login_success = make_http_call("POST", LOGIN_PATH, body=LOGIN_PAYLOAD)
+    if status_login != 200:
+        print(f"❌ Login failed! Expected 200 per ADR-0005, got {status_login}. Response: {login_success}")
+        exit(1)
 
-print(f"🔍 Login response: {login_success}")
-
-# Extract token - try different response structures
-token = None
-if isinstance(login_success, dict):
-    token = login_success.get("token") or login_success.get("access_token")
-    # Check if token is in data field
-    if not token and "data" in login_success:
-        data = login_success["data"]
+    print("🔍 Login response received; token contents are not printed")
+    if isinstance(login_success, dict):
+        data = login_success.get("data")
         if isinstance(data, dict):
-            token = data.get("token") or data.get("access_token")
+            token = data.get("token")
 
-if not token:
-    print("❌ Could not extract token from login response!")
-    print(f"Available keys: {login_success.keys() if isinstance(login_success, dict) else 'Not a dict'}")
+    if not token:
+        print("❌ Could not extract token from login response data.token!")
+        print(f"Available keys: {login_success.keys() if isinstance(login_success, dict) else 'Not a dict'}")
+        exit(1)
+    print("✔ Token acquired.")
+elif token:
+    print("🔑 Using TEST_AUTH_TOKEN for protected auth captures; skipping the live login success example because login credentials were not supplied.")
+else:
+    print("❌ Set TEST_AUTH_TOKEN or both TEST_LOGIN_EMAIL and TEST_LOGIN_PASSWORD.")
     exit(1)
-print("✔ Token acquired.")
 
 print(f"🧪 Testing POST {LOGIN_PATH} (Bad Request)...")
 status_401, login_bad = make_http_call("POST", LOGIN_PATH, body=LOGIN_BAD_PAYLOAD)
-if status_401 not in (400, 401):
-    print(f"⚠️ Expected 401/400, got {status_401}. Response: {login_bad}")
+if status_401 != 401:
+    print(f"❌ Expected 401 for invalid credentials, got {status_401}. Response: {login_bad}")
+    exit(1)
 
 # Test Profile (Protected endpoint)
 print(f"🧪 Testing GET {PROFILE_PATH} (Protected)...")
@@ -148,27 +146,55 @@ if status_200 != 200:
 print(f"🧪 Testing GET {PROFILE_PATH} (No Token)...")
 status_401, profile_unauthorized = make_http_call("GET", PROFILE_PATH)
 if status_401 != 401:
-    print(f"⚠️ Expected 401, got {status_401}. Response: {profile_unauthorized}")
+    print(f"❌ Expected 401, got {status_401}. Response: {profile_unauthorized}")
+    exit(1)
 
 # Test Logout (Public endpoint)
 print(f"🧪 Testing POST {LOGOUT_PATH}...")
-status_200, logout_success = make_http_call("POST", LOGOUT_PATH, token=token)
-if status_200 not in (200, 204):
-    print(f"⚠️ Logout returned {status_200}. Response: {logout_success}")
+status_200, logout_success = make_http_call("POST", LOGOUT_PATH)
+if status_200 != 200:
+    print(f"❌ Expected 200 for logout per ADR-0005, got {status_200}. Response: {logout_success}")
+    exit(1)
 
 # Test Root endpoint
 print(f"🧪 Testing GET /...")
 status_200, root_response = make_http_call("GET", "/")
 if status_200 != 200:
     print(f"❌ Root endpoint failed! Status: {status_200}, Response: {root_response}")
+    exit(1)
 
-# Test Health endpoint
+# Test Health endpoints
 print(f"🧪 Testing GET /health...")
 status_200, health_response = make_http_call("GET", "/health")
 if status_200 != 200:
     print(f"❌ Health endpoint failed! Status: {status_200}, Response: {health_response}")
+    exit(1)
+
+print(f"🧪 Testing GET /health/live...")
+status_200, health_live_response = make_http_call("GET", "/health/live")
+if status_200 != 200:
+    print(f"❌ Liveness endpoint failed! Status: {status_200}, Response: {health_live_response}")
+    exit(1)
+
+print(f"🧪 Testing GET /health/ready...")
+status_200, health_ready_response = make_http_call("GET", "/health/ready")
+if status_200 != 200:
+    print(f"❌ Readiness endpoint failed! Status: {status_200}, Response: {health_ready_response}")
+    exit(1)
 
 print("✅ Smoke tests passed. Real data captured successfully.")
+
+
+def redact_user_profile(user):
+    """Redact operator-account identity fields while preserving the response shape."""
+    if not isinstance(user, dict):
+        return
+    if "id" in user:
+        user["id"] = "00000000-0000-0000-0000-000000000000"
+    if "name" in user:
+        user["name"] = "Example User"
+    if "email" in user:
+        user["email"] = "{{test_login_email}}"
 
 
 def redact_auth_response(response):
@@ -180,11 +206,10 @@ def redact_auth_response(response):
     if isinstance(data, dict):
         if "token" in data:
             data["token"] = "<redacted-example-token>"
-        if "email" in data:
-            data["email"] = "{{test_login_email}}"
-        user = data.get("user")
-        if isinstance(user, dict) and "email" in user:
-            user["email"] = "{{test_login_email}}"
+        if "user" in data:
+            redact_user_profile(data.get("user"))
+        elif "email" in data:
+            redact_user_profile(data)
     if "token" in redacted:
         redacted["token"] = "<redacted-example-token>"
     if "email" in redacted:
@@ -247,7 +272,7 @@ def load_or_create_collection():
         collection = {
             "info": {
                 "name": "Badminton Tournament API",
-                "description": f"Auto-generated dynamically from live smoke tests.\nGenerated: {datetime.utcnow().isoformat()}Z",
+                "description": f"Auto-generated dynamically from live smoke tests.\nExamples are captured from disposable fixtures.",
                 "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
             },
             "variable": [
@@ -263,8 +288,6 @@ def ensure_collection_variables(collection):
     variables = collection.setdefault("variable", [])
     existing = {variable.get("key") for variable in variables}
     for key in (
-        "test_register_email",
-        "test_register_password",
         "test_login_email",
         "test_login_password",
     ):
@@ -288,34 +311,43 @@ def find_or_create_folder(collection, folder_name):
 
 def update_collection_timestamp(collection):
     """Update the collection timestamp."""
-    collection["info"]["description"] = f"Auto-generated dynamically from live smoke tests.\nGenerated: {datetime.utcnow().isoformat()}Z"
+    collection["info"]["description"] = f"Auto-generated dynamically from live smoke tests.\nExamples are captured from disposable fixtures."
 
 # Build requests for auth endpoints
-register_req = build_pm_request("POST", REGISTER_PATH, COLLECTION_REGISTER_PAYLOAD, auth_required=False)
+# Register is disabled and uses no request body, so the collection entry carries none.
+register_req = build_pm_request("POST", REGISTER_PATH, auth_required=False)
 login_req = build_pm_request("POST", LOGIN_PATH, COLLECTION_LOGIN_PAYLOAD, auth_required=False)
 login_bad_req = build_pm_request("POST", LOGIN_PATH, LOGIN_BAD_PAYLOAD, auth_required=False)
 profile_req = build_pm_request("GET", PROFILE_PATH, auth_required=True)
 profile_no_auth_req = build_pm_request("GET", PROFILE_PATH, auth_required=False)
-logout_req = build_pm_request("POST", LOGOUT_PATH, auth_required=True)
+logout_req = build_pm_request("POST", LOGOUT_PATH, auth_required=False)
 
 # Build requests for root endpoints (separate folder)
 root_req = build_pm_request("GET", "/")
 health_req = build_pm_request("GET", "/health")
+health_live_req = build_pm_request("GET", "/health/live")
+health_ready_req = build_pm_request("GET", "/health/ready")
 
 # Load or create collection and get/add auth folder
 collection, out_file = load_or_create_collection()
 ensure_collection_variables(collection)
 auth_folder = find_or_create_folder(collection, FOLDER_NAME)
 
+login_responses = []
+if login_success is not None:
+    login_responses.append(
+        pm_response("200 OK", "OK", status_login, redact_auth_response(login_success), login_req)
+    )
+login_responses.append(
+    pm_response("401 Unauthorized", "Unauthorized", status_401, login_bad, login_bad_req)
+)
+
 # Add auth items to auth folder
 auth_folder["item"] = [
-    pm_item("Register User", register_req, [
+    pm_item("Register User (public, disabled)", register_req, [
         pm_response("403 Forbidden", "Forbidden", status_register, register_response, register_req),
     ]),
-    pm_item("Login", login_req, [
-        pm_response("200 OK", "OK", status_200, redact_auth_response(login_success), login_req),
-        pm_response("401 Unauthorized", "Unauthorized", status_401, login_bad, login_bad_req),
-    ], event=[
+    pm_item("Login (public)", login_req, login_responses, event=[
         {
             "listen": "test",
             "script": {
@@ -326,7 +358,7 @@ auth_folder["item"] = [
                     "    try {",
                     "        var jsonData = pm.response.json();",
                     "        // Token is in data.token field based on API response structure",
-                    "        var token = jsonData.data ? jsonData.data.token : jsonData.token;",
+                    "        var token = jsonData.data ? jsonData.data.token : null;",
                     "        if (token) {",
                     "            pm.collectionVariables.set('token', token);",
                     "            console.log('Token set successfully');",
@@ -339,11 +371,11 @@ auth_folder["item"] = [
             }
         }
     ]),
-    pm_item("Get Profile", profile_req, [
+    pm_item("Get Profile (authenticated)", profile_req, [
         pm_response("200 OK", "OK", status_200, redact_auth_response(profile_success), profile_req),
         pm_response("401 Unauthorized", "Unauthorized", status_401, profile_unauthorized, profile_no_auth_req),
     ]),
-    pm_item("Logout", logout_req, [
+    pm_item("Logout (public)", logout_req, [
         pm_response("200 OK", "OK", status_200, logout_success, logout_req),
     ]),
 ]
@@ -351,11 +383,17 @@ auth_folder["item"] = [
 # Add root folder for root endpoints
 root_folder = find_or_create_folder(collection, "root")
 root_folder["item"] = [
-    pm_item("API Info", root_req, [
-        pm_response("200 OK", "OK", status_200, root_response, root_req),
+    pm_item("API Info (public)", root_req, [
+        pm_response("200 OK", "OK", 200, root_response, root_req),
     ]),
-    pm_item("Health Check", health_req, [
-        pm_response("200 OK", "OK", status_200, health_response, health_req),
+    pm_item("Health Check (public)", health_req, [
+        pm_response("200 OK", "OK", 200, health_response, health_req),
+    ]),
+    pm_item("Liveness Check (public)", health_live_req, [
+        pm_response("200 OK", "OK", 200, health_live_response, health_live_req),
+    ]),
+    pm_item("Readiness Check (public)", health_ready_req, [
+        pm_response("200 OK", "OK", 200, health_ready_response, health_ready_req),
     ]),
 ]
 

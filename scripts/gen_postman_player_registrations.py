@@ -1,15 +1,29 @@
 #!/usr/bin/env python3
 """
-Dynamic Postman Collection Generator.
+Dynamic Postman Collection Generator for player registrations.
 Performs a live smoke test against the API to capture real responses,
 then appends to a single Postman v2.1 compatible JSON collection with folder structure.
+
+Endpoint inventory (see docs/endpoint_policy_matrix.md and docs/features/PUBLIC_API_ENDPOINTS.md):
+- GET  /tournaments/{tournament_id}/player-registrations                             (protected staff list)
+- GET  /tournaments/{tournament_id}/player-registrations/{player_id}                 (protected staff detail)
+- POST /tournaments/{tournament_id}/player-registrations/{player_id}/register        (protected staff mutation)
+- DELETE /tournaments/{tournament_id}/player-registrations/{player_id}/register      (protected staff deletion)
+- GET  /tournaments/{tournament_id}/player-registrations/summary                     (protected summary)
+
+The minimized public QR detail/mutation pair is intentionally covered once in
+gen_postman_public.py rather than duplicated in this protected staff folder.
+
+All successful reads, mutations, and actions return HTTP 200 (never 201/204).
+Error responses use the envelope {"message": "...", "error": {}}.
 """
 
 import os
 import json
 import urllib.request
 import urllib.error
-from datetime import datetime
+
+from postman_smoke_fixture import FixtureError, create_base_tournament_fixture
 
 # ==============================================================================
 # 1. CONFIGURATION & PAYLOADS
@@ -22,42 +36,37 @@ ENTITY = "player_registration"
 ENTITY_PLURAL = "player_registrations"
 
 # Folder Structure: The folder name in Postman collection
-# Use "root" for endpoints at / (no folder nesting)
-# Use resource name for endpoints like /auth, /users, etc.
-FOLDER_NAME = "player_registrations"  # e.g., "users", "auth", "root"
+FOLDER_NAME = "player_registrations"
 
-# Auth Configuration
+# Auth Configuration.
+# Public self-registration via /auth/register is disabled API-wide, so protected
+# setup relies exclusively on a pre-provisioned login account.
 USE_AUTH = True
 LOGIN_PATH = "/auth/login"
-REGISTER_PATH = "/auth/register"
-
-# Register a test user first, then login with those credentials
-REGISTER_PAYLOAD = {
-    "email": os.environ.get("TEST_REGISTER_EMAIL", ""),
-    "password": os.environ.get("TEST_REGISTER_PASSWORD", ""),
-    "name": "Test Player Reg User"
-}
-
 LOGIN_PAYLOAD = {
     "email": os.environ.get("TEST_LOGIN_EMAIL", ""),
     "password": os.environ.get("TEST_LOGIN_PASSWORD", "")
 }
 
-# --- Request Payloads for Smoke Test ---
-# Player registration is a nested resource under tournaments
-# No body needed for registration (it's a POST to register a player to a tournament)
-# The endpoints are:
-# - GET /tournaments/:tournament_id/players/:player_id (public)
-# - POST /tournaments/:tournament_id/players/:player_id/register (public)
-# - GET /tournaments/:tournament_id/players (protected)
-# - DELETE /tournaments/:tournament_id/players/:player_id/register (protected)
-# - GET /tournaments/:tournament_id/registrations/summary (protected)
 
-# No CREATE body needed - registration is done via POST to register endpoint
-CREATE_BODY_SUCCESS = None
-CREATE_BODY_BAD_REQUEST = None
-UPDATE_BODY = None
+# device_info is optional on the protected staff registration endpoint, limited
+# to 512 bytes, and echoed in the staff response. The public QR variants and
+# their minimized examples are covered by gen_postman_public.py.
+STAFF_REGISTER_BODY = {
+    "device_info": "postman-smoke-test-device"
+}
 
+STATUS_LABELS = {
+    200: "OK",
+    400: "Bad Request",
+    401: "Unauthorized",
+    403: "Forbidden",
+    404: "Not Found",
+    409: "Conflict",
+    429: "Too Many Requests",
+    500: "Internal Server Error",
+    503: "Service Unavailable",
+}
 
 # ==============================================================================
 # 2. API CLIENT (No external dependencies)
@@ -70,7 +79,7 @@ def make_http_call(method, path, token=None, body=None):
         headers["Authorization"] = f"Bearer {token}"
 
     req = urllib.request.Request(url, method=method, headers=headers)
-    if body:
+    if body is not None:
         req.data = json.dumps(body).encode("utf-8")
 
     try:
@@ -86,104 +95,106 @@ def make_http_call(method, path, token=None, body=None):
             return e.code, json.loads(res_body) if res_body else None
         except json.JSONDecodeError:
             return e.code, res_body if res_body else None
+    except urllib.error.URLError as e:
+        print(f"❌ Could not connect to {BASE_URL}: {e}")
+        exit(1)
 
 # ==============================================================================
 # 3. SMOKE TEST RUNNER
 # ==============================================================================
-# NOTE: Customize this section based on your API's actual endpoints.
-# The default below assumes standard CRUD operations.
-# For non-CRUD APIs (e.g., auth), you may need to add/remove test calls.
 
 print(f"🚀 Starting Dynamic Smoke Test for '{ENTITY_PLURAL}' against {BASE_URL}...")
 
-token = None
-if USE_AUTH:
-    # First register a test user
-    print(f"🔑 Registering test user via {REGISTER_PATH}...")
-    status, register_res = make_http_call("POST", REGISTER_PATH, body=REGISTER_PAYLOAD)
-    if status not in (200, 201):
-        print(f"⚠️ Register returned {status}. User might already exist. Response: {register_res}")
-    else:
-        print("✔ Test user registered.")
-    
-    # Then login
+token = os.environ.get("TEST_AUTH_TOKEN")
+if token:
+    print("🔑 Using pre-authenticated TEST_AUTH_TOKEN for protected smoke-test setup.")
+elif USE_AUTH:
     print(f"🔑 Authenticating via {LOGIN_PATH}...")
     status, auth_res = make_http_call("POST", LOGIN_PATH, body=LOGIN_PAYLOAD)
-    if status not in (200, 201):
+    if status != 200:
         print(f"❌ Login failed! Status: {status}, Response: {auth_res}")
+        print("   Set TEST_LOGIN_EMAIL/TEST_LOGIN_PASSWORD for a pre-provisioned account.")
         exit(1)
 
-    # Adjust this key based on your actual login response structure (e.g., auth_res["data"]["token"])
     token = auth_res.get("token") or auth_res.get("access_token")
-    # Check if token is in data field
-    if not token and "data" in auth_res:
-        data = auth_res["data"]
-        if isinstance(data, dict):
-            token = data.get("token") or data.get("access_token")
+    if not token and isinstance(auth_res, dict) and isinstance(auth_res.get("data"), dict):
+        token = auth_res["data"].get("token") or auth_res["data"].get("access_token")
     if not token:
         print("❌ Could not extract token from login response!")
-        print(f"Login response: {auth_res}")
+        print(f"Available keys: {auth_res.keys() if isinstance(auth_res, dict) else 'Not a dict'}")
         exit(1)
     print("✔ Token acquired.")
 
-# === CUSTOMIZE YOUR TESTS BELOW ===
-# Player registration is a nested resource under tournaments
-# We need tournament_id and player_id for the endpoints
-# For smoke tests, we'll use placeholder IDs that should exist in the test database
+# --- Disposable fixture setup -------------------------------------------------
+# Create a fresh tournament and player for this script. Registration mutations
+# must never target or pre-clean rows in an arbitrary operator tournament.
 
-TOURNAMENT_ID = "00000000-0000-0000-0000-000000000001"  # Adjust based on your test data
-PLAYER_ID = "00000000-0000-0000-0000-000000000001"  # Adjust based on your test data
+print("🧪 Creating a disposable tournament/player fixture for registration smoke tests...")
+try:
+    fixture = create_base_tournament_fixture(BASE_URL, token, "Registration Smoke")
+except FixtureError as error:
+    print(f"❌ Failed to create disposable registration fixture: {error}")
+    exit(1)
+TOURNAMENT_ID = fixture["tournament_id"]
+PLAYER_ID = fixture["player_id"]
+print(f"✔ Using tournament_id: {TOURNAMENT_ID}")
+print(f"✔ Using player_id: {PLAYER_ID}")
 
-# Test public endpoint: Get tournament player
-print(f"🧪 Testing GET /tournaments/{TOURNAMENT_ID}/players/{PLAYER_ID} (Public)...")
-status_200, example_get_player = make_http_call("GET", f"/tournaments/{TOURNAMENT_ID}/players/{PLAYER_ID}")
-if status_200 != 200:
-    print(f"⚠️ Expected 200, got {status_200}. Response: {example_get_player}")
-    # Might not exist, continue with other tests
+# --- Protected staff endpoints -----------------------------------------------
 
-# Test public endpoint: Register player to tournament
-print(f"🧪 Testing POST /tournaments/{TOURNAMENT_ID}/players/{PLAYER_ID}/register (Public)...")
-status_201, example_register = make_http_call("POST", f"/tournaments/{TOURNAMENT_ID}/players/{PLAYER_ID}/register")
-if status_201 not in (200, 201, 404, 500):
-    print(f"⚠️ Expected 200/201, got {status_201}. Response: {example_register}")
-    # Player might already be registered or data doesn't exist, continue
-
-# Test protected endpoint: List tournament players
 print(f"🧪 Testing GET /tournaments/{TOURNAMENT_ID}/player-registrations (Protected)...")
-status_200, example_list_players = make_http_call("GET", f"/tournaments/{TOURNAMENT_ID}/player-registrations", token=token)
-if status_200 != 200:
-    print(f"⚠️ Expected 200, got {status_200}. Response: {example_list_players}")
-    # Tournament might not exist or user doesn't have access, continue
+cap_list = make_http_call("GET", f"/tournaments/{TOURNAMENT_ID}/player-registrations", token=token)
+if cap_list[0] != 200:
+    print(f"⚠️ Expected 200, got {cap_list[0]}. Response: {cap_list[1]}")
 
-# Test protected endpoint: Get registration summary
-print(f"🧪 Testing GET /tournaments/{TOURNAMENT_ID}/registrations/summary (Protected)...")
-status_200, example_summary = make_http_call("GET", f"/tournaments/{TOURNAMENT_ID}/registrations/summary", token=token)
-if status_200 != 200:
-    print(f"⚠️ Expected 200, got {status_200}. Response: {example_summary}")
-    # Tournament might not exist or user doesn't have access, continue
+print(f"🧪 Testing GET /tournaments/{TOURNAMENT_ID}/player-registrations without token (expect 401)...")
+cap_list_unauthenticated = make_http_call("GET", f"/tournaments/{TOURNAMENT_ID}/player-registrations")
+if cap_list_unauthenticated[0] != 401:
+    print(f"⚠️ Expected 401, got {cap_list_unauthenticated[0]}. Response: {cap_list_unauthenticated[1]}")
 
-# Test protected endpoint: Delete registration
-print(f"🧪 Testing DELETE /tournaments/{TOURNAMENT_ID}/players/{PLAYER_ID}/register (Protected)...")
-status_204, example_delete = make_http_call("DELETE", f"/tournaments/{TOURNAMENT_ID}/players/{PLAYER_ID}/register", token=token)
-if status_204 not in (200, 204, 404, 403):
-    print(f"⚠️ Expected 200/204, got {status_204}. Response: {example_delete}")
-    # Player might not be registered or user doesn't have access, continue
+print(f"🧪 Testing GET /tournaments/{TOURNAMENT_ID}/player-registrations/{PLAYER_ID} (Protected staff detail)...")
+cap_staff_detail = make_http_call(
+    "GET", f"/tournaments/{TOURNAMENT_ID}/player-registrations/{PLAYER_ID}", token=token
+)
+if cap_staff_detail[0] != 200:
+    print(f"⚠️ Expected 200, got {cap_staff_detail[0]}. Response: {cap_staff_detail[1]}")
 
-# === END CUSTOM TESTS ===
+print(f"🧪 Testing GET /tournaments/{TOURNAMENT_ID}/player-registrations/summary (Protected)...")
+cap_summary = make_http_call("GET", f"/tournaments/{TOURNAMENT_ID}/player-registrations/summary", token=token)
+if cap_summary[0] != 200:
+    print(f"⚠️ Expected 200, got {cap_summary[0]}. Response: {cap_summary[1]}")
 
-print("✅ Smoke tests passed. Real data captured successfully.")
+print(f"🧪 Testing POST /tournaments/{TOURNAMENT_ID}/player-registrations/{PLAYER_ID}/register (Protected staff mutation)...")
+cap_staff_register = make_http_call(
+    "POST",
+    f"/tournaments/{TOURNAMENT_ID}/player-registrations/{PLAYER_ID}/register",
+    token=token,
+    body=STAFF_REGISTER_BODY,
+)
+if cap_staff_register[0] != 200:
+    print(f"⚠️ Expected 200, got {cap_staff_register[0]}. Response: {cap_staff_register[1]}")
 
-# Generate fallback for 404 manually to avoid creating/deleting unnecessary data during the run
-example_404 = {"error": "Player registration not found"}
-example_401 = {"error": "Unauthorized access"}
+print(f"🧪 Testing DELETE /tournaments/{TOURNAMENT_ID}/player-registrations/{PLAYER_ID}/register (Protected)...")
+cap_delete = make_http_call(
+    "DELETE", f"/tournaments/{TOURNAMENT_ID}/player-registrations/{PLAYER_ID}/register", token=token
+)
+if cap_delete[0] != 200:
+    print(f"⚠️ Expected 200, got {cap_delete[0]}. Response: {cap_delete[1]}")
+
+print("✅ Smoke tests finished. Real data captured successfully.")
+
+# Static reference error examples using the canonical {"message": "...", "error": {}}
+# envelope. Live captures are preferred wherever the smoke test produced them.
+example_401 = {"message": "Unauthorized", "error": {}}
+example_403 = {"message": "Forbidden", "error": {}}
+example_404_player = {"message": f"Player not found: {PLAYER_ID}", "error": {}}
+example_404_registration = {"message": f"Player registration not found: {PLAYER_ID}", "error": {}}
+example_409_duplicate = {"message": "Player already registered for this tournament", "error": {}}
 
 
 # ==============================================================================
 # 4. POSTMAN COLLECTION BUILDER
 # ==============================================================================
-# NOTE: Customize this section based on your API's actual endpoints.
-# The default below assumes standard CRUD operations.
-# For non-CRUD APIs (e.g., auth), you may need to add/remove items and set auth_required=False for public endpoints.
 
 def build_pm_request(method, path, body=None, auth_required=True, query_params=None):
     headers = [
@@ -197,7 +208,7 @@ def build_pm_request(method, path, body=None, auth_required=True, query_params=N
         "host": ["{{base_url}}"],
         "path": [p for p in path.split("/") if p]
     }
-    
+
     if query_params:
         query_str = "&".join([f"{k}={v}" for k, v in query_params.items()])
         url_obj["raw"] = f"{{{{base_url}}}}{path}?{query_str}"
@@ -229,12 +240,20 @@ def pm_response(name, status, code, body, original_request=None):
         "body": json.dumps(body, indent=2) if body else ""
    }
 
+def captured_example(capture, request):
+    """Build a truthfully labeled Postman example from a captured (status, body) tuple."""
+    if capture is None:
+        return None
+    status, body = capture
+    label = STATUS_LABELS.get(status, "Unexpected")
+    return pm_response(f"{status} {label}", label, status, body, request)
+
 def load_or_create_collection():
     """Load existing collection or create new one."""
     out_dir = os.path.join(os.path.dirname(__file__), "..", "postman")
     os.makedirs(out_dir, exist_ok=True)
     out_file = os.path.join(out_dir, "api_collection.json")
-    
+
     if os.path.exists(out_file):
         with open(out_file, "r") as f:
             return json.load(f), out_file
@@ -243,7 +262,7 @@ def load_or_create_collection():
         collection = {
             "info": {
                 "name": "Badminton Tournament API",
-                "description": f"Auto-generated dynamically from live smoke tests.\nGenerated: {datetime.utcnow().isoformat()}Z",
+                "description": f"Auto-generated dynamically from live smoke tests.\nExamples are captured from disposable fixtures.",
                 "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
             },
             "variable": [
@@ -256,12 +275,19 @@ def load_or_create_collection():
         }
         return collection, out_file
 
+def ensure_collection_variables(collection, keys):
+    """Append missing collection variables without disturbing existing values."""
+    existing = {variable.get("key") for variable in collection.get("variable", [])}
+    for key in keys:
+        if key not in existing:
+            collection.setdefault("variable", []).append({"key": key, "value": "", "type": "string"})
+
 def find_or_create_folder(collection, folder_name):
     """Find existing folder or create new one."""
     for item in collection["item"]:
         if item.get("name") == folder_name and "item" in item:
             return item
-    
+
     # Create new folder
     new_folder = {
         "name": folder_name,
@@ -272,27 +298,30 @@ def find_or_create_folder(collection, folder_name):
 
 def update_collection_timestamp(collection):
     """Update the collection timestamp."""
-    collection["info"]["description"] = f"Auto-generated dynamically from live smoke tests.\nGenerated: {datetime.utcnow().isoformat()}Z"
+    collection["info"]["description"] = f"Auto-generated dynamically from live smoke tests.\nExamples are captured from disposable fixtures."
 
 def build_id_extraction_script(entity, source="list"):
     """Generate Postman test script to extract entity ID from response.
-    
+
     Args:
         entity: Entity name (e.g., 'user', 'tournament')
         source: 'list' to extract from data.items[0].id, 'create' to extract from data.id
+
+    Successful mutations and reads are always HTTP 200 in this API, so the
+    extraction trigger intentionally matches exactly 200 and nothing else.
     """
     if source == "list":
         extraction_code = "var id = jsonData.data.items[0].id;"
     else:  # create
         extraction_code = "var id = jsonData.data.id;"
-    
+
     return {
         "listen": "test",
         "script": {
             "type": "text/javascript",
             "exec": [
                 f"// Automatically extract and set {entity}_id from successful response",
-                "if (pm.response.code === 200 || pm.response.code === 201) {",
+                "if (pm.response.code === 200) {",
                 "    try {",
                 "        var jsonData = pm.response.json();",
                 extraction_code,
@@ -308,44 +337,97 @@ def build_id_extraction_script(entity, source="list"):
         }
     }
 
-# === CUSTOMIZE YOUR COLLECTION ITEMS BELOW ===
-# Player registration endpoints are nested under tournaments
-# Public endpoints (no auth required)
-get_player_req = build_pm_request("GET", "/tournaments/{{tournament_id}}/players/{{player_id}}", auth_required=False)
-register_player_req = build_pm_request("POST", "/tournaments/{{tournament_id}}/players/{{player_id}}/register", auth_required=False)
+# === COLLECTION ITEMS ===
+# Protected staff endpoints require admin/superadmin tournament access and send
+# Bearer {{token}}. Public QR endpoints are intentionally represented only in the
+# complete `public` folder generated by gen_postman_public.py.
 
-# Protected endpoints (admin and superadmin with contextual access)
-list_players_req = build_pm_request("GET", "/tournaments/{{tournament_id}}/player-registrations", auth_required=True)
-get_summary_req = build_pm_request("GET", "/tournaments/{{tournament_id}}/registrations/summary", auth_required=True)
-delete_registration_req = build_pm_request("DELETE", "/tournaments/{{tournament_id}}/players/{{player_id}}/register", auth_required=True)
+list_registrations_req = build_pm_request(
+    "GET",
+    "/tournaments/{{tournament_id}}/player-registrations",
+    auth_required=True,
+    query_params={"page": "1", "page_size": "10"},
+)
+staff_detail_req = build_pm_request(
+    "GET",
+    "/tournaments/{{tournament_id}}/player-registrations/{{player_id}}",
+    auth_required=True,
+)
+staff_register_req = build_pm_request(
+    "POST",
+    "/tournaments/{{tournament_id}}/player-registrations/{{player_id}}/register",
+    body=STAFF_REGISTER_BODY,
+    auth_required=True,
+)
+delete_registration_req = build_pm_request(
+    "DELETE",
+    "/tournaments/{{tournament_id}}/player-registrations/{{player_id}}/register",
+    auth_required=True,
+)
+summary_req = build_pm_request(
+    "GET",
+    "/tournaments/{{tournament_id}}/player-registrations/summary",
+    auth_required=True,
+)
 
 # Load or create collection and get/add folder
 collection, out_file = load_or_create_collection()
+ensure_collection_variables(collection, ["tournament_id", "player_id"])
 folder = find_or_create_folder(collection, FOLDER_NAME)
+
+# --- Assemble truthfully labeled example responses per request ----------------
+
+list_responses = []
+captured = captured_example(cap_list, list_registrations_req)
+if captured:
+    list_responses.append(captured)
+captured = captured_example(cap_list_unauthenticated, list_registrations_req)
+if captured:
+    list_responses.append(captured)
+else:
+    list_responses.append(pm_response("401 Unauthorized", "Unauthorized", 401, example_401, list_registrations_req))
+
+staff_detail_responses = []
+captured = captured_example(cap_staff_detail, staff_detail_req)
+if captured:
+    staff_detail_responses.append(captured)
+staff_detail_responses.append(pm_response("401 Unauthorized", "Unauthorized", 401, example_401, staff_detail_req))
+if not cap_staff_detail or cap_staff_detail[0] != 404:
+    staff_detail_responses.append(pm_response("404 Not Found", "Not Found", 404, example_404_player, staff_detail_req))
+
+staff_register_responses = []
+captured = captured_example(cap_staff_register, staff_register_req)
+if captured:
+    staff_register_responses.append(captured)
+staff_register_responses.append(pm_response("401 Unauthorized", "Unauthorized", 401, example_401, staff_register_req))
+staff_register_responses.append(pm_response("403 Forbidden", "Forbidden", 403, example_403, staff_register_req))
+if not cap_staff_register or cap_staff_register[0] != 409:
+    staff_register_responses.append(pm_response("409 Conflict", "Conflict", 409, example_409_duplicate, staff_register_req))
+
+delete_responses = []
+captured = captured_example(cap_delete, delete_registration_req)
+if captured:
+    delete_responses.append(captured)
+delete_responses.append(pm_response("401 Unauthorized", "Unauthorized", 401, example_401, delete_registration_req))
+if not cap_delete or cap_delete[0] != 404:
+    delete_responses.append(pm_response("404 Not Found", "Not Found", 404, example_404_registration, delete_registration_req))
+
+summary_responses = []
+captured = captured_example(cap_summary, summary_req)
+if captured:
+    summary_responses.append(captured)
+summary_responses.append(pm_response("401 Unauthorized", "Unauthorized", 401, example_401, summary_req))
+summary_responses.append(pm_response("403 Forbidden", "Forbidden", 403, example_403, summary_req))
 
 # Add items to folder
 folder["item"] = [
-    # Public endpoints
-    pm_item("Get Tournament Player (Public)", get_player_req, [
-        pm_response("200 OK", "OK", 200, example_get_player, get_player_req),
-        pm_response("404 Not Found", "Not Found", 404, example_404, get_player_req),
-    ]),
-    pm_item("Register Player to Tournament (Public)", register_player_req, [
-        pm_response("201 Created", "Created", 201, example_register, register_player_req),
-    ]),
-    # Protected endpoints
-    pm_item("List Tournament Players (Protected)", list_players_req, [
-        pm_response("200 OK", "OK", 200, example_list_players, list_players_req),
-        pm_response("401 Unauthorized", "Unauthorized", 401, example_401, list_players_req),
-    ]),
-    pm_item("Get Registration Summary (Protected)", get_summary_req, [
-        pm_response("200 OK", "OK", 200, example_summary, get_summary_req),
-        pm_response("401 Unauthorized", "Unauthorized", 401, example_401, get_summary_req),
-    ]),
-    pm_item("Delete Player Registration (Protected)", delete_registration_req, [
-        pm_response("204 No Content", "No Content", 204, None, delete_registration_req),
-        pm_response("401 Unauthorized", "Unauthorized", 401, example_401, delete_registration_req),
-    ]),
+    # Protected staff endpoints (admin/superadmin tournament access)
+    pm_item("List Tournament Player Registrations (Protected)", list_registrations_req, list_responses,
+            event=[build_id_extraction_script("player", "list")]),
+    pm_item("Get Player Registration for Staff (Protected)", staff_detail_req, staff_detail_responses),
+    pm_item("Register Player as Staff (Protected)", staff_register_req, staff_register_responses),
+    pm_item("Delete Player Registration (Protected)", delete_registration_req, delete_responses),
+    pm_item("Get Registration Summary (Protected)", summary_req, summary_responses),
 ]
 
 # Update collection timestamp
@@ -355,6 +437,6 @@ update_collection_timestamp(collection)
 if __name__ == "__main__":
     with open(out_file, "w") as f:
         json.dump(collection, f, indent=2)
-        
+
     print(f"📄 Postman collection updated: {out_file}")
     print(f"📁 Folder '{FOLDER_NAME}' added/updated in collection")

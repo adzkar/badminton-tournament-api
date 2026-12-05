@@ -13,13 +13,13 @@ This document provides a comprehensive recap of the implementation status, mappi
 | Users & Roles            | 4      | 4                      | ✅ Complete | None |
 | Tournaments              | 1      | 1                      | ✅ Complete | None |
 | Communities & Players    | 4      | 4                      | ✅ Complete | None |
-| Groups & Standings       | 4      | 4                      | ✅ Complete | None |
-| Courts                   | 1      | 1                      | ✅ Complete | None |
-| Phases, Rounds & Matches | 4      | 4                      | ✅ Complete | None |
+| Groups & Standings       | 4      | 4                      | ✅ Complete | Broader deterministic head-to-head correctness remains tracked in #25 |
+| Courts                   | 1      | 1                      | ✅ Complete | Court/time conflict detection is not implemented |
+| Phases, Rounds & Matches | 4      | 4                      | ✅ Complete | Reset remains the limited operation; walkover correction is decision-gated (DG-17) |
 | Financial Ledger         | 2      | 2                      | ✅ Complete | None |
-| Prizes                   | 1      | 1                      | ✅ Complete | None |
+| Prizes                   | 1      | 1                      | ✅ Complete | Automatic final prize-rank creation remains decision-gated and unimplemented |
 
-## **Overall Progress: 21/21 entities implemented (100.0%)** |
+## **Overall Progress: 21/21 schema entities have API/service coverage (100.0%); functional limitations are listed separately** |
 
 ## 🎯 Presentation Progress
 
@@ -65,8 +65,8 @@ This document provides a comprehensive recap of the implementation status, mappi
 ### Phase 6: Prize Distribution (✅ Completed)
 
 - [x] Prize rank management
-- [x] Shuttle deduction calculation
-- [x] Net amount computation
+- [x] Manual shuttle-deduction input
+- [x] Service-derived net amount computation
 
 ---
 
@@ -90,10 +90,10 @@ POST   /auth/logout          (public)
 GET    /auth/profile         (authenticated)
 POST   /users                (superadmin)
 GET    /users                (superadmin)
-GET    /users/:id            (superadmin)
-PUT    /users/:id            (superadmin)
-DELETE /users/:id            (superadmin, soft delete)
-POST   /users/:id/restore    (superadmin)
+GET    /users/{id}            (superadmin)
+PUT    /users/{id}            (superadmin)
+DELETE /users/{id}            (superadmin, soft delete)
+POST   /users/{id}/restore    (superadmin)
 GET    /roles                (superadmin)
 ```
 
@@ -121,11 +121,11 @@ GET    /roles                (superadmin)
 
 ```
 GET    /tournaments          (admin, superadmin)
-GET    /tournaments/:id      (admin, superadmin)
+GET    /tournaments/{id}      (admin, superadmin)
 POST   /tournaments          (superadmin)
-PUT    /tournaments/:id      (superadmin)
-DELETE /tournaments/:id      (superadmin, soft delete)
-POST   /tournaments/:id/restore (superadmin)
+PUT    /tournaments/{id}      (superadmin)
+DELETE /tournaments/{id}      (superadmin, soft delete)
+POST   /tournaments/{id}/restore (superadmin)
 ```
 
 **Implementation Notes:**
@@ -153,37 +153,37 @@ POST   /tournaments/:id/restore (superadmin)
 
 ```
 # Communities
-GET    /communities          (admin, superadmin)
-POST   /communities          (admin, superadmin)
-GET    /communities/:id      (admin, superadmin)
-PUT    /communities/:id      (admin, superadmin)
-DELETE /communities/:id      (admin, superadmin, soft delete)
-POST   /communities/:id/restore (admin, superadmin)
+GET    /tournaments/{tournament_id}/communities          (admin, superadmin)
+POST   /tournaments/{tournament_id}/communities          (admin, superadmin)
+GET    /tournaments/{tournament_id}/communities/{id}     (admin, superadmin)
+PUT    /tournaments/{tournament_id}/communities/{id}     (admin, superadmin)
+DELETE /tournaments/{tournament_id}/communities/{id}     (admin, superadmin, soft delete)
+POST   /tournaments/{tournament_id}/communities/{id}/restore (admin, superadmin)
 
 # Players
-GET    /players              (admin, superadmin)
-POST   /players              (admin, superadmin)
-GET    /players/:id          (admin, superadmin)
-PUT    /players/:id          (admin, superadmin)
-DELETE /players/:id          (admin, superadmin, soft delete)
-POST   /players/:id/restore  (admin, superadmin)
+GET    /tournaments/{tournament_id}/players              (admin, superadmin)
+POST   /tournaments/{tournament_id}/players              (admin, superadmin)
+GET    /tournaments/{tournament_id}/players/{id}         (admin, superadmin)
+PUT    /tournaments/{tournament_id}/players/{id}         (admin, superadmin)
+DELETE /tournaments/{tournament_id}/players/{id}         (admin, superadmin, soft delete)
+POST   /tournaments/{tournament_id}/players/{id}/restore (admin, superadmin)
 
 # Player Pairs
-GET    /player-pairs         (admin, superadmin)
-POST   /player-pairs         (admin, superadmin)
-GET    /player-pairs/:id     (admin, superadmin)
-PUT    /player-pairs/:id     (admin, superadmin)
-DELETE /player-pairs/:id     (admin, superadmin, soft delete)
-POST   /player-pairs/:id/restore (admin, superadmin)
+GET    /tournaments/{tournament_id}/player-pairs         (admin, superadmin)
+POST   /tournaments/{tournament_id}/player-pairs         (admin, superadmin)
+GET    /tournaments/{tournament_id}/player-pairs/{id}    (admin, superadmin)
+PUT    /tournaments/{tournament_id}/player-pairs/{id}    (admin, superadmin)
+DELETE /tournaments/{tournament_id}/player-pairs/{id}    (admin, superadmin, soft delete)
+POST   /tournaments/{tournament_id}/player-pairs/{id}/restore (admin, superadmin)
 
 # Player Registration (Public QR + Protected Staff)
-GET    /public/tournaments/:tournament_id/player-registrations/:player_id (public)
-POST   /public/tournaments/:tournament_id/player-registrations/:player_id/register (public)
-GET    /tournaments/:tournament_id/player-registrations (admin, superadmin)
-GET    /tournaments/:tournament_id/player-registrations/:player_id (admin, superadmin)
-POST   /tournaments/:tournament_id/player-registrations/:player_id/register (admin, superadmin)
-DELETE /tournaments/:tournament_id/player-registrations/:player_id/register (admin, superadmin)
-GET    /tournaments/:tournament_id/player-registrations/summary (admin, superadmin)
+GET    /public/tournaments/{tournament_id}/player-registrations/{player_id} (public)
+POST   /public/tournaments/{tournament_id}/player-registrations/{player_id}/register (public)
+GET    /tournaments/{tournament_id}/player-registrations (admin, superadmin)
+GET    /tournaments/{tournament_id}/player-registrations/{player_id} (admin, superadmin)
+POST   /tournaments/{tournament_id}/player-registrations/{player_id}/register (admin, superadmin)
+DELETE /tournaments/{tournament_id}/player-registrations/{player_id}/register (admin, superadmin)
+GET    /tournaments/{tournament_id}/player-registrations/summary (admin, superadmin)
 ```
 
 **Implementation Notes:**
@@ -208,38 +208,34 @@ GET    /tournaments/:tournament_id/player-registrations/summary (admin, superadm
 - `group_standings` - Computed standings (update only, no delete)
 - `second_place_rankings` - Runner-up rankings (update only, no delete)
 
-**Required API Routes:**
+**API Routes:**
 
 ```
 # Groups
-GET    /tournaments/:tournament_id/groups
-POST   /tournaments/:tournament_id/groups
-GET    /groups/:id
-PUT    /groups/:id
-DELETE /groups/:id
-POST   /groups/:id/restore
+GET    /tournaments/{tournament_id}/groups
+POST   /tournaments/{tournament_id}/groups
+GET    /tournaments/{tournament_id}/groups/{id}
+PUT    /tournaments/{tournament_id}/groups/{id}
+DELETE /tournaments/{tournament_id}/groups/{id}
+POST   /tournaments/{tournament_id}/groups/{id}/restore
 
 # Group Members
-GET    /groups/:group_id/members
-POST   /groups/:group_id/members
-DELETE /groups/:group_id/members/:pair_id
+# No standalone endpoints by design; membership is replaced atomically through PUT /tournaments/{tournament_id}/groups/{id}.
 
 # Group Standings
-GET    /groups/:group_id/standings
-POST   /groups/:group_id/standings/recalculate
-PUT   /groups/:group_id/standings/:pair_id
+GET    /tournaments/{tournament_id}/groups/{group_id}/standings
+GET    /tournaments/{tournament_id}/groups/standings
 
 # Second Place Rankings
-GET    /tournaments/:tournament_id/second-place-rankings
-POST   /tournaments/:tournament_id/second-place-rankings/recalculate
-PUT   /tournaments/:tournament_id/second-place-rankings/:pair_id
+GET    /tournaments/{tournament_id}/second-place-rankings
+POST   /tournaments/{tournament_id}/second-place-rankings/generate
 ```
 
 **Implementation Requirements:**
 
 - Groups need to be scoped to tournaments
-- Group standings must be computed after each match completion
-- Tiebreaker logic: wins → PD → PF → head-to-head
+- Group standings must be computed after each eligible group-phase match completion
+- Tiebreaker logic starts with wins → PD → PF; exact two-way head-to-head and deterministic fallback behavior are documented in `docs/match_state_machine.md`
 - Second place rankings determine playoff vs direct knockout advancement
 - No delete on standings/rankings (update only)
 
@@ -247,10 +243,10 @@ PUT   /tournaments/:tournament_id/second-place-rankings/:pair_id
 
 - ✅ groups - Fully implemented (model, repository, service, dto, handler, routes)
 - ✅ group_members - Managed internally via group service (no standalone CRUD endpoints by design)
-- ✅ group_standings - Fully implemented as read-only (GET by group, GET all by tournament); write operations are auto-computed on match completion
+- ✅ group_standings - Fully implemented as read-only (GET by group, GET all by tournament); write operations are auto-computed on eligible group-phase match completion
 - ✅ second_place_rankings - Fully implemented (model, repository, service, dto, handler, routes)
 
-**Gaps:** None
+**Gaps:** Broader deterministic head-to-head correctness beyond the implemented exact-two-way/evidence-agreement case remains tracked in WS-03.5 (#25).
 
 **Priority:** High - Required for group stage tournaments
 
@@ -265,12 +261,12 @@ PUT   /tournaments/:tournament_id/second-place-rankings/:pair_id
 **API Routes:**
 
 ```
-GET    /courts               (admin, superadmin)
-POST   /courts               (admin, superadmin)
-GET    /courts/:id           (admin, superadmin)
-PUT    /courts/:id           (admin, superadmin)
-DELETE /courts/:id           (admin, superadmin, soft delete)
-POST   /courts/:id/restore   (admin, superadmin)
+GET    /tournaments/{tournament_id}/courts               (admin, superadmin)
+POST   /tournaments/{tournament_id}/courts               (admin, superadmin)
+GET    /tournaments/{tournament_id}/courts/{id}          (admin, superadmin)
+PUT    /tournaments/{tournament_id}/courts/{id}          (admin, superadmin)
+DELETE /tournaments/{tournament_id}/courts/{id}          (admin, superadmin, soft delete)
+POST   /tournaments/{tournament_id}/courts/{id}/restore  (admin, superadmin)
 ```
 
 **Implementation Notes:**
@@ -279,7 +275,7 @@ POST   /courts/:id/restore   (admin, superadmin)
 - ✅ Scoped to tournaments
 - ✅ Contextual access for admins
 
-**Gaps:** None
+**Gaps:** Court/time conflict detection is not implemented; scheduling validates court ownership/lifecycle only.
 
 ---
 
@@ -291,34 +287,41 @@ POST   /courts/:id/restore   (admin, superadmin)
 - `rounds` - Rounds within phases (soft delete)
 - `matches` - Individual matches (NO DELETE - permanent)
 
-**Required API Routes:**
+**API Routes:**
 
 ```
 # Phases
-GET    /tournaments/:tournament_id/phases
-POST   /tournaments/:tournament_id/phases
-GET    /phases/:id
-PUT    /phases/:id
-DELETE /phases/:id
-POST   /phases/:id/restore
+GET    /tournaments/{tournament_id}/phases
+POST   /tournaments/{tournament_id}/phases
+GET    /tournaments/{tournament_id}/phases/{id}
+PUT    /tournaments/{tournament_id}/phases/{id}
+DELETE /tournaments/{tournament_id}/phases/{id}
+POST   /tournaments/{tournament_id}/phases/{id}/restore
 
 # Rounds
-GET    /phases/:phase_id/rounds
-POST   /phases/:phase_id/rounds
-GET    /rounds/:id
-PUT    /rounds/:id
-DELETE /rounds/:id
-POST   /rounds/:id/restore
+GET    /phases/{phase_id}/rounds
+POST   /phases/{phase_id}/rounds
+GET    /phases/{phase_id}/rounds/{id}
+PUT    /phases/{phase_id}/rounds/{id}
+DELETE /phases/{phase_id}/rounds/{id}
+POST   /phases/{phase_id}/rounds/{id}/restore
 
 # Matches
-GET    /rounds/:round_id/matches
-POST   /rounds/:round_id/matches
-GET    /matches/:id
-PUT    /matches/:id
-# NO DELETE for matches
-POST   /matches/:id/start
-POST   /matches/:id/complete
-PUT    /matches/:id/assign-court
+GET    /tournaments/{tournament_id}/matches
+POST   /tournaments/{tournament_id}/matches
+GET    /tournaments/{tournament_id}/matches/{id}
+PATCH  /tournaments/{tournament_id}/matches/{id}
+POST   /tournaments/{tournament_id}/matches/{id}/seed
+DELETE /tournaments/{tournament_id}/matches/{id}/seed/a
+DELETE /tournaments/{tournament_id}/matches/{id}/seed/b
+POST   /tournaments/{tournament_id}/matches/{id}/start
+POST   /tournaments/{tournament_id}/matches/{id}/complete
+POST   /tournaments/{tournament_id}/matches/{id}/walkover
+POST   /tournaments/{tournament_id}/matches/{id}/correct-score
+POST   /tournaments/{tournament_id}/matches/{id}/reset
+POST   /tournaments/{tournament_id}/matches/{id}/clear-schedule
+POST   /tournaments/{tournament_id}/brackets/generate
+# NO DELETE for match records themselves
 ```
 
 **Implementation Requirements:**
@@ -336,16 +339,16 @@ PUT    /matches/:id/assign-court
 - Bracket seeding algorithm
 - Automatic winner progression
 - Playoff vs knockout determination
-- Court scheduling optimization
+- Court scheduling optimization remains a future enhancement; current scheduling validates court ownership/lifecycle but does not implement conflict detection
 
 **Implementation Status:**
 
 - ✅ phases - Fully implemented (model, repository, service, dto, handler, routes)
 - ✅ rounds - Fully implemented (model, repository, service, dto, handler, routes)
-- ✅ matches - Fully implemented (model, repository, service, dto, handler, routes) including bracket generation, seeding, start, complete, walkover
+- ✅ matches - Fully implemented (model, repository, service, dto, handler, routes) including bracket generation, seeding, start, complete, walkover, correction, reset, and schedule operations. Completion and walkover use transactional bracket/standings side effects; correction performs the transactional full-reversal workflow, and reset remains the limited operation documented in `docs/match_state_machine.md`.
 - ✅ match_sets - Not required by design; aggregate scores (winner_score/loser_score) on the matches table are sufficient; per-set breakdown is out of scope
 
-**Gaps:** None
+**Gaps:** Reset remains the limited operation — it clears the current row's result and removes a verified semifinal loser only from its deterministic third-place slot, without reversing downstream state; walkover correction is decision-gated (DG-17); court/time conflict detection is not implemented; automatic final prize-rank creation remains decision-gated and unimplemented.
 
 **Priority:** Critical - Core tournament functionality
 
@@ -358,20 +361,20 @@ PUT    /matches/:id/assign-court
 - `transaction_type` - Transaction categories (seed data, no delete)
 - `transaction` - Financial events (soft delete)
 
-**Required API Routes:**
+**API Routes:**
 
 ```
 # Transaction Types
-GET    /transaction-types     (admin, superadmin)
+GET    /transaction-types       (admin, superadmin)
+GET    /transaction-types/{id}  (admin, superadmin)
 
 # Transactions
-GET    /tournaments/:tournament_id/transactions
-POST   /tournaments/:tournament_id/transactions
-GET    /transactions/:id
-PUT    /transactions/:id
-DELETE /transactions/:id
-GET    /tournaments/:tournament_id/transactions/running-balance
-GET    /players/:player_id/transactions
+GET    /tournaments/{tournament_id}/transactions
+POST   /tournaments/{tournament_id}/transactions
+GET    /tournaments/{tournament_id}/transactions/{id}
+PUT    /tournaments/{tournament_id}/transactions/{id}
+DELETE /tournaments/{tournament_id}/transactions/{id}
+POST   /tournaments/{tournament_id}/transactions/{id}/restore
 ```
 
 **Implementation Requirements:**
@@ -394,7 +397,7 @@ INSERT INTO transaction_type (id, name) VALUES
 
 **Implementation Status:**
 
-- ✅ transaction_type - Fully implemented with service layer
+- ✅ transaction_type - Fully implemented as read-only reference-data routes backed by the repository
 - ✅ transaction - Fully implemented with CRUD operations
 - ✅ billing - Business logic layer implemented on top of transactions
 
@@ -406,14 +409,14 @@ In addition to core transaction tracking, a comprehensive billing system provide
 
 ```
 # Player Billing
-GET /tournaments/:tournament_id/billing/players/:player_id/outstanding
-GET /tournaments/:tournament_id/billing/players/:player_id/receipts
-GET /tournaments/:tournament_id/billing/players/:player_id/summary
+GET /tournaments/{tournament_id}/billing/players/{player_id}/outstanding
+GET /tournaments/{tournament_id}/billing/players/{player_id}/receipts
+GET /tournaments/{tournament_id}/billing/players/{player_id}/summary
 
 # Community Billing (paginated)
-GET /tournaments/:tournament_id/billing/communities/:community_id/outstanding
-GET /tournaments/:tournament_id/billing/communities/:community_id/receipts
-GET /tournaments/:tournament_id/billing/communities/:community_id/summary
+GET /tournaments/{tournament_id}/billing/communities/{community_id}/outstanding
+GET /tournaments/{tournament_id}/billing/communities/{community_id}/receipts
+GET /tournaments/{tournament_id}/billing/communities/{community_id}/summary
 ```
 
 **Features:**
@@ -436,26 +439,29 @@ GET /tournaments/:tournament_id/billing/communities/:community_id/summary
 
 - `prize_ranks` - Final standings and prize amounts (soft delete)
 
-**Required API Routes:**
+**API Routes:**
 
 ```
-GET    /tournaments/:tournament_id/prize-ranks
-POST   /tournaments/:tournament_id/prize-ranks
-GET    /tournaments/:tournament_id/prize-ranks/:id
-PUT    /tournaments/:tournament_id/prize-ranks/:id
-DELETE /tournaments/:tournament_id/prize-ranks/:id
+GET    /tournaments/{tournament_id}/prize-ranks
+POST   /tournaments/{tournament_id}/prize-ranks
+GET    /tournaments/{tournament_id}/prize-ranks/{id}
+PUT    /tournaments/{tournament_id}/prize-ranks/{id}
+DELETE /tournaments/{tournament_id}/prize-ranks/{id}
+POST   /tournaments/{tournament_id}/prize-ranks/{id}/restore
 ```
 
 **Implementation Requirements:**
 
 - Records final standings (1 = champion, 2 = runner-up, etc.)
-- Shuttle deduction calculated from shuttlecocks used × shuttle_price
-- Net amount = gross_amount - shuttle_deduction
-- Populated when Final match completes
+- `shuttle_deduction` is optional manual input defaulting to zero; automatic calculation from shuttle usage remains decision-gated and unimplemented
+- Net amount = gross_amount - shuttle_deduction and is derived by the service
+- Rows are currently created manually through POST; automatic creation when the Final match completes is decision-gated and not implemented
 
-**Implementation Status:** ✅ Complete - All endpoints implemented with RBAC
+**Implementation Status:** ✅ Manual CRUD endpoints implemented with RBAC
 
-**Priority:** Complete - All prize distribution functionality implemented
+**Gaps:** Automatic final-match prize-rank creation and automatic shuttle-deduction calculation remain decision-gated and unimplemented.
+
+**Priority:** Complete for the manual prize-rank workflow; automation remains a separate decision-gated enhancement
 
 ---
 
@@ -489,11 +495,11 @@ DELETE /tournaments/:tournament_id/prize-ranks/:id
 | tournament_admins     | Hard delete        | ✅ Implemented           | ✅     |
 | player_registrations  | Hard delete        | ✅ Implemented           | ✅     |
 | group_members         | Hard delete        | ✅ Implemented           | ✅     |
-| group_standings       | No delete          | ❌ Not implemented       | ❌     |
-| second_place_rankings | No delete          | ✅ Implemented           | ✅     |
-| matches               | No delete          | ❌ Not implemented       | ❌     |
+| group_standings       | No delete          | ✅ No delete endpoints by design | ✅     |
+| second_place_rankings | No delete          | ✅ No delete endpoints by design | ✅     |
+| matches               | No delete          | ✅ No delete endpoints by design | ✅     |
 | roles                 | Seed only          | ✅ Implemented           | ✅     |
-| transaction_type      | Seed only          | ⚠️ Partial (routes only) | ⚠️     |
+| transaction_type      | Seed only          | ✅ Implemented           | ✅     |
 
 ### RBAC Implementation
 
@@ -506,9 +512,9 @@ DELETE /tournaments/:tournament_id/prize-ranks/:id
 **Contextual Access Control:**
 
 - ✅ `tournament_admins` table implemented
-- ✅ Admin filtering in repositories
+- ✅ Service-level tournament-assignment enforcement
 - ✅ Superadmin bypass logic
-- ⚠️ Not yet applied to future modules (groups, matches, etc.)
+- ✅ Applied across tournament-scoped modules including groups, matches, transactions, prize ranks, billing, and protected player registrations
 
 ---
 
@@ -521,15 +527,14 @@ DELETE /tournaments/:tournament_id/prize-ranks/:id
 | ai_crud_guide.md             | ✅ Complete | -            | CRUD implementation guide |
 | rbac_system.md               | ✅ Complete | -            | RBAC documentation        |
 | player_registration.md       | ✅ Complete | -            | Feature-specific doc      |
-| api_endpoints.md             | ⚠️ Partial  | -            | Missing future modules    |
+| api_endpoints.md             | ✅ Complete | -            | Canonical endpoint contract |
 | implementation_recap.md      | ✅ New      | Now          | This document             |
 
-**Documentation Gaps:**
+**Documentation Notes:**
 
-- `api_endpoints.md` needs updating once missing modules are implemented
-- No documentation for match management business logic
-- No documentation for financial ledger workflows
-- No documentation for prize distribution workflows
+- `docs/api_endpoints.md` and `docs/endpoint_policy_matrix.md` are the canonical endpoint and policy references.
+- Match lifecycle behavior is documented in `docs/match_state_machine.md`.
+- Financial ledger and prize-rank workflows have feature-specific documentation under `docs/features/`.
 
 ---
 
@@ -552,97 +557,53 @@ DELETE /tournaments/:tournament_id/prize-ranks/:id
 
 ---
 
-## 🎯 Recommended Implementation Order
+## 🎯 Implementation Order Followed
 
-### Priority 1: Core Tournament Structure (Critical)
+The original implementation sequence is retained for historical context. All items below are now complete:
 
-1. **Groups & Standings** - Required for group stage tournaments
-   - Groups CRUD
-   - Group member assignment
-   - Standings computation
-   - Second place rankings
-
-2. **Phases & Rounds** - Required for bracket structure
-   - Phase management
-   - Round management
-   - Format determination logic
-
-### Priority 2: Match Management (Critical)
-
-3. **Matches** - Core tournament functionality
-   - Match CRUD (no delete)
-   - Bracket progression
-   - Winner advancement logic
-   - Court assignment
-
-### Priority 3: Financial Management (Important)
-
-4. **Financial Ledger** - Tournament financial tracking
-   - Transaction types seeding
-   - Transaction tracking
-   - Running balance computation
-
-### Priority 4: Prize Distribution (Important)
-
-5. **Prizes** - Tournament completion
-   - Prize rank management
-   - Shuttle deduction calculation
-   - Final standings recording
+1. **Groups & Standings** — groups CRUD, atomic member assignment, standings computation, and second-place rankings.
+2. **Phases & Rounds** — phase and round management plus format structure.
+3. **Matches** — match operations, bracket generation/progression, seeding, winner advancement, and scheduling operations.
+4. **Financial Ledger** — transaction types, transaction tracking, running-balance computation, and billing read models.
+5. **Prizes** — manual prize-rank management with soft delete and restore.
 
 ---
 
 ## 📊 Implementation Metrics
 
-### Code Coverage Estimates
+### Code Coverage
 
-- Implemented modules: ~80% coverage (tests exist for auth, users, tournaments, communities, players)
-- Missing modules: 0% coverage
+Automated test coverage percentages are not maintained in this recap; use the current verification commands and CI results for authoritative measurements.
 
 ### API Endpoint Coverage
 
-- Total schema-defined endpoints: ~80
-- Implemented endpoints: ~35
-- Coverage: 43.75%
+- All routes mounted in `src/api/router.rs` are represented in the canonical endpoint documentation and endpoint-policy matrix.
+- The matrix intentionally distinguishes protected administrative routes from unauthenticated root, auth-compatibility, health, viewer, and QR endpoints.
 
 ### Database Table Coverage
 
-- Total tables: 19
-- Implemented tables: 18 (excluding match model)
-- Coverage: 94.7%
+- All schema modules listed in the executive summary have backing implementations.
+- There is no implemented ledger-period table or module; transaction accounting is represented by `transaction_type`, `transaction`, and billing read models.
 
 ---
 
 ## 🔄 Update Recommendations
 
-### Documentation Updates Needed
+### Documentation Maintenance Recommendations
 
-1. **api_endpoints.md**
-   - Add routes for groups, phases, rounds, matches, transactions, prizes
-   - Update once missing modules are implemented
+1. **Keep the canonical contract synchronized**
+   - Update `docs/api_endpoints.md` and `docs/endpoint_policy_matrix.md` in the same change as any route, authentication, authorization, minimized-public-data, or abuse-control change.
 
-2. **ai_crud_guide.md**
-   - Add guidance for "no delete" tables (matches, match_sets)
-   - Add guidance for "update only" tables (group_standings, second_place_rankings)
+2. **Preserve compatibility explicitly**
+   - Follow ADR-0005 for successful create/update/delete/restore responses. Any move to REST-conventional 201/204 responses requires a superseding ADR and migration plan.
 
-3. **rbac_system.md**
-   - Update permission matrix once new modules are implemented
-   - Document contextual access for new modules
+3. **Keep decision-gated behavior marked as unimplemented**
+   - Automatic prize-rank creation and automatic shuttle-deduction calculation must remain clearly marked as decision-gated until their owning decisions are resolved.
 
-### Workflow Updates Needed
+### Workflow Maintenance Recommendations
 
-1. **Create new workflow: generate-bracket.md**
-   - Guide for generating tournament brackets
-   - Phase and round creation
-   - Match seeding
-
-2. **Create new workflow: manage-financials.md**
-   - Guide for transaction recording
-   - Running balance computation
-
-3. **Create new workflow: distribute-prizes.md**
-   - Guide for prize rank management
-   - Shuttle deduction calculation
-   - Final standings workflow
+1. When adding bracket or match workflows, link them to `docs/match_state_machine.md` rather than duplicating lifecycle rules.
+2. When adding financial or prize workflows, link them to the feature documents under `docs/features/` and the canonical endpoint matrix.
 
 ---
 
@@ -660,7 +621,7 @@ DELETE /tournaments/:tournament_id/prize-ranks/:id
 
 1. **Complex Business Logic** - Match progression and bracket wiring requires careful design
 2. **Tiebreaker Logic** - Group standings tiebreakers need clear rules
-3. **No Delete Tables** - Matches and match sets require different error handling
+3. **No Delete Tables** - Matches, standings, and rankings require different correction/update handling from soft-deletable resources
 
 ### Design Decisions to Carry Forward
 
@@ -671,40 +632,21 @@ DELETE /tournaments/:tournament_id/prize-ranks/:id
 
 ---
 
-## 📅 Next Steps
+## 📅 Current Follow-up Areas
 
-### Immediate (This Sprint)
+The modules in this recap are implemented. Remaining work is enhancement or decision resolution rather than initial CRUD implementation:
 
-1. Implement Groups & Standings module
-2. Implement Phases & Rounds module
-3. Update api_endpoints.md with new routes
-
-### Short Term (Next Sprint)
-
-4. Implement Matches & Match Sets module
-5. Implement bracket progression logic
-6. Add integration tests for match flow
-
-### Medium Term (Following Sprint)
-
-7. Implement Financial Ledger module (transactions)
-8. Implement Prizes module
-9. Update documentation and workflows
-
-### Long Term
-
-10. Add automated bracket generation
-11. Add court scheduling optimization
-12. Add financial reporting dashboards
+1. Resolve decision-gated match/scoring and prize-automation questions before implementing them.
+2. Maintain endpoint-policy and compatibility documentation alongside any route or response-surface change.
+3. Add integration coverage for critical match, registration, billing, and public viewer flows as those flows evolve.
+4. Evaluate court scheduling optimization and financial reporting dashboards as separate product enhancements.
 
 ---
 
 ## 📌 Conclusion
 
-The Badminton Tournament API has excellent progress with 95.0% of entities implemented (19/20) across 8 modules. The layered architecture, RBAC system, and soft delete patterns are well-established and consistently applied across all implemented modules.
+The Badminton Tournament API implementation is complete across the schema modules summarized in this recap. The layered architecture, RBAC system, soft-delete policies, tournament-scoped access checks, match operations, financial ledger, billing read models, and manual prize-rank management are implemented.
 
-The core tournament functionality is nearly complete, with phases and rounds fully implemented and match management 75% complete (only missing the domain model). The Financial Ledger and Prizes modules are fully implemented, including comprehensive billing functionality.
+For current consumers, `docs/api_endpoints.md` is the canonical endpoint contract and `docs/endpoint_policy_matrix.md` is the canonical authentication, minimized-public-data, and abuse-control matrix. This recap is a module-level implementation summary and should not override those documents.
 
-The documentation and workflows are comprehensive and up-to-date for all implemented modules, providing a solid foundation for completing the remaining features.
-
-**Overall Assessment:** Excellent foundation, nearly complete implementation, clear path to completion.
+**Overall Assessment:** Complete core implementation with clearly documented compatibility behavior and decision-gated future enhancements.

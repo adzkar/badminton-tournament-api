@@ -61,7 +61,7 @@ pub async fn list_tournaments(
     )))
 }
 
-/// GET /tournaments/:id
+/// GET /tournaments/{id}
 /// Protected — requires admin or superadmin access.
 /// Returns a single tournament by ID.
 pub async fn get_tournament(
@@ -100,7 +100,7 @@ pub async fn create_tournament(
     )))
 }
 
-/// PUT /tournaments/:id
+/// PUT /tournaments/{id}
 /// Protected — requires valid Bearer token.
 /// Updates a tournament.
 pub async fn update_tournament(
@@ -117,7 +117,7 @@ pub async fn update_tournament(
     )))
 }
 
-/// DELETE /tournaments/:id
+/// DELETE /tournaments/{id}
 /// Protected — requires valid Bearer token.
 /// Soft deletes a tournament.
 pub async fn delete_tournament(
@@ -134,7 +134,7 @@ pub async fn delete_tournament(
     )))
 }
 
-/// POST /tournaments/:id/restore
+/// POST /tournaments/{id}/restore
 /// Protected — requires valid Bearer token.
 /// Restores a soft-deleted tournament.
 pub async fn restore_tournament(

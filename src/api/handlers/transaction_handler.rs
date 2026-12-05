@@ -64,7 +64,7 @@ pub async fn list_transactions(
     )))
 }
 
-/// GET /tournaments/{tournament_id}/transactions/:id
+/// GET /tournaments/{tournament_id}/transactions/{id}
 /// Protected — requires valid Bearer token.
 /// Returns a single transaction by ID.
 /// RBAC: superadmin (full access), admin (assigned tournaments only), viewer (none)
@@ -118,7 +118,7 @@ pub async fn create_transaction(
     )))
 }
 
-/// PUT /tournaments/{tournament_id}/transactions/:id
+/// PUT /tournaments/{tournament_id}/transactions/{id}
 /// Protected — requires valid Bearer token.
 /// Updates a transaction.
 /// RBAC: superadmin (full access), admin (assigned tournaments only)
@@ -148,7 +148,7 @@ pub async fn update_transaction(
     )))
 }
 
-/// DELETE /tournaments/{tournament_id}/transactions/:id
+/// DELETE /tournaments/{tournament_id}/transactions/{id}
 /// Protected — requires valid Bearer token.
 /// Soft deletes a transaction.
 /// RBAC: superadmin (full access), admin (assigned tournaments only)
@@ -168,7 +168,7 @@ pub async fn delete_transaction(
     )))
 }
 
-/// POST /tournaments/{tournament_id}/transactions/:id/restore
+/// POST /tournaments/{tournament_id}/transactions/{id}/restore
 /// Protected — requires valid Bearer token.
 /// Restores a soft-deleted transaction.
 /// RBAC: superadmin (full access), admin (assigned tournaments only)

@@ -12,7 +12,8 @@ use crate::services::auth_service::Claims;
 use crate::services::court_service::{CourtListRequest, CourtService};
 
 /// GET /tournaments/{tournament_id}/courts
-/// Public — no authentication required.
+/// Protected — requires a Bearer token with admin or superadmin access to the tournament.
+/// The minimized unauthenticated viewer variant is GET /public/tournaments/{tournament_id}/courts.
 /// Returns a paginated list of courts for a specific tournament.
 pub async fn list_courts(
     State(court_service): State<Arc<CourtService>>,
@@ -20,7 +21,7 @@ pub async fn list_courts(
     Path(tournament_id): Path<Uuid>,
     Query(params): Query<CourtQueryParams>,
 ) -> Result<Json<SuccessResponse<ListResponse<CourtDto>>>, AppError> {
-    // Extract user_id and is_superadmin from claims if available (public access = no auth context)
+    // Extract user_id and is_superadmin from authenticated claims when present.
     let (user_id, is_superadmin) = match claims {
         Some(Extension(c)) => {
             let uid = uuid::Uuid::parse_str(&c.sub)
@@ -64,8 +65,8 @@ pub async fn list_courts(
     )))
 }
 
-/// GET /tournaments/{tournament_id}/courts/:id
-/// Public — no authentication required.
+/// GET /tournaments/{tournament_id}/courts/{id}
+/// Protected — requires a Bearer token with admin or superadmin access to the tournament.
 /// Returns a single court by ID.
 pub async fn get_court(
     State(court_service): State<Arc<CourtService>>,
@@ -75,7 +76,7 @@ pub async fn get_court(
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
 
-    // Extract user_id and is_superadmin from claims if available (public access = no auth context)
+    // Extract user_id and is_superadmin from authenticated claims when present.
     let (user_id, is_superadmin) = match claims {
         Some(Extension(c)) => {
             let uid = uuid::Uuid::parse_str(&c.sub)
@@ -122,7 +123,7 @@ pub async fn create_court(
     )))
 }
 
-/// PUT /tournaments/{tournament_id}/courts/:id
+/// PUT /tournaments/{tournament_id}/courts/{id}
 /// Protected — requires valid Bearer token.
 /// Updates a court.
 pub async fn update_court(
@@ -148,7 +149,7 @@ pub async fn update_court(
     )))
 }
 
-/// DELETE /tournaments/{tournament_id}/courts/:id
+/// DELETE /tournaments/{tournament_id}/courts/{id}
 /// Protected — requires valid Bearer token.
 /// Soft deletes a court.
 pub async fn delete_court(
@@ -175,7 +176,7 @@ pub async fn delete_court(
     )))
 }
 
-/// POST /tournaments/{tournament_id}/courts/:id/restore
+/// POST /tournaments/{tournament_id}/courts/{id}/restore
 /// Protected — requires valid Bearer token.
 /// Restores a soft-deleted court.
 pub async fn restore_court(

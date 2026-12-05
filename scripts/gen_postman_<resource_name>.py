@@ -3,13 +3,18 @@
 Dynamic Postman Collection Generator.
 Performs a live smoke test against the API to capture real responses,
 then appends to a single Postman v2.1 compatible JSON collection with folder structure.
+
+Success-status compatibility (ADR-0005): all successful create, update, delete,
+restore, and domain-action endpoints in the unversioned API return HTTP 200 —
+never 201 or 204. Smoke-test checks and collection examples must expect exactly
+200. Error responses use the ErrorResponse shape {"message": "...", "error": {}}.
 """
 
 import os
 import json
 import urllib.request
 import urllib.error
-from datetime import datetime
+import uuid
 
 # ==============================================================================
 # 1. CONFIGURATION & PAYLOADS
@@ -27,6 +32,11 @@ ENTITY_PLURAL = "users"
 FOLDER_NAME = ENTITY_PLURAL  # e.g., "users", "auth", "root"
 
 # Auth Configuration
+# NOTE: Public self-registration is disabled — POST /auth/register always returns
+# 403 Forbidden and never creates a user. Do not try to bootstrap test users through
+# public registration. Test credentials must be provisioned out-of-band (the
+# documented seed_superadmin command, or a superadmin creating accounts through
+# POST /users) and injected through the environment variables below.
 USE_AUTH = True
 LOGIN_PATH = "/auth/login"
 LOGIN_PAYLOAD = {
@@ -35,20 +45,29 @@ LOGIN_PAYLOAD = {
 }
 
 # --- Request Payloads for Smoke Test ---
+# Shape matches POST /users (CreateUserDto): name, email, password, role_id are
+# required; tournament_ids is optional. role_id: 1=superadmin, 2=admin, 3=viewer.
 CREATE_BODY_SUCCESS = {
     "name": "Jane Doe",
-    "email": "jane.doe@example.com",
-    "role": "admin"
+    "email": f"jane.doe.{uuid.uuid4().hex[:8]}@example.com",
+    "password": os.environ.get("TEST_CREATED_USER_PASSWORD", ""),
+    "role_id": 3
 }
 
 CREATE_BODY_BAD_REQUEST = {
     "name": "Jane Doe" # Missing required 'email' to trigger 400
 }
 
+# Shape matches UpdateUserDto: every field is optional.
 UPDATE_BODY = {
-    "name": "Jane Doe (Updated)",
-    "role": "user"
+    "name": "Jane Doe (Updated)"
 }
+
+# Keep the live smoke-test credential and per-run unique email out of the
+# committed collection example so regeneration does not create noise.
+COLLECTION_CREATE_BODY = dict(CREATE_BODY_SUCCESS)
+COLLECTION_CREATE_BODY["email"] = "jane.doe@example.com"
+COLLECTION_CREATE_BODY["password"] = "{{test_created_user_password}}"
 
 
 # ==============================================================================
@@ -88,27 +107,43 @@ def make_http_call(method, path, token=None, body=None):
 
 print(f"🚀 Starting Dynamic Smoke Test for '{ENTITY_PLURAL}' against {BASE_URL}...")
 
-token = None
-if USE_AUTH:
+token = os.environ.get("TEST_AUTH_TOKEN")
+if token:
+    print("🔑 Using pre-authenticated TEST_AUTH_TOKEN for protected smoke-test setup.")
+elif USE_AUTH:
     print(f"🔑 Authenticating via {LOGIN_PATH}...")
     status, auth_res = make_http_call("POST", LOGIN_PATH, body=LOGIN_PAYLOAD)
-    if status not in (200, 201):
+    # Login returns exactly HTTP 200 on success.
+    if status != 200:
         print(f"❌ Login failed! Status: {status}, Response: {auth_res}")
         exit(1)
 
-    # Adjust this key based on your actual login response structure (e.g., auth_res["data"]["token"])
-    token = auth_res.get("token") or auth_res.get("access_token")
+    # Login uses the standard success envelope:
+    # {"message": "Login successful", "data": {"token": "...", "user": {...}}}
+    token = None
+    if isinstance(auth_res, dict):
+        data = auth_res.get("data")
+        if isinstance(data, dict):
+            token = data.get("token")
+        if not token:
+            token = auth_res.get("token") or auth_res.get("access_token")
     if not token:
         print("❌ Could not extract token from login response!")
         exit(1)
     print("✔ Token acquired.")
 
 # === CUSTOMIZE YOUR TESTS BELOW ===
-# Example for standard CRUD:
+# Example for standard CRUD. Mutation examples are captured from the disposable
+# row created here; do not fabricate update/delete/restore response examples.
 print(f"🧪 Testing POST /{ENTITY_PLURAL} (Success)...")
-status_201, example_single = make_http_call("POST", f"/{ENTITY_PLURAL}", token, CREATE_BODY_SUCCESS)
-if status_201 != 201:
-    print(f"❌ Expected 201, got {status_201}. Response: {example_single}")
+# ADR-0005: successful creates return exactly HTTP 200, never 201.
+status_create, example_single = make_http_call("POST", f"/{ENTITY_PLURAL}", token, CREATE_BODY_SUCCESS)
+if status_create != 200:
+    print(f"❌ Expected 200, got {status_create}. Response: {example_single}")
+    exit(1)
+created_id = example_single.get("data", {}).get("id") if isinstance(example_single, dict) else None
+if not created_id:
+    print(f"❌ Could not extract {ENTITY}_id from create response: {example_single}")
     exit(1)
 
 print(f"🧪 Testing POST /{ENTITY_PLURAL} (Bad Request)...")
@@ -123,6 +158,36 @@ if status_200 != 200:
     print(f"❌ Expected 200, got {status_200}. Response: {example_list}")
     exit(1)
 
+print(f"🧪 Testing GET /{ENTITY_PLURAL}/{created_id} (Get by ID)...")
+status_200, example_get = make_http_call("GET", f"/{ENTITY_PLURAL}/{created_id}", token)
+if status_200 != 200:
+    print(f"❌ Expected 200, got {status_200}. Response: {example_get}")
+    exit(1)
+
+print(f"🧪 Testing PUT /{ENTITY_PLURAL}/{created_id} (Update)...")
+status_200, example_update = make_http_call("PUT", f"/{ENTITY_PLURAL}/{created_id}", token, UPDATE_BODY)
+if status_200 != 200:
+    print(f"❌ Expected 200, got {status_200}. Response: {example_update}")
+    exit(1)
+
+print(f"🧪 Testing DELETE /{ENTITY_PLURAL}/{created_id} (Delete)...")
+status_200, example_delete = make_http_call("DELETE", f"/{ENTITY_PLURAL}/{created_id}", token)
+if status_200 != 200:
+    print(f"❌ Expected 200, got {status_200}. Response: {example_delete}")
+    exit(1)
+
+print(f"🧪 Testing GET /{ENTITY_PLURAL} (with include_deleted)...")
+status_200, example_list_deleted = make_http_call("GET", f"/{ENTITY_PLURAL}?include_deleted=true", token)
+if status_200 != 200:
+    print(f"❌ Expected 200, got {status_200}. Response: {example_list_deleted}")
+    exit(1)
+
+print(f"🧪 Testing POST /{ENTITY_PLURAL}/{created_id}/restore (Restore)...")
+status_200, example_restore = make_http_call("POST", f"/{ENTITY_PLURAL}/{created_id}/restore", token)
+if status_200 != 200:
+    print(f"❌ Expected 200, got {status_200}. Response: {example_restore}")
+    exit(1)
+
 # Add additional smoke tests for different query parameter combinations
 # Customize these based on your actual API's query parameters
 # Example: search, filter, sort, etc.
@@ -135,8 +200,12 @@ if status_200 != 200:
 
 print("✅ Smoke tests passed. Real data captured successfully.")
 
-# Generate fallback for 404 manually to avoid creating/deleting unnecessary data during the run
-example_404 = {"error": f"{ENTITY} with id 999999 not found"}
+# Generate fallback for 404 manually to avoid creating/deleting unnecessary data during the run.
+# Error responses use the ErrorResponse shape: {"message": "...", "error": {...}}.
+example_404 = {
+    "message": f"{ENTITY.capitalize()} not found: 00000000-0000-0000-0000-000000000000",
+    "error": {}
+}
 
 
 # ==============================================================================
@@ -204,7 +273,7 @@ def load_or_create_collection():
         collection = {
             "info": {
                 "name": "Badminton Tournament API",
-                "description": f"Auto-generated dynamically from live smoke tests.\nGenerated: {datetime.utcnow().isoformat()}Z",
+                "description": f"Auto-generated dynamically from live smoke tests.\nExamples are captured from disposable fixtures.",
                 "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
             },
             "variable": [
@@ -232,7 +301,7 @@ def find_or_create_folder(collection, folder_name):
 
 def update_collection_timestamp(collection):
     """Update the collection timestamp."""
-    collection["info"]["description"] = f"Auto-generated dynamically from live smoke tests.\nGenerated: {datetime.utcnow().isoformat()}Z"
+    collection["info"]["description"] = f"Auto-generated dynamically from live smoke tests.\nExamples are captured from disposable fixtures."
 
 def build_id_extraction_script(entity, source="list"):
     """Generate Postman test script to extract entity ID from response.
@@ -252,7 +321,8 @@ def build_id_extraction_script(entity, source="list"):
             "type": "text/javascript",
             "exec": [
                 f"// Automatically extract and set {entity}_id from successful response",
-                "if (pm.response.code === 200 || pm.response.code === 201) {",
+                "// ADR-0005: success is exactly HTTP 200 — never 201 or 204.",
+                "if (pm.response.code === 200) {",
                 "    try {",
                 "        var jsonData = pm.response.json();",
                 extraction_code,
@@ -275,15 +345,17 @@ def build_id_extraction_script(entity, source="list"):
 # Common patterns: page/page_size, search, filter, sort, include_deleted, etc.
 # Note: Use 'page_size' not 'limit' to match common API conventions
 list_req_default = build_pm_request("GET", f"/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10"})
+list_req_deleted = build_pm_request("GET", f"/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10", "include_deleted": "true"})
 # Add additional list requests with different query parameter combinations
 # Customize these based on your actual API's query parameters
 # list_req_search = build_pm_request("GET", f"/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10", "search": "test"})
 # list_req_filter = build_pm_request("GET", f"/{ENTITY_PLURAL}", query_params={"page": "1", "page_size": "10", "filter": "active"})
-create_req = build_pm_request("POST", f"/{ENTITY_PLURAL}", CREATE_BODY_SUCCESS)
+create_req = build_pm_request("POST", f"/{ENTITY_PLURAL}", COLLECTION_CREATE_BODY)
 create_bad_req = build_pm_request("POST", f"/{ENTITY_PLURAL}", CREATE_BODY_BAD_REQUEST)
 get_req = build_pm_request("GET", f"/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}")
 update_req = build_pm_request("PUT", f"/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}", UPDATE_BODY)
 delete_req = build_pm_request("DELETE", f"/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}")
+restore_req = build_pm_request("POST", f"/{ENTITY_PLURAL}/{{{{{ENTITY}_id}}}}/restore")
 
 # Load or create collection and get/add folder
 collection, out_file = load_or_create_collection()
@@ -294,6 +366,9 @@ folder["item"] = [
     pm_item(f"List {ENTITY_PLURAL.capitalize()} (Default)", list_req_default, [
         pm_response("200 OK — Default", "OK", 200, example_list, list_req_default),
     ], event=[build_id_extraction_script(ENTITY, source="list")]),
+    pm_item(f"List {ENTITY_PLURAL.capitalize()} (Include Deleted)", list_req_deleted, [
+        pm_response("200 OK — Include Deleted", "OK", 200, example_list_deleted, list_req_deleted),
+    ]),
     # Add additional list examples with different query parameter combinations
     # Uncomment and customize these based on your actual API's query parameters
     # pm_item(f"List {ENTITY_PLURAL.capitalize()} (With Search)", list_req_search, [
@@ -303,18 +378,23 @@ folder["item"] = [
     #     pm_response("200 OK — With Filter", "OK", 200, example_list, list_req_filter),
     # ]),
     pm_item(f"Create {ENTITY.capitalize()}", create_req, [
-        pm_response("201 Created", "Created", 201, example_single, create_req),
+        pm_response("200 OK", "OK", 200, example_single, create_req),
         pm_response("400 Bad Request", "Bad Request", 400, example_400, create_bad_req),
     ], event=[build_id_extraction_script(ENTITY, source="create")]),
     pm_item(f"Get {ENTITY.capitalize()} by ID", get_req, [
-        pm_response("200 OK", "OK", 200, example_single, get_req),
+        pm_response("200 OK", "OK", 200, example_get, get_req),
         pm_response("404 Not Found", "Not Found", 404, example_404, get_req),
     ]),
     pm_item(f"Update {ENTITY.capitalize()}", update_req, [
-        pm_response("200 OK", "OK", 200, {**example_single, **UPDATE_BODY}, update_req),
+        pm_response("200 OK", "OK", 200, example_update, update_req),
     ]),
     pm_item(f"Delete {ENTITY.capitalize()}", delete_req, [
-        pm_response("204 No Content", "No Content", 204, None, delete_req),
+        # ADR-0005: successful deletes return HTTP 200 with an empty object in data,
+        # never HTTP 204 or an empty body.
+        pm_response("200 OK", "OK", 200, example_delete, delete_req),
+    ]),
+    pm_item(f"Restore {ENTITY.capitalize()}", restore_req, [
+        pm_response("200 OK", "OK", 200, example_restore, restore_req),
     ]),
 ]
 

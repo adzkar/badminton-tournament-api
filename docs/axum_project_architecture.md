@@ -18,11 +18,14 @@ This application follows a strict **Layered Architecture** (often referred to as
 
 ```text
 src/
-├── main.rs                 # Entry point, dependency injection, and server startup
+├── main.rs                 # Process startup; calls application composition
+├── lib.rs                  # Library module root and `build_app` re-export
+├── app.rs                  # Dependency injection and router composition
 ├── config.rs               # Environment configuration
 ├── error.rs                # Centralized application errors (typed variants per layer)
 ├── api/                    # 1. Presentation Layer (HTTP / Axum)
-│   ├── router.rs
+│   ├── router.rs           # Route definitions and auth/RBAC layering
+│   ├── middleware/         # Authentication, RBAC, and rate limiting
 │   ├── handlers/           # Route controllers (e.g., user_handler.rs)
 │   └── dto/                # Data Transfer Objects (HTTP boundary shapes)
 ├── services/               # 2. Business Logic Layer
@@ -31,7 +34,7 @@ src/
 │   ├── models/             # Core entities (e.g., User struct)
 │   └── repositories/       # Traits defining data contracts
 └── infrastructure/         # 4. Data Access Layer
-    └── database/           # Concrete DB implementations (e.g., Postgres, Redis)
+    └── database/           # SeaORM entities and concrete repository implementations
 ```
 
 ---
@@ -118,7 +121,7 @@ The rule of thumb: **keep DTOs in `api/dto/` and pass them into services as-is, 
 
 - Contains the actual SQL queries, ORM calls, or third-party API integrations.
 - Implements the traits defined in the `domain` layer.
-- _Example:_ A `PostgresUserRepository` struct that implements the `UserRepository` trait.
+- _Example:_ A `SeaUserRepository` struct that implements the `UserRepository` trait.
 
 ---
 
@@ -132,16 +135,15 @@ A single `error.rs` file is used for centralized error handling. This is intenti
 // ✅ CORRECT — typed, domain-language errors
 pub enum AppError {
     // Domain / business rule violations
-    ParticipantNotFound(i32),
-    GroupAlreadyFull { group: String, max: usize },
-    DuplicateParticipant(String),
-    InsufficientDeposit { required: u64, paid: u64 },
+    UserNotFound(uuid::Uuid),
+    TournamentNotFound(uuid::Uuid),
+    PlayerPairAlreadyExists,
+    TransactionAmountZero,
 
-    // Infrastructure errors
-    Database(sqlx::Error),
-
-    // Serialization
-    Serialization(serde_json::Error),
+    // Infrastructure failures use a deliberately opaque external representation.
+    // Detailed SeaORM diagnostics may be logged/redacted internally, but are not
+    // carried into the client response.
+    Database,
 }
 
 // ❌ WRONG — vague, stringly-typed catch-all
@@ -161,12 +163,11 @@ The translation from domain errors to HTTP status codes belongs in a single `Int
 impl IntoResponse for AppError {
     fn into_response(self) -> Response {
         match self {
-            AppError::ParticipantNotFound(_) => StatusCode::NOT_FOUND,
-            AppError::GroupAlreadyFull { .. } => StatusCode::CONFLICT,
-            AppError::DuplicateParticipant(_) => StatusCode::CONFLICT,
-            AppError::InsufficientDeposit { .. } => StatusCode::BAD_REQUEST,
-            AppError::Database(_) => StatusCode::INTERNAL_SERVER_ERROR,
-            AppError::Serialization(_) => StatusCode::INTERNAL_SERVER_ERROR,
+            AppError::UserNotFound(_) => StatusCode::NOT_FOUND,
+            AppError::TournamentNotFound(_) => StatusCode::NOT_FOUND,
+            AppError::PlayerPairAlreadyExists => StatusCode::CONFLICT,
+            AppError::TransactionAmountZero => StatusCode::BAD_REQUEST,
+            AppError::Database => StatusCode::INTERNAL_SERVER_ERROR,
         }
         .into_response()
     }
@@ -198,12 +199,12 @@ When a `POST /users` request is received, the data follows this precise path:
 2. **Service (`services/user_service.rs`):**
    - Checks business rules (e.g., hashes the password, ensures the email is valid).
    - Calls the repository trait method: `self.repository.create(new_user)`.
-3. **Infrastructure (`infrastructure/database/postgres_repo.rs`):**
-   - Executes the raw `INSERT` SQL query against the database.
+3. **Infrastructure (`infrastructure/database/sea_user_repository.rs`):**
+   - Executes the corresponding SeaORM insert operation against the database.
    - Returns a `User` domain model back up the chain.
 4. **API (`api/handlers/user_handler.rs`):**
    - Maps the returned `User` model to a `UserDto`.
-   - Returns a `201 Created` HTTP response to the client.
+   - Returns HTTP 200 with the `UserDto` in the standard success-envelope `data` field, following [ADR-0005](adr/0005-preserve-http-200-success-compatibility.md).
 
 ---
 
@@ -216,5 +217,5 @@ When generating code or refactoring this repository, you **must** adhere to the 
 - **Do not pre-split DTOs:** Do not create separate service-level input types (Commands/Inputs) unless a second non-HTTP entry point exists that needs to call the same service. Premature splitting adds boilerplate with no payoff.
 - **Use typed error variants:** When adding new errors to `error.rs`, always use descriptive typed variants with relevant data attached. Never add vague string-based variants like `InternalError(String)`.
 - **Respect Traits:** When creating new data access functions, define the signature in a `domain/repositories/` trait first, then implement it in `infrastructure/`.
-- **State Management:** Services and Repositories should be initialized in `main.rs` and passed to Axum handlers via `axum::extract::State`. Use `Arc` to share state safely across threads.
+- **State Management:** Services and repositories are initialized in the application composition layer (currently `src/app.rs`, with process startup in `src/main.rs`) and passed to Axum handlers via `axum::extract::State`. Use `Arc` to share state safely across threads.
 - **Async traits:** Repository traits are async. Use the `async_trait` crate or RPITIT (`-> impl Future`) — do not define async methods on traits without one of these approaches, as the compiler will reject it.
