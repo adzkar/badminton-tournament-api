@@ -297,7 +297,19 @@ def main():
 
     collection_pairs = set()
     exact_requests = defaultdict(list)
-    variable_names = {variable.get("key") for variable in collection.get("variable", [])}
+    collection_variables = collection.get("variable", [])
+    variable_names = set()
+    malformed_variable_count = 0
+    for variable in collection_variables:
+        key = variable.get("key") if isinstance(variable, dict) else None
+        if isinstance(key, str):
+            variable_names.add(key)
+        else:
+            malformed_variable_count += 1
+    if malformed_variable_count:
+        warnings.append(
+            f"{malformed_variable_count} collection variable entries lack a string 'key' field"
+        )
     used_variables = set()
 
     public_pairs = {
