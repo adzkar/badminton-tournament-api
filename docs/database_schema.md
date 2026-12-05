@@ -441,13 +441,13 @@ SELECT
     t.*,
     SUM(t.amount) OVER (
         PARTITION BY t.tournament_id
-        ORDER BY t.transacted_at, t.created_at
+        ORDER BY t.transacted_at, t.created_at, t.id
         ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
     ) AS running_balance
 FROM "transaction" t
 WHERE t.tournament_id = $1
   AND t.deleted_at IS NULL
-ORDER BY t.transacted_at, t.created_at;
+ORDER BY t.transacted_at, t.created_at, t.id;
 ```
 
 ---
@@ -504,9 +504,9 @@ The following non-unique indexes exist for concrete repository query paths rathe
 
 | Index | Query paths it supports | Rationale |
 | --- | --- | --- |
-| `idx_transaction_live_tournament_date` on `"transaction"(tournament_id, transacted_at, created_at) WHERE deleted_at IS NULL` | Transaction list ordering and running-balance window queries | Both paths filter one live tournament ledger and scan/order by `transacted_at, created_at`. |
-| `idx_transaction_live_player_date` on `"transaction"(tournament_id, player_id, transacted_at, created_at) WHERE deleted_at IS NULL` | Player-filtered transaction lists and billing ledger reads | Player equality can use the leading tournament/player prefix while retaining date order within that player. |
-| `idx_transaction_live_type_date` on `"transaction"(tournament_id, transaction_type, transacted_at, created_at) WHERE deleted_at IS NULL` | Type-filtered transaction lists and counts | Type equality can use the leading tournament/type prefix while retaining date order within that type. |
+| `idx_transaction_live_tournament_date` on `"transaction"(tournament_id, transacted_at, created_at, id) WHERE deleted_at IS NULL` | Transaction list ordering and running-balance window queries | Both paths filter one live tournament ledger and scan/order deterministically by `transacted_at, created_at, id`. |
+| `idx_transaction_live_player_date` on `"transaction"(tournament_id, player_id, transacted_at, created_at, id) WHERE deleted_at IS NULL` | Player-filtered transaction lists and billing ledger reads | Player equality can use the leading tournament/player prefix while retaining deterministic date/id order within that player. |
+| `idx_transaction_live_type_date` on `"transaction"(tournament_id, transaction_type, transacted_at, created_at, id) WHERE deleted_at IS NULL` | Type-filtered transaction lists and counts | Type equality can use the leading tournament/type prefix while retaining deterministic date/id order within that type. |
 | `idx_group_members_pair_group` on `group_members(pair_id, group_id)` | Reverse lookup of the group containing a pair | Match/standings orchestration resolves `pair_id -> group_id`; the existing uniqueness index leads with `group_id` and does not serve this reverse lookup efficiently. |
 | `idx_players_community_id` on `players(community_id, id)` | Community-filtered player lists and expansion of community transaction filters | Community equality is selective, and including `id` covers the player-ID expansion used before querying transactions. It is not partial because financial ledger expansion must still resolve players whose rows were later soft-deleted. |
 

@@ -21,6 +21,13 @@ fn operation_context(
     })
 }
 
+fn normalized_page_params(params: &CommunityBillingQueryParams) -> (u64, u64) {
+    (
+        params.page.unwrap_or(1).max(1),
+        params.page_size.unwrap_or(20).clamp(1, 100),
+    )
+}
+
 // Player Billing Endpoints
 
 pub async fn get_player_outstanding(
@@ -71,8 +78,7 @@ pub async fn get_community_outstanding(
     Extension(claims): Extension<Claims>,
 ) -> Result<Json<CommunityOutstandingResponse>, AppError> {
     let context = operation_context(tournament_id, &claims)?;
-    let page = params.page.unwrap_or(1);
-    let page_size = params.page_size.unwrap_or(20).min(100); // Cap at 100
+    let (page, page_size) = normalized_page_params(&params);
     let outstanding = billing_service
         .get_community_outstanding(context, community_id, page, page_size)
         .await?;
@@ -87,8 +93,7 @@ pub async fn get_community_receipts(
     Extension(claims): Extension<Claims>,
 ) -> Result<Json<CommunityReceiptsResponse>, AppError> {
     let context = operation_context(tournament_id, &claims)?;
-    let page = params.page.unwrap_or(1);
-    let page_size = params.page_size.unwrap_or(20).min(100); // Cap at 100
+    let (page, page_size) = normalized_page_params(&params);
     let receipts = billing_service
         .get_community_receipts(context, community_id, page, page_size)
         .await?;

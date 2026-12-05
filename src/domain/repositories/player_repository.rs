@@ -16,6 +16,18 @@ pub struct PlayerListParams {
 #[async_trait]
 pub trait PlayerRepository: Send + Sync {
     async fn list(&self, params: PlayerListParams) -> Result<Vec<Player>, AppError>;
+    /// Return every live player in a tournament community without applying list pagination.
+    async fn list_all_for_community(
+        &self,
+        tournament_id: Uuid,
+        community_id: Uuid,
+    ) -> Result<Vec<Player>, AppError>;
+    /// Return identifiers for every live player in a tournament community without list pagination.
+    async fn list_ids_for_community(
+        &self,
+        tournament_id: Uuid,
+        community_id: Uuid,
+    ) -> Result<Vec<Uuid>, AppError>;
     async fn count(
         &self,
         search: Option<&str>,

@@ -11,7 +11,8 @@ pub struct PlayerOutstandingDto {
     pub community_id: Uuid,
     pub community_name: String,
     pub outstanding_items: Vec<OutstandingItemDto>,
-    pub total_outstanding: i32,
+    pub total_outstanding: i64,
+    pub total_credit: i64,
 }
 
 #[derive(Serialize)]
@@ -21,7 +22,8 @@ pub struct PlayerReceiptsDto {
     pub community_id: Uuid,
     pub community_name: String,
     pub receipts: Vec<ReceiptItemDto>,
-    pub total_paid: i32,
+    pub total_paid: i64,
+    pub total_credit: i64,
 }
 
 #[derive(Serialize)]
@@ -56,7 +58,7 @@ impl Default for CommunityBillingQueryParams {
 pub struct CommunityOutstandingDto {
     pub community_id: Uuid,
     pub community_name: String,
-    pub summary: CommunitySummaryDto,
+    pub summary: CommunityOutstandingSummaryDto,
     pub players: Vec<PlayerOutstandingItemDto>,
     pub pagination: BillingPaginationDto,
 }
@@ -65,7 +67,7 @@ pub struct CommunityOutstandingDto {
 pub struct CommunityReceiptsDto {
     pub community_id: Uuid,
     pub community_name: String,
-    pub summary: CommunitySummaryDto,
+    pub summary: CommunityReceiptsSummaryDto,
     pub players: Vec<PlayerReceiptsItemDto>,
     pub pagination: BillingPaginationDto,
 }
@@ -84,7 +86,7 @@ pub struct CommunityBillingSummaryDto {
 pub struct OutstandingItemDto {
     #[serde(rename = "type")]
     pub item_type: String,
-    pub amount: i32,
+    pub amount: i64,
     pub description: String,
     pub due_date: Option<NaiveDate>,
 }
@@ -102,43 +104,56 @@ pub struct ReceiptItemDto {
 
 #[derive(Serialize)]
 pub struct RegistrationFeeDto {
-    pub required: i32,
-    pub paid: i32,
-    pub outstanding: i32,
+    pub required: i64,
+    pub paid: i64,
+    pub outstanding: i64,
+    pub credit: i64,
     pub status: String,
 }
 
 #[derive(Serialize)]
 pub struct ShuttleCockUsageDto {
-    pub deposit_required: i32,
-    pub deposit_paid: i32,
-    pub shuttles_used: i32,
-    pub deposit_used: i32,
-    pub overflow_payment: i32,
-    pub remaining_deposit: i32,
+    pub deposit_required: i64,
+    pub deposit_paid: i64,
+    pub shuttles_used: i64,
+    pub deposit_used: i64,
+    pub overflow_payment: i64,
+    pub remaining_deposit: i64,
+    pub credit: i64,
     pub status: String,
 }
 
 #[derive(Serialize)]
 pub struct OverallBalanceDto {
-    pub total_required: i32,
-    pub total_paid: i32,
-    pub total_outstanding: i32,
+    pub total_required: i64,
+    pub total_paid: i64,
+    pub total_outstanding: i64,
+    pub total_credit: i64,
     pub status: String,
 }
 
 #[derive(Serialize)]
-pub struct CommunitySummaryDto {
-    pub total_players: i32,
-    pub players_with_outstanding: i32,
-    pub total_outstanding_amount: i32,
+pub struct CommunityOutstandingSummaryDto {
+    pub total_players: u64,
+    pub players_with_outstanding: u64,
+    pub total_outstanding_amount: i64,
+    pub total_credit_amount: i64,
+}
+
+#[derive(Serialize)]
+pub struct CommunityReceiptsSummaryDto {
+    pub total_players: u64,
+    pub players_with_payments: u64,
+    pub total_paid_amount: i64,
+    pub total_credit_amount: i64,
 }
 
 #[derive(Serialize)]
 pub struct PlayerOutstandingItemDto {
     pub player_id: Uuid,
     pub player_name: String,
-    pub total_outstanding: i32,
+    pub total_outstanding: i64,
+    pub total_credit: i64,
     pub items: Vec<OutstandingItemDto>,
 }
 
@@ -146,13 +161,14 @@ pub struct PlayerOutstandingItemDto {
 pub struct PlayerReceiptsItemDto {
     pub player_id: Uuid,
     pub player_name: String,
-    pub total_paid: i32,
+    pub total_paid: i64,
+    pub total_credit: i64,
     pub receipts: Vec<ReceiptItemDto>,
 }
 
 #[derive(Serialize)]
 pub struct CommunityDetailedSummaryDto {
-    pub total_players: i32,
+    pub total_players: u64,
     pub registration_fees: RegistrationFeeSummaryDto,
     pub shuttle_deposits: ShuttleDepositSummaryDto,
     pub overall_balance: OverallBalanceSummaryDto,
@@ -160,23 +176,27 @@ pub struct CommunityDetailedSummaryDto {
 
 #[derive(Serialize)]
 pub struct RegistrationFeeSummaryDto {
-    pub total_required: i32,
-    pub total_paid: i32,
-    pub total_outstanding: i32,
+    pub total_required: i64,
+    pub total_paid: i64,
+    pub total_outstanding: i64,
+    pub total_credit: i64,
 }
 
 #[derive(Serialize)]
 pub struct ShuttleDepositSummaryDto {
-    pub total_deposits_paid: i32,
-    pub total_deposits_used: i32,
-    pub total_remaining: i32,
+    pub total_deposits_paid: i64,
+    pub total_deposits_used: i64,
+    pub total_overflow_payments: i64,
+    pub total_remaining: i64,
+    pub total_credit: i64,
 }
 
 #[derive(Serialize)]
 pub struct OverallBalanceSummaryDto {
-    pub total_required: i32,
-    pub total_paid: i32,
-    pub total_outstanding: i32,
+    pub total_required: i64,
+    pub total_paid: i64,
+    pub total_outstanding: i64,
+    pub total_credit: i64,
 }
 
 #[derive(Serialize)]
@@ -184,8 +204,9 @@ pub struct PlayerSummaryItemDto {
     pub player_id: Uuid,
     pub player_name: String,
     pub status: String,
-    pub total_paid: i32,
-    pub total_outstanding: i32,
+    pub total_paid: i64,
+    pub total_outstanding: i64,
+    pub total_credit: i64,
 }
 
 #[derive(Serialize)]

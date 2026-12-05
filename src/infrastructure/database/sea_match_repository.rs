@@ -99,8 +99,10 @@ impl SeaMatchRepository {
         &self,
         route: &ThirdPlaceRoute,
         loser_id: Uuid,
+        source_match: &match_entity::Model,
     ) -> Result<Match, AppError> {
-        let third_place_match = clear_third_place_loser(self.db.as_ref(), route, loser_id).await?;
+        let third_place_match =
+            clear_third_place_loser(self.db.as_ref(), route, loser_id, source_match).await?;
         self.update_denormalized_fields(third_place_match.id)
             .await?;
         Ok(Self::match_from_model(&third_place_match))
@@ -124,7 +126,7 @@ impl SeaMatchRepository {
         };
 
         let third_place_match = self
-            .clear_loser_from_resolved_third_place(&route, loser_id)
+            .clear_loser_from_resolved_third_place(&route, loser_id, &source_match)
             .await?;
         Ok(Some(third_place_match))
     }
@@ -1309,9 +1311,12 @@ impl MatchRepository for SeaMatchRepository {
         standing_effect: Option<MatchStandingResult>,
     ) -> Result<Match, AppError> {
         let txn = self.db.begin().await.map_err(AppError::from_db_err)?;
-        let result = complete_match_in_txn(&txn, id, &params, standing_effect).await?;
+        let outcome = complete_match_in_txn(&txn, id, &params, standing_effect).await?;
         txn.commit().await.map_err(AppError::from_db_err)?;
-        Ok(Self::match_from_model(&result))
+        if let Some(error) = outcome.deferred_error {
+            return Err(error);
+        }
+        Ok(Self::match_from_model(&outcome.result))
     }
 
     async fn walkover(
@@ -1321,9 +1326,12 @@ impl MatchRepository for SeaMatchRepository {
         standing_effect: Option<MatchStandingResult>,
     ) -> Result<Match, AppError> {
         let txn = self.db.begin().await.map_err(AppError::from_db_err)?;
-        let result = walkover_match_in_txn(&txn, id, &params, standing_effect).await?;
+        let outcome = walkover_match_in_txn(&txn, id, &params, standing_effect).await?;
         txn.commit().await.map_err(AppError::from_db_err)?;
-        Ok(Self::match_from_model(&result))
+        if let Some(error) = outcome.deferred_error {
+            return Err(error);
+        }
+        Ok(Self::match_from_model(&outcome.result))
     }
 
     async fn correct_score(
@@ -1569,7 +1577,7 @@ impl MatchRepository for SeaMatchRepository {
         &self,
         player_ids: &[Uuid],
         tournament_id: Uuid,
-    ) -> Result<std::collections::HashMap<Uuid, i32>, AppError> {
+    ) -> Result<std::collections::HashMap<Uuid, i64>, AppError> {
         if player_ids.is_empty() {
             return Ok(std::collections::HashMap::new());
         }
@@ -1618,7 +1626,7 @@ impl MatchRepository for SeaMatchRepository {
 
         Ok(rows
             .into_iter()
-            .map(|r| (r.player_id, r.total_shuttles as i32))
+            .map(|r| (r.player_id, r.total_shuttles))
             .collect())
     }
 

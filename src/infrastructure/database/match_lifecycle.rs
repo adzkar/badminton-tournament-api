@@ -30,6 +30,13 @@ struct LifecycleResultInput {
     allowed_statuses: Vec<MatchStatus>,
 }
 
+/// Lifecycle writes ready to commit, plus a topology conflict that must be surfaced
+/// only after those writes have committed.
+pub(crate) struct LifecyclePersistenceOutcome {
+    pub(crate) result: match_entity::Model,
+    pub(crate) deferred_error: Option<AppError>,
+}
+
 fn lifecycle_conflict(match_id: Uuid, reason: impl Into<String>) -> AppError {
     AppError::MatchLifecycleConflict {
         match_id,
@@ -82,13 +89,14 @@ fn same_static_wiring(
         && unlocked_source.next_match_slot == locked_source.next_match_slot
 }
 
-/// Complete a scored match, its bracket effects, and its standings effect atomically.
+/// Complete a scored match and its bracket/standings effects, deferring only
+/// malformed third-place route resolution until after commit.
 pub(crate) async fn complete_match_in_txn(
     txn: &DatabaseTransaction,
     id: Uuid,
     params: &CompleteMatchParams,
     standing_effect: Option<MatchStandingResult>,
-) -> Result<match_entity::Model, AppError> {
+) -> Result<LifecyclePersistenceOutcome, AppError> {
     persist_result_in_txn(
         txn,
         id,
@@ -106,13 +114,14 @@ pub(crate) async fn complete_match_in_txn(
     .await
 }
 
-/// Complete a walkover match, its bracket effects, and its standings effect atomically.
+/// Complete a walkover match and its bracket/standings effects, deferring only
+/// malformed third-place route resolution until after commit.
 pub(crate) async fn walkover_match_in_txn(
     txn: &DatabaseTransaction,
     id: Uuid,
     params: &WalkoverMatchParams,
     standing_effect: Option<MatchStandingResult>,
-) -> Result<match_entity::Model, AppError> {
+) -> Result<LifecyclePersistenceOutcome, AppError> {
     persist_result_in_txn(
         txn,
         id,
@@ -135,19 +144,24 @@ async fn persist_result_in_txn(
     id: Uuid,
     input: LifecycleResultInput,
     standing_effect: Option<MatchStandingResult>,
-) -> Result<match_entity::Model, AppError> {
+) -> Result<LifecyclePersistenceOutcome, AppError> {
     let unlocked_source = match_entity::Entity::find_by_id(id)
         .one(txn)
         .await
         .map_err(AppError::from_db_err)?
         .ok_or(AppError::MatchNotFound(id))?;
-    let third_place_resolution = resolve_third_place_route(txn, &unlocked_source).await?;
+    let (initial_third_place_resolution, mut deferred_topology_error) =
+        match resolve_third_place_route(txn, &unlocked_source).await {
+            Ok(resolution) => (Some(resolution), None),
+            Err(error @ AppError::MatchBracketTopologyInvalid { .. }) => (None, Some(error)),
+            Err(error) => return Err(error),
+        };
 
     let mut lifecycle_match_ids = vec![id];
     if let Some(next_match_id) = unlocked_source.next_match_id {
         lifecycle_match_ids.push(next_match_id);
     }
-    if let ThirdPlaceResolution::Route(route) = &third_place_resolution {
+    if let Some(ThirdPlaceResolution::Route(route)) = &initial_third_place_resolution {
         lifecycle_match_ids.push(route.third_place_match_id);
     }
     let locked_matches = lock_matches_in_order(txn, lifecycle_match_ids).await?;
@@ -161,14 +175,31 @@ async fn persist_result_in_txn(
             "match wiring changed while the lifecycle operation was in progress",
         ));
     }
-    let locked_third_place_resolution = resolve_third_place_route(txn, source_match).await?;
-    if locked_third_place_resolution != third_place_resolution {
-        return Err(topology_error(
-            id,
-            "match topology changed while the lifecycle operation was in progress",
-        ));
-    }
-    let third_place_resolution = locked_third_place_resolution;
+    let locked_third_place_resolution = match resolve_third_place_route(txn, source_match).await {
+        Ok(resolution) => Some(resolution),
+        Err(error @ AppError::MatchBracketTopologyInvalid { .. }) => {
+            if deferred_topology_error.is_none() {
+                deferred_topology_error = Some(error);
+            }
+            None
+        }
+        Err(error) => return Err(error),
+    };
+    let third_place_resolution = match (
+        initial_third_place_resolution,
+        locked_third_place_resolution,
+    ) {
+        (Some(initial), Some(locked)) => {
+            if locked != initial {
+                return Err(topology_error(
+                    id,
+                    "match topology changed while the lifecycle operation was in progress",
+                ));
+            }
+            Some(locked)
+        }
+        _ => None,
+    };
 
     if source_match.pair_a_id.is_none() || source_match.pair_b_id.is_none() {
         return Err(AppError::BadRequest("Match not fully seeded".to_string()));
@@ -233,8 +264,8 @@ async fn persist_result_in_txn(
 
     advance_winner_guarded_in_txn(txn, &result, input.winner_id).await?;
 
-    if let (ThirdPlaceResolution::Route(route), Some(loser_id)) =
-        (&third_place_resolution, loser_id)
+    if let (Some(ThirdPlaceResolution::Route(route)), Some(loser_id)) =
+        (third_place_resolution.as_ref(), loser_id)
     {
         let third_place_match = write_third_place_loser(txn, route, loser_id).await?;
         refresh_denormalized_fields(txn, third_place_match.id).await?;
@@ -254,7 +285,10 @@ async fn persist_result_in_txn(
         apply_group_match_result_in_txn(txn, effect).await?;
     }
 
-    Ok(result)
+    Ok(LifecyclePersistenceOutcome {
+        result,
+        deferred_error: deferred_topology_error,
+    })
 }
 
 /// Advance a winner into a pending downstream slot without overwriting an occupant.

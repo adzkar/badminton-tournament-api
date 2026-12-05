@@ -32,7 +32,7 @@ pub struct TransactionDto {
     pub transaction_type_name: String,
     pub payment_method: String,
     pub amount: i32,
-    pub running_balance: Option<i32>,
+    pub running_balance: Option<i64>,
     pub notes: Option<String>,
     pub transacted_at: NaiveDate,
     pub created_by: Uuid,

@@ -66,6 +66,12 @@ pub trait TransactionRepository: Send + Sync {
         player_ids: &[Uuid],
         tournament_id: Uuid,
     ) -> Result<Vec<Transaction>, AppError>;
+    /// Sum positive transaction amounts for a batch of players, grouped by player and transaction type.
+    async fn sum_positive_amounts_by_player_and_type(
+        &self,
+        player_ids: &[Uuid],
+        tournament_id: Uuid,
+    ) -> Result<HashMap<Uuid, HashMap<i16, i64>>, AppError>;
     async fn find_running_balance(&self, id: Uuid, tournament_id: Uuid) -> Result<i64, AppError>;
     async fn find_running_balances_for_ids(
         &self,
