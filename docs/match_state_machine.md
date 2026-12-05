@@ -153,10 +153,11 @@ invariant instead:
 Topology resolution is deferred until the third-place routing step in `complete`, `walkover`, and
 `correct-score`, after the source row has been mutated and winner advancement has been applied.
 Malformed or ambiguous topology therefore does not block recording an otherwise valid lifecycle
-result, but it still fails loudly as a conflict instead of silently guessing. Slot occupancy and
-third-place lifecycle checks remain write-time checks until #22 makes the lifecycle atomic; those
-conflicts can likewise surface after the source mutation or winner advancement, leaving the
-documented partial state.
+result, but it still fails loudly as a conflict instead of silently guessing. Because that conflict
+is raised only after those writes, clients must interpret it as “result and advancement recorded;
+third-place routing failed” rather than “nothing changed.” Slot occupancy and third-place lifecycle
+checks remain write-time checks until #22 makes the lifecycle atomic; those conflicts can likewise
+surface after the source mutation or winner advancement, leaving the documented partial state.
 
 This is deliberately not a complete semantic round-identity mechanism. In particular, without a
 schema-backed round role it is impossible to distinguish a bracket intentionally generated without a
