@@ -41,7 +41,7 @@ state, but they must not create or delete match rows.
 | `pending` or `ongoing` | walkover | `walkover` | **Currently enforced, provisional under DG-16.** Both pair slots must be filled, winner must be one of those pairs and belong to the tournament, and a non-blank `walkover_reason` is required. Whether walkover from `pending` remains legal is unresolved. |
 | `completed` | correct-score | `completed` | **Enforced now as a limited operation.** Scores must pass the conservative invariant below. The row is rewritten in place, but the current implementation is not the full downstream reversal workflow. See the correction section before relying on it. |
 | `walkover` | correct-score | — | **Enforced now.** Rejected. Whether walkover correction should be allowed, and whether status remains `walkover`, is DG-17. |
-| `created` / `ongoing` / `completed` / `walkover` | reset | `pending` | **Legacy/accidental and decision-required.** Reset clears result fields and timestamps on this row only. It does not reverse bracket advancement, third-place routing, standings, rankings, or prize effects. Resetting `completed` or `walkover` can therefore corrupt downstream state. This behavior is deliberately documented rather than changed in WS-03.1 because safe terminal-state reversal belongs to #24. |
+| `created` / `ongoing` / `completed` / `walkover` | reset | `pending` | **Legacy/accidental and decision-required.** Reset clears result fields and timestamps on this row and removes a verified semifinal loser only from its deterministic third-place slot. It does not reverse bracket advancement, standings, rankings, or prize effects. Resetting `completed` or `walkover` can therefore corrupt downstream state. This behavior is deliberately documented rather than changed in WS-03.1 because safe terminal-state reversal belongs to #24. |
 | `pending` | reset | — | **Enforced now.** Rejected because there is no active result to reset. |
 | `created` / `pending` / `ongoing` | update scheduling/config | unchanged | **Enforced now as currently implemented.** Court ownership is validated. Completed and walkover matches are rejected. Updating an ongoing match is currently allowed and should be treated as legacy behavior until lifecycle mutation policy is finalized. |
 | `completed` / `walkover` | update scheduling/config | — | **Enforced now.** Rejected as terminal-state mutation. |
@@ -113,9 +113,59 @@ The highest-sequence rule is the conservative implementation convention used by 
 If multiple rounds share the maximum sequence, all of them are treated as final by manual-create
 validation. Generated third-place rounds currently receive `max_sequence + 1`, so sequence-only
 inference becomes especially ambiguous after a third-place match exists; manual additions in such a
-phase should be avoided in favor of regenerated/verified bracket structure. This is not a stable
-semantic round identity mechanism and does not solve third-place routing; stable semifinal identity
-is WS-03.3 (#23).
+phase should be avoided in favor of regenerated/verified bracket structure.
+
+## Conservative third-place routing identity
+
+Third-place routing does not use the user-editable round display name as semantic identity. Pending
+DG-05's final schema decision, the implementation uses the following conservative topology-derived
+invariant instead:
+
+1. A semifinal is verified only when its match advances directly to a terminal championship match,
+   both matches are in non-deleted rounds in the same phase, the championship round contains exactly
+   that one terminal match, and the source round contains exactly two matches feeding that
+   championship match through complementary `pair_a` and `pair_b` slots. Any additional feeder into
+   the championship match makes the topology invalid and the operation fails rather than guessing.
+2. A third-place match is the unique match satisfying all of these facts in the same phase: its
+   non-deleted round is neither the semifinal nor championship round, its round sequence is later
+   than the championship round's sequence, the round contains exactly one match, that match has no
+   winner advancement wiring, and no other match in the phase advances a winner into it. Multiple
+   candidates are ambiguous and fail loudly. If there is no candidate, the bracket is treated as
+   not having a third-place match configured.
+3. The semifinal's championship slot determines the loser's third-place slot: the semifinal feeding
+   championship `pair_a` routes its loser to third-place `pair_a`, and the semifinal feeding
+   championship `pair_b` routes its loser to third-place `pair_b`. Routing refuses to overwrite an
+   occupied deterministic slot and never moves a loser into the sibling slot merely because it is
+   empty. Legacy `created` third-place shells remain routable and become `pending` once both slots
+   are filled, matching seed and winner-advancement repair behavior; `ongoing`, `completed`, and
+   `walkover` third-place matches are already progressed and are refused.
+4. Correction removes the prior loser from that same deterministic slot after the corrected source
+   row and winner advancement have been applied, then re-routes the corrected loser there. Reset
+   removes the prior loser before the source row is cleared. Both preserve the sibling semifinal
+   loser's slot. Because a deferred correction can fail after a loser-changing rewrite while the
+   prior loser remains seated, correction and reset accept either source-semifinal participant —
+   not only the row's current loser — as reversible in that slot. This keeps third-place state
+   repairable through a lifecycle retry once the topology is corrected. Legacy `created` shells
+   remain clearable so reversal does not strand a routed occupant; progressed third-place matches
+   are refused rather than reversed. If the slot contains an unrelated occupant, the operation
+   fails rather than treating unrelated bracket state as reversible.
+
+Topology resolution is deferred until the third-place routing step in `complete`, `walkover`, and
+`correct-score`, after the source row has been mutated and winner advancement has been applied.
+Malformed or ambiguous topology therefore does not block recording an otherwise valid lifecycle
+result, but it still fails loudly as a conflict instead of silently guessing. Because that conflict
+is raised only after those writes, clients must interpret it as “result and advancement recorded;
+third-place routing failed” rather than “nothing changed.” Slot occupancy and third-place lifecycle
+checks remain write-time checks until #22 makes the lifecycle atomic; those conflicts can likewise
+surface after the source mutation or winner advancement, leaving the documented partial state.
+
+This is deliberately not a complete semantic round-identity mechanism. In particular, without a
+schema-backed round role it is impossible to distinguish a bracket intentionally generated without a
+third-place match from a bracket whose configured third-place round was never created or was later
+soft-deleted. DG-05 therefore remains decision-required for the final semantic-column/topology
+contract. The conservative behavior above only guarantees that display names alone are never
+trusted, non-semifinal losers are never routed, duplicate candidates fail loudly, and soft-deleted
+rounds are excluded from routing decisions.
 
 Bracket generation itself assumes adjacent round sizes are compatible with binary pairing.
 Malformed `match_count` combinations are not currently validated and can produce incomplete or
@@ -134,10 +184,12 @@ hybrid matrix.
 
 `correct-score` currently accepts only `completed` matches, validates the conservative score
 invariant, rewrites the match row in place, reverses and reapplies some group-standing increments,
-then blindly re-advances the corrected winner and re-routes the corrected loser. It does not
-recursively reset downstream matches, does not reliably remove a previous winner from downstream
-slots, does not recompute all affected standings or rankings, does not handle prize effects, and
-swallows some standings errors. Repeat correction is therefore not guaranteed to be safe.
+then blindly re-advances the corrected winner. Third-place routing is attempted only after those
+correction and advancement writes; it removes and re-routes the prior semifinal loser through the
+deterministic slot contract above, but correction still does not recursively reset downstream
+matches, does not reliably remove a previous winner from downstream slots, does not recompute all
+affected standings or rankings, does not handle prize effects, and swallows some standings errors.
+Repeat correction is therefore not guaranteed to be safe.
 
 No match rows are created or deleted by correction.
 
@@ -169,6 +221,6 @@ by #24 and must not be inferred from the current blind-overwrite code.
 | DG-16 walkover from `pending` | Current allowance is retained and is provisional. A pending walkover can have `completed_at` without `started_at`. |
 | DG-17 correction of walkover matches | Current rejection is retained. |
 | #22 transactional lifecycle operations | WS-02 compare-and-swap and row-locking primitives are available, but status transitions are not yet conditional/locked end to end or atomic with side effects. |
-| #23 stable third-place routing | Current routing is display-name and first-empty-slot based; it is not corrected in WS-03.1. |
+| #23 stable third-place routing | Conservative topology-derived routing is implemented as documented above. DG-05 remains open because round identity is still inferred rather than schema-backed, and a missing configured third-place round cannot be distinguished from a bracket intentionally generated without one. |
 | #24 full correction reversal | Current correction is limited blind overwrite plus partial standings reversal; the required workflow is documented above as future contract only. |
 | #26 prize-rank and shuttle behavior | Final-match prize-rank automation and walkover shuttle semantics are unresolved and unchanged. |

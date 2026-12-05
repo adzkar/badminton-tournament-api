@@ -103,11 +103,6 @@ pub trait MatchRepository: Send + Sync {
         match_id: Uuid,
         winner_id: Uuid,
     ) -> Result<Option<Match>, AppError>;
-    async fn route_loser_to_third_place(
-        &self,
-        match_id: Uuid,
-        loser_id: Uuid,
-    ) -> Result<Option<Match>, AppError>;
     async fn check_tournament_access(
         &self,
         user_id: Uuid,

@@ -175,6 +175,18 @@ pub enum AppError {
     #[error("Match not found: {0}")]
     MatchNotFound(uuid::Uuid),
 
+    #[error("Match lifecycle conflict for {match_id}: {reason}")]
+    MatchLifecycleConflict {
+        match_id: uuid::Uuid,
+        reason: String,
+    },
+
+    #[error("Match bracket topology is invalid or ambiguous for {match_id}: {reason}")]
+    MatchBracketTopologyInvalid {
+        match_id: uuid::Uuid,
+        reason: String,
+    },
+
     // TransactionType domain errors
     #[error("Transaction type not found: {0}")]
     TransactionTypeNotFound(i16),
@@ -512,6 +524,8 @@ impl IntoResponse for AppError {
             AppError::RoundNotDeleted(_) => StatusCode::CONFLICT,
             AppError::RoundSequenceAlreadyExists => StatusCode::CONFLICT,
             AppError::MatchNotFound(_) => StatusCode::NOT_FOUND,
+            AppError::MatchLifecycleConflict { .. } => StatusCode::CONFLICT,
+            AppError::MatchBracketTopologyInvalid { .. } => StatusCode::CONFLICT,
             AppError::TransactionTypeNotFound(_) => StatusCode::NOT_FOUND,
             AppError::TransactionNotFound(_) => StatusCode::NOT_FOUND,
             AppError::TransactionEmptyRequiredField(_) => StatusCode::BAD_REQUEST,

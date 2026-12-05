@@ -20,6 +20,10 @@ use crate::error::AppError;
 use crate::infrastructure::database::entities::{
     communities, phase, player_pairs, players, r#match as match_entity, round,
 };
+use crate::infrastructure::database::match_third_place::{
+    clear_third_place_loser, resolve_third_place_route, write_third_place_loser,
+    ThirdPlaceResolution, ThirdPlaceRoute,
+};
 use crate::infrastructure::database::tournament_access::check_tournament_access;
 use crate::infrastructure::database::tournament_integrity::ensure_round_in_tournament;
 
@@ -30,6 +34,88 @@ pub struct SeaMatchRepository {
 impl SeaMatchRepository {
     pub fn new(db: Arc<DatabaseConnection>) -> Self {
         Self { db }
+    }
+
+    fn match_from_model(result: &match_entity::Model) -> Match {
+        Match {
+            id: result.id,
+            tournament_id: result.tournament_id,
+            round_id: result.round_id,
+            pair_a_id: result.pair_a_id,
+            pair_b_id: result.pair_b_id,
+            winner_id: result.winner_id,
+            loser_id: result.loser_id,
+            winner_score: result.winner_score,
+            loser_score: result.loser_score,
+            next_match_id: result.next_match_id,
+            next_match_slot: result
+                .next_match_slot
+                .as_deref()
+                .and_then(|slot| NextMatchSlot::from_str(slot).ok()),
+            court_id: result.court_id,
+            points_to_win: result.points_to_win,
+            shuttles_used: result.shuttles_used,
+            scheduled_at: result.scheduled_at.map(|dt| dt.to_utc()),
+            started_at: result.started_at.map(|dt| dt.to_utc()),
+            completed_at: result.completed_at.map(|dt| dt.to_utc()),
+            status: MatchStatus::from_str(&result.status).unwrap_or(MatchStatus::Pending),
+            walkover_reason: result.walkover_reason.clone(),
+            player_a_id: result.player_a_id,
+            player_a2_id: result.player_a2_id,
+            player_b_id: result.player_b_id,
+            player_b2_id: result.player_b2_id,
+            community_a_id: result.community_a_id,
+            community_b_id: result.community_b_id,
+            created_at: result.created_at.to_utc(),
+            updated_at: result.updated_at.to_utc(),
+        }
+    }
+
+    async fn write_loser_to_resolved_third_place(
+        &self,
+        route: &ThirdPlaceRoute,
+        loser_id: Uuid,
+    ) -> Result<Match, AppError> {
+        let third_place_match = write_third_place_loser(self.db.as_ref(), route, loser_id).await?;
+        self.update_denormalized_fields(third_place_match.id)
+            .await?;
+        Ok(Self::match_from_model(&third_place_match))
+    }
+
+    async fn clear_loser_from_resolved_third_place(
+        &self,
+        route: &ThirdPlaceRoute,
+        loser_id: Uuid,
+        source_match: &match_entity::Model,
+    ) -> Result<Match, AppError> {
+        let third_place_match =
+            clear_third_place_loser(self.db.as_ref(), route, loser_id, source_match).await?;
+        self.update_denormalized_fields(third_place_match.id)
+            .await?;
+        Ok(Self::match_from_model(&third_place_match))
+    }
+
+    async fn unroute_loser_from_third_place(
+        &self,
+        match_id: Uuid,
+        loser_id: Uuid,
+    ) -> Result<Option<Match>, AppError> {
+        let source_match = match_entity::Entity::find_by_id(match_id)
+            .one(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(AppError::MatchNotFound(match_id))?;
+
+        let ThirdPlaceResolution::Route(route) =
+            resolve_third_place_route(self.db.as_ref(), &source_match).await?
+        else {
+            return Ok(None);
+        };
+
+        let third_place_match = self
+            .clear_loser_from_resolved_third_place(&route, loser_id, &source_match)
+            .await?;
+        Ok(Some(third_place_match))
     }
 }
 
@@ -1227,7 +1313,6 @@ impl MatchRepository for SeaMatchRepository {
                 "Winner must be one of the pairs in this match".to_string(),
             ));
         };
-
         let match_active = match_entity::ActiveModel {
             id: sea_orm::ActiveValue::Unchanged(match_entity.id),
             tournament_id: sea_orm::ActiveValue::Unchanged(match_entity.tournament_id),
@@ -1266,9 +1351,14 @@ impl MatchRepository for SeaMatchRepository {
         // Advance winner to next match
         self.advance_winner(id, params.winner_id).await?;
 
+        let third_place_resolution = resolve_third_place_route(self.db.as_ref(), &result).await?;
+
         // Route loser to 3rd place match if this is a semifinal
-        if let Some(loser) = loser_id {
-            self.route_loser_to_third_place(id, loser).await?;
+        if let (ThirdPlaceResolution::Route(route), Some(loser)) =
+            (&third_place_resolution, loser_id)
+        {
+            self.write_loser_to_resolved_third_place(route, loser)
+                .await?;
         }
 
         Ok(Match {
@@ -1326,7 +1416,6 @@ impl MatchRepository for SeaMatchRepository {
                 "Winner must be one of the pairs in this match".to_string(),
             ));
         };
-
         let match_active = match_entity::ActiveModel {
             id: sea_orm::ActiveValue::Unchanged(match_entity.id),
             tournament_id: sea_orm::ActiveValue::Unchanged(match_entity.tournament_id),
@@ -1365,9 +1454,14 @@ impl MatchRepository for SeaMatchRepository {
         // Advance winner to next match
         self.advance_winner(id, params.winner_id).await?;
 
+        let third_place_resolution = resolve_third_place_route(self.db.as_ref(), &result).await?;
+
         // Route loser to 3rd place match if this is a semifinal
-        if let Some(loser) = loser_id {
-            self.route_loser_to_third_place(id, loser).await?;
+        if let (ThirdPlaceResolution::Route(route), Some(loser)) =
+            (&third_place_resolution, loser_id)
+        {
+            self.write_loser_to_resolved_third_place(route, loser)
+                .await?;
         }
 
         Ok(Match {
@@ -1425,7 +1519,6 @@ impl MatchRepository for SeaMatchRepository {
                 "Winner must be one of the pairs in this match".to_string(),
             ));
         };
-
         let mut match_active = match_entity::ActiveModel {
             id: sea_orm::ActiveValue::Unchanged(match_entity.id),
             winner_id: Set(Some(params.winner_id)),
@@ -1447,9 +1540,21 @@ impl MatchRepository for SeaMatchRepository {
         // Re-advance winner to next match with corrected winner
         self.advance_winner(id, params.winner_id).await?;
 
+        let third_place_resolution = resolve_third_place_route(self.db.as_ref(), &result).await?;
+
+        if let (ThirdPlaceResolution::Route(route), Some(old_loser)) =
+            (&third_place_resolution, match_entity.loser_id)
+        {
+            self.clear_loser_from_resolved_third_place(route, old_loser, &match_entity)
+                .await?;
+        }
+
         // Re-route loser to 3rd place match if applicable
-        if let Some(loser) = loser_id {
-            self.route_loser_to_third_place(id, loser).await?;
+        if let (ThirdPlaceResolution::Route(route), Some(loser)) =
+            (&third_place_resolution, loser_id)
+        {
+            self.write_loser_to_resolved_third_place(route, loser)
+                .await?;
         }
 
         Ok(Match {
@@ -1491,6 +1596,10 @@ impl MatchRepository for SeaMatchRepository {
             .await
             .map_err(AppError::from_db_err)?
             .ok_or(AppError::MatchNotFound(id))?;
+
+        if let Some(old_loser) = match_entity.loser_id {
+            self.unroute_loser_from_third_place(id, old_loser).await?;
+        }
 
         let match_active = match_entity::ActiveModel {
             id: sea_orm::ActiveValue::Unchanged(match_entity.id),
@@ -1682,157 +1791,6 @@ impl MatchRepository for SeaMatchRepository {
 
         // Update denormalized fields for next match
         self.update_denormalized_fields(next_match_id).await?;
-
-        // Check if both slots are now filled, transition to pending
-        if result.pair_a_id.is_some() && result.pair_b_id.is_some() {
-            let match_active = match_entity::ActiveModel {
-                id: sea_orm::ActiveValue::Unchanged(result.id),
-                status: Set("pending".to_string()),
-                updated_at: Set(Utc::now().into()),
-                ..Default::default()
-            };
-            let result = match_active
-                .update(self.db.as_ref())
-                .await
-                .map_err(AppError::from_db_err)?;
-
-            return Ok(Some(Match {
-                id: result.id,
-                tournament_id: result.tournament_id,
-                round_id: result.round_id,
-                pair_a_id: result.pair_a_id,
-                pair_b_id: result.pair_b_id,
-                winner_id: result.winner_id,
-                loser_id: result.loser_id,
-                winner_score: result.winner_score,
-                loser_score: result.loser_score,
-                next_match_id: result.next_match_id,
-                next_match_slot: result
-                    .next_match_slot
-                    .and_then(|s| NextMatchSlot::from_str(&s).ok()),
-                court_id: result.court_id,
-                points_to_win: result.points_to_win,
-                shuttles_used: result.shuttles_used,
-                scheduled_at: result.scheduled_at.map(|dt| dt.to_utc()),
-                started_at: result.started_at.map(|dt| dt.to_utc()),
-                completed_at: result.completed_at.map(|dt| dt.to_utc()),
-                status: MatchStatus::from_str(&result.status).unwrap_or(MatchStatus::Pending),
-                walkover_reason: result.walkover_reason,
-                player_a_id: result.player_a_id,
-                player_a2_id: result.player_a2_id,
-                player_b_id: result.player_b_id,
-                player_b2_id: result.player_b2_id,
-                community_a_id: result.community_a_id,
-                community_b_id: result.community_b_id,
-                created_at: result.created_at.to_utc(),
-                updated_at: result.updated_at.to_utc(),
-            }));
-        }
-
-        Ok(Some(Match {
-            id: result.id,
-            tournament_id: result.tournament_id,
-            round_id: result.round_id,
-            pair_a_id: result.pair_a_id,
-            pair_b_id: result.pair_b_id,
-            winner_id: result.winner_id,
-            loser_id: result.loser_id,
-            winner_score: result.winner_score,
-            loser_score: result.loser_score,
-            next_match_id: result.next_match_id,
-            next_match_slot: result
-                .next_match_slot
-                .and_then(|s| NextMatchSlot::from_str(&s).ok()),
-            court_id: result.court_id,
-            points_to_win: result.points_to_win,
-            shuttles_used: result.shuttles_used,
-            scheduled_at: result.scheduled_at.map(|dt| dt.to_utc()),
-            started_at: result.started_at.map(|dt| dt.to_utc()),
-            completed_at: result.completed_at.map(|dt| dt.to_utc()),
-            status: MatchStatus::from_str(&result.status).unwrap_or(MatchStatus::Pending),
-            walkover_reason: result.walkover_reason,
-            player_a_id: result.player_a_id,
-            player_a2_id: result.player_a2_id,
-            player_b_id: result.player_b_id,
-            player_b2_id: result.player_b2_id,
-            community_a_id: result.community_a_id,
-            community_b_id: result.community_b_id,
-            created_at: result.created_at.to_utc(),
-            updated_at: result.updated_at.to_utc(),
-        }))
-    }
-
-    async fn route_loser_to_third_place(
-        &self,
-        match_id: Uuid,
-        loser_id: Uuid,
-    ) -> Result<Option<Match>, AppError> {
-        let match_entity = match_entity::Entity::find_by_id(match_id)
-            .one(self.db.as_ref())
-            .await
-            .map_err(AppError::from_db_err)?
-            .ok_or(AppError::MatchNotFound(match_id))?;
-
-        // Get the round to check if this is a semifinal
-        let round = round::Entity::find_by_id(match_entity.round_id)
-            .one(self.db.as_ref())
-            .await
-            .map_err(AppError::from_db_err)?
-            .ok_or(AppError::RoundNotFound(match_entity.round_id))?;
-
-        // Find the "3rd Place" round in the same phase
-        let third_place_round = round::Entity::find()
-            .filter(round::Column::PhaseId.eq(round.phase_id))
-            .filter(round::Column::Name.eq("3rd Place"))
-            .one(self.db.as_ref())
-            .await
-            .map_err(AppError::from_db_err)?;
-
-        let third_place_round = match third_place_round {
-            Some(r) => r,
-            None => return Ok(None), // No 3rd place round exists
-        };
-
-        // Find the 3rd place match in that round
-        let third_place_match = match_entity::Entity::find()
-            .filter(match_entity::Column::RoundId.eq(third_place_round.id))
-            .one(self.db.as_ref())
-            .await
-            .map_err(AppError::from_db_err)?;
-
-        let third_place_match = match third_place_match {
-            Some(m) => m,
-            None => return Ok(None), // No 3rd place match exists
-        };
-
-        // Determine which slot to fill in the 3rd place match
-        let target_slot = if third_place_match.pair_a_id.is_none() {
-            NextMatchSlot::PairA
-        } else if third_place_match.pair_b_id.is_none() {
-            NextMatchSlot::PairB
-        } else {
-            // Both slots already filled, nothing to do
-            return Ok(None);
-        };
-
-        let mut third_place_active = match_entity::ActiveModel {
-            id: sea_orm::ActiveValue::Unchanged(third_place_match.id),
-            updated_at: Set(Utc::now().into()),
-            ..Default::default()
-        };
-
-        match target_slot {
-            NextMatchSlot::PairA => third_place_active.pair_a_id = Set(Some(loser_id)),
-            NextMatchSlot::PairB => third_place_active.pair_b_id = Set(Some(loser_id)),
-        }
-
-        let result = third_place_active
-            .update(self.db.as_ref())
-            .await
-            .map_err(AppError::from_db_err)?;
-
-        // Update denormalized fields for 3rd place match
-        self.update_denormalized_fields(result.id).await?;
 
         // Check if both slots are now filled, transition to pending
         if result.pair_a_id.is_some() && result.pair_b_id.is_some() {

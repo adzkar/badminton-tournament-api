@@ -275,7 +275,7 @@ If creating manually, the order matters: Always create from the Final backwards 
 | `knockout` / `playoff` non-final round | **required** — UUID of the next match in the bracket | **required** — `"pair_a"` or `"pair_b"` |
 | `knockout` / `playoff` final round | **always `null`** | **always `null`** |
 
-For manual creation, the service treats the highest active round `sequence` in the phase as the final round. The two wiring fields must be provided together, invalid slot values are rejected, and the referenced next match must belong to the same tournament. This sequence-only inference is conservative but not a stable semantic round identity: generated third-place rounds currently use `max_sequence + 1`, so manual additions in phases containing third-place side branches are ambiguous and should be avoided until stable routing is implemented in WS-03.3.
+For manual creation, the service treats the highest active round `sequence` in the phase as the final round. The two wiring fields must be provided together, invalid slot values are rejected, and the referenced next match must belong to the same tournament. This sequence-only inference is conservative but not a stable semantic round identity. Runtime third-place routing now uses the topology-derived rules in [Match State Machine](../match_state_machine.md#conservative-third-place-routing-identity), but generated third-place rounds currently use `max_sequence + 1`; manual additions in phases containing third-place side branches remain ambiguous and should be avoided until DG-05 is resolved.
 
 Pair slots may be supplied at creation time, but bracket shells are normally created unseeded and filled later via `/seed` or winner advancement.
 
@@ -367,7 +367,8 @@ Mark the match as `completed` and trigger bracket advancement.
 - **If `phase.type != "group"` (knockout/playoff):**
   - Writes `winner_id` into the `next_match_id` slot (`pair_a_id` or `pair_b_id`) of the next match. Current code does not yet protect an occupied downstream slot or a non-`pending` downstream match; those atomic guards are owned by WS-03.2 (#22).
   - New downstream shells are already `pending`; legacy `created` rows become `pending` when both slots are filled.
-- **If this is the Final** (`next_match_id = null`): no downstream match is updated. Automatic prize-rank writes are **not currently implemented**; final prize-rank behavior is decision-gated and tracked in WS-03.6 (#26).
+- **If this is a verified semifinal with a configured third-place match:** routes the loser into the deterministic third-place slot matching the semifinal's championship-feeding slot (`pair_a` → `pair_a`, `pair_b` → `pair_b`). Matches that do not satisfy the semifinal topology invariant — including quarterfinals, finals, and non-semifinal playoff matches — are not routed, regardless of their round or phase label. Routing uses bracket topology rather than round display names, ignores soft-deleted rounds, accepts legacy `created` third-place shells and activates them once both slots are filled, refuses to overwrite an occupied deterministic slot or mutate a progressed third-place match, and fails loudly for duplicate topology candidates. See [Match State Machine](../match_state_machine.md#conservative-third-place-routing-identity).
+- **If this is the Final** (`next_match_id = null`): no downstream match is updated and its loser is not routed to third place. Automatic prize-rank writes are **not currently implemented**; final prize-rank behavior is decision-gated and tracked in WS-03.6 (#26).
 
 **Response `200`:** Returns the completed match.
 
@@ -434,7 +435,7 @@ Scores use the same conservative invariant as completion: nonnegative and `winne
 
 Clear result fields and result timestamps on this match row and set status to `pending`. Pending matches are rejected.
 
-> **Current limitation:** reset does **not** reverse winner advancement, third-place routing, standings, rankings, or prize effects. Resetting a completed or walkover match can therefore leave downstream state inconsistent. Terminal-state reset semantics are deliberately decision-required and belong to the correction-reversal workflow in WS-03.4 (#24).
+> **Current limitation:** reset removes a semifinal loser only from that semifinal's deterministic third-place slot while preserving the sibling slot. It does **not** reverse winner advancement, downstream match progression, standings, rankings, or prize effects. Resetting a completed or walkover match can therefore leave downstream state inconsistent. Terminal-state reset semantics are deliberately decision-required and belong to the correction-reversal workflow in WS-03.4 (#24).
 
 **Response `200`:** Returns updated match.
 
