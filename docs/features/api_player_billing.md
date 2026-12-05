@@ -328,7 +328,7 @@ The receipts summary intentionally uses payment-specific field names. `players_w
    - Outstanding is `max(required - paid, 0)`.
    - Credit is `max(paid - required, 0)`.
 2. **Shuttle Usage**: Sum positive `shuttle_deposit` transactions (type = 2) and positive legacy `other` transactions (type = 5).
-   - Required amount is the tournament's configured shuttle deposit plus the cost of shuttle usage recorded on completed matches.
+   - Required amount is the tournament's configured shuttle deposit plus the cost of shuttle usage recorded on completed or walkover matches.
    - Positive `other` payments are reported as `overflow_payment` and count toward this bucket.
    - Outstanding and credit use the same non-negative bucket formulas.
 3. **Bucket independence**: Registration credit does not settle shuttle outstanding, and shuttle credit does not settle registration outstanding. Overall outstanding and overall credit are rollups of the two independent buckets.
@@ -348,7 +348,7 @@ The receipts summary intentionally uses payment-specific field names. `players_w
    - `unpaid` - No payments made
 2. **Shuttle Usage Tracking**: Track deposit consumption, overflow payments, and remaining deposit balance
 3. **Credit Representation**: Expose bucket-level credit and overall credit rollups without refunding or applying credit automatically
-4. **Community Aggregation**: Sum bucketed player data for community-level views; community totals therefore preserve simultaneous outstanding and credit rather than netting them away
+4. **Community Aggregation**: Sum bucketed player data for community-level views; community totals therefore preserve simultaneous outstanding and credit rather than netting them away. For the paginated outstanding and receipts endpoints, these aggregates are community-wide as described under Community Billing Endpoints
 
 ## Implementation Requirements
 

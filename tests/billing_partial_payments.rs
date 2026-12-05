@@ -380,6 +380,63 @@ async fn overpayments_stay_in_their_buckets_and_positive_other_is_shuttle_overfl
 }
 
 #[tokio::test]
+async fn shuttle_overpayment_has_positive_shuttle_credit_without_registration_credit() {
+    let test = TestDb::new().await;
+    let fixture = payment_fixture(&test, 100_000, 50_000).await;
+    for (transaction_type, amount) in [
+        (fixture.registration_type, 100_000),
+        (fixture.other_type, 80_000),
+    ] {
+        pay(&test, &fixture, transaction_type, amount).await;
+    }
+
+    let body = get_ok(&test.app, &fixture.token, &player_summary_uri(&fixture)).await;
+    assert_eq!(
+        0,
+        json_i64(&body, &["data", "registration_fee", "outstanding"])
+    );
+    assert_eq!(0, json_i64(&body, &["data", "registration_fee", "credit"]));
+    assert_eq!(
+        0,
+        json_i64(&body, &["data", "shuttle_cock_usage", "deposit_paid"])
+    );
+    assert_eq!(
+        80_000,
+        json_i64(&body, &["data", "shuttle_cock_usage", "overflow_payment"])
+    );
+    assert_eq!(
+        80_000,
+        json_i64(&body, &["data", "shuttle_cock_usage", "remaining_deposit"])
+    );
+    assert_eq!(
+        30_000,
+        json_i64(&body, &["data", "shuttle_cock_usage", "credit"])
+    );
+    assert_eq!(
+        150_000,
+        json_i64(&body, &["data", "overall_balance", "total_required"])
+    );
+    assert_eq!(
+        180_000,
+        json_i64(&body, &["data", "overall_balance", "total_paid"])
+    );
+    assert_eq!(
+        0,
+        json_i64(&body, &["data", "overall_balance", "total_outstanding"])
+    );
+    assert_eq!(
+        30_000,
+        json_i64(&body, &["data", "overall_balance", "total_credit"])
+    );
+
+    let body = get_ok(&test.app, &fixture.token, &player_receipts_uri(&fixture)).await;
+    assert_eq!(180_000, json_i64(&body, &["data", "total_paid"]));
+    assert_eq!(30_000, json_i64(&body, &["data", "total_credit"]));
+
+    test.cleanup().await;
+}
+
+#[tokio::test]
 async fn exact_payments_have_no_outstanding_or_credit() {
     let test = TestDb::new().await;
     let fixture = payment_fixture(&test, 100_000, 50_000).await;
