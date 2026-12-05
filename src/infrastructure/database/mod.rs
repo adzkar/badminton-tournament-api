@@ -1,5 +1,7 @@
 pub mod entities;
+pub(crate) mod group_standing_tx;
 pub mod match_concurrency;
+pub(crate) mod match_lifecycle;
 pub(crate) mod match_third_place;
 pub mod sea_community_repository;
 pub mod sea_court_repository;

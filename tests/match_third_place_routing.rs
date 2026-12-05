@@ -606,7 +606,7 @@ async fn reset_unroutes_a_loser_from_a_legacy_created_third_place_shell() {
 }
 
 #[tokio::test]
-async fn progressed_third_place_match_is_refused_without_overwriting_it() {
+async fn progressed_third_place_match_rolls_back_completion_without_overwriting_it() {
     let test = TestDb::new().await;
     let bracket = setup_semifinal_bracket(&test).await;
     set_match_status(&test.db, bracket.third_place_match_id, "ongoing").await;
@@ -638,11 +638,12 @@ async fn progressed_third_place_match_is_refused_without_overwriting_it() {
     assert_eq!(None, third_place.pair_a_id);
     assert_eq!(None, third_place.pair_b_id);
     let source = reload_match(&test.db, semifinal_a).await;
-    assert_eq!("completed", source.status);
-    assert_eq!(Some(bracket.pairs[0].id), source.winner_id);
-    assert_eq!(Some(bracket.pairs[1].id), source.loser_id);
+    assert_eq!("ongoing", source.status);
+    assert_eq!(None, source.winner_id);
+    assert_eq!(None, source.loser_id);
     let final_match = reload_match(&test.db, bracket.single_match("Final")).await;
-    assert_eq!(Some(bracket.pairs[0].id), final_match.pair_a_id);
+    assert_eq!(None, final_match.pair_a_id);
+    assert_eq!(None, final_match.pair_b_id);
 
     test.cleanup().await;
 }
@@ -984,7 +985,7 @@ async fn reset_repairs_stranded_semifinal_participant_after_topology_failure() {
 }
 
 #[tokio::test]
-async fn occupied_third_place_slot_conflict_documents_the_partial_failure_contract() {
+async fn occupied_third_place_slot_conflict_rolls_back_completion() {
     let test = TestDb::new().await;
     let bracket = setup_semifinal_bracket(&test).await;
     seed_match(
@@ -1027,11 +1028,12 @@ async fn occupied_third_place_slot_conflict_documents_the_partial_failure_contra
     );
 
     let source = reload_match(&test.db, semifinal_a).await;
-    assert_eq!("completed", source.status);
-    assert_eq!(Some(bracket.pairs[0].id), source.winner_id);
-    assert_eq!(Some(bracket.pairs[1].id), source.loser_id);
+    assert_eq!("ongoing", source.status);
+    assert_eq!(None, source.winner_id);
+    assert_eq!(None, source.loser_id);
     let final_match = reload_match(&test.db, final_match_id).await;
-    assert_eq!(Some(bracket.pairs[0].id), final_match.pair_a_id);
+    assert_eq!(None, final_match.pair_a_id);
+    assert_eq!(None, final_match.pair_b_id);
     let third_place = reload_match(&test.db, bracket.third_place_match_id).await;
     assert_eq!(Some(bracket.pairs[2].id), third_place.pair_a_id);
     assert_eq!(Some(bracket.pairs[3].id), third_place.pair_b_id);

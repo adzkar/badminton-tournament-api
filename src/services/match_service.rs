@@ -4,6 +4,7 @@ use uuid::Uuid;
 use crate::domain::models::match_model::{Match, MatchStatus, MatchWithDetails};
 use crate::domain::repositories::court_repository::CourtRepository;
 use crate::domain::repositories::group_member_repository::GroupMemberRepository;
+use crate::domain::repositories::group_standing_repository::MatchStandingResult;
 use crate::domain::repositories::match_repository::{
     CompleteMatchParams, CorrectScoreParams, CreateMatchParams, MatchListParams, MatchRepository,
     SeedMatchParams, UpdateMatchParams, WalkoverMatchParams,
@@ -104,6 +105,70 @@ impl MatchService {
             ));
         }
         Ok(())
+    }
+
+    async fn group_stage_standing_effect(
+        &self,
+        match_: &Match,
+        winner_id: Uuid,
+        winner_score: i16,
+        loser_score: i16,
+    ) -> Result<Option<MatchStandingResult>, AppError> {
+        let phase_id = match self
+            .match_repo
+            .find_phase_by_round_id(match_.round_id)
+            .await
+        {
+            Ok(phase_id) => phase_id,
+            Err(AppError::RoundNotFound(_)) => return Ok(None),
+            Err(error) => return Err(error),
+        };
+        let (_, phase_type, phase_tournament_id) =
+            match self.match_repo.find_phase_by_id(phase_id).await {
+                Ok(phase) => phase,
+                Err(AppError::PhaseNotFound(_)) => return Ok(None),
+                Err(error) => return Err(error),
+            };
+        if phase_type != "group" {
+            return Ok(None);
+        }
+        if phase_tournament_id != match_.tournament_id {
+            return Err(AppError::BadRequest(
+                "match round does not belong to the match tournament".to_string(),
+            ));
+        }
+
+        let loser_id = if match_.pair_a_id == Some(winner_id) {
+            match_.pair_b_id
+        } else if match_.pair_b_id == Some(winner_id) {
+            match_.pair_a_id
+        } else {
+            return Err(AppError::BadRequest(
+                "Winner must be one of the pairs in this match".to_string(),
+            ));
+        };
+        let Some(loser_id) = loser_id else {
+            return Err(AppError::BadRequest("Match not fully seeded".to_string()));
+        };
+        let Some(group_member_repo) = &self.group_member_repo else {
+            return Ok(None);
+        };
+
+        let Some(group_id) = group_member_repo.find_group_by_pair(winner_id).await? else {
+            return Ok(None);
+        };
+        let loser_group_id = group_member_repo.find_group_by_pair(loser_id).await?;
+        if loser_group_id != Some(group_id) {
+            return Ok(None);
+        }
+
+        Ok(Some(MatchStandingResult {
+            group_id,
+            winner_pair_id: winner_id,
+            loser_pair_id: loser_id,
+            winner_score,
+            loser_score,
+        }))
     }
 
     async fn validate_court_belongs_to_tournament(
@@ -429,42 +494,18 @@ impl MatchService {
         self.validate_pairs_belong_to_tournament(vec![params.winner_id], match_.tournament_id)
             .await?;
 
-        let result = self.match_repo.complete(id, params.clone()).await?;
-
-        // Update group standings if this is a group match
-        if let (
-            Some(winner_id),
-            Some(loser_id),
-            Some(group_member_repo),
-            Some(group_standing_service),
-        ) = (
-            result.winner_id,
-            result.loser_id,
-            &self.group_member_repo,
-            &self.group_standing_service,
-        ) {
-            // Find group_id for winner
-            if let Ok(Some(group_id)) = group_member_repo.find_group_by_pair(winner_id).await {
-                // Verify loser is in the same group
-                if let Ok(Some(loser_group_id)) =
-                    group_member_repo.find_group_by_pair(loser_id).await
-                {
-                    if group_id == loser_group_id {
-                        // Update standings incrementally
-                        let _ = group_standing_service
-                            .update_standings_after_match(
-                                group_id,
-                                winner_id,
-                                loser_id,
-                                params.winner_score,
-                                params.loser_score,
-                            )
-                            .await;
-                    }
-                }
-            }
-        }
-
+        let standing_effect = self
+            .group_stage_standing_effect(
+                &match_,
+                params.winner_id,
+                params.winner_score,
+                params.loser_score,
+            )
+            .await?;
+        let result = self
+            .match_repo
+            .complete(id, params, standing_effect)
+            .await?;
         Ok(result)
     }
 
@@ -493,42 +534,18 @@ impl MatchService {
         self.validate_pairs_belong_to_tournament(vec![params.winner_id], match_.tournament_id)
             .await?;
 
-        let result = self.match_repo.walkover(id, params.clone()).await?;
-
-        // Update group standings if this is a group match
-        if let (
-            Some(winner_id),
-            Some(loser_id),
-            Some(group_member_repo),
-            Some(group_standing_service),
-        ) = (
-            result.winner_id,
-            result.loser_id,
-            &self.group_member_repo,
-            &self.group_standing_service,
-        ) {
-            // Find group_id for winner
-            if let Ok(Some(group_id)) = group_member_repo.find_group_by_pair(winner_id).await {
-                // Verify loser is in the same group
-                if let Ok(Some(loser_group_id)) =
-                    group_member_repo.find_group_by_pair(loser_id).await
-                {
-                    if group_id == loser_group_id {
-                        // Update standings incrementally
-                        let _ = group_standing_service
-                            .update_standings_after_match(
-                                group_id,
-                                winner_id,
-                                loser_id,
-                                params.winner_score,
-                                params.loser_score,
-                            )
-                            .await;
-                    }
-                }
-            }
-        }
-
+        let standing_effect = self
+            .group_stage_standing_effect(
+                &match_,
+                params.winner_id,
+                params.winner_score,
+                params.loser_score,
+            )
+            .await?;
+        let result = self
+            .match_repo
+            .walkover(id, params, standing_effect)
+            .await?;
         Ok(result)
     }
 

@@ -7,11 +7,15 @@ It deliberately separates three kinds of behavior:
 - **Legacy/accidental** — behavior that exists today but is not a complete correctness policy.
 - **Decision-required/blocked** — behavior whose final semantics depend on an explicit decision gate or a later workstream.
 
-Nothing in this document claims that lifecycle operations are atomic or concurrency-safe. Except for
-bracket generation, they are currently service-checked read-then-write operations. WS-02 has landed
-conditional-update and row-locking primitives, but these lifecycle operations do not consume them end
-to end yet; transactional orchestration remains owned by WS-03.2 (#22), not by this document's
-implementation slice.
+Completion and walkover are transactional lifecycle operations: when third-place topology is valid,
+their source-row result, winner advancement, deterministic third-place routing, denormalized
+participant snapshots, and eligible group-standing updates are written in one database transaction
+using row locks and conditional status transitions. Malformed or ambiguous third-place route
+resolution is an explicit deferred exception: the core result, advancement, snapshots, and standings
+can commit without third-place routing before the topology conflict is returned. Winner-advancement
+wiring failures are not part of that exception. Other lifecycle operations —
+including start, seeding, correction, and reset — are not yet end-to-end transactional reversal
+workflows. In particular, correction/reset limitations remain owned by WS-03.4 (#24).
 
 ## Status meanings
 
@@ -36,9 +40,9 @@ state, but they must not create or delete match rows.
 | `completed` / `walkover` | seed | — | **Enforced now.** Rejected as terminal-state mutation. |
 | `created` or `pending` | unseed one slot | same state | **Enforced now.** The selected slot is cleared. `pending` remains `pending` even when the match becomes partially or fully unseeded; legacy `created` rows remain `created`. |
 | `ongoing` / `completed` / `walkover` | unseed one slot | — | **Enforced now.** Rejected. |
-| `pending` | start | `ongoing` | **Enforced now.** Both pair slots must be filled. Sets `started_at`. The status update is not yet conditional/locked; the WS-02 primitives exist but are not consumed by this path yet, and end-to-end atomic enforcement is #22 work. |
-| `ongoing` | complete | `completed` | **Enforced now.** Both pair slots must be filled, winner must be one of those pairs and belong to the tournament, and scores must pass the conservative invariant below. Sets `completed_at` and triggers current advancement/standings side effects. Atomicity and overwrite protection are #22 work. |
-| `pending` or `ongoing` | walkover | `walkover` | **Currently enforced, provisional under DG-16.** Both pair slots must be filled, winner must be one of those pairs and belong to the tournament, and a non-blank `walkover_reason` is required. Whether walkover from `pending` remains legal is unresolved. |
+| `pending` | start | `ongoing` | **Enforced now.** Both pair slots must be filled. Sets `started_at`. The status update is not yet conditional/locked; start was outside the transactional completion/walkover slice and remains a separate lifecycle-hardening gap. |
+| `ongoing` | complete | `completed` | **Enforced now.** Both pair slots must be filled, winner must be one of those pairs and belong to the tournament, and scores must pass the conservative invariant below. When third-place topology is valid, the source result, winner advancement, deterministic semifinal-loser routing, participant snapshots, and eligible group-standing updates commit or roll back together. Downstream writes refuse occupied slots and non-`pending` downstream matches. Malformed or ambiguous third-place route resolution follows the deferred exception documented below. |
+| `pending` or `ongoing` | walkover | `walkover` | **Currently enforced, provisional under DG-16.** Both pair slots must be filled, winner must be one of those pairs and belong to the tournament, and a non-blank `walkover_reason` is required. It uses the same transactional advancement/routing/standings contract as completion, including the deferred route-resolution exception. Whether walkover from `pending` remains legal is unresolved. |
 | `completed` | correct-score | `completed` | **Enforced now as a limited operation.** Scores must pass the conservative invariant below. The row is rewritten in place, but the current implementation is not the full downstream reversal workflow. See the correction section before relying on it. |
 | `walkover` | correct-score | — | **Enforced now.** Rejected. Whether walkover correction should be allowed, and whether status remains `walkover`, is DG-17. |
 | `created` / `ongoing` / `completed` / `walkover` | reset | `pending` | **Legacy/accidental and decision-required.** Reset clears result fields and timestamps on this row and removes a verified semifinal loser only from its deterministic third-place slot. It does not reverse bracket advancement, standings, rankings, or prize effects. Resetting `completed` or `walkover` can therefore corrupt downstream state. This behavior is deliberately documented rather than changed in WS-03.1 because safe terminal-state reversal belongs to #24. |
@@ -46,7 +50,7 @@ state, but they must not create or delete match rows.
 | `created` / `pending` / `ongoing` | update scheduling/config | unchanged | **Enforced now as currently implemented.** Court ownership is validated. Completed and walkover matches are rejected. Updating an ongoing match is currently allowed and should be treated as legacy behavior until lifecycle mutation policy is finalized. |
 | `completed` / `walkover` | update scheduling/config | — | **Enforced now.** Rejected as terminal-state mutation. |
 | any state | clear schedule | unchanged | **Currently implemented.** Clears `court_id` and `scheduled_at` without a status guard. Terminal-state scheduling semantics have not been tightened in WS-03.1. |
-| downstream shell | winner advancement | `pending` when both slots filled | **Legacy/accidental partial behavior.** Completion and walkover write the winner into the wired slot. Current code does not protect occupied slots or non-pending downstream matches; those guards are #22 work. |
+| downstream shell | winner advancement | unchanged `pending` | **Enforced now for completion/walkover.** The winner is written only into the wired empty slot of a `pending` downstream match. Occupied slots, sibling-slot duplication, and non-`pending` downstream matches reject the whole lifecycle transaction. Legacy `created` downstream rows are not automatically activated by normal completion. |
 
 ## Timestamp and result-field behavior
 
@@ -88,6 +92,37 @@ WS-02 enforces the unconditional numeric floor through `ck_match_numeric_values`
 `points_to_win` is positive when present. Status-value and winner/loser score-ordering `CHECK`
 constraints remain explicitly deferred until DG-04/DG-15 resolve the exact contract; no migration is
 added in WS-03.1.
+
+## Transactional completion and walkover side effects
+
+Completion and walkover share one transactional orchestration path:
+
+1. Static winner wiring and third-place topology are resolved, then the source, downstream, and
+   third-place rows that may be written are locked in ascending match-UUID order. The locked source
+   wiring and topology resolution are rechecked before any write; a mismatch between two valid
+   resolutions rejects the operation rather than applying side effects from stale topology. A
+   malformed or ambiguous resolution is not guessed and instead follows the deferred-topology
+   exception below. This deterministic ordering serializes sibling feeders and duplicate lifecycle
+   attempts without overwriting one another.
+2. The source status is changed with the WS-02 conditional status-transition primitive. A lost or
+   invalid transition is a typed lifecycle conflict rather than a silent overwrite.
+3. Winner advancement requires the downstream match to remain `pending` and the wired slot to be
+   empty. The sibling slot is never overwritten. Third-place routing uses the conservative
+   topology-derived slot contract documented below.
+4. Group standings are updated only when the match's round belongs to an active `group` phase and
+   both participants share a group. If the round or phase is missing or soft-deleted, completion
+   and walkover still succeed but no standings update is applied. The standing deltas and position
+   recalculation run inside the same transaction. Membership, integrity, and position errors
+   propagate; they are not swallowed. A match merely involving two group members in a knockout or
+   playoff phase does not update group standings.
+5. Occupancy, lifecycle, standings, winner-advancement wiring, integrity, and valid-to-valid
+   topology drift failures roll back the source result and all bracket/standings side effects
+   together. Malformed or ambiguous third-place route resolution is the one deferred exception: the
+   source result, winner advancement, snapshots, and eligible standings commit without third-place
+   routing, then the topology conflict is returned so the caller knows repair is required.
+
+`correct-score` and `reset` do not yet use this full reversal contract; their remaining behavior is
+covered below and owned by #24.
 
 ## Reference ownership and bracket-wiring validation
 
@@ -150,14 +185,21 @@ invariant instead:
    are refused rather than reversed. If the slot contains an unrelated occupant, the operation
    fails rather than treating unrelated bracket state as reversible.
 
-Topology resolution is deferred until the third-place routing step in `complete`, `walkover`, and
-`correct-score`, after the source row has been mutated and winner advancement has been applied.
-Malformed or ambiguous topology therefore does not block recording an otherwise valid lifecycle
-result, but it still fails loudly as a conflict instead of silently guessing. Because that conflict
-is raised only after those writes, clients must interpret it as “result and advancement recorded;
-third-place routing failed” rather than “nothing changed.” Slot occupancy and third-place lifecycle
-checks remain write-time checks until #22 makes the lifecycle atomic; those conflicts can likewise
-surface after the source mutation or winner advancement, leaving the documented partial state.
+Completion and walkover attempt topology resolution before mutating the source row so the
+transaction can lock the correct rows. When resolution succeeds, the source result, winner
+advancement, third-place routing, participant snapshots, and eligible standings commit or roll back
+together; occupancy and lifecycle failures still reject the whole transaction. If resolution finds
+malformed or ambiguous topology, the operation does not guess a third-place route, but it also does
+not block recording an otherwise valid lifecycle result. In that deferred-topology case the source
+result, winner advancement, snapshots, and eligible standings commit without third-place routing,
+and the topology conflict is then returned. Clients must interpret that conflict as “result and
+advancement recorded; third-place routing failed” rather than “nothing changed.” Once the topology
+is corrected, the correction/reset repair behavior above can recover the stranded loser.
+
+`correct-score` remains outside the transactional completion/walkover slice. Its topology resolution
+is still deferred until after the corrected source row and winner advancement have been applied, so
+those conflicts can likewise surface after partial correction writes until #24 implements full
+correction reversal.
 
 This is deliberately not a complete semantic round-identity mechanism. In particular, without a
 schema-backed round role it is impossible to distinguish a bracket intentionally generated without a
@@ -220,7 +262,7 @@ by #24 and must not be inferred from the current blind-overwrite code.
 | DG-15 exact status/score database checks | WS-02 enforces nonnegative score/shuttle values and positive `points_to_win`; exact status values and winner/loser score-ordering database checks remain gate-pending. No status migration is added in WS-03.1. |
 | DG-16 walkover from `pending` | Current allowance is retained and is provisional. A pending walkover can have `completed_at` without `started_at`. |
 | DG-17 correction of walkover matches | Current rejection is retained. |
-| #22 transactional lifecycle operations | WS-02 compare-and-swap and row-locking primitives are available, but status transitions are not yet conditional/locked end to end or atomic with side effects. |
+| #22 transactional lifecycle operations | Completion and walkover now use row locks, conditional status transitions, guarded downstream writes, and in-transaction standings updates as documented above. Start and correction/reset remain outside that transactional slice. |
 | #23 stable third-place routing | Conservative topology-derived routing is implemented as documented above. DG-05 remains open because round identity is still inferred rather than schema-backed, and a missing configured third-place round cannot be distinguished from a bracket intentionally generated without one. |
 | #24 full correction reversal | Current correction is limited blind overwrite plus partial standings reversal; the required workflow is documented above as future contract only. |
 | #26 prize-rank and shuttle behavior | Final-match prize-rank automation and walkover shuttle semantics are unresolved and unchanged. |
