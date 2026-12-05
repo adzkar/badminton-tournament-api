@@ -1311,9 +1311,6 @@ impl MatchRepository for SeaMatchRepository {
                 "Winner must be one of the pairs in this match".to_string(),
             ));
         };
-        let third_place_resolution =
-            resolve_third_place_route(self.db.as_ref(), &match_entity).await?;
-
         let match_active = match_entity::ActiveModel {
             id: sea_orm::ActiveValue::Unchanged(match_entity.id),
             tournament_id: sea_orm::ActiveValue::Unchanged(match_entity.tournament_id),
@@ -1351,6 +1348,8 @@ impl MatchRepository for SeaMatchRepository {
 
         // Advance winner to next match
         self.advance_winner(id, params.winner_id).await?;
+
+        let third_place_resolution = resolve_third_place_route(self.db.as_ref(), &result).await?;
 
         // Route loser to 3rd place match if this is a semifinal
         if let (ThirdPlaceResolution::Route(route), Some(loser)) =
@@ -1415,9 +1414,6 @@ impl MatchRepository for SeaMatchRepository {
                 "Winner must be one of the pairs in this match".to_string(),
             ));
         };
-        let third_place_resolution =
-            resolve_third_place_route(self.db.as_ref(), &match_entity).await?;
-
         let match_active = match_entity::ActiveModel {
             id: sea_orm::ActiveValue::Unchanged(match_entity.id),
             tournament_id: sea_orm::ActiveValue::Unchanged(match_entity.tournament_id),
@@ -1455,6 +1451,8 @@ impl MatchRepository for SeaMatchRepository {
 
         // Advance winner to next match
         self.advance_winner(id, params.winner_id).await?;
+
+        let third_place_resolution = resolve_third_place_route(self.db.as_ref(), &result).await?;
 
         // Route loser to 3rd place match if this is a semifinal
         if let (ThirdPlaceResolution::Route(route), Some(loser)) =
@@ -1519,16 +1517,6 @@ impl MatchRepository for SeaMatchRepository {
                 "Winner must be one of the pairs in this match".to_string(),
             ));
         };
-        let third_place_resolution =
-            resolve_third_place_route(self.db.as_ref(), &match_entity).await?;
-
-        if let (ThirdPlaceResolution::Route(route), Some(old_loser)) =
-            (&third_place_resolution, match_entity.loser_id)
-        {
-            self.clear_loser_from_resolved_third_place(route, old_loser)
-                .await?;
-        }
-
         let mut match_active = match_entity::ActiveModel {
             id: sea_orm::ActiveValue::Unchanged(match_entity.id),
             winner_id: Set(Some(params.winner_id)),
@@ -1549,6 +1537,15 @@ impl MatchRepository for SeaMatchRepository {
 
         // Re-advance winner to next match with corrected winner
         self.advance_winner(id, params.winner_id).await?;
+
+        let third_place_resolution = resolve_third_place_route(self.db.as_ref(), &result).await?;
+
+        if let (ThirdPlaceResolution::Route(route), Some(old_loser)) =
+            (&third_place_resolution, match_entity.loser_id)
+        {
+            self.clear_loser_from_resolved_third_place(route, old_loser)
+                .await?;
+        }
 
         // Re-route loser to 3rd place match if applicable
         if let (ThirdPlaceResolution::Route(route), Some(loser)) =

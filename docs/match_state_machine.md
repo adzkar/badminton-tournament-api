@@ -139,16 +139,20 @@ invariant instead:
    empty. Legacy `created` third-place shells remain routable and become `pending` once both slots
    are filled, matching seed and winner-advancement repair behavior; `ongoing`, `completed`, and
    `walkover` third-place matches are already progressed and are refused.
-4. Correction and reset remove the prior loser only from that same deterministic slot before the
-   corrected result is re-applied or the source row is cleared. They preserve the sibling semifinal
+4. Correction removes the prior loser from that same deterministic slot after the corrected source
+   row and winner advancement have been applied, then re-routes the corrected loser there. Reset
+   removes the prior loser before the source row is cleared. Both preserve the sibling semifinal
    loser's slot. Legacy `created` shells remain clearable so reversal does not strand a routed
    occupant; progressed third-place matches are refused. If the slot contains an unexpected
    occupant, the operation fails rather than treating unrelated bracket state as reversible.
 
-Topology resolution is preflighted before `complete`, `walkover`, or `correct-score` mutates the
-source row, so malformed or ambiguous bracket topology aborts before any lifecycle write. Slot
-occupancy and third-place lifecycle checks remain write-time checks until #22 makes the lifecycle
-atomic; those conflicts can therefore still surface after the source mutation or winner advancement.
+Topology resolution is deferred until the third-place routing step in `complete`, `walkover`, and
+`correct-score`, after the source row has been mutated and winner advancement has been applied.
+Malformed or ambiguous topology therefore does not block recording an otherwise valid lifecycle
+result, but it still fails loudly as a conflict instead of silently guessing. Slot occupancy and
+third-place lifecycle checks remain write-time checks until #22 makes the lifecycle atomic; those
+conflicts can likewise surface after the source mutation or winner advancement, leaving the
+documented partial state.
 
 This is deliberately not a complete semantic round-identity mechanism. In particular, without a
 schema-backed round role it is impossible to distinguish a bracket intentionally generated without a
@@ -175,11 +179,12 @@ hybrid matrix.
 
 `correct-score` currently accepts only `completed` matches, validates the conservative score
 invariant, rewrites the match row in place, reverses and reapplies some group-standing increments,
-then blindly re-advances the corrected winner. Third-place routing now removes and re-routes the
-prior semifinal loser through the deterministic slot contract above, but correction still does not
-recursively reset downstream matches, does not reliably remove a previous winner from downstream
-slots, does not recompute all affected standings or rankings, does not handle prize effects, and
-swallows some standings errors. Repeat correction is therefore not guaranteed to be safe.
+then blindly re-advances the corrected winner. Third-place routing is attempted only after those
+correction and advancement writes; it removes and re-routes the prior semifinal loser through the
+deterministic slot contract above, but correction still does not recursively reset downstream
+matches, does not reliably remove a previous winner from downstream slots, does not recompute all
+affected standings or rankings, does not handle prize effects, and swallows some standings errors.
+Repeat correction is therefore not guaranteed to be safe.
 
 No match rows are created or deleted by correction.
 
