@@ -24,7 +24,7 @@ pub struct MatchService {
     match_repo: Arc<dyn MatchRepository>,
     player_pair_repo: Arc<dyn PlayerPairRepository>,
     court_repo: Arc<dyn CourtRepository>,
-    group_member_repo: Option<Arc<dyn GroupMemberRepository>>,
+    group_member_repo: Arc<dyn GroupMemberRepository>,
     access_policy: Arc<TournamentAccessPolicy>,
 }
 
@@ -33,7 +33,7 @@ impl MatchService {
         match_repo: Arc<dyn MatchRepository>,
         player_pair_repo: Arc<dyn PlayerPairRepository>,
         court_repo: Arc<dyn CourtRepository>,
-        group_member_repo: Option<Arc<dyn GroupMemberRepository>>,
+        group_member_repo: Arc<dyn GroupMemberRepository>,
         access_policy: Arc<TournamentAccessPolicy>,
     ) -> Self {
         Self {
@@ -130,12 +130,8 @@ impl MatchService {
         let (Some(pair_a_id), Some(pair_b_id)) = (match_.pair_a_id, match_.pair_b_id) else {
             return Ok(None);
         };
-        let Some(group_member_repo) = &self.group_member_repo else {
-            return Err(AppError::Database);
-        };
-
-        let pair_a_group_id = group_member_repo.find_group_by_pair(pair_a_id).await?;
-        let pair_b_group_id = group_member_repo.find_group_by_pair(pair_b_id).await?;
+        let pair_a_group_id = self.group_member_repo.find_group_by_pair(pair_a_id).await?;
+        let pair_b_group_id = self.group_member_repo.find_group_by_pair(pair_b_id).await?;
         if pair_a_group_id.is_some() && pair_a_group_id == pair_b_group_id {
             Ok(pair_a_group_id)
         } else {
