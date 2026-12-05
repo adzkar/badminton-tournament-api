@@ -25,7 +25,7 @@ pub struct PlayerRegistrationState {
     pub tournament_repo: Arc<dyn TournamentRepository>,
 }
 
-/// GET /tournaments/:tournament_id/players
+/// GET /tournaments/{tournament_id}/player-registrations
 /// Protected — requires valid Bearer token (superadmin, admin contextual).
 /// Returns all players in the tournament with their registration status.
 pub async fn list_tournament_players(
@@ -126,7 +126,7 @@ pub async fn list_tournament_players(
     )))
 }
 
-/// GET /tournaments/:tournament_id/player-registrations/:player_id
+/// GET /tournaments/{tournament_id}/player-registrations/{player_id}
 /// Protected staff detail path for player registration status.
 pub async fn get_tournament_player(
     State(state): State<PlayerRegistrationState>,
@@ -197,7 +197,7 @@ pub async fn get_tournament_player(
     )))
 }
 
-/// POST /tournaments/:tournament_id/player-registrations/:player_id/register
+/// POST /tournaments/{tournament_id}/player-registrations/{player_id}/register
 /// Protected staff registration path. Attribution is granted only after tournament access is verified.
 pub async fn register_player(
     State(state): State<PlayerRegistrationState>,
@@ -235,7 +235,7 @@ pub async fn register_player(
     )))
 }
 
-/// DELETE /tournaments/:tournament_id/players/:player_id/register
+/// DELETE /tournaments/{tournament_id}/player-registrations/{player_id}/register
 /// Protected — requires valid Bearer token (superadmin, admin contextual).
 /// Admin undoes a registration (hard delete).
 pub async fn delete_registration(
@@ -263,7 +263,7 @@ pub async fn delete_registration(
     )))
 }
 
-/// GET /tournaments/:tournament_id/registrations/summary
+/// GET /tournaments/{tournament_id}/player-registrations/summary
 /// Protected — requires valid Bearer token (superadmin, admin contextual).
 /// Returns registration summary stats for the tournament.
 pub async fn get_registration_summary(

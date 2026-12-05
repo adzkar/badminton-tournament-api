@@ -111,7 +111,7 @@ pub async fn list_users(
     )))
 }
 
-/// GET /users/:id
+/// GET /users/{id}
 /// Protected — requires valid Bearer token.
 /// Returns a single user by ID with their roles.
 pub async fn get_user(
@@ -145,7 +145,7 @@ pub async fn get_user(
     )))
 }
 
-/// PUT /users/:id
+/// PUT /users/{id}
 /// Protected — requires valid Bearer token.
 /// Updates a user's name, email, and/or tournament admin assignments.
 pub async fn update_user(
@@ -181,7 +181,7 @@ pub async fn update_user(
     )))
 }
 
-/// DELETE /users/:id
+/// DELETE /users/{id}
 /// Protected — requires valid Bearer token.
 /// Soft deletes a user.
 pub async fn delete_user(
@@ -198,7 +198,7 @@ pub async fn delete_user(
     )))
 }
 
-/// POST /users/:id/restore
+/// POST /users/{id}/restore
 /// Protected — requires valid Bearer token.
 /// Restores a soft-deleted user.
 pub async fn restore_user(

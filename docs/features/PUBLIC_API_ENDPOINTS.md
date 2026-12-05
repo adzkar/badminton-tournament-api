@@ -1,12 +1,12 @@
 # Public API Endpoints
 
-This document describes the intentionally unauthenticated viewer and QR-check-in API. Public clients must use the dedicated `/public` prefix. Unprefixed endpoints are administrative endpoints: they require authentication, enforce tournament-scoped authorization, and may return full administrative data.
+This document describes the intentionally unauthenticated viewer and QR-check-in API. Public clients must use the dedicated `/public` prefix for tournament data. Separate compatibility and operational endpoints (`/`, `/auth/login`, disabled `/auth/register`, `/auth/logout`, and `/health*`) are also unauthenticated, but every other unprefixed tournament resource endpoint is administrative: it requires authentication, enforces tournament-scoped authorization, and may return full administrative data. The [Endpoint Policy Matrix](../endpoint_policy_matrix.md) is canonical for the complete public surface.
 
 ## Access and response policy
 
 - No authentication header is required or honored differently on `/public` endpoints.
 - Responses are minimized for display use. Financial fields, player phone numbers, administrative notes, creator metadata, registration state in broad lists, and creation/update/deletion timestamps are omitted unless explicitly documented.
-- Soft-deleted rows are never returned. `include_deleted` is not supported and has no effect on public endpoints.
+- Soft-deleted rows are never returned. `include_deleted` is not supported and has no effect on public endpoints. Deleted related display data is suppressed: unrenderable embedded rows are omitted, nullable match relation objects can serialize as `null`, and unavailable player community labels can fall back to `"Unknown"` without exposing the deleted name.
 - Nested IDs are validated against their parent tournament or phase. Cross-tournament access is rejected.
 - QR registration always records `registered_by` as `self` (`Player`), even if a bearer token is supplied.
 - QR registration is rate limited with Redis-backed distributed limits. Authentication mutations are rate limited separately.
@@ -120,7 +120,7 @@ Returns minimized second-place ranking display data.
 GET {API_BASE_URL}/public/tournaments/{tournamentId}/player-registrations/{playerId}
 ```
 
-Returns the minimized player detail and registration state needed before QR check-in.
+Returns the minimized player detail and registration state needed before QR check-in. Its `community` display value is nullable when no active community label is available.
 
 ### Self-registration
 
@@ -132,7 +132,7 @@ Optional JSON body:
 
 ```json
 {
-  "device_info": "optional client device label, maximum 512 bytes"
+  "device_info": "optional client device label; values over 512 bytes are rejected"
 }
 ```
 
@@ -140,15 +140,16 @@ The response omits `registered_by` and does not echo `device_info`. Registration
 
 ## Response envelope
 
-List endpoints return:
+Successful public endpoints return HTTP 200 with the standard success envelope. List endpoints return:
 
 ```typescript
 interface ListResponse<T> {
+  message: string;
   data: {
     items: T[];
     total: number;
     page: number;
-    page_size: number;
+    limit: number;
   };
 }
 ```
@@ -157,9 +158,12 @@ Detail and mutation endpoints return:
 
 ```typescript
 interface DetailResponse<T> {
+  message: string;
   data: T;
 }
 ```
+
+The QR registration mutation also returns HTTP 200; it is not a 201/204 exception under [ADR-0005](../adr/0005-preserve-http-200-success-compatibility.md).
 
 ## Viewer migration notes
 
@@ -170,7 +174,7 @@ Clients migrating from the former unprefixed anonymous-read contract should:
 3. Handle minimized response objects rather than administrative timestamps, notes, financial fields, phone numbers, or broad-list registration state.
 4. Continue using the unprefixed endpoints only for authenticated administrative workflows.
 5. Treat invalid match statuses as client errors because they now return `400` on both public and administrative match lists.
-6. Handle the upstream `created` match status as a not-yet-ready state; it can appear after a seeded slot is removed. The complete status set is `created`, `pending`, `ongoing`, `completed`, and `walkover`.
+6. Treat `created` as a legacy not-yet-ready match status. Current creation and unseeding paths use or retain `pending`; legacy `created` rows may still exist. The complete status set is `created`, `pending`, `ongoing`, `completed`, and `walkover`.
 
 ## Implementation notes
 

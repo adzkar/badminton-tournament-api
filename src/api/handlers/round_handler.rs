@@ -80,7 +80,7 @@ pub async fn list_rounds(
     )))
 }
 
-/// GET /phases/{phase_id}/rounds/:id
+/// GET /phases/{phase_id}/rounds/{id}
 /// Protected — requires valid Bearer token.
 /// Returns a single round by ID.
 pub async fn get_round(
@@ -173,7 +173,7 @@ pub async fn create_round(
     )))
 }
 
-/// PUT /phases/{phase_id}/rounds/:id
+/// PUT /phases/{phase_id}/rounds/{id}
 /// Protected — requires valid Bearer token.
 /// Updates a round.
 pub async fn update_round(
@@ -228,7 +228,7 @@ pub async fn update_round(
     )))
 }
 
-/// DELETE /phases/{phase_id}/rounds/:id
+/// DELETE /phases/{phase_id}/rounds/{id}
 /// Protected — requires valid Bearer token.
 /// Soft deletes a round.
 pub async fn delete_round(
@@ -256,7 +256,7 @@ pub async fn delete_round(
     )))
 }
 
-/// POST /phases/{phase_id}/rounds/:id/restore
+/// POST /phases/{phase_id}/rounds/{id}/restore
 /// Protected — requires valid Bearer token.
 /// Restores a soft-deleted round.
 pub async fn restore_round(

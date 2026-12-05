@@ -1,13 +1,13 @@
 # API Design: Bracket & Standings Module
 
 Covers **Phases, Rounds, Matches, Group Standings, and Second-Place Rankings**.
-All routes are scoped under `/api/v1/tournaments/:tournament_id`.
+Administrative routes are scoped under `/tournaments/{tournament_id}` unless a section explicitly says otherwise. Minimized viewer variants of match, standings, and second-place reads exist separately under `/public` and are inventoried in the [Endpoint Policy Matrix](../endpoint_policy_matrix.md).
 
 ---
 
 ## Global Conventions
 
-**Auth:** All endpoints require `Authorization: Bearer <token>`.
+**Auth:** All administrative endpoints in this document require `Authorization: Bearer <token>`; `/public` viewer variants are unauthenticated and minimized.
 
 **Response envelopes** match the actual Rust response structs:
 
@@ -30,12 +30,12 @@ All routes are scoped under `/api/v1/tournaments/:tournament_id`.
 { "message": "Match not found", "error": { ... } }
 ```
 
-Pagination query params for list endpoints: `?page=1&page_size=20` (both optional, server provides defaults).
+Pagination query params for paginated list endpoints: `?page=1&page_size=20` (both optional, server provides defaults). Administrative match list/detail reads use the nested `MatchDto`; match create/update/lifecycle mutation responses use the flat `MatchListDto`. Standings and second-place ranking reads return arrays in `data` rather than paginated `items`. `POST /tournaments/{tournament_id}/brackets/generate` is an endpoint-specific exception that returns `GeneratedBracketDto` directly without the standard envelope.
 
 **Key business rules baked into these endpoints:**
 
-- Group standings (`wins`, `pf`, `pa`, `pd`, `position`) are never written by the frontend — they are always computed and written server-side after a group match completes.
-- Second-place rankings are computed server-side after all group standings are finalized.
+- Group standings (`wins`, `pf`, `pa`, `pd`, `position`) are never written by the frontend — eligible group-phase updates are computed and written server-side inside match completion/walkover transactions.
+- Second-place rankings are generated or refreshed server-side only when an authorized administrator explicitly calls the generation endpoint after the relevant group-stage results are finalized.
 - Matches cannot be deleted. Ever.
 - Knockout bracket advancement (seeding the winner into the next match) is always done server-side. Group-to-knockout transition is manual via `/seed` after admin reviews standings.
 - Knockout brackets must be fully pre-wired before any match is played. All match shells are created upfront (**Final first, then backwards**), with `next_match_id` forming a linked chain. Pairs are seeded in separately after group stage completes.
@@ -45,7 +45,7 @@ Pagination query params for list endpoints: `?page=1&page_size=20` (both optiona
 
 ## Performance Considerations
 
-The `GET /matches` endpoint returns deeply nested data (phase → round → court → pairs → players → communities), which requires careful implementation to avoid performance issues.
+The `GET /tournaments/{tournament_id}/matches` endpoint returns deeply nested data (phase → round → court → pairs → players → communities), which requires careful implementation to avoid performance issues.
 
 ### Eager Loading with Joins
 
@@ -69,8 +69,8 @@ Selective loading through an `?include=` query parameter is a proposed optimizat
 **Proposed shape, if implemented later:**
 
 ```
-GET /matches?include=phase,round,court,status,scheduled_at
-GET /matches?include=full  // All fields (default for bracket views)
+GET /tournaments/{tournament_id}/matches?include=phase,round,court,status,scheduled_at
+GET /tournaments/{tournament_id}/matches?include=full  // All fields (default for bracket views)
 ```
 
 If selective loading is implemented later, excluded fields should be returned as `null`, not omitted, to preserve response-shape stability.
@@ -142,7 +142,7 @@ This allows filtering by `player_id` or `community_id` without joining through `
 
 ## 1. Matches
 
-### `GET /matches`
+### `GET /tournaments/{tournament_id}/matches`
 
 List matches with rich filtering. Primary endpoint for both schedule views and bracket views.
 
@@ -158,70 +158,62 @@ List matches with rich filtering. Primary endpoint for both schedule views and b
 | `player_id`    | UUID         | All matches involving this player (either slot)                                                               |
 | `community_id` | UUID         | All matches involving this community (either slot)                                                            |
 | `date`         | `YYYY-MM-DD` | Filter by scheduled date                                                                                      |
-| `include`      | string       | Comma-separated fields to include (excluded fields return `null`). Use `full` for all fields. Default: `full` |
 
 **Response `200`:**
 
 ```json
 {
-  "message": "Matches fetched successfully",
+  "message": "Matches retrieved successfully",
   "data": {
     "items": [
       {
         "id": "...",
-        "phase": { "id": "...", "type": "group", "name": "Group Stage" },
-        "round": { "id": "...", "name": "Round 1", "sequence": 1 },
-        "status": "completed",
-        "court": { "id": "...", "name": "Gor Masgun - Lapang 1" },
+        "tournament_id": "...",
+        "round_id": { "id": "...", "name": "Round 1" },
         "pair_a": {
           "id": "...",
-          "player1": {
+          "player_1": {
             "id": "...",
             "name": "Ahmad Fauzi",
-            "community": {
-              "id": "...",
-              "name": "Community A"
-            }
+            "community": { "id": "...", "name": "Community A" }
           },
-          "player2": {
+          "player_2": {
             "id": "...",
             "name": "Rudi Hartono",
-            "community": {
-              "id": "...",
-              "name": "Community B"
-            }
-          }
+            "community": { "id": "...", "name": "Community B" }
+          },
+          "group": { "id": "...", "name": "A" }
         },
         "pair_b": {
           "id": "...",
-          "player1": {
+          "player_1": {
             "id": "...",
             "name": "Slamet Riyadi",
-            "community": {
-              "id": "...",
-              "name": "Community C"
-            }
+            "community": { "id": "...", "name": "Community C" }
           },
-          "player2": {
+          "player_2": {
             "id": "...",
             "name": "Dani Pratama",
-            "community": {
-              "id": "...",
-              "name": "Community D"
-            }
-          }
+            "community": { "id": "...", "name": "Community D" }
+          },
+          "group": { "id": "...", "name": "A" }
         },
         "winner_id": "...",
         "loser_id": "...",
         "winner_score": 21,
         "loser_score": 15,
-        "points_to_win": 21,
-        "walkover_reason": null,
         "next_match_id": "...",
+        "next_match_slot": "pair_a",
+        "court": { "id": "...", "name": "Gor Masgun - Lapang 1" },
+        "points_to_win": 21,
+        "shuttles_used": 3,
         "scheduled_at": "2026-03-15T09:00:00Z",
         "started_at": "2026-03-15T09:05:00Z",
         "completed_at": "2026-03-15T09:42:00Z",
-        "shuttles_used": 3
+        "status": "completed",
+        "walkover_reason": null,
+        "created_at": "2026-03-15T08:00:00Z",
+        "updated_at": "2026-03-15T09:42:00Z"
       }
     ],
     "total": 24,
@@ -236,7 +228,7 @@ List matches with rich filtering. Primary endpoint for both schedule views and b
 
 ---
 
-### `GET /matches/:match_id`
+### `GET /tournaments/{tournament_id}/matches/{id}`
 
 Fetch a single match by ID. Same shape as the list item above.
 
@@ -244,11 +236,11 @@ Fetch a single match by ID. Same shape as the list item above.
 
 ---
 
-### `POST /matches`
+### `POST /tournaments/{tournament_id}/matches`
 
 Create a match shell (used during bracket generation). Requires admin access.
 
-**For standard bracket setup, use `POST /brackets/generate` instead — it handles ordering and wiring atomically. Use this endpoint only for adding individual matches to an existing bracket (e.g., a third-place playoff).**
+**For standard bracket setup, use `POST /tournaments/{tournament_id}/brackets/generate` instead — it handles ordering and wiring atomically. Use this endpoint only for adding individual matches to an existing bracket (e.g., a third-place playoff).**
 
 If creating manually, the order matters: Always create from the Final backwards — the Final first (getting its UUID), then the Semifinals referencing that UUID, then Quarterfinals, and so on. This is required because `next_match_id` is a forward reference and the target match must already exist.
 
@@ -261,6 +253,7 @@ If creating manually, the order matters: Always create from the Final backwards 
   "next_match_slot": "pair_a",
   "pair_a_id": null,
   "pair_b_id": null,
+  "court_id": null,
   "points_to_win": 21,
   "scheduled_at": null,
   "shuttles_used": null
@@ -279,11 +272,11 @@ For manual creation, the service treats the highest active round `sequence` in t
 
 Pair slots may be supplied at creation time, but bracket shells are normally created unseeded and filled later via `/seed` or winner advancement.
 
-**Response `200`:** Returns the created match object.
+**Response `200`:** Returns the created match as a flat `MatchListDto` in the standard success envelope.
 
 ---
 
-### `PATCH /matches/:match_id`
+### `PATCH /tournaments/{tournament_id}/matches/{id}`
 
 Update scheduling or court assignment. For pre-match logistics only.
 
@@ -300,11 +293,11 @@ Update scheduling or court assignment. For pre-match logistics only.
 
 The current implementation validates court ownership and lifecycle state, but does **not** implement court/time conflict detection.
 
-**Response `200`:** Returns updated match.
+**Response `200`:** Returns the flat `MatchListDto` for the updated match.
 
 ---
 
-### `POST /matches/:match_id/seed`
+### `POST /tournaments/{tournament_id}/matches/{id}/seed`
 
 Manually assign pair(s) into a knockout match's bracket slots. Used after group stage completes to seed the first knockout round. The intended use is knockout/playoff seeding, but the current service does not enforce a phase-type restriction.
 
@@ -321,21 +314,21 @@ Either field can be omitted if only one slot is being filled at a time. New matc
 
 From this point on, bracket slots are filled automatically by the server on each `complete` or `walkover` call — no further `seed` calls are needed during the knockout phase.
 
-**Response `200`:** Returns updated match.
+**Response `200`:** Returns the flat `MatchListDto` for the updated match.
 
 ---
 
-### `POST /matches/:match_id/start`
+### `POST /tournaments/{tournament_id}/matches/{id}/start`
 
 Mark the match as `ongoing`. Sets `started_at` server-side.
 
 No request body.
 
-**Response `200`:** Returns updated match with `status: "ongoing"`.
+**Response `200`:** Returns the flat `MatchListDto` for the updated match with `status: "ongoing"`.
 
 ---
 
-### `POST /matches/:match_id/complete`
+### `POST /tournaments/{tournament_id}/matches/{id}/complete`
 
 Mark the match as `completed` and trigger bracket advancement.
 
@@ -345,9 +338,12 @@ Mark the match as `completed` and trigger bracket advancement.
 {
   "winner_id": "...",
   "winner_score": 21,
-  "loser_score": 15
+  "loser_score": 15,
+  "shuttles_used": 3
 }
 ```
+
+`shuttles_used` is optional.
 
 **Constraints:** The match must be `ongoing`, both `pair_a_id` and `pair_b_id` must be non-null, and the winner must be one of those pairs. The service rejects unseeded matches with `Match not fully seeded`. Scores must be nonnegative and `winner_score` must be greater than `loser_score`; stricter badminton scoring rules remain decision-gated under DG-04. The server derives `loser_id` as the non-winning pair.
 
@@ -367,14 +363,14 @@ Mark the match as `completed` and trigger bracket advancement.
 - **If winner-advancement wiring exists:**
   - Writes `winner_id` into the `next_match_id` slot (`pair_a_id` or `pair_b_id`) of the next match only when that downstream match is still `pending` and the wired slot is empty. Occupied slots, sibling duplication, or a non-`pending` downstream match reject the whole completion transaction.
   - Generated downstream shells are already `pending`; legacy `created` rows are not automatically activated by normal completion.
-- **If this is a verified semifinal with a configured third-place match:** routes the loser into the deterministic third-place slot matching the semifinal's championship-feeding slot (`pair_a` → `pair_a`, `pair_b` → `pair_b`). Matches that do not satisfy the semifinal topology invariant — including quarterfinals, finals, and non-semifinal playoff matches — are not routed, regardless of their round or phase label. Routing uses bracket topology rather than round display names, ignores soft-deleted rounds, accepts legacy `created` third-place shells and activates them once both slots are filled, refuses to overwrite an occupied deterministic slot or mutate a progressed third-place match, and fails loudly for duplicate topology candidates. Malformed or ambiguous third-place route resolution does not block recording the source result and winner advancement; the topology conflict is returned after those core effects commit, leaving third-place routing for a later correction. See [Match State Machine](../match_state_machine.md#conservative-third-place-routing-identity).
+- **If this is a verified semifinal with a configured third-place match:** routes the loser into the deterministic third-place slot matching the semifinal's championship-feeding slot (`pair_a` → `pair_a`, `pair_b` → `pair_b`). Matches that do not satisfy the semifinal topology invariant — including quarterfinals, finals, and non-semifinal playoff matches — are not routed, regardless of their round or phase label. Routing uses bracket topology rather than round display names, ignores soft-deleted rounds, accepts legacy `created` third-place shells and activates them once both slots are filled, refuses to overwrite an occupied deterministic slot or mutate a progressed third-place match, and never silently guesses among duplicate topology candidates. Malformed or ambiguous third-place route resolution does not block recording the source result and winner advancement; the topology conflict is returned after those core effects commit, leaving third-place routing for a later correction. See [Match State Machine](../match_state_machine.md#conservative-third-place-routing-identity).
 - **If this is the Final** (`next_match_id = null`): no downstream match is updated and its loser is not routed to third place. Automatic prize-rank writes are **not currently implemented**; final prize-rank behavior is decision-gated and tracked in WS-03.6 (#26).
 
 **Response `200`:** Returns the completed match.
 
 ---
 
-### `POST /matches/:match_id/walkover`
+### `POST /tournaments/{tournament_id}/matches/{id}/walkover`
 
 Mark the match as `walkover`. Follows same bracket progression as `complete`.
 
@@ -398,19 +394,19 @@ Mark the match as `walkover`. Follows same bracket progression as `complete`.
 - `loser_id` is derived server-side as the non-winning pair
 - Scores are auto-calculated: `winner_score = points_to_win` from match config (currently falling back to 21 when null), `loser_score = 0`; final null semantics remain DG-04
 
-**Response `200`:** Returns updated match with `status: "walkover"`.
+**Response `200`:** Returns the flat `MatchListDto` for the updated match with `status: "walkover"`.
 
 ---
 
-### `DELETE /matches/:match_id/seed/:slot`
+### `DELETE /tournaments/{tournament_id}/matches/{id}/seed/{slot}`
 
 Clear one bracket slot, where `:slot` is `a` or `b`. Ongoing, completed, and walkover matches are rejected. Clearing a slot no longer changes a new match away from `pending`; `pending` covers both unseeded shells and ready matches. Legacy `created` rows remain `created` until both slots are filled again.
 
-**Response `200`:** Returns updated match.
+**Response `200`:** Returns the flat `MatchListDto` for the updated match.
 
 ---
 
-### `POST /matches/:match_id/correct-score`
+### `POST /tournaments/{tournament_id}/matches/{id}/correct-score`
 
 Rewrite the recorded result of a `completed` match. Walkover matches are currently rejected because their correction semantics are unresolved under DG-17.
 
@@ -427,25 +423,25 @@ Rewrite the recorded result of a `completed` match. Walkover matches are current
 
 Scores use the same conservative invariant as completion: nonnegative and `winner_score > loser_score`. The current implementation is a limited in-place rewrite with partial downstream reapplication, **not** the full correction reversal workflow. See [Match State Machine](../match_state_machine.md#correction-policy-current-behavior-versus-required-reversal-workflow) before relying on correction semantics.
 
-**Response `200`:** Returns updated match.
+**Response `200`:** Returns the flat `MatchListDto` for the updated match.
 
 ---
 
-### `POST /matches/:match_id/reset`
+### `POST /tournaments/{tournament_id}/matches/{id}/reset`
 
 Clear result fields and result timestamps on this match row and set status to `pending`. Pending matches are rejected.
 
 > **Current limitation:** reset removes a semifinal loser only from that semifinal's deterministic third-place slot while preserving the sibling slot. It does **not** reverse winner advancement, downstream match progression, standings, rankings, or prize effects. Resetting a completed or walkover match can therefore leave downstream state inconsistent. Terminal-state reset semantics are deliberately decision-required and belong to the correction-reversal workflow in WS-03.4 (#24).
 
-**Response `200`:** Returns updated match.
+**Response `200`:** Returns the flat `MatchListDto` for the updated match.
 
 ---
 
-### `POST /matches/:match_id/clear-schedule`
+### `POST /tournaments/{tournament_id}/matches/{id}/clear-schedule`
 
 Clear `court_id` and `scheduled_at` without changing lifecycle status.
 
-**Response `200`:** Returns updated match.
+**Response `200`:** Returns the flat `MatchListDto` for the updated match.
 
 ---
 
@@ -455,7 +451,7 @@ Clear `court_id` and `scheduled_at` without changing lifecycle status.
 > Standings are always written server-side as a side effect of completing a group match.
 > There is no POST, PUT, or DELETE on this resource.
 
-### `GET /groups/:group_id/standings`
+### `GET /tournaments/{tournament_id}/groups/{group_id}/standings`
 
 Returns standings for all pairs in a group, sorted by rank (wins → pd → pf).
 
@@ -463,72 +459,37 @@ Returns standings for all pairs in a group, sorted by rank (wins → pd → pf).
 
 ```json
 {
-  "message": "Group standings fetched successfully",
-  "data": {
-    "items": [
-      {
-        "pair_id": "...",
-        "pair": {
-          "player1": {
-            "id": "...",
-            "name": "Ahmad Fauzi",
-            "community": {
-              "id": "...",
-              "name": "Community A"
-            }
-          },
-          "player2": {
-            "id": "...",
-            "name": "Rudi Hartono",
-            "community": {
-              "id": "...",
-              "name": "Community B"
-            }
-          }
-        },
-        "matches_played": 3,
-        "wins": 3,
-        "losses": 0,
-        "pf": 6,
-        "pa": 2,
-        "pd": 4,
-        "position": 1,
-        "tiebreak_method": null
-      },
-      {
-        "pair_id": "...",
-        "pair": {
-          "player1": {
-            "id": "...",
-            "name": "Slamet Riyadi",
-            "community": {
-              "id": "...",
-              "name": "Community C"
-            }
-          },
-          "player2": {
-            "id": "...",
-            "name": "Dani Pratama",
-            "community": {
-              "id": "...",
-              "name": "Community D"
-            }
-          }
-        },
-        "matches_played": 3,
-        "wins": 2,
-        "losses": 1,
-        "pf": 5,
-        "pa": 3,
-        "pd": 2,
-        "position": 2,
-        "tiebreak_method": null
-      }
-    ],
-    "total": 4,
-    "page": 1,
-    "limit": 20
-  }
+  "message": "Group standings retrieved successfully",
+  "data": [
+    {
+      "id": "...",
+      "group_id": "...",
+      "pair_id": "...",
+      "matches_played": 3,
+      "wins": 3,
+      "losses": 0,
+      "pf": 6,
+      "pa": 2,
+      "pd": 4,
+      "position": 1,
+      "tiebreak_method": null,
+      "updated_at": "2026-03-15T09:42:00Z"
+    },
+    {
+      "id": "...",
+      "group_id": "...",
+      "pair_id": "...",
+      "matches_played": 3,
+      "wins": 2,
+      "losses": 1,
+      "pf": 5,
+      "pa": 3,
+      "pd": 2,
+      "position": 2,
+      "tiebreak_method": null,
+      "updated_at": "2026-03-15T09:42:00Z"
+    }
+  ]
 }
 ```
 
@@ -536,7 +497,7 @@ Returns standings for all pairs in a group, sorted by rank (wins → pd → pf).
 
 ---
 
-### `POST /brackets/generate`
+### `POST /tournaments/{tournament_id}/brackets/generate`
 
 Generate an entire knockout bracket atomically. Creates all rounds and match shells in the correct order, wires all `next_match_id` chains, and either commits the entire bracket or rolls back completely on any failure. This is the recommended path for standard bracket setup.
 
@@ -580,7 +541,7 @@ Generate an entire knockout bracket atomically. Creates all rounds and match she
 
 ---
 
-### `GET /groups/standings`
+### `GET /tournaments/{tournament_id}/groups/standings`
 
 Returns standings for **all groups** in the tournament in one call.
 Useful for rendering a full group stage overview page.
@@ -589,24 +550,34 @@ Useful for rendering a full group stage overview page.
 
 ```json
 {
-  "message": "All group standings fetched successfully",
-  "data": {
-    "items": [
-      {
-        "group_id": "...",
-        "group_name": "A",
-        "standings": [ ... ]
-      },
-      {
-        "group_id": "...",
-        "group_name": "B",
-        "standings": [ ... ]
-      }
-    ],
-    "total": 10,
-    "page": 1,
-    "limit": 20
-  }
+  "message": "All group standings retrieved successfully",
+  "data": [
+    {
+      "group_id": "...",
+      "group_name": "A",
+      "standings": [
+        {
+          "id": "...",
+          "group_id": "...",
+          "pair_id": "...",
+          "matches_played": 3,
+          "wins": 3,
+          "losses": 0,
+          "pf": 6,
+          "pa": 2,
+          "pd": 4,
+          "position": 1,
+          "tiebreak_method": null,
+          "updated_at": "2026-03-15T09:42:00Z"
+        }
+      ]
+    },
+    {
+      "group_id": "...",
+      "group_name": "B",
+      "standings": []
+    }
+  ]
 }
 ```
 
@@ -617,7 +588,7 @@ Useful for rendering a full group stage overview page.
 > **Read-only from the frontend's perspective.**
 > Rankings and advancement decisions are written server-side after all group standings are finalized.
 
-### `GET /second-place-rankings`
+### `GET /tournaments/{tournament_id}/second-place-rankings`
 
 Returns all runner-ups ranked against each other across groups.
 
@@ -625,57 +596,59 @@ Returns all runner-ups ranked against each other across groups.
 
 ```json
 {
-  "message": "Second-place rankings fetched successfully",
-  "data": {
-    "items": [
-      {
-        "rank": 1,
-        "advancement": "direct_knockout",
-        "pair_id": "...",
-        "pair": {
-          "player1": { "id": "...", "name": "Ahmad Fauzi" },
-          "player2": { "id": "...", "name": "Rudi Hartono" }
-        },
-        "group_id": "...",
-        "group_name": "A",
-        "standing": {
-          "wins": 2,
-          "losses": 1,
-          "pf": 5,
-          "pa": 3,
-          "pd": 2
-        }
-      }
-    ],
-    "total": 10,
-    "page": 1,
-    "limit": 20
-  }
+  "message": "Second place rankings retrieved successfully",
+  "data": [
+    {
+      "id": "...",
+      "tournament_id": "...",
+      "pair_id": "...",
+      "group_id": "...",
+      "group_name": "A",
+      "rank": 1,
+      "advancement": "direct_knockout",
+      "player1": {
+        "id": "...",
+        "name": "Ahmad Fauzi",
+        "community": "Community A"
+      },
+      "player2": {
+        "id": "...",
+        "name": "Rudi Hartono",
+        "community": "Community B"
+      },
+      "updated_at": "2026-03-15T09:42:00Z"
+    }
+  ]
 }
 ```
 
 > `rank` and `advancement` are `null` until computed.
 > `advancement` is one of: `direct_knockout`, `playoff`, `eliminated`.
 
+### `POST /tournaments/{tournament_id}/second-place-rankings/generate`
+
+Generate or refresh second-place rankings from finalized group standings. No request body. The response is HTTP 200 with the regenerated ranking array in the standard success envelope.
+
 ---
 
 ## Route Summary
 
-| Method   | Path                              | Description                             |
-| -------- | --------------------------------- | --------------------------------------- |
-| `GET`    | `/matches`                        | List matches (filterable)               |
-| `GET`    | `/matches/:match_id`              | Get single match                        |
-| `POST`   | `/matches`                        | Create match shell (edge cases only)    |
-| `POST`   | `/brackets/generate`              | Generate knockout bracket atomically    |
-| `PATCH`  | `/matches/:match_id`              | Update scheduling / court               |
-| `POST`   | `/matches/:match_id/seed`         | Seed pair(s) into bracket slots         |
-| `DELETE` | `/matches/:match_id/seed/:slot`   | Unseed one bracket slot (`a` or `b`)    |
-| `POST`   | `/matches/:match_id/start`        | Start match                             |
-| `POST`   | `/matches/:match_id/complete`     | Complete match + advance bracket        |
-| `POST`   | `/matches/:match_id/walkover`     | Walkover match + advance bracket        |
-| `POST`   | `/matches/:match_id/correct-score` | Correct a completed match result       |
-| `POST`   | `/matches/:match_id/reset`        | Reset row-local result fields           |
-| `POST`   | `/matches/:match_id/clear-schedule` | Clear court and schedule              |
-| `GET`    | `/groups/:group_id/standings`     | Standings for one group                 |
-| `GET`    | `/groups/standings`               | Standings for all groups                |
-| `GET`    | `/second-place-rankings`          | All runner-up rankings                  |
+| Method   | Path                                                                            | Description                             |
+| -------- | ------------------------------------------------------------------------------- | --------------------------------------- |
+| `GET`    | `/tournaments/{tournament_id}/matches`                                          | List matches (filterable)               |
+| `GET`    | `/tournaments/{tournament_id}/matches/{id}`                                     | Get single match                        |
+| `POST`   | `/tournaments/{tournament_id}/matches`                                          | Create match shell (edge cases only)    |
+| `POST`   | `/tournaments/{tournament_id}/brackets/generate`                                | Generate knockout bracket atomically    |
+| `PATCH`  | `/tournaments/{tournament_id}/matches/{id}`                                     | Update scheduling / court               |
+| `POST`   | `/tournaments/{tournament_id}/matches/{id}/seed`                                | Seed pair(s) into bracket slots         |
+| `DELETE` | `/tournaments/{tournament_id}/matches/{id}/seed/{slot}`                         | Unseed one bracket slot (`a` or `b`)    |
+| `POST`   | `/tournaments/{tournament_id}/matches/{id}/start`                               | Start match                             |
+| `POST`   | `/tournaments/{tournament_id}/matches/{id}/complete`                            | Complete match + advance bracket        |
+| `POST`   | `/tournaments/{tournament_id}/matches/{id}/walkover`                            | Walkover match + advance bracket        |
+| `POST`   | `/tournaments/{tournament_id}/matches/{id}/correct-score`                       | Correct a completed match result        |
+| `POST`   | `/tournaments/{tournament_id}/matches/{id}/reset`                               | Reset row-local result fields           |
+| `POST`   | `/tournaments/{tournament_id}/matches/{id}/clear-schedule`                      | Clear court and schedule                |
+| `GET`    | `/tournaments/{tournament_id}/groups/{group_id}/standings`                      | Standings for one group                 |
+| `GET`    | `/tournaments/{tournament_id}/groups/standings`                                 | Standings for all groups                |
+| `GET`    | `/tournaments/{tournament_id}/second-place-rankings`                            | All runner-up rankings                  |
+| `POST`   | `/tournaments/{tournament_id}/second-place-rankings/generate`                   | Generate or refresh runner-up rankings  |

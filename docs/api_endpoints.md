@@ -38,6 +38,20 @@ Delete and restore operations are state-aware:
 
 [ADR-0005](adr/0005-preserve-http-200-success-compatibility.md) is the binding DG-22 compatibility policy for the current unversioned API. Successful create, update, delete, restore, generation, and state-transition endpoints return HTTP 200. They must not be changed ad hoc to HTTP 201, HTTP 204, or endpoint-specific hybrids; any future migration requires a deliberate versioning/compatibility/communication plan and a superseding ADR.
 
+Representative compatibility audit examples:
+
+| Operation | Current success behavior |
+| --- | --- |
+| `POST /tournaments` | HTTP 200; standard envelope with `TournamentDto` in `data` |
+| `DELETE /tournaments/{id}` | HTTP 200; standard envelope with `{}` in `data` |
+| `POST /tournaments/{id}/restore` | HTTP 200; standard envelope with `TournamentDto` in `data` |
+| `POST /tournaments/{tournament_id}/groups` | HTTP 200; standard envelope with `GroupDto` in `data` |
+| `DELETE /tournaments/{tournament_id}/groups/{id}` | HTTP 200; standard envelope with `{}` in `data` |
+| `POST /tournaments/{tournament_id}/matches/{id}/complete` | HTTP 200; standard envelope with flat `MatchListDto` in `data` |
+| `POST /tournaments/{tournament_id}/brackets/generate` | HTTP 200; endpoint-specific unenveloped `GeneratedBracketDto` body |
+| `POST /public/tournaments/{tournament_id}/player-registrations/{player_id}/register` | HTTP 200; standard envelope with `PublicRegistrationDto` in `data` |
+| `GET /health/ready` | HTTP 200 when PostgreSQL is reachable, HTTP 503 otherwise; endpoint-specific status body |
+
 Most CRUD endpoints use the `SuccessResponse` envelope:
 
 ```json
@@ -47,7 +61,9 @@ Most CRUD endpoints use the `SuccessResponse` envelope:
 }
 ```
 
-For those endpoints, list `data` contains `items`, `total`, `page`, and `limit`; create/update/restore/action responses place their resource or action payload in `data`; successful soft deletes use HTTP 200 with an empty object in `data`, not HTTP 204 or an empty body. When an endpoint section names a plain DTO, `ListResponse<T>`, or array type, the type and example describe the `data` payload inside this envelope rather than the complete body. Billing response types ending in `Response` are complete endpoint-specific bodies, while root and health responses are documented literally in their sections. Error statuses and error shapes are separate concerns and are not frozen by this success-status policy.
+For those endpoints, list `data` contains `items`, `total`, `page`, and `limit`; create/update/restore/action responses place their resource or action payload in `data`; successful soft deletes use HTTP 200 with an empty object in `data`, not HTTP 204 or an empty body. Unless an exception is documented, when an endpoint section names a plain DTO, `ListResponse<T>`, or array type, the type and example describe the `data` payload inside this envelope rather than the complete body. Billing response types ending in `Response` are complete endpoint-specific bodies, bracket generation returns `GeneratedBracketDto` without the standard envelope, and root and health responses are documented literally in their sections. Error statuses and error shapes are separate concerns and are not frozen by this success-status policy.
+
+Application/domain errors generally use the current error envelope `{"message": "...", "error": {}}`. The audit did identify one framework-level compatibility split in current behavior: most resource handlers use `JsonExtractor`, so malformed or missing required JSON fields are mapped to HTTP 400 in that envelope, while the match mutation and bracket-generation handlers use Axum's raw `Json` extractor and therefore return Axum's HTTP 422 plain-text rejection before application error mapping. This audit records that discrepancy without changing it; unifying extractor behavior or error semantics is a deliberate compatibility decision outside ADR-0005's success-status invariant.
 
 ---
 
@@ -57,7 +73,7 @@ The viewer and QR endpoints under the `/public` prefix are intentionally availab
 
 Public responses follow these rules:
 
-- Soft-deleted rows are never returned. `include_deleted=true` has no effect on public endpoints. Public child routes return `404` when their parent tournament is soft-deleted, and embedded soft-deleted related entities are omitted rather than displayed.
+- Soft-deleted rows are never returned. `include_deleted=true` has no effect on public endpoints. Public child routes return `404` when their parent tournament is soft-deleted. Soft-deleted related display data is suppressed rather than exposed: rows that cannot be rendered without active embedded relations are omitted (for example matches below deleted rounds/phases, player pairs or rankings with deleted members/communities, and deleted group members); nullable embedded match court/group/pair objects serialize as `null` when their active display data cannot be resolved; and public player community labels can fall back to `"Unknown"` without exposing a deleted community name.
 - Player phone numbers, broad-list registration/check-in state, administrative notes, tournament financial fields, creator metadata, and creation/update/deletion timestamps are omitted unless explicitly listed below. QR detail and QR registration responses are the only public places that expose registration state.
 - Match responses retain schedule, score, pairing, court, group, player, and community display data needed by the viewer, but omit administrative timestamps and free-text walkover reasons.
 - QR registration always records `registered_by` as `self` (`RegisteredBy::Player`), even if the request happens to include a token. Staff attribution is available only on the protected unprefixed registration endpoint after tournament access has been verified.
@@ -92,6 +108,23 @@ Public responses follow these rules:
 | `/public/tournaments/{tournament_id}/player-registrations/{player_id}/register` | POST | QR self-registration | Optional JSON body: `device_info` (over 512 bytes rejected) |
 
 The same query parameter names are validated as on their administrative counterparts, but `include_deleted` is deliberately ignored by the public implementation. Unknown filters never broaden the tournament scope.
+
+### Public response shapes
+
+Unless stated otherwise, the shapes below describe the `data` payload inside the standard success envelope. Paginated list `data` is `{"items": [...], "total": 0, "page": 1, "limit": 10}` with `items` using the listed shape.
+
+- `GET /public/tournaments/{tournament_id}` returns `{id, name, started_at, ended_at, status}`.
+- Community list items are `{id, name}`.
+- Court list items are `{id, name}`.
+- Player list items are `{id, tournament_id, community: {id, name}, name}`.
+- Player-pair list items are `{id, tournament_id, player1, player2, status}`. Each player reference is `{id, name, community: {id, name}}`.
+- Group list items are `{id, name, members}`. Each member is `{id, pair_id, player1, player2}`, and each group member player reference is `{id, name, community}` where `community` is a display-name string.
+- Phase list items are `{id, name, sequence, phase_type}`.
+- Round list items are `{id, phase: {id, name}, name, sequence}`.
+- Match list items and match detail use `{id, tournament_id, round_id: {id, name}, pair_a, pair_b, winner_id, loser_id, winner_score, loser_score, next_match_id, next_match_slot, court, points_to_win, shuttles_used, scheduled_at, started_at, completed_at, status}`. `pair_a` and `pair_b` are nullable; when present they are `{id, player_1, player_2, group}` with nullable player references. Player references are `{id, name, community}` where `community` is nullable `{id, name}`; `group` is nullable `{id, name}`; `court` is nullable `{id, name}`. Public matches omit `created_at`, `updated_at`, and `walkover_reason`.
+- Single-group standings `data` is an array of `{id, group_id, pair_id, matches_played, wins, losses, pf, pa, pd, position, tiebreak_method}`.
+- All-group standings `data` is an array of `{group_id, group_name, standings}`, where each `standings` row uses the single-group standing shape above.
+- Public second-place ranking rows, QR player detail, and QR registration responses are documented in their endpoint sections below.
 
 Operational health endpoints are intentionally unauthenticated so load balancers and orchestrators can probe the service. `GET /health` is the compatibility alias for process liveness, and `GET /health/live` has the same liveness semantics: both return HTTP 200 with `{"status":"ok"}` whenever the process can answer, without checking external dependencies. `GET /health/ready` performs a lightweight PostgreSQL connectivity check; it returns HTTP 200 with `{"status":"ok"}` when the database is reachable and HTTP 503 with `{"status":"unavailable"}` otherwise. Health responses intentionally omit raw errors, connection strings, credentials, SQL, and other internal dependency details. Health endpoints are not subject to the distributed rate limits listed below.
 
@@ -927,7 +960,7 @@ Restore fails if another live pair already uses the same canonical player pair i
     {
       "id": "uuid",
       "tournament_id": "uuid",
-      "phase_type": "group | knockout",
+      "phase_type": "group | playoff | knockout",
       "name": "string",
       "sequence": 0,
       "created_at": "datetime",
@@ -949,7 +982,7 @@ Restore fails if another live pair already uses the same canonical player pair i
 
 ```json
 {
-  "phase_type": "group | knockout (R)",
+  "phase_type": "group | playoff | knockout (R)",
   "name": "string (R)",
   "sequence": "number (R)"
 }
@@ -971,7 +1004,7 @@ Restore fails if another live pair already uses the same canonical player pair i
 
 ```json
 {
-  "phase_type": "group | knockout (O)",
+  "phase_type": "group | playoff | knockout (O)",
   "name": "string (O)",
   "sequence": "number (O)",
   "second_place_slots": "number (O)"
@@ -1089,7 +1122,7 @@ Restore fails if another live pair already uses the same canonical player pair i
 {
   "id": "uuid",
   "name": "string",
-  "community": "string",
+  "community": "string | null",
   "tournament": {
     "id": "uuid",
     "name": "string"
@@ -1218,6 +1251,8 @@ Creates a staff-attributed registration. Tournament access is verified before th
 
 See [Match State Machine](match_state_machine.md) for lifecycle transitions, conservative score validation, reset limitations, correction policy, and decision-gated behavior.
 
+Match list/detail reads use the nested `MatchDto` shape. Match create, update, seeding, unseed, start, complete, walkover, correction, reset, and clear-schedule mutations use the flat `MatchListDto` shape in the standard success envelope. Bracket generation uses the endpoint-specific unenveloped `GeneratedBracketDto` documented below.
+
 ### `GET /tournaments/{tournament_id}/matches` - List matches (authenticated, admin and superadmin)
 
 **Query Parameters:**
@@ -1233,7 +1268,7 @@ See [Match State Machine](match_state_machine.md) for lifecycle transitions, con
 - `community_id` - uuid (O) - Filter by community
 - `date` - date (O) - Filter by scheduled date
 
-**Response:** `ListResponse<MatchListDto>`
+**Response:** `ListResponse<MatchDto>`
 
 ```json
 {
@@ -1241,16 +1276,44 @@ See [Match State Machine](match_state_machine.md) for lifecycle transitions, con
     {
       "id": "uuid",
       "tournament_id": "uuid",
-      "round_id": "uuid",
-      "pair_a_id": "uuid",
-      "pair_b_id": "uuid",
+      "round_id": {
+        "id": "uuid",
+        "name": "string"
+      },
+      "pair_a": {
+        "id": "uuid",
+        "player_1": {
+          "id": "uuid",
+          "name": "string",
+          "community": {
+            "id": "uuid",
+            "name": "string"
+          }
+        },
+        "player_2": {
+          "id": "uuid",
+          "name": "string",
+          "community": {
+            "id": "uuid",
+            "name": "string"
+          }
+        },
+        "group": {
+          "id": "uuid",
+          "name": "string"
+        }
+      },
+      "pair_b": null,
       "winner_id": "uuid",
       "loser_id": "uuid",
       "winner_score": 0,
       "loser_score": 0,
       "next_match_id": "uuid",
       "next_match_slot": "string",
-      "court_id": "uuid",
+      "court": {
+        "id": "uuid",
+        "name": "string"
+      },
       "points_to_win": 0,
       "shuttles_used": 0,
       "scheduled_at": "datetime",
@@ -1258,12 +1321,6 @@ See [Match State Machine](match_state_machine.md) for lifecycle transitions, con
       "completed_at": "datetime",
       "status": "string",
       "walkover_reason": "string",
-      "player_a_id": "uuid",
-      "player_a2_id": "uuid",
-      "player_b_id": "uuid",
-      "player_b2_id": "uuid",
-      "community_a_id": "uuid",
-      "community_b_id": "uuid",
       "created_at": "datetime",
       "updated_at": "datetime"
     }
@@ -1294,72 +1351,22 @@ See [Match State Machine](match_state_machine.md) for lifecycle transitions, con
 }
 ```
 
-**Response:** `MatchDto`
+**Response:** `MatchListDto`
 
 ```json
 {
   "id": "uuid",
   "tournament_id": "uuid",
-  "round_id": {
-    "id": "uuid",
-    "name": "string"
-  },
-  "pair_a": {
-    "id": "uuid",
-    "player_1": {
-      "id": "uuid",
-      "name": "string",
-      "community": {
-        "id": "uuid",
-        "name": "string"
-      }
-    },
-    "player_2": {
-      "id": "uuid",
-      "name": "string",
-      "community": {
-        "id": "uuid",
-        "name": "string"
-      }
-    },
-    "group": {
-      "id": "uuid",
-      "name": "string"
-    }
-  },
-  "pair_b": {
-    "id": "uuid",
-    "player_1": {
-      "id": "uuid",
-      "name": "string",
-      "community": {
-        "id": "uuid",
-        "name": "string"
-      }
-    },
-    "player_2": {
-      "id": "uuid",
-      "name": "string",
-      "community": {
-        "id": "uuid",
-        "name": "string"
-      }
-    },
-    "group": {
-      "id": "uuid",
-      "name": "string"
-    }
-  },
+  "round_id": "uuid",
+  "pair_a_id": "uuid",
+  "pair_b_id": "uuid",
   "winner_id": "uuid",
   "loser_id": "uuid",
   "winner_score": 0,
   "loser_score": 0,
   "next_match_id": "uuid",
   "next_match_slot": "string",
-  "court": {
-    "id": "uuid",
-    "name": "string"
-  },
+  "court_id": "uuid",
   "points_to_win": 0,
   "shuttles_used": 0,
   "scheduled_at": "datetime",
@@ -1367,6 +1374,12 @@ See [Match State Machine](match_state_machine.md) for lifecycle transitions, con
   "completed_at": "datetime",
   "status": "string",
   "walkover_reason": "string",
+  "player_a_id": "uuid",
+  "player_a2_id": "uuid",
+  "player_b_id": "uuid",
+  "player_b2_id": "uuid",
+  "community_a_id": "uuid",
+  "community_b_id": "uuid",
   "created_at": "datetime",
   "updated_at": "datetime"
 }
@@ -1393,7 +1406,7 @@ See [Match State Machine](match_state_machine.md) for lifecycle transitions, con
 }
 ```
 
-**Response:** `MatchDto`
+**Response:** `MatchListDto`
 
 ---
 
@@ -1408,25 +1421,25 @@ See [Match State Machine](match_state_machine.md) for lifecycle transitions, con
 }
 ```
 
-**Response:** `MatchDto`
+**Response:** `MatchListDto`
 
 ---
 
 ### `DELETE /tournaments/{tournament_id}/matches/{id}/seed/a` - Unseed slot A (authenticated, admin and superadmin)
 
-**Response:** `MatchDto`
+**Response:** `MatchListDto`
 
 ---
 
 ### `DELETE /tournaments/{tournament_id}/matches/{id}/seed/b` - Unseed slot B (authenticated, admin and superadmin)
 
-**Response:** `MatchDto`
+**Response:** `MatchListDto`
 
 ---
 
 ### `POST /tournaments/{tournament_id}/matches/{id}/start` - Start match (authenticated, admin and superadmin)
 
-**Response:** `MatchDto`
+**Response:** `MatchListDto`
 
 ---
 
@@ -1443,7 +1456,7 @@ See [Match State Machine](match_state_machine.md) for lifecycle transitions, con
 }
 ```
 
-**Response:** `MatchDto`
+**Response:** `MatchListDto`
 
 ---
 
@@ -1458,7 +1471,7 @@ See [Match State Machine](match_state_machine.md) for lifecycle transitions, con
 }
 ```
 
-**Response:** `MatchDto`
+**Response:** `MatchListDto`
 
 ---
 
@@ -1475,19 +1488,19 @@ See [Match State Machine](match_state_machine.md) for lifecycle transitions, con
 }
 ```
 
-**Response:** `MatchDto`
+**Response:** `MatchListDto`
 
 ---
 
 ### `POST /tournaments/{tournament_id}/matches/{id}/reset` - Reset match result fields (authenticated, admin and superadmin)
 
-**Response:** `MatchDto`
+**Response:** `MatchListDto`
 
 ---
 
 ### `POST /tournaments/{tournament_id}/matches/{id}/clear-schedule` - Clear match schedule (authenticated, admin and superadmin)
 
-**Response:** `MatchDto`
+**Response:** `MatchListDto`
 
 ---
 
@@ -1511,7 +1524,7 @@ See [Match State Machine](match_state_machine.md) for lifecycle transitions, con
 }
 ```
 
-**Response:** `GeneratedBracketDto`
+**Response:** HTTP 200 with `GeneratedBracketDto` as the complete response body (no standard success envelope)
 
 ```json
 {
@@ -1777,9 +1790,10 @@ Restores the prize rank's soft-deleted visibility state without changing its ran
 
 - `page` - number (O, default: 1)
 - `page_size` - number (O, default: 10)
-- `search` - string (O) - Search by player name
+- `search` - string (O) - Case-insensitive match on player name or transaction notes
 - `include_deleted` - boolean (O, default: false)
 - `player_id` - uuid (O) - Filter by player
+- `community_id` - uuid (O) - Filter by community
 - `transaction_type` - number (O) - Filter by transaction type ID
 
 **Response:** `ListResponse<TransactionDto>`
@@ -1792,6 +1806,7 @@ Restores the prize rank's soft-deleted visibility state without changing its ran
       "tournament_id": "uuid",
       "player_id": "uuid",
       "player_name": "string",
+      "community_name": "string",
       "transaction_type": 0,
       "transaction_type_name": "string",
       "payment_method": "string",

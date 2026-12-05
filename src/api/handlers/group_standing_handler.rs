@@ -11,7 +11,7 @@ use crate::error::AppError;
 use crate::services::auth_service::Claims;
 use crate::services::group_standing_service::GroupStandingService;
 
-/// GET /tournaments/{tournament_id}/groups/:group_id/standings
+/// GET /tournaments/{tournament_id}/groups/{group_id}/standings
 /// Protected — requires valid Bearer token.
 /// Returns standings for a specific group.
 pub async fn get_group_standings(

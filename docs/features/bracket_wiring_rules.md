@@ -18,11 +18,13 @@ Each match returned from `GET /tournaments/{tournament_id}/matches` contains:
   "next_match_id": "uuid|null",        // ID of the match the winner advances to
   "next_match_slot": "pair_a|pair_b|null",  // Which slot the winner occupies
   "round_id": {
-    "name": "string",                  // Round name (e.g., "Final", "Semifinal")
-    "sequence": 1                      // Round sequence number
+    "id": "uuid",                      // Round ID
+    "name": "string"                   // Round name (e.g., "Final", "Semifinal")
   }
 }
 ```
+
+Match payloads do not include round `sequence`. Fetch the relevant rounds (for example `GET /phases/{phase_id}/rounds`, or the minimized `/public/phases/{phase_id}/rounds` viewer variant) and build a round-ID-to-sequence map when ordering is needed.
 
 ### Round Sequencing
 
@@ -72,33 +74,38 @@ Wiring calculations:
 ### Building the Bracket Tree
 
 1. **Fetch matches**: `GET /tournaments/{tournament_id}/matches`
-2. **Group by round**: Sort matches by `round.sequence` ascending for earliest-to-final display order
-3. **Build connections**: Use `next_match_id` to create parent-child relationships
-4. **Layout visualization**: Position rounds horizontally with matches flowing left to right
+2. **Fetch rounds**: `GET /phases/{phase_id}/rounds` for each relevant phase and map `round.id` to `sequence`
+3. **Group by round**: Sort matches by the mapped round sequence ascending for earliest-to-final display order
+4. **Build connections**: Use `next_match_id` to create parent-child relationships
+5. **Layout visualization**: Position rounds horizontally with matches flowing left to right
 
 ### Pseudocode for Bracket Construction
 
 ```javascript
-function buildBracket(matches) {
-  // Group matches by round
-  const rounds = {};
+function buildBracket(matches, rounds) {
+  // Round records come from the rounds endpoints and contain id/name/sequence.
+  const roundById = new Map(rounds.map(round => [round.id, round]));
+
+  // Group matches by round sequence using the lookup map.
+  const matchesBySequence = {};
   matches.forEach(match => {
-    const roundSeq = match.round_id.sequence;
-    if (!rounds[roundSeq]) rounds[roundSeq] = [];
-    rounds[roundSeq].push(match);
+    const round = roundById.get(match.round_id.id);
+    if (!round) return;
+    if (!matchesBySequence[round.sequence]) matchesBySequence[round.sequence] = [];
+    matchesBySequence[round.sequence].push(match);
   });
-  
-  // Sort rounds by sequence ascending for earliest-to-final display order
-  const sortedRounds = Object.keys(rounds)
+
+  // Sort rounds by sequence ascending for earliest-to-final display order.
+  const sortedSequences = Object.keys(matchesBySequence)
     .map(seq => parseInt(seq))
     .sort((a, b) => a - b);
-  
-  // Build bracket structure
-  const bracket = sortedRounds.map((sequence, roundIndex) => {
-    const roundMatches = rounds[sequence];
+
+  // Build bracket structure.
+  return sortedSequences.map(sequence => {
+    const roundMatches = matchesBySequence[sequence];
     return {
       name: roundMatches[0].round_id.name,
-      sequence: sequence,
+      sequence,
       matches: roundMatches.map(match => ({
         id: match.id,
         nextMatchId: match.next_match_id,
@@ -107,8 +114,6 @@ function buildBracket(matches) {
       }))
     };
   });
-  
-  return bracket;
 }
 ```
 
@@ -128,7 +133,7 @@ When `include_third_place_match: true` in bracket generation:
 - Losers of verified semifinal matches advance to the third-place match
 - The third-place match has `next_match_id = null` and no winner-driven incoming edge
 
-Runtime routing does not trust the `"3rd Place"` display name. It verifies the semifinal shape from the winner-wiring graph and maps losers deterministically: the semifinal feeding championship `pair_a` supplies third-place `pair_a`, and the semifinal feeding championship `pair_b` supplies third-place `pair_b`. Completion order therefore does not affect slot assignment. A third-place candidate must be unique; duplicate topology-derived candidates fail loudly, while the absence of a candidate is treated as a bracket without third place configured.
+Runtime routing does not trust the `"3rd Place"` display name. It verifies the semifinal shape from the winner-wiring graph and maps losers deterministically: the semifinal feeding championship `pair_a` supplies third-place `pair_a`, and the semifinal feeding championship `pair_b` supplies third-place `pair_b`. Completion order therefore does not affect slot assignment. A third-place candidate must be unique. Duplicate or otherwise malformed topology is never guessed; under the documented deferred exception, completion/walkover records the core result and winner advancement without third-place routing and then returns the topology conflict so repair is required. The absence of a candidate is treated as a bracket without third place configured.
 
 Because the third-place round is terminal but receives a higher sequence than the championship Final, round sequence alone is not a complete semantic round identity. The current implementation uses sequence only as part of the conservative generated-bracket topology check. Prefer generated brackets over manual additions in phases with third-place matches; DG-05 still owns the final schema-backed semantic identity contract.
 
@@ -168,30 +173,35 @@ For testing bracket visualization, use these sample match IDs and wiring:
 
 ```json
 {
+  "rounds": [
+    {"id": "qf-round", "name": "Quarterfinal", "sequence": 1},
+    {"id": "sf-round", "name": "Semifinal", "sequence": 2},
+    {"id": "final-round", "name": "Final", "sequence": 3}
+  ],
   "matches": [
     {
       "id": "qf-1",
       "next_match_id": "sf-1",
       "next_match_slot": "pair_a",
-      "round_id": {"name": "Quarterfinal", "sequence": 1}
+      "round_id": {"id": "qf-round", "name": "Quarterfinal"}
     },
     {
-      "id": "qf-2", 
+      "id": "qf-2",
       "next_match_id": "sf-1",
       "next_match_slot": "pair_b",
-      "round_id": {"name": "Quarterfinal", "sequence": 1}
+      "round_id": {"id": "qf-round", "name": "Quarterfinal"}
     },
     {
       "id": "sf-1",
       "next_match_id": "final-1",
-      "next_match_slot": "pair_a", 
-      "round_id": {"name": "Semifinal", "sequence": 2}
+      "next_match_slot": "pair_a",
+      "round_id": {"id": "sf-round", "name": "Semifinal"}
     },
     {
       "id": "final-1",
       "next_match_id": null,
       "next_match_slot": null,
-      "round_id": {"name": "Final", "sequence": 3}
+      "round_id": {"id": "final-round", "name": "Final"}
     }
   ]
 }
@@ -201,7 +211,7 @@ For testing bracket visualization, use these sample match IDs and wiring:
 
 The bracket wiring system uses a simple mathematical formula to determine match progression:
 - Even-indexed matches advance to "pair_a" slots
-- Odd-indexed matches advance to "pair_b" slots  
+- Odd-indexed matches advance to "pair_b" slots
 - Target match is calculated by integer division by 2
 - Final matches have no next match
 

@@ -32,11 +32,13 @@ The permission matrix below describes the unprefixed administrative API. A separ
 
 ## Permission Matrix
 
+`public` in the authentication rows means the endpoint is intentionally unauthenticated and is not a role grant. `/auth/profile` is the only role-aware authentication row: it requires a valid token for any non-soft-deleted user.
+
 | Resource/Endpoint                                                             | Method | superadmin | admin | viewer |
 | ----------------------------------------------------------------------------- | ------ | ---------- | ----- | ------ |
-| `/auth/login`                                                                 | POST   | ✓          | ✓     | ✓      |
+| `/auth/login`                                                                 | POST   | public     | public | public   |
 | `/auth/register`                                                              | POST   | disabled   | disabled | disabled |
-| `/auth/logout`                                                                | POST   | ✓          | ✓     | ✓      |
+| `/auth/logout`                                                                | POST   | public     | public | public   |
 | `/auth/profile`                                                               | GET    | ✓          | ✓     | ✓      |
 | `/tournaments/{tournament_id}/player-registrations/{player_id}`               | GET    | ✓          | ✓     | ✗      |
 | `/tournaments/{tournament_id}/player-registrations/{player_id}/register`      | POST   | ✓          | ✓     | ✗      |
@@ -123,6 +125,13 @@ The permission matrix below describes the unprefixed administrative API. A separ
 | `/tournaments/{tournament_id}/transactions`                                   | POST   | ✓          | ✓     | ✗      |
 | `/tournaments/{tournament_id}/transactions/{id}`                              | PUT    | ✓          | ✓     | ✗      |
 | `/tournaments/{tournament_id}/transactions/{id}`                              | DELETE | ✓          | ✓     | ✗      |
+| `/tournaments/{tournament_id}/transactions/{id}/restore`                      | POST   | ✓          | ✓     | ✗      |
+| `/tournaments/{tournament_id}/prize-ranks`                                    | GET    | ✓          | ✓     | ✗      |
+| `/tournaments/{tournament_id}/prize-ranks/{id}`                               | GET    | ✓          | ✓     | ✗      |
+| `/tournaments/{tournament_id}/prize-ranks`                                    | POST   | ✓          | ✓     | ✗      |
+| `/tournaments/{tournament_id}/prize-ranks/{id}`                               | PUT    | ✓          | ✓     | ✗      |
+| `/tournaments/{tournament_id}/prize-ranks/{id}`                               | DELETE | ✓          | ✓     | ✗      |
+| `/tournaments/{tournament_id}/prize-ranks/{id}/restore`                       | POST   | ✓          | ✓     | ✗      |
 | `/tournaments/{tournament_id}/billing/players/{player_id}/outstanding`        | GET    | ✓          | ✓     | ✗      |
 | `/tournaments/{tournament_id}/billing/players/{player_id}/receipts`           | GET    | ✓          | ✓     | ✗      |
 | `/tournaments/{tournament_id}/billing/players/{player_id}/summary`            | GET    | ✓          | ✓     | ✗      |
@@ -180,8 +189,8 @@ The system uses two middleware layers:
    - Replaces stale token email/role claims with that fresh state and stores it in request extensions
    - Returns 401 if the token is invalid, missing, malformed, or belongs to a missing/soft-deleted user
 
-2. **Authorization Middleware** (`require_role`):
-   - Checks if user has required role
+2. **Authorization Middleware** (`require_superadmin` or `require_admin_or_superadmin`):
+   - Checks database-fresh role claims stored by authentication middleware
    - Applies explicit role membership checks (`superadmin` only or `admin`/`superadmin`)
    - Returns 403 if user lacks required permissions
 
@@ -200,11 +209,11 @@ Routes are protected at different levels in `src/api/router.rs`:
     auth_middleware,
 ))
 
-// Role-specific routes (e.g., superadmin only for tournaments)
-.route_layer(axum::middleware::from_fn_with_state(
-    auth_service.clone(),
-    require_role("superadmin"),
-))
+// Role-specific routes (for example, superadmin-only user management)
+.route_layer(axum::middleware::from_fn(require_superadmin))
+
+// Tournament-scoped admin routes use:
+.route_layer(axum::middleware::from_fn(require_admin_or_superadmin))
 ```
 
 ## Authorization Logic
@@ -221,7 +230,7 @@ The system implements a role hierarchy where higher roles inherit lower role per
 
 The system implements resource-level permissions for tournament management through the `tournament_admins` junction table. This contextual access control applies to:
 
-- **Tournaments** - Full CRUD access
+- **Tournament detail/list visibility** - Read access to assigned tournaments (create, update, delete, and restore remain superadmin-only)
 - **Communities** - Full CRUD access
 - **Courts** - Full CRUD access
 - **Players** - Full CRUD access
@@ -231,7 +240,7 @@ The system implements resource-level permissions for tournament management throu
 - **Matches and Bracket Generation** - Full mutation access
 - **Transactions and Prize Ranks** - Scoped read and mutation access
 - **Billing** - Scoped read access
-- **Protected Player Registration Deletion** - Scoped admin access
+- **Protected Player Registration Detail, Staff Registration, Summary, and Deletion** - Scoped admin access
 
 **Implementation:**
 
@@ -344,7 +353,8 @@ To properly test the RBAC system with Postman:
    **admin**:
    - All auth endpoints: ✓
    - User endpoints: ✗ (403 Forbidden)
-   - Tournament endpoints: ✓ (contextual - only assigned tournaments)
+   - Tournament list/detail and scoped tournament-resource endpoints: ✓ only for assigned tournaments
+   - Tournament create/update/delete/restore: ✗ (403 Forbidden)
    - Roles endpoint: ✗ (403 Forbidden)
 
    **viewer**:
@@ -359,7 +369,8 @@ To properly test the RBAC system with Postman:
 # Test with superadmin (should succeed)
 BASE_URL=http://localhost:3000 TEST_LOGIN_EMAIL="$SUPERADMIN_EMAIL" TEST_LOGIN_PASSWORD="$SUPERADMIN_PASSWORD" python3 scripts/gen_postman_tournaments.py
 
-# Test with admin (should fail with 403 on tournament endpoints)
+# Test with admin (tournament create/update/delete/restore should fail with 403;
+# assigned tournament read and scoped resource access should succeed)
 BASE_URL=http://localhost:3000 TEST_LOGIN_EMAIL="$ADMIN_EMAIL" TEST_LOGIN_PASSWORD="$ADMIN_PASSWORD" python3 scripts/gen_postman_tournaments.py
 ```
 
@@ -392,7 +403,7 @@ To update the scripts for RBAC testing:
 Potential improvements to the RBAC system:
 
 1. **Fine-grained permissions**: Replace role-based with permission-based access control
-2. **Resource-level permissions**: Extend contextual access to other resources (communities, players, etc.)
+2. **Resource-level permission granularity**: Refine the existing tournament-scoped access model beyond broad admin assignment where a concrete operational need emerges
 3. **Role expiration**: Add time-based role assignments
 4. **Audit logging**: Track all permission checks and denials
 5. **Token refresh**: Implement refresh token mechanism
