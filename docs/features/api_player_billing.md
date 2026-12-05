@@ -166,16 +166,22 @@ Based on the existing transaction_type table:
 
 ### 2. Community Billing Endpoints
 
-For the paginated outstanding and receipts endpoints, `players` contains only the requested page and the summary aggregate fields (`players_with_outstanding`, `players_with_payments`, `total_outstanding_amount`, `total_paid_amount`, and `total_credit_amount`) are computed over that page only. `summary.total_players`, `pagination.total_items`, and `pagination.total_pages` still describe all players in the community.
+#### Community aggregation and pagination
+
+For the paginated outstanding and receipts endpoints, only the per-player `players` rows are page-scoped. The top-level `summary` object is always community-wide and is identical for every page number and page size. The complete community billing summary endpoint is intentionally unpaginated: its `players` array contains every live player in the community, including beyond the first 100.
+
+Billing calculations use grouped aggregate queries for positive transaction amounts and shuttle usage rather than serializing paginated transaction lists. Receipt detail rows are batch-fetched only for players on the requested page. As a result, the number of database statements is constant as the number of players or transactions grows; only the amount of returned detail data changes.
+
+Pagination input is normalized before use: `page` is at least 1 and `page_size` is clamped to the inclusive range 1–100. Empty communities report `total_pages: 0`; page numbers beyond the last page return an empty `players` array with the same community-wide summary.
 
 #### GET /tournaments/{tournament_id}/billing/communities/{community_id}/outstanding
 
-**Description**: Retrieves outstanding billing for all players in a community.
+**Description**: Retrieves page-scoped outstanding rows and community-wide outstanding totals for a community.
 
 **Query Parameters**:
 
-- `page` (integer, optional, default: 1) - Page number for pagination
-- `page_size` (integer, optional, default: 20) - Items per page (max 100)
+- `page` (integer, optional, default: 1) - Page number for player rows; values below 1 normalize to 1
+- `page_size` (integer, optional, default: 20) - Player rows per page, clamped to 1–100
 
 **Response Structure**:
 
@@ -222,7 +228,12 @@ For the paginated outstanding and receipts endpoints, `players` contains only th
 
 #### GET /tournaments/{tournament_id}/billing/communities/{community_id}/receipts
 
-**Description**: Retrieves payment receipts for all players in a community.
+**Description**: Retrieves page-scoped payment receipt rows and community-wide payment totals for a community.
+
+**Query Parameters**:
+
+- `page` (integer, optional, default: 1) - Page number for player rows; values below 1 normalize to 1
+- `page_size` (integer, optional, default: 20) - Player rows per page, clamped to 1–100
 
 **Response Structure**:
 ```json
@@ -255,8 +266,8 @@ For the paginated outstanding and receipts endpoints, `players` contains only th
   "pagination": {
     "page": 1,
     "page_size": 20,
-    "total_items": 20,
-    "total_pages": 1
+    "total_items": 25,
+    "total_pages": 2
   }
 }
 ```
@@ -265,7 +276,7 @@ The receipts summary intentionally uses payment-specific field names. `players_w
 
 #### GET /tournaments/{tournament_id}/billing/communities/{community_id}/summary
 
-**Description**: Retrieves complete billing summary for a community.
+**Description**: Retrieves the complete, intentionally unpaginated billing summary for every live player in a community.
 
 **Response Structure**:
 
@@ -337,7 +348,7 @@ The receipts summary intentionally uses payment-specific field names. `players_w
    - `unpaid` - No payments made
 2. **Shuttle Usage Tracking**: Track deposit consumption, overflow payments, and remaining deposit balance
 3. **Credit Representation**: Expose bucket-level credit and overall credit rollups without refunding or applying credit automatically
-4. **Community Aggregation**: Sum bucketed player data for community-level views; community totals therefore preserve simultaneous outstanding and credit rather than netting them away. For the paginated outstanding and receipts endpoints, these aggregates are page-scoped as described under Community Billing Endpoints
+4. **Community Aggregation**: Sum bucketed player data for community-level views; community totals therefore preserve simultaneous outstanding and credit rather than netting them away. For the paginated outstanding and receipts endpoints, these aggregates are community-wide as described under Community Billing Endpoints
 
 ## Implementation Requirements
 
@@ -360,9 +371,9 @@ The receipts summary intentionally uses payment-specific field names. `players_w
 
 ### Repository Changes
 
-- Extend `TransactionRepository` to support community filtering
-- Add methods for billing-specific queries
-- Optimize joins for performance with billing data
+- Add aggregate batch methods for positive transaction totals grouped by player and transaction type
+- Reuse aggregate shuttle-usage queries for complete player batches
+- Add explicit unpaginated community player retrieval for endpoint contracts whose rows are complete rather than page-scoped
 
 ### Service Layer Changes
 
@@ -463,10 +474,10 @@ CREATE INDEX idx_players_tournament_community ON players(tournament_id, communit
 - API consumers expect consistent pagination across all endpoints
 - Future-proof if communities grow larger
 
-**2. Faster Aggregations:**
-- Community totals calculated from 20 players vs 50
-- 60% less data to process per page
-- Quicker response times even with pagination
+**2. Faster Aggregate Input:**
+- Community-wide totals must include every player regardless of the selected page
+- Smaller communities still reduce aggregate input rows and unpaginated detail output
+- Page size affects returned row detail without changing the correctness of community totals
 
 **3. Better Caching:**
 - Smaller data sets cache more efficiently

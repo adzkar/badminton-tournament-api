@@ -2,7 +2,7 @@ use async_trait::async_trait;
 use chrono::Utc;
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, IntoActiveModel, Order,
-    PaginatorTrait, QueryFilter, QueryOrder, Set,
+    PaginatorTrait, QueryFilter, QueryOrder, QuerySelect, Set,
 };
 use std::sync::Arc;
 use uuid::Uuid;
@@ -70,12 +70,50 @@ impl PlayerRepository for SeaPlayerRepository {
 
         let results = query
             .order_by(players::Column::CreatedAt, Order::Desc)
+            .order_by(players::Column::Id, Order::Desc)
             .paginate(self.db.as_ref(), page_size)
             .fetch_page(page - 1)
             .await
             .map_err(AppError::from_db_err)?;
 
         Ok(results.into_iter().map(Self::to_domain).collect())
+    }
+
+    async fn list_all_for_community(
+        &self,
+        tournament_id: Uuid,
+        community_id: Uuid,
+    ) -> Result<Vec<Player>, AppError> {
+        let results = players::Entity::find()
+            .filter(players::Column::TournamentId.eq(tournament_id))
+            .filter(players::Column::CommunityId.eq(community_id))
+            .filter(players::Column::DeletedAt.is_null())
+            .order_by(players::Column::CreatedAt, Order::Desc)
+            .order_by(players::Column::Id, Order::Desc)
+            .all(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
+
+        Ok(results.into_iter().map(Self::to_domain).collect())
+    }
+
+    async fn list_ids_for_community(
+        &self,
+        tournament_id: Uuid,
+        community_id: Uuid,
+    ) -> Result<Vec<Uuid>, AppError> {
+        players::Entity::find()
+            .filter(players::Column::TournamentId.eq(tournament_id))
+            .filter(players::Column::CommunityId.eq(community_id))
+            .filter(players::Column::DeletedAt.is_null())
+            .select_only()
+            .column(players::Column::Id)
+            .order_by(players::Column::CreatedAt, Order::Desc)
+            .order_by(players::Column::Id, Order::Desc)
+            .into_tuple::<Uuid>()
+            .all(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)
     }
 
     async fn count(

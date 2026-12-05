@@ -79,6 +79,23 @@ fn payment_bucket(required: i64, paid: i64) -> PaymentBucket {
     }
 }
 
+fn payment_totals_from_type_amounts(type_amounts: Option<&HashMap<i16, i64>>) -> PaymentTotals {
+    let amount_of = |transaction_type| {
+        type_amounts
+            .and_then(|amounts| amounts.get(&transaction_type))
+            .copied()
+            .unwrap_or(0)
+    };
+    PaymentTotals {
+        registration_fee_paid: amount_of(1),
+        shuttle_deposit_paid: amount_of(2),
+        shuttle_overflow_payment: amount_of(5),
+        total_positive_paid: type_amounts
+            .map(|amounts| amounts.values().sum())
+            .unwrap_or(0),
+    }
+}
+
 fn payment_totals(transactions: &[Transaction]) -> PaymentTotals {
     let mut totals = PaymentTotals::default();
     for transaction in transactions {
@@ -95,6 +112,27 @@ fn payment_totals(transactions: &[Transaction]) -> PaymentTotals {
         }
     }
     totals
+}
+
+fn payment_breakdown_for_player(
+    player_id: uuid::Uuid,
+    registration_fee_required: i64,
+    shuttle_deposit_required: i64,
+    shuttle_price: i64,
+    totals_by_player: &HashMap<uuid::Uuid, HashMap<i16, i64>>,
+    shuttles_by_player: &HashMap<uuid::Uuid, i64>,
+) -> PlayerPaymentBreakdown {
+    let totals = payment_totals_from_type_amounts(totals_by_player.get(&player_id));
+    let shuttle_usage_cost =
+        shuttles_by_player.get(&player_id).copied().unwrap_or(0) * shuttle_price;
+    payment_breakdown(
+        totals,
+        PlayerBillingRates {
+            registration_fee_required,
+            shuttle_deposit_required,
+            shuttle_usage_cost,
+        },
+    )
 }
 
 fn payment_breakdown(totals: PaymentTotals, rates: PlayerBillingRates) -> PlayerPaymentBreakdown {
@@ -361,23 +399,22 @@ impl BillingService {
             .await?;
 
         let ids = [player_id];
-        let (transactions, shuttles_map) = tokio::join!(
+        let (totals_by_player, shuttles_by_player) = tokio::join!(
             self.transaction_repo
-                .list_by_player_ids(&ids, tournament_id),
+                .sum_positive_amounts_by_player_and_type(&ids, tournament_id),
             self.match_repo
                 .sum_shuttles_used_by_player_ids(&ids, tournament_id),
         );
-        let transactions = transactions?;
-        let shuttles_map = shuttles_map?;
-        let shuttle_usage_cost = shuttles_map.get(&player_id).copied().unwrap_or(0)
-            * i64::from(tournament.shuttle_price);
-
-        let rates = PlayerBillingRates {
-            registration_fee_required: i64::from(tournament.registration_fee),
-            shuttle_deposit_required: i64::from(tournament.shuttle_deposit),
-            shuttle_usage_cost,
-        };
-        let breakdown = payment_breakdown(payment_totals(&transactions), rates);
+        let totals_by_player = totals_by_player?;
+        let shuttles_by_player = shuttles_by_player?;
+        let breakdown = payment_breakdown_for_player(
+            player_id,
+            i64::from(tournament.registration_fee),
+            i64::from(tournament.shuttle_deposit),
+            i64::from(tournament.shuttle_price),
+            &totals_by_player,
+            &shuttles_by_player,
+        );
 
         Ok(self.compute_player_outstanding(
             PlayerBillingParty {
@@ -385,7 +422,7 @@ impl BillingService {
                 player_name: &player.name,
                 community_id: community.id,
                 community_name: &community.name,
-                transactions: &transactions,
+                transactions: &[],
             },
             breakdown,
         ))
@@ -407,23 +444,25 @@ impl BillingService {
             .await?;
 
         let ids = [player_id];
-        let (transactions, shuttles_map) = tokio::join!(
+        let (transactions, shuttles_by_player) = tokio::join!(
             self.transaction_repo
                 .list_by_player_ids(&ids, tournament_id),
             self.match_repo
                 .sum_shuttles_used_by_player_ids(&ids, tournament_id),
         );
         let transactions = transactions?;
-        let shuttles_map = shuttles_map?;
-        let shuttle_usage_cost = shuttles_map.get(&player_id).copied().unwrap_or(0)
-            * i64::from(tournament.shuttle_price);
-        let rates = PlayerBillingRates {
-            registration_fee_required: i64::from(tournament.registration_fee),
-            shuttle_deposit_required: i64::from(tournament.shuttle_deposit),
-            shuttle_usage_cost,
-        };
+        let shuttles_by_player = shuttles_by_player?;
         let totals = payment_totals(&transactions);
-        let breakdown = payment_breakdown(totals, rates);
+        let shuttle_usage_cost = shuttles_by_player.get(&player_id).copied().unwrap_or(0)
+            * i64::from(tournament.shuttle_price);
+        let breakdown = payment_breakdown(
+            totals,
+            PlayerBillingRates {
+                registration_fee_required: i64::from(tournament.registration_fee),
+                shuttle_deposit_required: i64::from(tournament.shuttle_deposit),
+                shuttle_usage_cost,
+            },
+        );
 
         let type_ids: Vec<i16> = transactions.iter().map(|t| t.transaction_type).collect();
         let transaction_types = self.transaction_type_repo.find_by_ids(type_ids).await?;
@@ -462,23 +501,23 @@ impl BillingService {
             .await?;
 
         let ids = [player_id];
-        let (transactions, shuttles_map) = tokio::join!(
+        let (totals_by_player, shuttles_by_player) = tokio::join!(
             self.transaction_repo
-                .list_by_player_ids(&ids, tournament_id),
+                .sum_positive_amounts_by_player_and_type(&ids, tournament_id),
             self.match_repo
                 .sum_shuttles_used_by_player_ids(&ids, tournament_id),
         );
-        let transactions = transactions?;
-        let shuttles_map = shuttles_map?;
-        let shuttles_used_count = shuttles_map.get(&player_id).copied().unwrap_or(0);
-        let shuttle_usage_cost = shuttles_used_count * i64::from(tournament.shuttle_price);
-
-        let rates = PlayerBillingRates {
-            registration_fee_required: i64::from(tournament.registration_fee),
-            shuttle_deposit_required: i64::from(tournament.shuttle_deposit),
-            shuttle_usage_cost,
-        };
-        let breakdown = payment_breakdown(payment_totals(&transactions), rates);
+        let totals_by_player = totals_by_player?;
+        let shuttles_by_player = shuttles_by_player?;
+        let shuttles_used_count = shuttles_by_player.get(&player_id).copied().unwrap_or(0);
+        let breakdown = payment_breakdown_for_player(
+            player_id,
+            i64::from(tournament.registration_fee),
+            i64::from(tournament.shuttle_deposit),
+            i64::from(tournament.shuttle_price),
+            &totals_by_player,
+            &shuttles_by_player,
+        );
 
         Ok(self.compute_player_summary(
             PlayerBillingParty {
@@ -486,7 +525,7 @@ impl BillingService {
                 player_name: &player.name,
                 community_id: community.id,
                 community_name: &community.name,
-                transactions: &transactions,
+                transactions: &[],
             },
             breakdown,
             shuttles_used_count,
@@ -509,9 +548,10 @@ impl BillingService {
             .await?;
         let community = self.authorize_community(context, community_id).await?;
 
-        let players = self
-            .player_repo
-            .list(
+        let page = page.max(1);
+        let page_size = page_size.clamp(1, 100);
+        let (players_result, all_player_ids_result) = tokio::join!(
+            self.player_repo.list(
                 crate::domain::repositories::player_repository::PlayerListParams {
                     page,
                     page_size,
@@ -520,63 +560,65 @@ impl BillingService {
                     tournament_id: Some(tournament_id),
                     community_id: Some(community_id),
                 },
-            )
-            .await?;
-
-        let total_players = self
-            .player_repo
-            .count(None, Some(community_id), Some(tournament_id), false)
-            .await?;
-
-        let player_ids: Vec<uuid::Uuid> = players.iter().map(|p| p.id).collect();
-        let (all_transactions, shuttles_map) = tokio::join!(
-            self.transaction_repo
-                .list_by_player_ids(&player_ids, tournament_id),
-            self.match_repo
-                .sum_shuttles_used_by_player_ids(&player_ids, tournament_id),
+            ),
+            self.player_repo
+                .list_ids_for_community(tournament_id, community_id),
         );
-        let all_transactions = all_transactions?;
-        let shuttles_map = shuttles_map?;
+        let players = players_result?;
+        let all_player_ids = all_player_ids_result?;
+        let total_players = all_player_ids.len() as u64;
 
-        let mut tx_by_player: HashMap<uuid::Uuid, Vec<Transaction>> = HashMap::new();
-        for tx in all_transactions {
-            tx_by_player.entry(tx.player_id).or_default().push(tx);
-        }
+        let (totals_by_player, shuttles_by_player) = tokio::join!(
+            self.transaction_repo
+                .sum_positive_amounts_by_player_and_type(&all_player_ids, tournament_id),
+            self.match_repo
+                .sum_shuttles_used_by_player_ids(&all_player_ids, tournament_id),
+        );
+        let totals_by_player = totals_by_player?;
+        let shuttles_by_player = shuttles_by_player?;
+        let registration_fee_required = i64::from(tournament.registration_fee);
+        let shuttle_deposit_required = i64::from(tournament.shuttle_deposit);
+        let shuttle_price = i64::from(tournament.shuttle_price);
 
-        let mut player_outstanding_items = Vec::new();
         let mut players_with_outstanding = 0;
         let mut total_outstanding_amount = 0;
         let mut total_credit_amount = 0;
+        for player_id in &all_player_ids {
+            let breakdown = payment_breakdown_for_player(
+                *player_id,
+                registration_fee_required,
+                shuttle_deposit_required,
+                shuttle_price,
+                &totals_by_player,
+                &shuttles_by_player,
+            );
+            if breakdown.overall.outstanding > 0 {
+                players_with_outstanding += 1;
+                total_outstanding_amount += breakdown.overall.outstanding;
+            }
+            total_credit_amount += breakdown.overall.credit;
+        }
 
+        let mut player_outstanding_items = Vec::new();
         for player in &players {
-            let player_txs = tx_by_player
-                .get(&player.id)
-                .map(Vec::as_slice)
-                .unwrap_or(&[]);
-            let shuttle_usage_cost = shuttles_map.get(&player.id).copied().unwrap_or(0)
-                * i64::from(tournament.shuttle_price);
-            let rates = PlayerBillingRates {
-                registration_fee_required: i64::from(tournament.registration_fee),
-                shuttle_deposit_required: i64::from(tournament.shuttle_deposit),
-                shuttle_usage_cost,
-            };
-            let breakdown = payment_breakdown(payment_totals(player_txs), rates);
+            let breakdown = payment_breakdown_for_player(
+                player.id,
+                registration_fee_required,
+                shuttle_deposit_required,
+                shuttle_price,
+                &totals_by_player,
+                &shuttles_by_player,
+            );
             let outstanding = self.compute_player_outstanding(
                 PlayerBillingParty {
                     player_id: player.id,
                     player_name: &player.name,
                     community_id: community.id,
                     community_name: &community.name,
-                    transactions: player_txs,
+                    transactions: &[],
                 },
                 breakdown,
             );
-
-            if outstanding.total_outstanding > 0 {
-                players_with_outstanding += 1;
-                total_outstanding_amount += outstanding.total_outstanding;
-            }
-            total_credit_amount += outstanding.total_credit;
 
             player_outstanding_items.push(PlayerOutstandingItemDto {
                 player_id: player.id,
@@ -587,7 +629,7 @@ impl BillingService {
             });
         }
 
-        let total_pages = (total_players as f64 / page_size as f64).ceil() as u64;
+        let total_pages = total_players.div_ceil(page_size);
 
         Ok(CommunityOutstandingDto {
             community_id: community.id,
@@ -622,9 +664,10 @@ impl BillingService {
             .await?;
         let community = self.authorize_community(context, community_id).await?;
 
-        let players = self
-            .player_repo
-            .list(
+        let page = page.max(1);
+        let page_size = page_size.clamp(1, 100);
+        let (players_result, all_player_ids_result) = tokio::join!(
+            self.player_repo.list(
                 crate::domain::repositories::player_repository::PlayerListParams {
                     page,
                     page_size,
@@ -633,25 +676,31 @@ impl BillingService {
                     tournament_id: Some(tournament_id),
                     community_id: Some(community_id),
                 },
-            )
-            .await?;
-
-        let total_players = self
-            .player_repo
-            .count(None, Some(community_id), Some(tournament_id), false)
-            .await?;
-
-        let player_ids: Vec<uuid::Uuid> = players.iter().map(|p| p.id).collect();
-        let (all_transactions, shuttles_map) = tokio::join!(
-            self.transaction_repo
-                .list_by_player_ids(&player_ids, tournament_id),
-            self.match_repo
-                .sum_shuttles_used_by_player_ids(&player_ids, tournament_id),
+            ),
+            self.player_repo
+                .list_ids_for_community(tournament_id, community_id),
         );
-        let all_transactions = all_transactions?;
-        let shuttles_map = shuttles_map?;
+        let players = players_result?;
+        let all_player_ids = all_player_ids_result?;
+        let total_players = all_player_ids.len() as u64;
+        let page_player_ids: Vec<uuid::Uuid> = players.iter().map(|p| p.id).collect();
 
-        let type_ids: Vec<i16> = all_transactions
+        let (page_transactions, totals_by_player, shuttles_by_player) = tokio::join!(
+            self.transaction_repo
+                .list_by_player_ids(&page_player_ids, tournament_id),
+            self.transaction_repo
+                .sum_positive_amounts_by_player_and_type(&all_player_ids, tournament_id),
+            self.match_repo
+                .sum_shuttles_used_by_player_ids(&all_player_ids, tournament_id),
+        );
+        let page_transactions = page_transactions?;
+        let totals_by_player = totals_by_player?;
+        let shuttles_by_player = shuttles_by_player?;
+        let registration_fee_required = i64::from(tournament.registration_fee);
+        let shuttle_deposit_required = i64::from(tournament.shuttle_deposit);
+        let shuttle_price = i64::from(tournament.shuttle_price);
+
+        let type_ids: Vec<i16> = page_transactions
             .iter()
             .map(|t| t.transaction_type)
             .collect();
@@ -662,29 +711,45 @@ impl BillingService {
             .collect();
 
         let mut tx_by_player: HashMap<uuid::Uuid, Vec<Transaction>> = HashMap::new();
-        for tx in all_transactions {
+        for tx in page_transactions {
             tx_by_player.entry(tx.player_id).or_default().push(tx);
         }
 
-        let mut player_receipts_items = Vec::new();
         let mut players_with_payments = 0;
         let mut total_paid_amount = 0;
         let mut total_credit_amount = 0;
+        for player_id in &all_player_ids {
+            let totals = payment_totals_from_type_amounts(totals_by_player.get(player_id));
+            let breakdown = payment_breakdown_for_player(
+                *player_id,
+                registration_fee_required,
+                shuttle_deposit_required,
+                shuttle_price,
+                &totals_by_player,
+                &shuttles_by_player,
+            );
+            if totals.total_positive_paid > 0 {
+                players_with_payments += 1;
+                total_paid_amount += totals.total_positive_paid;
+            }
+            total_credit_amount += breakdown.overall.credit;
+        }
 
+        let mut player_receipts_items = Vec::new();
         for player in &players {
             let player_txs = tx_by_player
                 .get(&player.id)
                 .map(Vec::as_slice)
                 .unwrap_or(&[]);
-            let shuttle_usage_cost = shuttles_map.get(&player.id).copied().unwrap_or(0)
-                * i64::from(tournament.shuttle_price);
-            let rates = PlayerBillingRates {
-                registration_fee_required: i64::from(tournament.registration_fee),
-                shuttle_deposit_required: i64::from(tournament.shuttle_deposit),
-                shuttle_usage_cost,
-            };
-            let totals = payment_totals(player_txs);
-            let breakdown = payment_breakdown(totals, rates);
+            let totals = payment_totals_from_type_amounts(totals_by_player.get(&player.id));
+            let breakdown = payment_breakdown_for_player(
+                player.id,
+                registration_fee_required,
+                shuttle_deposit_required,
+                shuttle_price,
+                &totals_by_player,
+                &shuttles_by_player,
+            );
             let receipts = self.compute_player_receipts(
                 PlayerBillingParty {
                     player_id: player.id,
@@ -698,12 +763,6 @@ impl BillingService {
                 breakdown,
             );
 
-            if receipts.total_paid > 0 {
-                players_with_payments += 1;
-                total_paid_amount += receipts.total_paid;
-            }
-            total_credit_amount += receipts.total_credit;
-
             player_receipts_items.push(PlayerReceiptsItemDto {
                 player_id: player.id,
                 player_name: player.name.clone(),
@@ -713,7 +772,7 @@ impl BillingService {
             });
         }
 
-        let total_pages = (total_players as f64 / page_size as f64).ceil() as u64;
+        let total_pages = total_players.div_ceil(page_size);
 
         Ok(CommunityReceiptsDto {
             community_id: community.id,
@@ -748,32 +807,21 @@ impl BillingService {
 
         let players = self
             .player_repo
-            .list(
-                crate::domain::repositories::player_repository::PlayerListParams {
-                    page: 1,
-                    page_size: 1000,
-                    search: None,
-                    include_deleted: false,
-                    tournament_id: Some(tournament_id),
-                    community_id: Some(community_id),
-                },
-            )
+            .list_all_for_community(tournament_id, community_id)
             .await?;
 
         let player_ids: Vec<uuid::Uuid> = players.iter().map(|p| p.id).collect();
-        let (all_transactions, shuttles_map) = tokio::join!(
+        let (totals_by_player, shuttles_by_player) = tokio::join!(
             self.transaction_repo
-                .list_by_player_ids(&player_ids, tournament_id),
+                .sum_positive_amounts_by_player_and_type(&player_ids, tournament_id),
             self.match_repo
                 .sum_shuttles_used_by_player_ids(&player_ids, tournament_id),
         );
-        let all_transactions = all_transactions?;
-        let shuttles_map = shuttles_map?;
-
-        let mut tx_by_player: HashMap<uuid::Uuid, Vec<Transaction>> = HashMap::new();
-        for tx in all_transactions {
-            tx_by_player.entry(tx.player_id).or_default().push(tx);
-        }
+        let totals_by_player = totals_by_player?;
+        let shuttles_by_player = shuttles_by_player?;
+        let registration_fee_required = i64::from(tournament.registration_fee);
+        let shuttle_deposit_required = i64::from(tournament.shuttle_deposit);
+        let shuttle_price = i64::from(tournament.shuttle_price);
 
         let mut player_summary_items = Vec::new();
         let mut total_registration_required = 0;
@@ -791,25 +839,22 @@ impl BillingService {
         let mut total_credit = 0;
 
         for player in &players {
-            let player_txs = tx_by_player
-                .get(&player.id)
-                .map(Vec::as_slice)
-                .unwrap_or(&[]);
-            let shuttles_used_count = shuttles_map.get(&player.id).copied().unwrap_or(0);
-            let shuttle_usage_cost = shuttles_used_count * i64::from(tournament.shuttle_price);
-            let rates = PlayerBillingRates {
-                registration_fee_required: i64::from(tournament.registration_fee),
-                shuttle_deposit_required: i64::from(tournament.shuttle_deposit),
-                shuttle_usage_cost,
-            };
-            let breakdown = payment_breakdown(payment_totals(player_txs), rates);
+            let shuttles_used_count = shuttles_by_player.get(&player.id).copied().unwrap_or(0);
+            let breakdown = payment_breakdown_for_player(
+                player.id,
+                registration_fee_required,
+                shuttle_deposit_required,
+                shuttle_price,
+                &totals_by_player,
+                &shuttles_by_player,
+            );
             let summary = self.compute_player_summary(
                 PlayerBillingParty {
                     player_id: player.id,
                     player_name: &player.name,
                     community_id: community.id,
                     community_name: &community.name,
-                    transactions: player_txs,
+                    transactions: &[],
                 },
                 breakdown,
                 shuttles_used_count,
