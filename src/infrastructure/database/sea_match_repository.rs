@@ -90,8 +90,10 @@ impl SeaMatchRepository {
         &self,
         route: &ThirdPlaceRoute,
         loser_id: Uuid,
+        source_match: &match_entity::Model,
     ) -> Result<Match, AppError> {
-        let third_place_match = clear_third_place_loser(self.db.as_ref(), route, loser_id).await?;
+        let third_place_match =
+            clear_third_place_loser(self.db.as_ref(), route, loser_id, source_match).await?;
         self.update_denormalized_fields(third_place_match.id)
             .await?;
         Ok(Self::match_from_model(&third_place_match))
@@ -115,7 +117,7 @@ impl SeaMatchRepository {
         };
 
         let third_place_match = self
-            .clear_loser_from_resolved_third_place(&route, loser_id)
+            .clear_loser_from_resolved_third_place(&route, loser_id, &source_match)
             .await?;
         Ok(Some(third_place_match))
     }
@@ -1300,9 +1302,12 @@ impl MatchRepository for SeaMatchRepository {
         standing_effect: Option<MatchStandingResult>,
     ) -> Result<Match, AppError> {
         let txn = self.db.begin().await.map_err(AppError::from_db_err)?;
-        let result = complete_match_in_txn(&txn, id, &params, standing_effect).await?;
+        let outcome = complete_match_in_txn(&txn, id, &params, standing_effect).await?;
         txn.commit().await.map_err(AppError::from_db_err)?;
-        Ok(Self::match_from_model(&result))
+        if let Some(error) = outcome.deferred_error {
+            return Err(error);
+        }
+        Ok(Self::match_from_model(&outcome.result))
     }
 
     async fn walkover(
@@ -1312,9 +1317,12 @@ impl MatchRepository for SeaMatchRepository {
         standing_effect: Option<MatchStandingResult>,
     ) -> Result<Match, AppError> {
         let txn = self.db.begin().await.map_err(AppError::from_db_err)?;
-        let result = walkover_match_in_txn(&txn, id, &params, standing_effect).await?;
+        let outcome = walkover_match_in_txn(&txn, id, &params, standing_effect).await?;
         txn.commit().await.map_err(AppError::from_db_err)?;
-        Ok(Self::match_from_model(&result))
+        if let Some(error) = outcome.deferred_error {
+            return Err(error);
+        }
+        Ok(Self::match_from_model(&outcome.result))
     }
 
     async fn correct_score(&self, id: Uuid, params: CorrectScoreParams) -> Result<Match, AppError> {
@@ -1339,16 +1347,6 @@ impl MatchRepository for SeaMatchRepository {
                 "Winner must be one of the pairs in this match".to_string(),
             ));
         };
-        let third_place_resolution =
-            resolve_third_place_route(self.db.as_ref(), &match_entity).await?;
-
-        if let (ThirdPlaceResolution::Route(route), Some(old_loser)) =
-            (&third_place_resolution, match_entity.loser_id)
-        {
-            self.clear_loser_from_resolved_third_place(route, old_loser)
-                .await?;
-        }
-
         let mut match_active = match_entity::ActiveModel {
             id: sea_orm::ActiveValue::Unchanged(match_entity.id),
             winner_id: Set(Some(params.winner_id)),
@@ -1369,6 +1367,15 @@ impl MatchRepository for SeaMatchRepository {
 
         // Re-advance winner to next match with corrected winner
         self.advance_winner(id, params.winner_id).await?;
+
+        let third_place_resolution = resolve_third_place_route(self.db.as_ref(), &result).await?;
+
+        if let (ThirdPlaceResolution::Route(route), Some(old_loser)) =
+            (&third_place_resolution, match_entity.loser_id)
+        {
+            self.clear_loser_from_resolved_third_place(route, old_loser, &match_entity)
+                .await?;
+        }
 
         // Re-route loser to 3rd place match if applicable
         if let (ThirdPlaceResolution::Route(route), Some(loser)) =
@@ -1692,29 +1699,6 @@ impl MatchRepository for SeaMatchRepository {
         }))
     }
 
-    async fn route_loser_to_third_place(
-        &self,
-        match_id: Uuid,
-        loser_id: Uuid,
-    ) -> Result<Option<Match>, AppError> {
-        let source_match = match_entity::Entity::find_by_id(match_id)
-            .one(self.db.as_ref())
-            .await
-            .map_err(AppError::from_db_err)?
-            .ok_or(AppError::MatchNotFound(match_id))?;
-
-        let ThirdPlaceResolution::Route(route) =
-            resolve_third_place_route(self.db.as_ref(), &source_match).await?
-        else {
-            return Ok(None);
-        };
-
-        let third_place_match = self
-            .write_loser_to_resolved_third_place(&route, loser_id)
-            .await?;
-        Ok(Some(third_place_match))
-    }
-
     async fn check_tournament_access(
         &self,
         user_id: Uuid,
@@ -1785,7 +1769,7 @@ impl MatchRepository for SeaMatchRepository {
         &self,
         player_ids: &[Uuid],
         tournament_id: Uuid,
-    ) -> Result<std::collections::HashMap<Uuid, i32>, AppError> {
+    ) -> Result<std::collections::HashMap<Uuid, i64>, AppError> {
         if player_ids.is_empty() {
             return Ok(std::collections::HashMap::new());
         }
@@ -1834,7 +1818,7 @@ impl MatchRepository for SeaMatchRepository {
 
         Ok(rows
             .into_iter()
-            .map(|r| (r.player_id, r.total_shuttles as i32))
+            .map(|r| (r.player_id, r.total_shuttles))
             .collect())
     }
 

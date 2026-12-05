@@ -46,6 +46,34 @@ async fn index_names(db: &DatabaseConnection) -> Vec<String> {
         .collect()
 }
 
+async fn index_definition(db: &DatabaseConnection, index_name: &str) -> String {
+    let row = db
+        .query_one(Statement::from_sql_and_values(
+            DbBackend::Postgres,
+            "SELECT indexdef FROM pg_indexes \
+             WHERE schemaname = current_schema() AND indexname = $1",
+            vec![index_name.into()],
+        ))
+        .await
+        .expect("failed to inspect index definition")
+        .unwrap_or_else(|| panic!("missing index {index_name}"));
+    row.try_get("", "indexdef")
+        .expect("failed to decode index definition")
+}
+
+async fn assert_transaction_index_columns(
+    db: &DatabaseConnection,
+    expected_columns: [(&str, &str); 3],
+) {
+    for (index_name, column_list) in expected_columns {
+        let definition = index_definition(db, index_name).await;
+        assert!(
+            definition.contains(column_list),
+            "index {index_name} does not have expected columns {column_list}: {definition}"
+        );
+    }
+}
+
 async fn insert_group_member(
     db: &DatabaseConnection,
     group_id: Uuid,
@@ -223,6 +251,34 @@ async fn constraint_inventory_indexes_and_checks_exist() {
 #[tokio::test]
 async fn query_index_migration_rolls_back_and_reapplies() {
     let test = TestDb::new().await;
+    let original_transaction_indexes = [
+        (
+            "idx_transaction_live_tournament_date",
+            "(tournament_id, transacted_at, created_at)",
+        ),
+        (
+            "idx_transaction_live_player_date",
+            "(tournament_id, player_id, transacted_at, created_at)",
+        ),
+        (
+            "idx_transaction_live_type_date",
+            "(tournament_id, transaction_type, transacted_at, created_at)",
+        ),
+    ];
+    let reconciled_transaction_indexes = [
+        (
+            "idx_transaction_live_tournament_date",
+            "(tournament_id, transacted_at, created_at, id)",
+        ),
+        (
+            "idx_transaction_live_player_date",
+            "(tournament_id, player_id, transacted_at, created_at, id)",
+        ),
+        (
+            "idx_transaction_live_type_date",
+            "(tournament_id, transaction_type, transacted_at, created_at, id)",
+        ),
+    ];
 
     let initial_indexes = index_names(&test.db).await;
     for expected in QUERY_DRIVEN_INDEXES {
@@ -231,6 +287,7 @@ async fn query_index_migration_rolls_back_and_reapplies() {
             "missing initial index {expected}; found {initial_indexes:?}"
         );
     }
+    assert_transaction_index_columns(&test.db, reconciled_transaction_indexes).await;
 
     let migration_files = Migrator::get_migration_with_status(&test.db)
         .await
@@ -240,9 +297,14 @@ async fn query_index_migration_rolls_back_and_reapplies() {
         .expect("migration chain must not be empty");
     assert_eq!(
         head_migration.name(),
-        "m20261204_000000_add_query_driven_indexes",
-        "this rollback test must be updated when the query-index migration is no longer the head"
+        "m20261204_010000_reconcile_transaction_ordering_indexes",
+        "this rollback test must be updated when the transaction-ordering migration is no longer the head"
     );
+
+    Migrator::down(&test.db, Some(1))
+        .await
+        .expect("failed to roll back transaction-ordering index migration");
+    assert_transaction_index_columns(&test.db, original_transaction_indexes).await;
 
     Migrator::down(&test.db, Some(1))
         .await
@@ -258,6 +320,11 @@ async fn query_index_migration_rolls_back_and_reapplies() {
     Migrator::up(&test.db, Some(1))
         .await
         .expect("failed to reapply query index migration");
+    assert_transaction_index_columns(&test.db, original_transaction_indexes).await;
+
+    Migrator::up(&test.db, Some(1))
+        .await
+        .expect("failed to reapply transaction-ordering index migration");
     let reapplied_indexes = index_names(&test.db).await;
     for expected in QUERY_DRIVEN_INDEXES {
         assert!(
@@ -265,6 +332,7 @@ async fn query_index_migration_rolls_back_and_reapplies() {
             "missing reapplied index {expected}; found {reapplied_indexes:?}"
         );
     }
+    assert_transaction_index_columns(&test.db, reconciled_transaction_indexes).await;
 
     test.cleanup().await;
 }

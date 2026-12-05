@@ -22,6 +22,21 @@ struct RunningBalanceRow {
     running_balance: i64,
 }
 
+#[derive(Debug, FromQueryResult)]
+struct PlayerTypeAmountRow {
+    player_id: Uuid,
+    transaction_type: i16,
+    total_amount: i64,
+}
+
+fn uuid_array_value(ids: &[Uuid]) -> sea_orm::Value {
+    let id_array: Vec<sea_orm::Value> = ids.iter().map(|id| (*id).into()).collect();
+    sea_orm::Value::Array(
+        sea_orm::sea_query::ArrayType::Uuid,
+        Some(Box::new(id_array)),
+    )
+}
+
 pub struct SeaTransactionRepository {
     db: Arc<DatabaseConnection>,
 }
@@ -129,6 +144,7 @@ impl TransactionRepository for SeaTransactionRepository {
         let results = query
             .order_by(transaction::Column::TransactedAt, Order::Asc)
             .order_by(transaction::Column::CreatedAt, Order::Asc)
+            .order_by(transaction::Column::Id, Order::Asc)
             .paginate(self.db.as_ref(), page_size)
             .fetch_page(page - 1)
             .await
@@ -354,7 +370,7 @@ impl TransactionRepository for SeaTransactionRepository {
                     id,
                     SUM(amount) OVER (
                         PARTITION BY tournament_id
-                        ORDER BY transacted_at ASC, created_at ASC
+                        ORDER BY transacted_at ASC, created_at ASC, id ASC
                         ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
                     )::BIGINT AS running_balance
                 FROM transaction
@@ -394,7 +410,7 @@ impl TransactionRepository for SeaTransactionRepository {
                     id,
                     SUM(amount) OVER (
                         PARTITION BY tournament_id
-                        ORDER BY transacted_at ASC, created_at ASC
+                        ORDER BY transacted_at ASC, created_at ASC, id ASC
                         ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
                     )::BIGINT AS running_balance
                 FROM transaction
@@ -404,18 +420,10 @@ impl TransactionRepository for SeaTransactionRepository {
             WHERE id = ANY($2)
         ";
 
-        let id_array: Vec<sea_orm::Value> = ids.iter().map(|id| (*id).into()).collect();
-
         let stmt = Statement::from_sql_and_values(
             sea_orm::DatabaseBackend::Postgres,
             sql,
-            vec![
-                tournament_id.into(),
-                sea_orm::Value::Array(
-                    sea_orm::sea_query::ArrayType::Uuid,
-                    Some(Box::new(id_array)),
-                ),
-            ],
+            vec![tournament_id.into(), uuid_array_value(ids)],
         );
 
         let rows = RunningBalanceRow::find_by_statement(stmt)
@@ -444,11 +452,50 @@ impl TransactionRepository for SeaTransactionRepository {
             .filter(transaction::Column::DeletedAt.is_null())
             .order_by(transaction::Column::TransactedAt, Order::Asc)
             .order_by(transaction::Column::CreatedAt, Order::Asc)
+            .order_by(transaction::Column::Id, Order::Asc)
             .all(self.db.as_ref())
             .await
             .map_err(AppError::from_db_err)?;
 
         Ok(results.into_iter().map(Self::to_domain).collect())
+    }
+
+    async fn sum_positive_amounts_by_player_and_type(
+        &self,
+        player_ids: &[Uuid],
+        tournament_id: Uuid,
+    ) -> Result<HashMap<Uuid, HashMap<i16, i64>>, AppError> {
+        if player_ids.is_empty() {
+            return Ok(HashMap::new());
+        }
+
+        let sql = "
+            SELECT player_id, transaction_type, SUM(amount)::BIGINT AS total_amount
+            FROM transaction
+            WHERE tournament_id = $1
+              AND player_id = ANY($2)
+              AND deleted_at IS NULL
+              AND amount > 0
+            GROUP BY player_id, transaction_type
+        ";
+        let stmt = Statement::from_sql_and_values(
+            sea_orm::DatabaseBackend::Postgres,
+            sql,
+            vec![tournament_id.into(), uuid_array_value(player_ids)],
+        );
+        let rows = PlayerTypeAmountRow::find_by_statement(stmt)
+            .all(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
+
+        let mut totals: HashMap<Uuid, HashMap<i16, i64>> = HashMap::new();
+        for row in rows {
+            totals
+                .entry(row.player_id)
+                .or_default()
+                .insert(row.transaction_type, row.total_amount);
+        }
+        Ok(totals)
     }
 
     async fn delete(&self, id: Uuid) -> Result<(), AppError> {

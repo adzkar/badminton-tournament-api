@@ -101,6 +101,46 @@ async fn migration_enforces_transaction_reference_shape_and_baseline_checks() {
         );
     }
 
+    for (index_name, column_list) in [
+        (
+            "idx_transaction_live_tournament_date",
+            "(tournament_id, transacted_at, created_at, id)",
+        ),
+        (
+            "idx_transaction_live_player_date",
+            "(tournament_id, player_id, transacted_at, created_at, id)",
+        ),
+        (
+            "idx_transaction_live_type_date",
+            "(tournament_id, transaction_type, transacted_at, created_at, id)",
+        ),
+    ] {
+        let row = test
+            .db
+            .query_one(Statement::from_sql_and_values(
+                DbBackend::Postgres,
+                "SELECT indexdef FROM pg_indexes \
+                 WHERE schemaname = current_schema() \
+                   AND tablename = 'transaction' \
+                   AND indexname = $1",
+                vec![index_name.into()],
+            ))
+            .await
+            .expect("failed to inspect transaction index")
+            .unwrap_or_else(|| panic!("missing index {index_name}"));
+        let index_definition: String = row
+            .try_get("", "indexdef")
+            .expect("failed to decode index definition");
+        assert!(
+            index_definition.contains(column_list),
+            "index {index_name} does not include deterministic id ordering: {index_definition}"
+        );
+        assert!(
+            index_definition.contains("WHERE (deleted_at IS NULL)"),
+            "index {index_name} lost its live-row partial filter: {index_definition}"
+        );
+    }
+
     test.cleanup().await;
 }
 

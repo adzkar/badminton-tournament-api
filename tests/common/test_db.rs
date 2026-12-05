@@ -1,4 +1,6 @@
 use std::env;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
 
 use axum::Router;
 use badminton_tournament_api::build_app;
@@ -31,10 +33,25 @@ impl TestDb {
         Self::new_with_customization(|_| {}).await
     }
 
+    /// Create a test application and a counter for PostgreSQL statements executed through SeaORM.
+    pub async fn new_with_query_counter() -> (Self, Arc<AtomicUsize>) {
+        let query_counter = Arc::new(AtomicUsize::new(0));
+        let base_url = test_database_url();
+        let test = Self::new_with_database_urls(
+            base_url.clone(),
+            base_url,
+            |_| {},
+            Some(query_counter.clone()),
+        )
+        .await;
+
+        (test, query_counter)
+    }
+
     /// Create a test application with customized security configuration.
     pub async fn new_with_customization(customize: impl FnOnce(&mut AppConfig)) -> Self {
         let base_url = test_database_url();
-        Self::new_with_database_urls(base_url.clone(), base_url, customize).await
+        Self::new_with_database_urls(base_url.clone(), base_url, customize, None).await
     }
 
     /// Create a test application whose PostgreSQL traffic can be interrupted and restored.
@@ -42,7 +59,8 @@ impl TestDb {
         let direct_base_url = test_database_url();
         let proxy = TestPostgresProxy::start(&direct_base_url).await;
         let proxied_base_url = proxy.proxied_database_url(&direct_base_url);
-        let test = Self::new_with_database_urls(proxied_base_url, direct_base_url, |_| {}).await;
+        let test =
+            Self::new_with_database_urls(proxied_base_url, direct_base_url, |_| {}, None).await;
 
         (test, proxy)
     }
@@ -51,6 +69,7 @@ impl TestDb {
         connect_base_url: String,
         cleanup_base_url: String,
         customize: impl FnOnce(&mut AppConfig),
+        query_counter: Option<Arc<AtomicUsize>>,
     ) -> Self {
         let schema_name = format!("badminton_test_{}", Uuid::new_v4().simple());
         let admin = Database::connect(&connect_base_url)
@@ -65,9 +84,14 @@ impl TestDb {
             .expect("failed to create disposable test schema");
 
         let test_url = database_url_with_search_path(&connect_base_url, &schema_name);
-        let db = Database::connect(&test_url)
+        let mut db = Database::connect(&test_url)
             .await
             .expect("failed to connect to disposable test schema");
+        if let Some(query_counter) = query_counter {
+            db.set_metric_callback(move |_info| {
+                query_counter.fetch_add(1, Ordering::SeqCst);
+            });
+        }
         assert_schema_selected(&db, &schema_name).await;
 
         Migrator::up(&db, None)

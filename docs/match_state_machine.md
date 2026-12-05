@@ -7,12 +7,15 @@ It deliberately separates three kinds of behavior:
 - **Legacy/accidental** — behavior that exists today but is not a complete correctness policy.
 - **Decision-required/blocked** — behavior whose final semantics depend on an explicit decision gate or a later workstream.
 
-Completion and walkover are transactional lifecycle operations: their source-row result, winner
-advancement, deterministic third-place routing, denormalized participant snapshots, and eligible
-group-standing updates are written in one database transaction using row locks and conditional status
-transitions. Other lifecycle operations — including start, seeding, correction, and reset — are not
-yet end-to-end transactional reversal workflows. In particular, correction/reset limitations remain
-owned by WS-03.4 (#24).
+Completion and walkover are transactional lifecycle operations: when third-place topology is valid,
+their source-row result, winner advancement, deterministic third-place routing, denormalized
+participant snapshots, and eligible group-standing updates are written in one database transaction
+using row locks and conditional status transitions. Malformed or ambiguous third-place route
+resolution is an explicit deferred exception: the core result, advancement, snapshots, and standings
+can commit without third-place routing before the topology conflict is returned. Winner-advancement
+wiring failures are not part of that exception. Other lifecycle operations —
+including start, seeding, correction, and reset — are not yet end-to-end transactional reversal
+workflows. In particular, correction/reset limitations remain owned by WS-03.4 (#24).
 
 ## Status meanings
 
@@ -38,8 +41,8 @@ state, but they must not create or delete match rows.
 | `created` or `pending` | unseed one slot | same state | **Enforced now.** The selected slot is cleared. `pending` remains `pending` even when the match becomes partially or fully unseeded; legacy `created` rows remain `created`. |
 | `ongoing` / `completed` / `walkover` | unseed one slot | — | **Enforced now.** Rejected. |
 | `pending` | start | `ongoing` | **Enforced now.** Both pair slots must be filled. Sets `started_at`. The status update is not yet conditional/locked; start was outside the transactional completion/walkover slice and remains a separate lifecycle-hardening gap. |
-| `ongoing` | complete | `completed` | **Enforced now.** Both pair slots must be filled, winner must be one of those pairs and belong to the tournament, and scores must pass the conservative invariant below. The source result, winner advancement, deterministic semifinal-loser routing, participant snapshots, and eligible group-standing updates commit or roll back together. Downstream writes refuse occupied slots and non-`pending` downstream matches. |
-| `pending` or `ongoing` | walkover | `walkover` | **Currently enforced, provisional under DG-16.** Both pair slots must be filled, winner must be one of those pairs and belong to the tournament, and a non-blank `walkover_reason` is required. It uses the same transactional advancement/routing/standings contract as completion. Whether walkover from `pending` remains legal is unresolved. |
+| `ongoing` | complete | `completed` | **Enforced now.** Both pair slots must be filled, winner must be one of those pairs and belong to the tournament, and scores must pass the conservative invariant below. When third-place topology is valid, the source result, winner advancement, deterministic semifinal-loser routing, participant snapshots, and eligible group-standing updates commit or roll back together. Downstream writes refuse occupied slots and non-`pending` downstream matches. Malformed or ambiguous third-place route resolution follows the deferred exception documented below. |
+| `pending` or `ongoing` | walkover | `walkover` | **Currently enforced, provisional under DG-16.** Both pair slots must be filled, winner must be one of those pairs and belong to the tournament, and a non-blank `walkover_reason` is required. It uses the same transactional advancement/routing/standings contract as completion, including the deferred route-resolution exception. Whether walkover from `pending` remains legal is unresolved. |
 | `completed` | correct-score | `completed` | **Enforced now as a limited operation.** Scores must pass the conservative invariant below. The row is rewritten in place, but the current implementation is not the full downstream reversal workflow. See the correction section before relying on it. |
 | `walkover` | correct-score | — | **Enforced now.** Rejected. Whether walkover correction should be allowed, and whether status remains `walkover`, is DG-17. |
 | `created` / `ongoing` / `completed` / `walkover` | reset | `pending` | **Legacy/accidental and decision-required.** Reset clears result fields and timestamps on this row and removes a verified semifinal loser only from its deterministic third-place slot. It does not reverse bracket advancement, standings, rankings, or prize effects. Resetting `completed` or `walkover` can therefore corrupt downstream state. This behavior is deliberately documented rather than changed in WS-03.1 because safe terminal-state reversal belongs to #24. |
@@ -96,9 +99,11 @@ Completion and walkover share one transactional orchestration path:
 
 1. Static winner wiring and third-place topology are resolved, then the source, downstream, and
    third-place rows that may be written are locked in ascending match-UUID order. The locked source
-   wiring and topology resolution are rechecked before any write; a mismatch rejects the operation
-   rather than applying side effects from stale topology. This deterministic ordering serializes
-   sibling feeders and duplicate lifecycle attempts without overwriting one another.
+   wiring and topology resolution are rechecked before any write; a mismatch between two valid
+   resolutions rejects the operation rather than applying side effects from stale topology. A
+   malformed or ambiguous resolution is not guessed and instead follows the deferred-topology
+   exception below. This deterministic ordering serializes sibling feeders and duplicate lifecycle
+   attempts without overwriting one another.
 2. The source status is changed with the WS-02 conditional status-transition primitive. A lost or
    invalid transition is a typed lifecycle conflict rather than a silent overwrite.
 3. Winner advancement requires the downstream match to remain `pending` and the wired slot to be
@@ -110,7 +115,11 @@ Completion and walkover share one transactional orchestration path:
    recalculation run inside the same transaction. Membership, integrity, and position errors
    propagate; they are not swallowed. A match merely involving two group members in a knockout or
    playoff phase does not update group standings.
-5. Any failure rolls back the source result and all bracket/standings side effects together.
+5. Occupancy, lifecycle, standings, winner-advancement wiring, integrity, and valid-to-valid
+   topology drift failures roll back the source result and all bracket/standings side effects
+   together. Malformed or ambiguous third-place route resolution is the one deferred exception: the
+   source result, winner advancement, snapshots, and eligible standings commit without third-place
+   routing, then the topology conflict is returned so the caller knows repair is required.
 
 `correct-score` and `reset` do not yet use this full reversal contract; their remaining behavior is
 covered below and owned by #24.
@@ -161,19 +170,36 @@ invariant instead:
 3. The semifinal's championship slot determines the loser's third-place slot: the semifinal feeding
    championship `pair_a` routes its loser to third-place `pair_a`, and the semifinal feeding
    championship `pair_b` routes its loser to third-place `pair_b`. Routing refuses to overwrite an
-   occupied deterministic slot, refuses a third-place match that is no longer `pending`, and never
-   moves a loser into the sibling slot merely because it is empty.
-4. Correction and reset remove the prior loser only from that same deterministic slot before the
-   corrected result is re-applied or the source row is cleared. They preserve the sibling semifinal
-   loser's slot. If the slot contains an unexpected occupant, the operation fails rather than
-   treating unrelated bracket state as reversible.
+   occupied deterministic slot and never moves a loser into the sibling slot merely because it is
+   empty. Legacy `created` third-place shells remain routable and become `pending` once both slots
+   are filled, matching seed and winner-advancement repair behavior; `ongoing`, `completed`, and
+   `walkover` third-place matches are already progressed and are refused.
+4. Correction removes the prior loser from that same deterministic slot after the corrected source
+   row and winner advancement have been applied, then re-routes the corrected loser there. Reset
+   removes the prior loser before the source row is cleared. Both preserve the sibling semifinal
+   loser's slot. Because a deferred correction can fail after a loser-changing rewrite while the
+   prior loser remains seated, correction and reset accept either source-semifinal participant —
+   not only the row's current loser — as reversible in that slot. This keeps third-place state
+   repairable through a lifecycle retry once the topology is corrected. Legacy `created` shells
+   remain clearable so reversal does not strand a routed occupant; progressed third-place matches
+   are refused rather than reversed. If the slot contains an unrelated occupant, the operation
+   fails rather than treating unrelated bracket state as reversible.
 
-Topology resolution is preflighted before `complete`, `walkover`, or `correct-score` mutates the
-source row, so malformed or ambiguous bracket topology aborts before any lifecycle write. Completion
-and walkover roll back the whole transaction when occupancy or lifecycle checks fail. For
-`correct-score`, those checks remain write-time checks until #24 implements full correction
-reversal; those conflicts can therefore still surface after the source mutation or winner
-advancement.
+Completion and walkover attempt topology resolution before mutating the source row so the
+transaction can lock the correct rows. When resolution succeeds, the source result, winner
+advancement, third-place routing, participant snapshots, and eligible standings commit or roll back
+together; occupancy and lifecycle failures still reject the whole transaction. If resolution finds
+malformed or ambiguous topology, the operation does not guess a third-place route, but it also does
+not block recording an otherwise valid lifecycle result. In that deferred-topology case the source
+result, winner advancement, snapshots, and eligible standings commit without third-place routing,
+and the topology conflict is then returned. Clients must interpret that conflict as “result and
+advancement recorded; third-place routing failed” rather than “nothing changed.” Once the topology
+is corrected, the correction/reset repair behavior above can recover the stranded loser.
+
+`correct-score` remains outside the transactional completion/walkover slice. Its topology resolution
+is still deferred until after the corrected source row and winner advancement have been applied, so
+those conflicts can likewise surface after partial correction writes until #24 implements full
+correction reversal.
 
 This is deliberately not a complete semantic round-identity mechanism. In particular, without a
 schema-backed round role it is impossible to distinguish a bracket intentionally generated without a
@@ -200,11 +226,12 @@ hybrid matrix.
 
 `correct-score` currently accepts only `completed` matches, validates the conservative score
 invariant, rewrites the match row in place, reverses and reapplies some group-standing increments,
-then blindly re-advances the corrected winner. Third-place routing now removes and re-routes the
-prior semifinal loser through the deterministic slot contract above, but correction still does not
-recursively reset downstream matches, does not reliably remove a previous winner from downstream
-slots, does not recompute all affected standings or rankings, does not handle prize effects, and
-swallows some standings errors. Repeat correction is therefore not guaranteed to be safe.
+then blindly re-advances the corrected winner. Third-place routing is attempted only after those
+correction and advancement writes; it removes and re-routes the prior semifinal loser through the
+deterministic slot contract above, but correction still does not recursively reset downstream
+matches, does not reliably remove a previous winner from downstream slots, does not recompute all
+affected standings or rankings, does not handle prize effects, and swallows some standings errors.
+Repeat correction is therefore not guaranteed to be safe.
 
 No match rows are created or deleted by correction.
 

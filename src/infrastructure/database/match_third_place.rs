@@ -48,11 +48,52 @@ fn route_lifecycle_conflict(
     }
 }
 
+fn ensure_third_place_match_not_progressed(
+    route: &ThirdPlaceRoute,
+    third_place_match: &match_entity::Model,
+) -> Result<(), AppError> {
+    if third_place_match.status != MatchStatus::Pending.as_str()
+        && third_place_match.status != MatchStatus::Created.as_str()
+    {
+        return Err(route_lifecycle_conflict(
+            route,
+            third_place_match.id,
+            format!(
+                "third-place match has already progressed beyond pending (status={})",
+                third_place_match.status
+            ),
+        ));
+    }
+    Ok(())
+}
+
 fn slot_value(model: &match_entity::Model, slot: &NextMatchSlot) -> Option<Uuid> {
     match slot {
         NextMatchSlot::PairA => model.pair_a_id,
         NextMatchSlot::PairB => model.pair_b_id,
     }
+}
+
+async fn activate_created_shell_if_both_slots_filled(
+    connection: &impl ConnectionTrait,
+    third_place_match: match_entity::Model,
+) -> Result<match_entity::Model, AppError> {
+    if third_place_match.status != MatchStatus::Created.as_str()
+        || third_place_match.pair_a_id.is_none()
+        || third_place_match.pair_b_id.is_none()
+    {
+        return Ok(third_place_match);
+    }
+
+    match_entity::ActiveModel {
+        id: sea_orm::ActiveValue::Unchanged(third_place_match.id),
+        status: Set(MatchStatus::Pending.as_str().to_string()),
+        updated_at: Set(chrono::Utc::now().into()),
+        ..Default::default()
+    }
+    .update(connection)
+    .await
+    .map_err(AppError::from_db_err)
 }
 
 /// Resolve third-place routing from bracket topology rather than display names.
@@ -263,7 +304,8 @@ pub(crate) async fn resolve_third_place_route(
 }
 
 /// Write a semifinal loser into the deterministic third-place slot without overwriting
-/// another participant or mutating a match that has already progressed.
+/// another participant or mutating a match that has already progressed. Legacy `created`
+/// shells are accepted and become `pending` once both slots are filled.
 pub(crate) async fn write_third_place_loser(
     connection: &impl ConnectionTrait,
     route: &ThirdPlaceRoute,
@@ -276,17 +318,11 @@ pub(crate) async fn write_third_place_loser(
         .map_err(AppError::from_db_err)?
         .ok_or(AppError::MatchNotFound(route.third_place_match_id))?;
 
-    if third_place_match.status != MatchStatus::Pending.as_str() {
-        return Err(route_lifecycle_conflict(
-            route,
-            third_place_match.id,
-            "third-place match is no longer pending",
-        ));
-    }
+    ensure_third_place_match_not_progressed(route, &third_place_match)?;
 
     let target_slot = slot_value(&third_place_match, &route.slot);
     if target_slot == Some(loser_id) {
-        return Ok(third_place_match);
+        return activate_created_shell_if_both_slots_filled(connection, third_place_match).await;
     }
     if target_slot.is_some() {
         return Err(route_lifecycle_conflict(
@@ -318,21 +354,27 @@ pub(crate) async fn write_third_place_loser(
         NextMatchSlot::PairB => active.pair_b_id = Set(Some(loser_id)),
     }
 
-    active
+    let result = active
         .update(connection)
         .await
-        .map_err(AppError::from_db_err)
+        .map_err(AppError::from_db_err)?;
+    activate_created_shell_if_both_slots_filled(connection, result).await
 }
 
 /// Clear the deterministic third-place slot for a reversed semifinal loser.
 ///
 /// The operation is deliberately conservative: it is a no-op when the slot is
-/// already empty, and it rejects rather than removing an unexpected occupant or
-/// rewriting a third-place match that has already progressed.
+/// already empty, and it rejects rather than removing an unrelated occupant or
+/// rewriting a third-place match that has already progressed. Besides the
+/// reversed loser, either participant from the source semifinal is accepted so
+/// correction and reset retries can repair a participant stranded by a prior
+/// partial failure. Legacy `created` shells remain clearable so reversal does
+/// not strand a routed occupant.
 pub(crate) async fn clear_third_place_loser(
     connection: &impl ConnectionTrait,
     route: &ThirdPlaceRoute,
     loser_id: Uuid,
+    source_match: &match_entity::Model,
 ) -> Result<match_entity::Model, AppError> {
     let third_place_match = match_entity::Entity::find_by_id(route.third_place_match_id)
         .lock_exclusive()
@@ -341,24 +383,22 @@ pub(crate) async fn clear_third_place_loser(
         .map_err(AppError::from_db_err)?
         .ok_or(AppError::MatchNotFound(route.third_place_match_id))?;
 
-    if third_place_match.status != MatchStatus::Pending.as_str() {
-        return Err(route_lifecycle_conflict(
-            route,
-            third_place_match.id,
-            "third-place match is no longer pending",
-        ));
-    }
+    ensure_third_place_match_not_progressed(route, &third_place_match)?;
 
     match slot_value(&third_place_match, &route.slot) {
         None => return Ok(third_place_match),
-        Some(occupant) if occupant != loser_id => {
-            return Err(route_lifecycle_conflict(
-                route,
-                third_place_match.id,
-                "deterministic third-place slot contains an unexpected occupant",
-            ));
+        Some(occupant) => {
+            let source_participants = [source_match.pair_a_id, source_match.pair_b_id];
+            let reversible_occupant =
+                occupant == loser_id || source_participants.contains(&Some(occupant));
+            if !reversible_occupant {
+                return Err(route_lifecycle_conflict(
+                    route,
+                    third_place_match.id,
+                    "deterministic third-place slot contains an unexpected occupant",
+                ));
+            }
         }
-        Some(_) => {}
     }
 
     let mut active = match_entity::ActiveModel {
