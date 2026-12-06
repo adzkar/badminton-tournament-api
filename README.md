@@ -129,11 +129,9 @@ src/
 ├── domain/                 # Core Domain Layer (Pure Rust)
 │   ├── models/             # Business entities
 │   └── repositories/       # Data contracts (traits)
-├── entities/               # Sea-ORM generated entities
-│   ├── prelude.rs          # Entity exports
-│   └── *.rs                # Individual entity files
 └── infrastructure/         # Data Access Layer
     └── database/           # Database implementations
+        └── entities/       # Tracked Sea-ORM generated entities
 ```
 
 ### Key Principles
