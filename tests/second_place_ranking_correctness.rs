@@ -115,6 +115,8 @@ async fn exact_second_place_ties_are_deterministic_and_eliminated_without_playof
 
     generate_rankings(&test, tournament_id, &token).await;
     assert_exact_tie_rankings(&test, tournament_id, "eliminated").await;
+    generate_rankings(&test, tournament_id, &token).await;
+    assert_exact_tie_rankings(&test, tournament_id, "eliminated").await;
 
     test.cleanup().await;
 }
