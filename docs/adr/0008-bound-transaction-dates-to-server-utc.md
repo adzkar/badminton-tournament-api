@@ -7,7 +7,7 @@ accepted — 2026-12-06
 ## References
 
 - GitHub issue: #27
-- Pull request: to be linked from the implementing pull request
+- Pull request: #76
 - Decision gate: none
 
 ## Context
