@@ -371,13 +371,13 @@ async fn application_validates_transaction_dates_on_create() {
     let registration_type = fixtures.transaction_type_id("registration_fee").await;
     let token = bearer_token(superadmin.id, &superadmin.email, &["superadmin"]);
     let uri = format!("/tournaments/{}/transactions", fixture.tournament.id);
-    let today = Utc::now().date_naive();
 
-    for (transacted_at, label) in [
-        (today - Duration::days(30), "past date"),
-        (today, "current date"),
-        (today + Duration::days(1), "next calendar day"),
+    for (day_offset, label) in [
+        (-30, "past date"),
+        (0, "current date"),
+        (1, "next calendar day"),
     ] {
+        let transacted_at = Utc::now().date_naive() + Duration::days(day_offset);
         let before = transaction_count(&test, fixture.tournament.id).await;
         let (status, body) = call_app(
             &test.app,
@@ -402,7 +402,7 @@ async fn application_validates_transaction_dates_on_create() {
     }
 
     let before = transaction_count(&test, fixture.tournament.id).await;
-    let invalid_date = today + Duration::days(30);
+    let invalid_date = Utc::now().date_naive() + Duration::days(30);
     let (status, body) = call_app(
         &test.app,
         Method::POST,
@@ -453,10 +453,10 @@ async fn application_validates_effective_transaction_dates_on_update() {
         "/tournaments/{}/transactions/{}",
         fixture.tournament.id, existing.id
     );
-    let today = Utc::now().date_naive();
-    let tomorrow = today + Duration::days(1);
+    let mut last_valid_date = None;
 
-    for transacted_at in [today, tomorrow] {
+    for day_offset in [0, 1] {
+        let transacted_at = Utc::now().date_naive() + Duration::days(day_offset);
         let (status, body) = call_app(
             &test.app,
             Method::PUT,
@@ -477,9 +477,11 @@ async fn application_validates_effective_transaction_dates_on_update() {
             .expect("failed to reload transaction")
             .expect("transaction missing");
         assert_eq!(transacted_at, persisted.transacted_at);
+        last_valid_date = Some(transacted_at);
     }
 
-    let invalid_date = today + Duration::days(30);
+    let last_valid_date = last_valid_date.expect("valid update loop should run");
+    let invalid_date = Utc::now().date_naive() + Duration::days(30);
     let (status, body) = call_app(
         &test.app,
         Method::PUT,
@@ -501,7 +503,7 @@ async fn application_validates_effective_transaction_dates_on_update() {
         .await
         .expect("failed to reload transaction")
         .expect("transaction missing");
-    assert_eq!(tomorrow, persisted.transacted_at);
+    assert_eq!(last_valid_date, persisted.transacted_at);
 
     let mut legacy_row = persisted.into_active_model();
     legacy_row.transacted_at = Set(invalid_date);
@@ -538,6 +540,7 @@ async fn application_validates_effective_transaction_dates_on_update() {
     assert_eq!(invalid_date, persisted.transacted_at);
     assert!(persisted.notes.is_none());
 
+    let correction_date = Utc::now().date_naive();
     let (status, body) = call_app(
         &test.app,
         Method::PUT,
@@ -545,7 +548,7 @@ async fn application_validates_effective_transaction_dates_on_update() {
         Some(&token),
         Some(json!({
             "notes": "legacy row correction",
-            "transacted_at": today.to_string()
+            "transacted_at": correction_date.to_string()
         })),
     )
     .await;
@@ -560,7 +563,7 @@ async fn application_validates_effective_transaction_dates_on_update() {
         .await
         .expect("failed to reload transaction")
         .expect("transaction missing");
-    assert_eq!(today, persisted.transacted_at);
+    assert_eq!(correction_date, persisted.transacted_at);
     assert_eq!(Some("legacy row correction"), persisted.notes.as_deref());
 
     test.cleanup().await;
