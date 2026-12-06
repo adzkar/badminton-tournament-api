@@ -315,6 +315,29 @@ impl<'a> FixtureBuilder<'a> {
         .expect("failed to insert phase")
     }
 
+    /// Insert a group-stage phase with a caller-controlled name.
+    pub async fn phase_named(
+        &mut self,
+        tournament_id: Uuid,
+        name: impl Into<String>,
+    ) -> phase::Model {
+        let sequence = self.next_sequence();
+        phase::ActiveModel {
+            id: Set(Uuid::new_v4()),
+            tournament_id: Set(tournament_id),
+            r#type: Set("group".to_string()),
+            name: Set(name.into()),
+            sequence: Set(sequence as i16),
+            deleted_at: Set(None),
+            created_at: Set(now()),
+            updated_at: Set(now()),
+            second_place_slots: Set(None),
+        }
+        .insert(self.db)
+        .await
+        .expect("failed to insert named phase")
+    }
+
     /// Insert a knockout phase with a caller-controlled number of second-place slots.
     pub async fn knockout_phase(
         &mut self,
