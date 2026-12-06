@@ -276,7 +276,8 @@ Result: `pf = 4`, `pa = 1`, `pd = 3`
 1. Wins (descending)
 2. PD — `pf - pa` (descending)
 3. PF (descending)
-4. Head-to-head result
+4. Exact two-way head-to-head result, using only unanimous completed/walkover evidence from active group-phase matches
+5. `pair_id` ascending as the deterministic arbitrary fallback
 
 ### `second_place_rankings`
 
