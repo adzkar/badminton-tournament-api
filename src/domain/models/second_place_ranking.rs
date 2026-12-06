@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "snake_case")]
 pub enum Advancement {
     DirectKnockout,
     Playoff,
@@ -67,4 +67,30 @@ pub struct SecondPlaceRankingWithEnrichment {
     pub player1: PlayerInfo,
     pub player2: PlayerInfo,
     pub updated_at: DateTime<Utc>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Advancement;
+
+    #[test]
+    fn advancement_uses_documented_snake_case_wire_values() {
+        assert_eq!(
+            serde_json::to_string(&Advancement::DirectKnockout).expect("serialize advancement"),
+            "\"direct_knockout\""
+        );
+        assert_eq!(
+            serde_json::to_string(&Advancement::Playoff).expect("serialize advancement"),
+            "\"playoff\""
+        );
+        assert_eq!(
+            serde_json::to_string(&Advancement::Eliminated).expect("serialize advancement"),
+            "\"eliminated\""
+        );
+        assert_eq!(
+            serde_json::from_str::<Advancement>("\"direct_knockout\"")
+                .expect("deserialize advancement"),
+            Advancement::DirectKnockout
+        );
+    }
 }

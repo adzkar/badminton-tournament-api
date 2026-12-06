@@ -43,7 +43,7 @@ impl std::str::FromStr for MatchStatus {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "snake_case")]
 pub enum NextMatchSlot {
     PairA,
     PairB,
@@ -145,4 +145,26 @@ pub struct PairDetails {
     pub player2_community_name: String,
     pub group_id: Option<Uuid>,
     pub group_name: Option<String>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::NextMatchSlot;
+
+    #[test]
+    fn next_match_slot_uses_documented_snake_case_wire_values() {
+        assert_eq!(
+            serde_json::to_string(&NextMatchSlot::PairA).expect("serialize next match slot"),
+            "\"pair_a\""
+        );
+        assert_eq!(
+            serde_json::to_string(&NextMatchSlot::PairB).expect("serialize next match slot"),
+            "\"pair_b\""
+        );
+        assert_eq!(
+            serde_json::from_str::<NextMatchSlot>("\"pair_a\"")
+                .expect("deserialize next match slot"),
+            NextMatchSlot::PairA
+        );
+    }
 }
