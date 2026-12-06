@@ -312,6 +312,7 @@ pub(crate) async fn calculate_positions_in_txn(
                 if let Some(winner_pair_id) = head_to_head_winner_in_txn(
                     connection,
                     group.tournament_id,
+                    group_id,
                     &tied_group[0].pair_id,
                     &tied_group[1].pair_id,
                 )
@@ -352,9 +353,23 @@ pub(crate) async fn calculate_positions_in_txn(
 async fn head_to_head_winner_in_txn(
     connection: &impl ConnectionTrait,
     tournament_id: Uuid,
+    group_id: Uuid,
     pair_a_id: &Uuid,
     pair_b_id: &Uuid,
 ) -> Result<Option<Uuid>, AppError> {
+    let member_pair_ids = group_members::Entity::find()
+        .filter(group_members::Column::GroupId.eq(group_id))
+        .filter(group_members::Column::PairId.is_in(vec![*pair_a_id, *pair_b_id]))
+        .all(connection)
+        .await
+        .map_err(AppError::from_db_err)?
+        .into_iter()
+        .map(|member| member.pair_id)
+        .collect::<HashSet<_>>();
+    if !member_pair_ids.contains(pair_a_id) || !member_pair_ids.contains(pair_b_id) {
+        return Ok(None);
+    }
+
     let group_phases = phase::Entity::find()
         .filter(phase::Column::TournamentId.eq(tournament_id))
         .filter(phase::Column::Type.eq("group"))
@@ -406,7 +421,8 @@ async fn head_to_head_winner_in_txn(
         .filter_map(|match_| match_.winner_id)
         .collect::<HashSet<_>>();
     if winners.len() == 1 {
-        Ok(winners.iter().next().copied())
+        let winner = winners.iter().next().copied();
+        Ok(winner.filter(|winner| winner == pair_a_id || winner == pair_b_id))
     } else {
         Ok(None)
     }
