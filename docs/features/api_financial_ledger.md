@@ -205,7 +205,7 @@ Soft-deletes a transaction.
 
 ### `POST /tournaments/{tournament_id}/transactions/{id}/restore`
 
-Restores a soft-deleted transaction's visibility without changing its type, amount, payment method, player, or transaction date.
+Restores a soft-deleted transaction's visibility without changing its type, amount, payment method, player, or transaction date. Restore does not revalidate the stored `transacted_at` because the request supplies no replacement date; a soft-deleted legacy row with a far-future date can therefore return to the active ledger unchanged, and any later update must correct that date.
 
 **Auth:** Required (admin, superadmin)
 
