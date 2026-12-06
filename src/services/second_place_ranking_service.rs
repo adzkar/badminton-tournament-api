@@ -99,6 +99,7 @@ impl SecondPlaceRankingService {
             .ok_or(AppError::BadRequest(
                 "second_place_slots not set on knockout phase".to_string(),
             ))?;
+        let has_playoff_phase = self.phase_repo.has_playoff_phase(tournament_id).await?;
 
         // Get all group standings for the tournament
         let all_standings = self
@@ -112,12 +113,13 @@ impl SecondPlaceRankingService {
             .filter(|s| s.position == Some(2))
             .collect();
 
-        // Sort by tiebreakers: wins → pd → pf
+        // Sort by tiebreakers: wins → pd → pf → pair_id
         second_place_teams.sort_by(|a, b| {
             b.wins
                 .cmp(&a.wins)
                 .then_with(|| b.pd.cmp(&a.pd))
                 .then_with(|| b.pf.cmp(&a.pf))
+                .then_with(|| a.pair_id.cmp(&b.pair_id))
         });
 
         let rankings = second_place_teams
@@ -127,6 +129,8 @@ impl SecondPlaceRankingService {
                 let rank_i16 = (rank + 1) as i16;
                 let advancement = if rank_i16 <= second_place_slots {
                     Advancement::DirectKnockout
+                } else if has_playoff_phase {
+                    Advancement::Playoff
                 } else {
                     Advancement::Eliminated
                 };

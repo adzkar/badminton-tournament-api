@@ -519,7 +519,7 @@ Generate an entire knockout bracket atomically. Creates all rounds and match she
 }
 ```
 
-**`second_place_slots` (required):** Number of runner-ups from the group stage that advance directly to the knockout phase. The service uses this to determine how many second-place teams get `direct_knockout` vs `playoff` vs `eliminated` in the rankings computation.
+**`second_place_slots` (required):** Number of runner-ups from the group stage that advance directly to the knockout phase. During second-place ranking generation, ranks up to this count become `direct_knockout`; when the tournament has an active playoff phase, all lower-ranked runner-ups become `playoff`-eligible, otherwise they become `eliminated` (see [ADR-0008](../adr/0008-use-playoff-phase-existence-for-runner-up-advancement.md)).
 
 **Response `200`:** Returns the generated bracket object directly (not a `SuccessResponse` envelope). Rounds are returned in descending sequence order (Final first):
 
@@ -625,11 +625,13 @@ Returns all runner-ups ranked against each other across groups.
 ```
 
 > `rank` and `advancement` are `null` until computed.
-> `advancement` is one of: `direct_knockout`, `playoff`, `eliminated`.
+> `advancement` is one of: `direct_knockout`, `playoff`, `eliminated`. `playoff` means playoff-pathway eligibility only; it does not mean the pair has already been seeded into a concrete playoff match slot.
 
 ### `POST /tournaments/{tournament_id}/second-place-rankings/generate`
 
 Generate or refresh second-place rankings from finalized group standings. No request body. The response is HTTP 200 with the regenerated ranking array in the standard success envelope.
+
+Runner-ups are ordered by wins, point differential, points for, then `pair_id` as the final deterministic tie-breaker. Advancement follows ADR-0008: direct slots first, then every remaining runner-up is playoff-eligible when at least one active playoff phase exists, or eliminated when no active playoff phase exists.
 
 ---
 

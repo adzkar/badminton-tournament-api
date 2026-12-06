@@ -280,7 +280,7 @@ Result: `pf = 4`, `pa = 1`, `pd = 3`
 
 ### `second_place_rankings`
 
-Ranks all runner-ups across groups against each other to determine who advances directly to knockout vs who must go through the playoff round. No delete — update only.
+Ranks all runner-ups across groups against each other to determine direct knockout advancement and playoff eligibility. No delete — update only.
 
 | Column          | Type        | Constraints                             | Notes                                                             |
 | --------------- | ----------- | --------------------------------------- | ----------------------------------------------------------------- |
@@ -289,8 +289,10 @@ Ranks all runner-ups across groups against each other to determine who advances 
 | `pair_id`       | UUID        | FK → `player_pairs.id`                  |                                                                   |
 | `group_id`      | UUID        | FK → `groups.id`                        | Source group                                                      |
 | `rank`          | SMALLINT    | NULL                                    | Overall rank among all 2nd places (1 = best). NULL until computed |
-| `advancement`   | VARCHAR(20) | NULL                                    | `direct_knockout`, `playoff`, `eliminated`. NULL until decided    |
+| `advancement`   | VARCHAR(20) | NULL                                    | `direct_knockout`, `playoff`, or `eliminated`; see ADR-0008. NULL until computed |
 | `updated_at`    | TIMESTAMPTZ | NOT NULL, DEFAULT now()                 |                                                                   |
+
+Runner-up ranks are ordered by wins, point differential, points for, then `pair_id` as the final deterministic tie-breaker. Ranks up to `second_place_slots` are `direct_knockout`. When at least one active playoff phase exists, all lower-ranked runner-ups are `playoff`-eligible; otherwise they are `eliminated`. `playoff` does not itself assign a pair to a concrete playoff match slot (see [ADR-0008](adr/0008-use-playoff-phase-existence-for-runner-up-advancement.md)).
 
 ---
 

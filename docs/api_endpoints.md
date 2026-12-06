@@ -1675,6 +1675,8 @@ Returns minimized ranking display data. Administrative row IDs, tournament IDs, 
 
 Generation requires the admin or superadmin role and tournament assignment for non-superadmins. It is not public. Replacing the tournament's generated rankings is atomic: if generation cannot complete, the prior rankings are preserved.
 
+Runner-ups are ordered by wins, point differential, points for, then `pair_id` as the final deterministic tie-breaker. Ranks up to `second_place_slots` are `direct_knockout`; if at least one active playoff phase exists, all lower-ranked runner-ups are `playoff`-eligible, otherwise they are `eliminated`. `playoff` does not itself assign a concrete playoff match slot.
+
 **Response:** `Array<SecondPlaceRankingDto>`
 
 ---
