@@ -71,6 +71,8 @@ pub trait GroupStandingRepository: Send + Sync {
     async fn apply_match_result(&self, result: MatchStandingResult) -> Result<(), AppError>;
     /// Reverse both sides of a previously completed match in one transaction.
     async fn reverse_match_result(&self, result: MatchStandingResult) -> Result<(), AppError>;
+    /// Recalculate positions and deterministic tiebreak assignments for one group in one transaction.
+    async fn recalculate_positions(&self, group_id: Uuid) -> Result<(), AppError>;
     /// Apply every position and tiebreak assignment for a group in one transaction.
     async fn replace_positions(
         &self,

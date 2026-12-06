@@ -15,6 +15,8 @@ pub struct GroupListParams {
 #[async_trait]
 pub trait GroupRepository: Send + Sync {
     async fn list(&self, params: GroupListParams) -> Result<Vec<Group>, AppError>;
+    /// List every active group in a tournament without applying list pagination.
+    async fn list_by_tournament(&self, tournament_id: Uuid) -> Result<Vec<Group>, AppError>;
     async fn count(
         &self,
         tournament_id: Uuid,

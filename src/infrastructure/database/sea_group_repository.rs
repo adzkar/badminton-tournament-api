@@ -278,6 +278,19 @@ impl GroupRepository for SeaGroupRepository {
             .collect())
     }
 
+    async fn list_by_tournament(&self, tournament_id: Uuid) -> Result<Vec<Group>, AppError> {
+        let results = groups::Entity::find()
+            .filter(groups::Column::TournamentId.eq(tournament_id))
+            .filter(groups::Column::DeletedAt.is_null())
+            .order_by(groups::Column::CreatedAt, Order::Desc)
+            .order_by(groups::Column::Id, Order::Asc)
+            .all(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
+
+        Ok(results.into_iter().map(Self::to_domain).collect())
+    }
+
     async fn count(
         &self,
         tournament_id: Uuid,

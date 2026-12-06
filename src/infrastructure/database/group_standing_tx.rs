@@ -236,9 +236,8 @@ pub(crate) async fn recompute_group_standings_in_txn(
 ///
 /// Head-to-head is used only for an exactly two-way tie when all available
 /// group-stage matches between the pairs agree on the same winner. Mixed or
-/// repeated head-to-head evidence remains conservative and falls back to the
-/// documented arbitrary ordering; the broader deterministic head-to-head
-/// contract is owned by #25.
+/// missing head-to-head evidence remains conservative and falls back to the
+/// documented arbitrary ordering.
 pub(crate) async fn calculate_positions_in_txn(
     connection: &impl ConnectionTrait,
     group_id: Uuid,
@@ -318,15 +317,7 @@ pub(crate) async fn calculate_positions_in_txn(
                 )
                 .await?
                 {
-                    tied_group.sort_by(|left, right| {
-                        if left.pair_id == winner_pair_id {
-                            std::cmp::Ordering::Less
-                        } else if right.pair_id == winner_pair_id {
-                            std::cmp::Ordering::Greater
-                        } else {
-                            std::cmp::Ordering::Equal
-                        }
-                    });
+                    tied_group.sort_by_key(|standing| standing.pair_id != winner_pair_id);
                     None
                 } else {
                     Some(TiebreakMethod::Arbitrary)

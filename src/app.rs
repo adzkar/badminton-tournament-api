@@ -117,7 +117,6 @@ pub fn build_app(
     let group_standing_service = Arc::new(GroupStandingService::new(
         group_standing_repo.clone(),
         group_repo.clone(),
-        match_repo.clone(),
         access_policy.clone(),
     ));
     let match_service = Arc::new(MatchService::new(

@@ -1,20 +1,18 @@
-use std::{collections::HashSet, sync::Arc};
+use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::domain::models::group::Group;
-use crate::domain::models::group_standing::{GroupStanding, TiebreakMethod};
-use crate::domain::repositories::group_repository::{GroupListParams, GroupRepository};
+use crate::domain::models::group_standing::GroupStanding;
+use crate::domain::repositories::group_repository::GroupRepository;
 use crate::domain::repositories::group_standing_repository::{
-    GroupStandingRepository, MatchStandingResult, StandingPositionUpdate,
+    GroupStandingRepository, MatchStandingResult,
 };
-use crate::domain::repositories::match_repository::MatchRepository;
 use crate::error::AppError;
 use crate::services::tournament_access_policy::{TournamentAccessPolicy, TournamentActor};
 
 pub struct GroupStandingService {
     standing_repo: Arc<dyn GroupStandingRepository>,
     group_repo: Arc<dyn GroupRepository>,
-    match_repo: Arc<dyn MatchRepository>,
     access_policy: Arc<TournamentAccessPolicy>,
 }
 
@@ -22,13 +20,11 @@ impl GroupStandingService {
     pub fn new(
         standing_repo: Arc<dyn GroupStandingRepository>,
         group_repo: Arc<dyn GroupRepository>,
-        match_repo: Arc<dyn MatchRepository>,
         access_policy: Arc<TournamentAccessPolicy>,
     ) -> Self {
         Self {
             standing_repo,
             group_repo,
-            match_repo,
             access_policy,
         }
     }
@@ -124,15 +120,7 @@ impl GroupStandingService {
         tournament_id: Uuid,
         exclude_deleted_related: bool,
     ) -> Result<Vec<(Group, Vec<GroupStanding>)>, AppError> {
-        let params = GroupListParams {
-            page: 1,
-            page_size: 1000,
-            tournament_id,
-            include_deleted: false,
-            search: None,
-        };
-
-        let groups = self.group_repo.list(params).await?;
+        let groups = self.group_repo.list_by_tournament(tournament_id).await?;
 
         let mut result = Vec::new();
         for group in groups {
@@ -190,131 +178,8 @@ impl GroupStandingService {
         self.calculate_positions(group_id).await
     }
 
-    /// Calculate and update positions for all pairs in a group
-    /// Tiebreaker order: wins → pd → pf → head-to-head
-    /// If all tiebreakers are equal, positions are assigned arbitrarily by pair_id
+    /// Calculate and update positions for all pairs in a group using the transactional implementation.
     pub async fn calculate_positions(&self, group_id: Uuid) -> Result<(), AppError> {
-        let all_standings = self.standing_repo.list_by_group(group_id, false).await?;
-        let mut standings = self.standing_repo.list_by_group(group_id, true).await?;
-        let visible_pair_ids = standings
-            .iter()
-            .map(|standing| standing.pair_id)
-            .collect::<HashSet<_>>();
-        let mut position_updates = Vec::new();
-
-        for standing in all_standings {
-            if !visible_pair_ids.contains(&standing.pair_id)
-                && (standing.position.is_some() || standing.tiebreak_method.is_some())
-            {
-                position_updates.push(StandingPositionUpdate {
-                    pair_id: standing.pair_id,
-                    position: None,
-                    tiebreak_method: None,
-                });
-            }
-        }
-
-        if standings.is_empty() {
-            return self
-                .standing_repo
-                .replace_positions(group_id, position_updates)
-                .await;
-        }
-
-        // Sort by tiebreaker order: wins (desc) → pd (desc) → pf (desc)
-        standings.sort_by(|a, b| {
-            let wins_cmp = b.wins.cmp(&a.wins);
-            if wins_cmp != std::cmp::Ordering::Equal {
-                return wins_cmp;
-            }
-            let pd_cmp = b.pd.cmp(&a.pd);
-            if pd_cmp != std::cmp::Ordering::Equal {
-                return pd_cmp;
-            }
-            b.pf.cmp(&a.pf)
-        });
-
-        // Group standings by tie (same wins, pd, pf)
-        let mut position = 1i16;
-        let mut i = 0;
-
-        while i < standings.len() {
-            let current = &standings[i];
-            let mut tied_group = vec![current.clone()];
-            let mut j = i + 1;
-
-            // Find all pairs with same wins, pd, pf
-            while j < standings.len() {
-                let next = &standings[j];
-                if next.wins == current.wins && next.pd == current.pd && next.pf == current.pf {
-                    tied_group.push(next.clone());
-                    j += 1;
-                } else {
-                    break;
-                }
-            }
-
-            // Apply head-to-head tiebreaker if exactly 2 pairs are tied
-            let tiebreak_method = if tied_group.len() == 2 {
-                // Check head-to-head result
-                if let Some(winner_pair_id) = self
-                    .get_head_to_head_winner(group_id, tied_group[0].pair_id, tied_group[1].pair_id)
-                    .await?
-                {
-                    // Reorder tied group by head-to-head result
-                    tied_group.sort_by(|a, _b| {
-                        if a.pair_id == winner_pair_id {
-                            std::cmp::Ordering::Less
-                        } else {
-                            std::cmp::Ordering::Greater
-                        }
-                    });
-                    None // Normal ranking via head-to-head
-                } else {
-                    // No head-to-head match yet or it was a draw (shouldn't happen in badminton)
-                    // Fall through to arbitrary assignment
-                    Some(TiebreakMethod::Arbitrary)
-                }
-            } else if tied_group.len() > 1 {
-                // More than 2 tied - use arbitrary assignment
-                Some(TiebreakMethod::Arbitrary)
-            } else {
-                None // Single pair, no tiebreak needed
-            };
-
-            // If arbitrary assignment, sort by pair_id lexicographically
-            if tiebreak_method == Some(TiebreakMethod::Arbitrary) {
-                tied_group.sort_by_key(|a| a.pair_id);
-            }
-
-            // Assign positions
-            for standing in tied_group {
-                position_updates.push(StandingPositionUpdate {
-                    pair_id: standing.pair_id,
-                    position: Some(position),
-                    tiebreak_method: tiebreak_method.clone(),
-                });
-                position += 1;
-            }
-
-            i = j;
-        }
-
-        self.standing_repo
-            .replace_positions(group_id, position_updates)
-            .await
-    }
-
-    /// Get the winner of a head-to-head match between two pairs in a group
-    /// Returns None if no match exists or match is not completed
-    async fn get_head_to_head_winner(
-        &self,
-        group_id: Uuid,
-        pair_a_id: Uuid,
-        pair_b_id: Uuid,
-    ) -> Result<Option<Uuid>, AppError> {
-        self.match_repo
-            .find_head_to_head_match(group_id, pair_a_id, pair_b_id)
-            .await
+        self.standing_repo.recalculate_positions(group_id).await
     }
 }

@@ -14,6 +14,7 @@ use crate::domain::repositories::group_standing_repository::{
 };
 use crate::error::AppError;
 use crate::infrastructure::database::entities::{group_standing, groups, player_pairs};
+use crate::infrastructure::database::group_standing_tx::calculate_positions_in_txn;
 use crate::infrastructure::database::tournament_integrity::ensure_group_pair_same_tournament;
 
 pub struct SeaGroupStandingRepository {
@@ -529,6 +530,13 @@ impl GroupStandingRepository for SeaGroupStandingRepository {
         let txn = self.db.begin().await.map_err(AppError::from_db_err)?;
         Self::lock_group_for_update(&txn, result.group_id).await?;
         Self::apply_match_result_inner(&txn, result, true).await?;
+        txn.commit().await.map_err(AppError::from_db_err)
+    }
+
+    async fn recalculate_positions(&self, group_id: Uuid) -> Result<(), AppError> {
+        let txn = self.db.begin().await.map_err(AppError::from_db_err)?;
+        Self::lock_group_for_update(&txn, group_id).await?;
+        calculate_positions_in_txn(&txn, group_id).await?;
         txn.commit().await.map_err(AppError::from_db_err)
     }
 
