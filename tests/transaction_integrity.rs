@@ -2,13 +2,13 @@ mod common;
 
 use axum::http::{Method, StatusCode};
 use badminton_tournament_api::infrastructure::database::entities::transaction;
-use chrono::{NaiveDate, Utc};
+use chrono::{Duration, NaiveDate, Utc};
 use common::auth::{bearer_token, call_app};
 use common::builders::FixtureBuilder;
 use common::test_db::TestDb;
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, ConnectionTrait, DbBackend, EntityTrait, PaginatorTrait,
-    QueryFilter, Set, Statement,
+    ActiveModelTrait, ColumnTrait, ConnectionTrait, DbBackend, EntityTrait, IntoActiveModel,
+    PaginatorTrait, QueryFilter, Set, Statement,
 };
 use serde_json::json;
 use uuid::Uuid;
@@ -358,6 +358,210 @@ async fn application_validates_the_final_type_and_amount_pair_on_update() {
         .expect("transaction missing");
     assert_eq!(registration_type, persisted.transaction_type);
     assert_eq!(existing.amount, persisted.amount);
+
+    test.cleanup().await;
+}
+
+#[tokio::test]
+async fn application_validates_transaction_dates_on_create() {
+    let test = TestDb::new().await;
+    let mut fixtures = FixtureBuilder::new(&test.db);
+    let superadmin = fixtures.superadmin().await;
+    let fixture = fixtures.tournament_with_pair(Some(superadmin.id)).await;
+    let registration_type = fixtures.transaction_type_id("registration_fee").await;
+    let token = bearer_token(superadmin.id, &superadmin.email, &["superadmin"]);
+    let uri = format!("/tournaments/{}/transactions", fixture.tournament.id);
+    let today = Utc::now().date_naive();
+
+    for (transacted_at, label) in [
+        (today - Duration::days(30), "past date"),
+        (today, "current date"),
+        (today + Duration::days(1), "next calendar day"),
+    ] {
+        let before = transaction_count(&test, fixture.tournament.id).await;
+        let (status, body) = call_app(
+            &test.app,
+            Method::POST,
+            &uri,
+            Some(&token),
+            Some(json!({
+                "player_id": fixture.player1.id,
+                "transaction_type": registration_type,
+                "payment_method": "cash",
+                "amount": 100,
+                "transacted_at": transacted_at.to_string()
+            })),
+        )
+        .await;
+        assert_eq!(StatusCode::OK, status, "{label} was rejected: {body}");
+        assert_eq!(
+            before + 1,
+            transaction_count(&test, fixture.tournament.id).await,
+            "{label} did not create exactly one transaction"
+        );
+    }
+
+    let before = transaction_count(&test, fixture.tournament.id).await;
+    let invalid_date = today + Duration::days(30);
+    let (status, body) = call_app(
+        &test.app,
+        Method::POST,
+        &uri,
+        Some(&token),
+        Some(json!({
+            "player_id": fixture.player1.id,
+            "transaction_type": registration_type,
+            "payment_method": "cash",
+            "amount": 100,
+            "transacted_at": invalid_date.to_string()
+        })),
+    )
+    .await;
+    assert_eq!(StatusCode::BAD_REQUEST, status, "{body}");
+    assert_eq!(
+        "Transaction date cannot be more than one calendar day in the future",
+        body["message"]
+            .as_str()
+            .expect("message should be a string")
+    );
+    assert_eq!(
+        before,
+        transaction_count(&test, fixture.tournament.id).await,
+        "invalid create mutated the ledger"
+    );
+
+    test.cleanup().await;
+}
+
+#[tokio::test]
+async fn application_validates_effective_transaction_dates_on_update() {
+    let test = TestDb::new().await;
+    let mut fixtures = FixtureBuilder::new(&test.db);
+    let superadmin = fixtures.superadmin().await;
+    let fixture = fixtures.tournament_with_pair(Some(superadmin.id)).await;
+    let registration_type = fixtures.transaction_type_id("registration_fee").await;
+    let existing = fixtures
+        .transaction(
+            fixture.tournament.id,
+            fixture.player1.id,
+            registration_type,
+            superadmin.id,
+        )
+        .await;
+    let token = bearer_token(superadmin.id, &superadmin.email, &["superadmin"]);
+    let uri = format!(
+        "/tournaments/{}/transactions/{}",
+        fixture.tournament.id, existing.id
+    );
+    let today = Utc::now().date_naive();
+    let tomorrow = today + Duration::days(1);
+
+    for transacted_at in [today, tomorrow] {
+        let (status, body) = call_app(
+            &test.app,
+            Method::PUT,
+            &uri,
+            Some(&token),
+            Some(json!({ "transacted_at": transacted_at.to_string() })),
+        )
+        .await;
+        assert_eq!(
+            StatusCode::OK,
+            status,
+            "valid update to {transacted_at} was rejected: {body}"
+        );
+
+        let persisted = transaction::Entity::find_by_id(existing.id)
+            .one(&test.db)
+            .await
+            .expect("failed to reload transaction")
+            .expect("transaction missing");
+        assert_eq!(transacted_at, persisted.transacted_at);
+    }
+
+    let invalid_date = today + Duration::days(30);
+    let (status, body) = call_app(
+        &test.app,
+        Method::PUT,
+        &uri,
+        Some(&token),
+        Some(json!({ "transacted_at": invalid_date.to_string() })),
+    )
+    .await;
+    assert_eq!(StatusCode::BAD_REQUEST, status, "{body}");
+    assert_eq!(
+        "Transaction date cannot be more than one calendar day in the future",
+        body["message"]
+            .as_str()
+            .expect("message should be a string")
+    );
+
+    let persisted = transaction::Entity::find_by_id(existing.id)
+        .one(&test.db)
+        .await
+        .expect("failed to reload transaction")
+        .expect("transaction missing");
+    assert_eq!(tomorrow, persisted.transacted_at);
+
+    let mut legacy_row = persisted.into_active_model();
+    legacy_row.transacted_at = Set(invalid_date);
+    legacy_row
+        .update(&test.db)
+        .await
+        .expect("failed to seed legacy far-future transaction date");
+
+    let (status, body) = call_app(
+        &test.app,
+        Method::PUT,
+        &uri,
+        Some(&token),
+        Some(json!({ "notes": "legacy row correction" })),
+    )
+    .await;
+    assert_eq!(
+        StatusCode::BAD_REQUEST,
+        status,
+        "partial update that preserves an invalid effective date must fail: {body}"
+    );
+    assert_eq!(
+        "Transaction date cannot be more than one calendar day in the future",
+        body["message"]
+            .as_str()
+            .expect("message should be a string")
+    );
+
+    let persisted = transaction::Entity::find_by_id(existing.id)
+        .one(&test.db)
+        .await
+        .expect("failed to reload transaction")
+        .expect("transaction missing");
+    assert_eq!(invalid_date, persisted.transacted_at);
+    assert!(persisted.notes.is_none());
+
+    let (status, body) = call_app(
+        &test.app,
+        Method::PUT,
+        &uri,
+        Some(&token),
+        Some(json!({
+            "notes": "legacy row correction",
+            "transacted_at": today.to_string()
+        })),
+    )
+    .await;
+    assert_eq!(
+        StatusCode::OK,
+        status,
+        "correcting the effective date must allow the same partial update: {body}"
+    );
+
+    let persisted = transaction::Entity::find_by_id(existing.id)
+        .one(&test.db)
+        .await
+        .expect("failed to reload transaction")
+        .expect("transaction missing");
+    assert_eq!(today, persisted.transacted_at);
+    assert_eq!(Some("legacy row correction"), persisted.notes.as_deref());
 
     test.cleanup().await;
 }

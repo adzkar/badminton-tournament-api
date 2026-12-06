@@ -8,6 +8,7 @@ This document defines all HTTP endpoints for the **Financial Ledger** module. Th
 
 - All amounts are **signed integers in IDR**: positive = money in, negative = money out.
 - Zero amount is rejected at the API boundary.
+- `transacted_at` accepts past and current dates and at most the next calendar day relative to the server's UTC date; dates two or more calendar days in the future are rejected.
 - **Running balance is never stored** — always computed via SQL window function ordered deterministically by `transacted_at ASC, created_at ASC, id ASC`.
 - Categorization uses the `transaction_type` seed table: `1=registration_fee`, `2=shuttle_deposit`, `3=refund`, `4=prize_payout`, `5=other`.
 
@@ -127,7 +128,7 @@ Creates a new transaction.
 | `payment_method`   | string  | Yes      | `"transfer"` or `"cash"`       |
 | `amount`           | integer | Yes      | Signed IDR, cannot be zero     |
 | `notes`            | string  | No       |                                |
-| `transacted_at`    | date    | Yes      | `YYYY-MM-DD`                   |
+| `transacted_at`    | date    | Yes      | `YYYY-MM-DD`; no more than one calendar day after the server UTC date |
 
 **Response `200 OK`:** `TransactionDto` with `running_balance: null` because the write path does not perform a second window-function query
 
@@ -140,6 +141,7 @@ Creates a new transaction.
 | 400  | `TRANSACTION_INVALID_PAYMENT_METHOD` | Not `"transfer"` or `"cash"`           |
 | 400  | `TRANSACTION_AMOUNT_ZERO`            | `amount` is zero                       |
 | 400  | `TRANSACTION_INVALID_AMOUNT_FOR_TYPE` | Amount sign conflicts with the type    |
+| 400  | `TRANSACTION_INVALID_DATE`           | `transacted_at` is more than one calendar day after the server UTC date |
 | 404  | `PLAYER_NOT_FOUND`                   | `player_id` not found in tournament    |
 
 ---
@@ -159,7 +161,7 @@ Updates an existing transaction. All fields are optional — only supplied field
 | `payment_method`   | string  | No       | `"transfer"` or `"cash"`      |
 | `amount`           | integer | No       | Signed IDR, cannot be zero    |
 | `notes`            | string  | No       |                               |
-| `transacted_at`    | date    | No       | `YYYY-MM-DD`                  |
+| `transacted_at`    | date    | No       | `YYYY-MM-DD`; the effective date must be no more than one calendar day after the server UTC date |
 
 **Response `200 OK`:** `TransactionDto` with `running_balance: null`
 
@@ -171,6 +173,7 @@ Updates an existing transaction. All fields are optional — only supplied field
 | 400  | `TRANSACTION_INVALID_PAYMENT_METHOD` | Not `"transfer"` or `"cash"`            |
 | 400  | `TRANSACTION_AMOUNT_ZERO`            | `amount` is zero                        |
 | 400  | `TRANSACTION_INVALID_AMOUNT_FOR_TYPE` | Amount sign conflicts with the type     |
+| 400  | `TRANSACTION_INVALID_DATE`           | The effective `transacted_at` is more than one calendar day after the server UTC date |
 | 404  | `TRANSACTION_NOT_FOUND`              | No active transaction with this ID (missing and soft-deleted rows are indistinguishable on update) |
 | 404  | `PLAYER_NOT_FOUND`                   | New `player_id` not found in tournament |
 
@@ -224,6 +227,8 @@ Restores a soft-deleted transaction's visibility without changing its type, amou
 **Running balance is a 64-bit aggregate.** Individual ledger rows keep the database `INTEGER` amount contract, but their cumulative tournament-wide balance can exceed the 32-bit range. Read responses therefore expose `running_balance` as a 64-bit integer rather than truncating it to the row-amount width. UUIDs are used only as a deterministic final ordering tie-breaker; their order is not otherwise meaningful.
 
 **`transaction_type` validated against the reference table.** Valid IDs are the rows in `transaction_type` (`1=registration_fee`, `2=shuttle_deposit`, `3=refund`, `4=prize_payout`, `5=other` in the current seed data). Unknown IDs return `TRANSACTION_INVALID_TYPE`; the database also enforces the foreign key. Registration-fee and shuttle-deposit rows must be positive, refund and prize-payout rows must be negative, and legacy `other` rows may use either non-zero sign while DG-08 remains open.
+
+**Transaction dates are bounded by server UTC.** `transacted_at` is a calendar date, not a tournament-window assertion. The API accepts any past or current date and the next calendar day relative to the server's UTC date; dates two or more calendar days in the future are rejected with `TRANSACTION_INVALID_DATE`. The current wire error message is `Transaction date cannot be more than one calendar day in the future`. Create validates the supplied date. Update validates the effective date after applying the partial patch, so a legacy row whose stored date is too far in the future must correct `transacted_at` in the same update before any other field can be changed. Tournament `started_at`/`ended_at` are intentionally not part of this rule because registration and payment can legitimately occur before tournament start and those fields are nullable.
 
 **Soft delete with explicit restore.** Deleting a transaction sets `deleted_at`; `POST /tournaments/{tournament_id}/transactions/{id}/restore` clears that visibility state without altering amounts or payment allocations. The audit trail remains intact because delete/restore never rewrite the ledger row's financial values.
 

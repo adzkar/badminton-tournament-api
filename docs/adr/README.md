@@ -13,6 +13,7 @@ Update this table in the same pull request as any new ADR or ADR status change.
 | [0003](0003-use-forward-only-explicit-production-migrations.md) | Use forward-only explicit production migrations | accepted | 2026-12-04 | #46 / DG-11, DG-23 |
 | [0004](0004-represent-billing-credit-in-independent-buckets.md) | Represent billing credit in independent buckets | accepted | 2026-12-05 | #29 / DG-09, DG-20 |
 | [0005](0005-preserve-http-200-success-compatibility.md) | Preserve HTTP 200 success compatibility in the unversioned API | accepted | 2026-12-05 | #45 / DG-22 |
+| [0008](0008-bound-transaction-dates-to-server-utc.md) | Bound transaction dates to server UTC | accepted | 2026-12-06 | #27 / — |
 
 ## When an ADR is required
 
