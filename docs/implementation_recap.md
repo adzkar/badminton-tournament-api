@@ -189,8 +189,8 @@ GET    /tournaments/{tournament_id}/player-registrations/summary (admin, superad
 **Implementation Notes:**
 
 - ✅ Soft delete for communities, players, player_pairs
-- ✅ Hard delete for player_registrations (as per schema)
-- ✅ No `updated_at` on player_registrations (immutable event)
+- ✅ Hard delete for `player_registration` (as per schema)
+- ✅ No `updated_at` on `player_registration` (immutable event)
 - ✅ Minimized `/public` endpoints for QR-based self-registration; unprefixed registration routes are staff-only
 - ✅ Contextual access for admins
 - ✅ Registration status integrated into player/pair DTOs
@@ -243,8 +243,8 @@ POST   /tournaments/{tournament_id}/second-place-rankings/generate
 
 - ✅ groups - Fully implemented (model, repository, service, dto, handler, routes)
 - ✅ group_members - Managed internally via group service (no standalone CRUD endpoints by design)
-- ✅ group_standings - Fully implemented as read-only (GET by group, GET all by tournament); write operations are auto-computed on eligible group-phase match completion
-- ✅ second_place_rankings - Fully implemented (model, repository, service, dto, handler, routes)
+- ✅ `group_standing` - Fully implemented as read-only (GET by group, GET all by tournament); write operations are auto-computed on eligible group-phase match completion
+- ✅ `second_place_ranking` - Fully implemented (model, repository, service, dto, handler, routes)
 
 **Gaps:** Standings positions and head-to-head tiebreaks use the conservative documented exact-two-way/evidence-agreement policy; broader multi-way tiebreak sophistication remains outside the current contract.
 
@@ -346,10 +346,10 @@ POST   /tournaments/{tournament_id}/brackets/generate
 
 **Implementation Status:**
 
-- ✅ phases - Fully implemented (model, repository, service, dto, handler, routes)
-- ✅ rounds - Fully implemented (model, repository, service, dto, handler, routes)
-- ✅ matches - Fully implemented (model, repository, service, dto, handler, routes) including bracket generation, seeding, start, complete, walkover, correction, reset, and schedule operations. Completion and walkover use transactional bracket/standings side effects; correction performs the transactional full-reversal workflow, and reset remains the limited operation documented in `docs/match_state_machine.md`.
-- ✅ match_sets - Not required by design; aggregate scores (winner_score/loser_score) on the matches table are sufficient; per-set breakdown is out of scope
+- ✅ `phase` - Fully implemented (model, repository, service, dto, handler, routes)
+- ✅ `round` - Fully implemented (model, repository, service, dto, handler, routes)
+- ✅ `"match"` - Fully implemented (model, repository, service, dto, handler, routes) including bracket generation, seeding, start, complete, walkover, correction, reset, and schedule operations. Completion and walkover use transactional bracket/standings side effects; correction performs the transactional full-reversal workflow, and reset remains the limited operation documented in `docs/match_state_machine.md`.
+- ✅ Per-set breakdown - Not required by design; aggregate scores (`winner_score`/`loser_score`) on `"match"` are sufficient; per-set breakdown is out of scope
 
 **Gaps:**
 
