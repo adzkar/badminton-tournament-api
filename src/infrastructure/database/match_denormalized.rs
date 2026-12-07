@@ -1,6 +1,5 @@
 use chrono::Utc;
 use sea_orm::{ActiveModelTrait, ConnectionTrait, EntityTrait, Set};
-use uuid::Uuid;
 
 use crate::error::AppError;
 use crate::infrastructure::database::entities::{player_pairs, players, r#match as match_entity};
@@ -71,17 +70,4 @@ pub(crate) async fn refresh_denormalized_model(
     .update(connection)
     .await
     .map_err(AppError::from_db_err)
-}
-
-/// Load a match by ID, refresh its assignment snapshots, and return the persisted result.
-pub(crate) async fn refresh_denormalized_fields(
-    connection: &impl ConnectionTrait,
-    match_id: Uuid,
-) -> Result<match_entity::Model, AppError> {
-    let match_entity_model = match_entity::Entity::find_by_id(match_id)
-        .one(connection)
-        .await
-        .map_err(AppError::from_db_err)?
-        .ok_or(AppError::MatchNotFound(match_id))?;
-    refresh_denormalized_model(connection, match_entity_model).await
 }

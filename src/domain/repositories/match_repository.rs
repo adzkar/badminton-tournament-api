@@ -139,7 +139,6 @@ pub trait MatchRepository: Send + Sync {
         player_ids: &[Uuid],
         tournament_id: Uuid,
     ) -> Result<std::collections::HashMap<Uuid, i64>, AppError>;
-    async fn update_denormalized_fields(&self, match_id: Uuid) -> Result<(), AppError>;
     async fn generate_bracket(
         &self,
         phase_id: Uuid,

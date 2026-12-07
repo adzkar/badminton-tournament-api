@@ -106,6 +106,30 @@ fn assert_empty_slot_snapshot(body: &Value, slot: &str) {
     }
 }
 
+fn assert_model_pair_snapshot(
+    match_model: &match_entity::Model,
+    slot: &str,
+    pair: &player_pairs::Model,
+    community_id: Uuid,
+) {
+    let (player1_id, player2_id, snapshot_community_id) = match slot {
+        "a" => (
+            match_model.player_a_id,
+            match_model.player_a2_id,
+            match_model.community_a_id,
+        ),
+        "b" => (
+            match_model.player_b_id,
+            match_model.player_b2_id,
+            match_model.community_b_id,
+        ),
+        _ => panic!("unknown match slot {slot}"),
+    };
+    assert_eq!(Some(pair.player1_id), player1_id);
+    assert_eq!(Some(pair.player2_id), player2_id);
+    assert_eq!(Some(community_id), snapshot_community_id);
+}
+
 fn seed_uri(fixture: &DenormalizedFixture) -> String {
     format!(
         "/tournaments/{}/matches/{}/seed",
@@ -172,6 +196,44 @@ async fn seed_and_reseed_responses_include_assignment_snapshots() {
     let response = seed_pair(&test, &fixture, json!({"pair_b_id": fixture.pair_b.id})).await;
     assert_pair_snapshot(&response, "a", &fixture.replacement, fixture.community_id);
     assert_pair_snapshot(&response, "b", &fixture.pair_b, fixture.community_id);
+
+    test.cleanup().await;
+}
+
+#[tokio::test]
+async fn concurrent_seed_writes_converge_snapshots_to_final_slots() {
+    let test = TestDb::new().await;
+    let fixture = denormalized_fixture(&test).await;
+    let uri = seed_uri(&fixture);
+
+    let seed_a = call_app(
+        &test.app,
+        Method::POST,
+        &uri,
+        Some(&fixture.token),
+        Some(json!({"pair_a_id": fixture.pair_a.id})),
+    );
+    let seed_b = call_app(
+        &test.app,
+        Method::POST,
+        &uri,
+        Some(&fixture.token),
+        Some(json!({"pair_b_id": fixture.pair_b.id})),
+    );
+    let ((status_a, response_a), (status_b, response_b)) = tokio::join!(seed_a, seed_b);
+
+    assert_eq!(StatusCode::OK, status_a, "pair_a seed failed: {response_a}");
+    assert_eq!(StatusCode::OK, status_b, "pair_b seed failed: {response_b}");
+
+    let persisted = match_entity::Entity::find_by_id(fixture.empty_match_id)
+        .one(&test.db)
+        .await
+        .expect("failed to reload concurrently seeded match")
+        .expect("concurrently seeded match missing");
+    assert_eq!(Some(fixture.pair_a.id), persisted.pair_a_id);
+    assert_eq!(Some(fixture.pair_b.id), persisted.pair_b_id);
+    assert_model_pair_snapshot(&persisted, "a", &fixture.pair_a, fixture.community_id);
+    assert_model_pair_snapshot(&persisted, "b", &fixture.pair_b, fixture.community_id);
 
     test.cleanup().await;
 }

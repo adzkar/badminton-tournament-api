@@ -21,12 +21,11 @@ use crate::error::AppError;
 use crate::infrastructure::database::entities::{
     communities, phase, player_pairs, players, r#match as match_entity, round,
 };
+use crate::infrastructure::database::match_concurrency::lock_match_for_update;
 use crate::infrastructure::database::match_correction::{
     correct_score_in_txn, CorrectionAudit, CorrectionOutcome,
 };
-use crate::infrastructure::database::match_denormalized::{
-    refresh_denormalized_fields, refresh_denormalized_model,
-};
+use crate::infrastructure::database::match_denormalized::refresh_denormalized_model;
 use crate::infrastructure::database::match_lifecycle::{
     complete_match_in_txn, walkover_match_in_txn,
 };
@@ -104,8 +103,10 @@ impl SeaMatchRepository {
         loser_id: Uuid,
         source_match: &match_entity::Model,
     ) -> Result<Match, AppError> {
+        let txn = self.db.begin().await.map_err(AppError::from_db_err)?;
         let third_place_match =
-            clear_third_place_loser(self.db.as_ref(), route, loser_id, source_match).await?;
+            clear_third_place_loser(&txn, route, loser_id, source_match).await?;
+        txn.commit().await.map_err(AppError::from_db_err)?;
         Ok(Self::match_from_model(&third_place_match))
     }
 
@@ -965,11 +966,8 @@ impl MatchRepository for SeaMatchRepository {
     }
 
     async fn seed(&self, id: Uuid, params: SeedMatchParams) -> Result<Match, AppError> {
-        let match_entity = match_entity::Entity::find_by_id(id)
-            .one(self.db.as_ref())
-            .await
-            .map_err(AppError::from_db_err)?
-            .ok_or(AppError::MatchNotFound(id))?;
+        let txn = self.db.begin().await.map_err(AppError::from_db_err)?;
+        let match_entity = lock_match_for_update(&txn, id).await?;
 
         let mut match_active = match_entity::ActiveModel {
             id: sea_orm::ActiveValue::Unchanged(match_entity.id),
@@ -1009,12 +1007,12 @@ impl MatchRepository for SeaMatchRepository {
         }
 
         let result = match_active
-            .update(self.db.as_ref())
+            .update(&txn)
             .await
             .map_err(AppError::from_db_err)?;
         let both_slots_filled = result.pair_a_id.is_some() && result.pair_b_id.is_some();
         let match_id = result.id;
-        let mut refreshed = refresh_denormalized_model(self.db.as_ref(), result).await?;
+        let mut refreshed = refresh_denormalized_model(&txn, result).await?;
 
         // Check if both slots are now filled, transition to pending
         if both_slots_filled {
@@ -1024,21 +1022,16 @@ impl MatchRepository for SeaMatchRepository {
                 updated_at: Set(Utc::now().into()),
                 ..Default::default()
             }
-            .update(self.db.as_ref())
+            .update(&txn)
             .await
             .map_err(AppError::from_db_err)?;
         }
+        txn.commit().await.map_err(AppError::from_db_err)?;
 
         Ok(Self::match_from_model(&refreshed))
     }
 
     async fn unseed_slot(&self, id: Uuid, slot: char) -> Result<Match, AppError> {
-        let match_entity = match_entity::Entity::find_by_id(id)
-            .one(self.db.as_ref())
-            .await
-            .map_err(AppError::from_db_err)?
-            .ok_or(AppError::MatchNotFound(id))?;
-
         let slot_field = match slot {
             'a' => Some(match_entity::Column::PairAId),
             'b' => Some(match_entity::Column::PairBId),
@@ -1048,6 +1041,9 @@ impl MatchRepository for SeaMatchRepository {
                 ))
             }
         };
+
+        let txn = self.db.begin().await.map_err(AppError::from_db_err)?;
+        let match_entity = lock_match_for_update(&txn, id).await?;
 
         let mut match_active = match_entity::ActiveModel {
             id: sea_orm::ActiveValue::Unchanged(match_entity.id),
@@ -1086,10 +1082,11 @@ impl MatchRepository for SeaMatchRepository {
         }
 
         let result = match_active
-            .update(self.db.as_ref())
+            .update(&txn)
             .await
             .map_err(AppError::from_db_err)?;
-        let refreshed = refresh_denormalized_model(self.db.as_ref(), result).await?;
+        let refreshed = refresh_denormalized_model(&txn, result).await?;
+        txn.commit().await.map_err(AppError::from_db_err)?;
 
         Ok(Self::match_from_model(&refreshed))
     }
@@ -1493,12 +1490,6 @@ impl MatchRepository for SeaMatchRepository {
             .into_iter()
             .map(|r| (r.player_id, r.total_shuttles))
             .collect())
-    }
-
-    async fn update_denormalized_fields(&self, match_id: Uuid) -> Result<(), AppError> {
-        refresh_denormalized_fields(self.db.as_ref(), match_id)
-            .await
-            .map(|_| ())
     }
 
     async fn generate_bracket(
