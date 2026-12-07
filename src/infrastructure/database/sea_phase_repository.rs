@@ -1,8 +1,8 @@
 use async_trait::async_trait;
 use chrono::Utc;
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, IntoActiveModel, Order,
-    PaginatorTrait, QueryFilter, QueryOrder, Set,
+    ActiveModelTrait, ColumnTrait, Condition, DatabaseConnection, EntityTrait, IntoActiveModel,
+    Order, PaginatorTrait, QueryFilter, QueryOrder, Set,
 };
 use std::str::FromStr;
 use std::sync::Arc;
@@ -12,6 +12,7 @@ use crate::domain::models::phase::{Phase, PhaseType};
 use crate::domain::repositories::phase_repository::{PhaseListParams, PhaseRepository};
 use crate::error::AppError;
 use crate::infrastructure::database::entities::phase;
+use crate::infrastructure::database::search_filters::like_contains;
 use crate::infrastructure::database::tournament_access::check_tournament_access;
 
 pub struct SeaPhaseRepository {
@@ -42,11 +43,16 @@ impl PhaseRepository for SeaPhaseRepository {
 
         // Apply search filter if provided
         if let Some(search_term) = params.search {
-            let search_pattern = format!("%{}%", search_term);
             query = query.filter(
-                phase::Column::Name
-                    .like(&search_pattern)
-                    .or(phase::Column::Type.like(&search_pattern)),
+                Condition::any()
+                    .add(like_contains(
+                        (phase::Entity, phase::Column::Name),
+                        &search_term,
+                    ))
+                    .add(like_contains(
+                        (phase::Entity, phase::Column::Type),
+                        &search_term,
+                    )),
             );
         }
 
@@ -93,11 +99,16 @@ impl PhaseRepository for SeaPhaseRepository {
 
         // Apply search filter if provided
         if let Some(search_term) = search {
-            let search_pattern = format!("%{}%", search_term);
             query = query.filter(
-                phase::Column::Name
-                    .like(&search_pattern)
-                    .or(phase::Column::Type.like(&search_pattern)),
+                Condition::any()
+                    .add(like_contains(
+                        (phase::Entity, phase::Column::Name),
+                        &search_term,
+                    ))
+                    .add(like_contains(
+                        (phase::Entity, phase::Column::Type),
+                        &search_term,
+                    )),
             );
         }
 

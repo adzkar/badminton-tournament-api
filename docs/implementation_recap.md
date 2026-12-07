@@ -236,7 +236,7 @@ POST   /tournaments/{tournament_id}/second-place-rankings/generate
 - Groups need to be scoped to tournaments
 - Group standings must be computed after each eligible group-phase match completion
 - Tiebreaker logic starts with wins → PD → PF; exact two-way head-to-head and deterministic fallback behavior are documented in `docs/match_state_machine.md`
-- Second place rankings determine direct knockout advancement and playoff eligibility according to ADR-0008
+- Second place rankings determine direct knockout advancement and playoff eligibility according to ADR-0009
 - No delete on standings/rankings (update only)
 
 **Implementation Status:**

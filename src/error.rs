@@ -216,6 +216,9 @@ pub enum AppError {
     #[error("Invalid amount {amount} for transaction type {transaction_type}")]
     TransactionInvalidAmountForType { transaction_type: i16, amount: i32 },
 
+    #[error("Transaction date cannot be more than one calendar day in the future")]
+    TransactionInvalidDate,
+
     // PrizeRank domain errors
     #[error("Prize rank not found: {0}")]
     PrizeRankNotFound(uuid::Uuid),
@@ -535,6 +538,7 @@ impl IntoResponse for AppError {
             AppError::TransactionInvalidPaymentMethod(_) => StatusCode::BAD_REQUEST,
             AppError::TransactionAmountZero => StatusCode::BAD_REQUEST,
             AppError::TransactionInvalidAmountForType { .. } => StatusCode::BAD_REQUEST,
+            AppError::TransactionInvalidDate => StatusCode::BAD_REQUEST,
             AppError::PrizeRankNotFound(_) => StatusCode::NOT_FOUND,
             AppError::PrizeRankAlreadyDeleted(_) => StatusCode::CONFLICT,
             AppError::PrizeRankNotDeleted(_) => StatusCode::CONFLICT,

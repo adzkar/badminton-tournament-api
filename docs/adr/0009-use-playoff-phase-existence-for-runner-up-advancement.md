@@ -1,4 +1,4 @@
-# ADR-0008: Use playoff phase existence for runner-up advancement
+# ADR-0009: Use playoff phase existence for runner-up advancement
 
 ## Status
 
