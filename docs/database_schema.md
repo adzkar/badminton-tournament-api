@@ -4,7 +4,7 @@ This document defines the full normalized PostgreSQL schema for the tournament m
 
 ---
 
-> **Constraint inventory:** Database-enforced uniqueness and check constraints are tracked in [Database Constraint Inventory](database_constraint_inventory.md). Several physical tables are singular (`transaction`, `transaction_type`, `prize_rank`, `match`, `round`, `phase`, `group_standing`, `second_place_ranking`, `player_registration`). This document uses the physical names throughout; migrations and raw SQL must use them too. Neither `match` nor `transaction` is reserved in PostgreSQL, but both are SQL key words and are quoted in raw SQL throughout this codebase for consistency and portability.
+> **Constraint inventory:** Database-enforced uniqueness and check constraints are tracked in [Database Constraint Inventory](database_constraint_inventory.md). Several physical tables are singular (`transaction`, `transaction_type`, `prize_rank`, `match`, `round`, `phase`, `group_standing`, `second_place_ranking`, `player_registration`). This document uses the physical names throughout; migrations and raw SQL must use them too. Neither `match` nor `transaction` is reserved in PostgreSQL. Migration raw SQL quotes both names, while application-layer raw SQL currently uses them unquoted in some queries; quote both in new raw SQL for consistency and portability.
 
 > **Soft-delete visibility:** per-resource list, count, detail, enrichment, restore, and parent/child visibility rules are in [Soft-Delete Visibility Rules](soft_delete_visibility.md).
 
