@@ -393,6 +393,8 @@ Providing `pair_ids` sends the authoritative list, not a diff. The service hard-
 
 **Soft delete preserves members**
 
+Cross-resource soft-delete rules are in [Soft-Delete Visibility Rules](../soft_delete_visibility.md).
+
 `groups` is soft-deleted; `group_members` is hard-delete-only per schema policy. On soft delete the member rows are intentionally left in place, so a restore brings the group back with its original membership intact.
 
 **Join chain for member enrichment**
