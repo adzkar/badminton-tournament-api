@@ -16,6 +16,7 @@ pub mod role_handler;
 pub mod round_handler;
 pub mod second_place_ranking_handler;
 pub mod tournament_handler;
+pub mod tournament_prize_handler;
 pub mod transaction_handler;
 pub mod transaction_type_handler;
 pub mod user_handler;

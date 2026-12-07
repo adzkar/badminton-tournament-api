@@ -163,6 +163,8 @@ async fn constraint_inventory_indexes_and_checks_exist() {
         "uq_second_place_ranking_tournament_pair",
         "uq_player_pairs_live_canonical",
         "uq_prize_rank_live_tournament_pair",
+        "uq_tournament_prize_live_tournament_rank",
+        "idx_prize_rank_live_tournament_rank",
         "uq_phase_live_tournament_sequence",
         "uq_round_live_phase_sequence",
         "uq_users_live_email",
@@ -210,6 +212,9 @@ async fn constraint_inventory_indexes_and_checks_exist() {
         "ck_prize_rank_rank_positive",
         "ck_prize_rank_amounts_nonnegative",
         "ck_prize_rank_net_amount",
+        "ck_tournament_prize_rank_positive",
+        "ck_tournament_prize_amount_nonnegative",
+        "ck_tournament_prize_max_pairs_positive",
         "ck_match_numeric_values",
         "ck_match_distinct_winner_loser",
         "ck_match_distinct_pair_slots",
@@ -292,13 +297,27 @@ async fn query_index_migration_rolls_back_and_reapplies() {
     let migration_files = Migrator::get_migration_with_status(&test.db)
         .await
         .expect("failed to inspect migration status");
-    let head_migration = migration_files
-        .last()
-        .expect("migration chain must not be empty");
+    let migration_names: Vec<&str> = migration_files.iter().map(|m| m.name()).collect();
     assert_eq!(
-        head_migration.name(),
-        "m20261204_010000_reconcile_transaction_ordering_indexes",
-        "this rollback test must be updated when the transaction-ordering migration is no longer the head"
+        migration_names.last().copied(),
+        Some("m20261207_000000_create_tournament_prize_table"),
+        "this rollback test must be updated when the tournament-prize migration is no longer the head"
+    );
+    assert_eq!(
+        migration_names.iter().rev().nth(1).copied(),
+        Some("m20261204_010000_reconcile_transaction_ordering_indexes"),
+        "the transaction-ordering migration must directly precede the tournament-prize migration"
+    );
+
+    Migrator::down(&test.db, Some(1))
+        .await
+        .expect("failed to roll back tournament-prize migration");
+    assert!(
+        !index_names(&test.db)
+            .await
+            .iter()
+            .any(|index| index == "uq_tournament_prize_live_tournament_rank"),
+        "tournament-prize index still exists after rollback"
     );
 
     Migrator::down(&test.db, Some(1))
@@ -333,6 +352,17 @@ async fn query_index_migration_rolls_back_and_reapplies() {
         );
     }
     assert_transaction_index_columns(&test.db, reconciled_transaction_indexes).await;
+
+    Migrator::up(&test.db, Some(1))
+        .await
+        .expect("failed to reapply tournament-prize migration");
+    assert!(
+        index_names(&test.db)
+            .await
+            .iter()
+            .any(|index| index == "uq_tournament_prize_live_tournament_rank"),
+        "tournament-prize index missing after reapply"
+    );
 
     test.cleanup().await;
 }

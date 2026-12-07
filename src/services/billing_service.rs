@@ -228,6 +228,50 @@ impl BillingService {
         Ok(community)
     }
 
+    /// Shuttle-bucket outstanding per player, from the same payment breakdown
+    /// the billing read models report. Players with no outstanding map to `0`.
+    ///
+    /// Prize ranks use the sum over a pair's two players as the unpaid shuttle
+    /// balance that the prize deduction settles (ADR-0011, ADR-0012).
+    pub async fn shuttle_outstanding_by_player(
+        &self,
+        context: BillingOperationContext,
+        player_ids: &[uuid::Uuid],
+    ) -> Result<HashMap<uuid::Uuid, i64>, AppError> {
+        let tournament_id = context.tournament_id;
+        let tournament = self
+            .tournament_service
+            .find_by_id(tournament_id, context.actor)
+            .await?;
+        if player_ids.is_empty() {
+            return Ok(HashMap::new());
+        }
+
+        let (totals_by_player, shuttles_by_player) = tokio::join!(
+            self.transaction_repo
+                .sum_positive_amounts_by_player_and_type(player_ids, tournament_id),
+            self.match_repo
+                .sum_shuttles_used_by_player_ids(player_ids, tournament_id),
+        );
+        let totals_by_player = totals_by_player?;
+        let shuttles_by_player = shuttles_by_player?;
+
+        Ok(player_ids
+            .iter()
+            .map(|player_id| {
+                let breakdown = payment_breakdown_for_player(
+                    *player_id,
+                    i64::from(tournament.registration_fee),
+                    i64::from(tournament.shuttle_deposit),
+                    i64::from(tournament.shuttle_price),
+                    &totals_by_player,
+                    &shuttles_by_player,
+                );
+                (*player_id, breakdown.shuttle.bucket.outstanding)
+            })
+            .collect())
+    }
+
     // Player Billing Methods
 
     fn compute_player_outstanding(

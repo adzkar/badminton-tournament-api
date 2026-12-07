@@ -16,6 +16,7 @@ use super::handlers::role_handler;
 use super::handlers::round_handler;
 use super::handlers::second_place_ranking_handler;
 use super::handlers::tournament_handler;
+use super::handlers::tournament_prize_handler;
 use super::handlers::transaction_handler;
 use super::handlers::transaction_type_handler;
 use super::handlers::user_handler;
@@ -37,6 +38,7 @@ use crate::services::player_service::PlayerService;
 use crate::services::prize_rank_service::PrizeRankService;
 use crate::services::round_service::RoundService;
 use crate::services::second_place_ranking_service::SecondPlaceRankingService;
+use crate::services::tournament_prize_service::TournamentPrizeService;
 use crate::services::tournament_service::TournamentService;
 use crate::services::transaction_service::TransactionService;
 use axum::{
@@ -724,6 +726,44 @@ pub fn prize_rank_routes(
             auth_middleware,
         ))
         .with_state(prize_rank_service)
+}
+
+pub fn tournament_prize_routes(
+    tournament_prize_service: Arc<TournamentPrizeService>,
+    auth_service: Arc<AuthService>,
+) -> Router {
+    // Prize configuration - admin (assigned) and superadmin only; viewers have no access
+    Router::new()
+        .route(
+            "/tournaments/{tournament_id}/prize-configs",
+            get(tournament_prize_handler::list_prize_configs),
+        )
+        .route(
+            "/tournaments/{tournament_id}/prize-configs",
+            post(tournament_prize_handler::create_prize_config),
+        )
+        .route(
+            "/tournaments/{tournament_id}/prize-configs/{id}",
+            get(tournament_prize_handler::get_prize_config),
+        )
+        .route(
+            "/tournaments/{tournament_id}/prize-configs/{id}",
+            put(tournament_prize_handler::update_prize_config),
+        )
+        .route(
+            "/tournaments/{tournament_id}/prize-configs/{id}",
+            delete(tournament_prize_handler::delete_prize_config),
+        )
+        .route(
+            "/tournaments/{tournament_id}/prize-configs/{id}/restore",
+            post(tournament_prize_handler::restore_prize_config),
+        )
+        .route_layer(axum::middleware::from_fn(require_admin_or_superadmin))
+        .route_layer(axum::middleware::from_fn_with_state(
+            auth_service,
+            auth_middleware,
+        ))
+        .with_state(tournament_prize_service)
 }
 
 pub fn billing_routes(

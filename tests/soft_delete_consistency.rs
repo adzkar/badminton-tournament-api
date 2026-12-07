@@ -446,6 +446,9 @@ async fn transaction_and_prize_rank_restore_reactivate_rows_after_authorization(
     let transaction = fixtures
         .transaction(tournament.id, player.id, registration_type, admin.id)
         .await;
+    fixtures
+        .tournament_prize(tournament.id, 1, 100_000, 1)
+        .await;
     let prize_rank = fixtures.prize_rank(tournament.id, pair.id).await;
 
     for (segment, id) in [

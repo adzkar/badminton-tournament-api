@@ -4,7 +4,8 @@ use badminton_tournament_api::domain::models::player_pair::canonical_player_orde
 use badminton_tournament_api::infrastructure::database::entities::{
     communities, courts, group_members, group_standing, groups, phase, player_pairs,
     player_registration, players, prize_rank, r#match, roles, round, second_place_ranking,
-    tournament_admins, tournaments, transaction, transaction_type, user_roles, users,
+    tournament_admins, tournament_prize, tournaments, transaction, transaction_type, user_roles,
+    users,
 };
 use chrono::Utc;
 use sea_orm::prelude::{Date, DateTimeWithTimeZone};
@@ -562,6 +563,29 @@ impl<'a> FixtureBuilder<'a> {
         .insert(self.db)
         .await
         .expect("failed to insert prize rank")
+    }
+
+    /// Insert a live prize configuration for one tournament rank.
+    pub async fn tournament_prize(
+        &mut self,
+        tournament_id: Uuid,
+        rank: i32,
+        amount: i32,
+        max_pairs: i32,
+    ) -> tournament_prize::Model {
+        tournament_prize::ActiveModel {
+            id: Set(Uuid::new_v4()),
+            tournament_id: Set(tournament_id),
+            rank: Set(rank),
+            amount: Set(amount),
+            max_pairs: Set(max_pairs),
+            created_at: Set(now()),
+            updated_at: Set(now()),
+            deleted_at: Set(None),
+        }
+        .insert(self.db)
+        .await
+        .expect("failed to insert tournament prize")
     }
 
     /// Insert a second-place ranking row for a pair and group.

@@ -12,6 +12,7 @@ pub mod prize_rank_repository;
 pub mod role_repository;
 pub mod round_repository;
 pub mod second_place_ranking_repository;
+pub mod tournament_prize_repository;
 pub mod tournament_repository;
 pub mod transaction_repository;
 pub mod transaction_type_repository;
