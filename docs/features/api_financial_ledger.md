@@ -12,6 +12,67 @@ This document defines all HTTP endpoints for the **Financial Ledger** module. Th
 - **Running balance is never stored** — always computed via SQL window function ordered deterministically by `transacted_at ASC, created_at ASC, id ASC`.
 - Categorization uses the `transaction_type` seed table: `1=registration_fee`, `2=shuttle_deposit`, `3=refund`, `4=prize_payout`, `5=other`.
 
+This document is the canonical **ledger semantics** reference: transaction types, the sign matrix, payment, refund, and adjustment semantics, how overpayment is represented, running-balance ordering, and shuttle and prize interactions. Billing read models are documented in [Player Billing](api_player_billing.md). They follow the semantics below and do not redefine them.
+
+---
+
+## Ledger Semantics
+
+### Transaction types and sign matrix
+
+`amount` is a signed `INTEGER` in IDR. Zero is rejected by the API (`TRANSACTION_AMOUNT_ZERO`) and by the database (`ck_transaction_amount_nonzero`). The type/sign pairing is enforced by the API on create and on the effective `(type, amount)` after a partial update, and by the database through `ck_transaction_type_sign`.
+
+| ID | Name | Required sign | Meaning | Status |
+| --- | --- | --- | --- | --- |
+| 1 | `registration_fee` | positive | Registration payment received from the player | Final |
+| 2 | `shuttle_deposit` | positive | Shuttle deposit received from the player | Final |
+| 3 | `refund` | negative | Money returned to the player | Final for sign. Settlement meaning is incomplete (see Refunds). |
+| 4 | `prize_payout` | negative | Prize money paid out | Final for sign. Prize linkage is incomplete (see Prize interaction). |
+| 5 | `other` | positive **or** negative | Legacy type with an overloaded documented meaning: negative = shuttle usage, positive = overflow or manual payment | **Incomplete, pending DG-08.** Either non-zero sign is accepted. No reclassification or new types have been introduced. |
+
+`transaction_type` is a `SMALLINT` foreign key to the seed-only `transaction_type(id SMALLINT PK, name VARCHAR UNIQUE)` table. Unknown IDs return `TRANSACTION_INVALID_TYPE`.
+
+### Payments
+
+The billing read models count **positive** rows only as payments:
+
+- positive `registration_fee` pays the registration bucket;
+- positive `shuttle_deposit` and positive legacy `other` pay the shuttle bucket. Positive `other` is reported as `overflow_payment`.
+
+Negative rows (refunds, prize payouts, negative legacy `other`) are never payments and are not subtracted from paid totals.
+
+### Overpayment and credit
+
+Overpayment is represented under [ADR-0004](../adr/0004-represent-billing-credit-in-independent-buckets.md): each bucket reports `outstanding = max(required - paid, 0)` and `credit = max(paid - required, 0)`. Credit is never netted across the registration and shuttle buckets, and a response can show outstanding and credit at the same time. **Incomplete, pending DG-09:** the API does not refund, carry forward, or apply credit automatically.
+
+### Refunds
+
+A `refund` row lowers the tournament running balance. It does not lower a player's billing paid totals or credit, because billing counts positive rows only. Whether and how a refund settles reported credit is part of the open DG-09 settlement decision. Until then, operators must read refund rows next to billing credit rather than expecting the credit to clear.
+
+### Adjustments and corrections
+
+There is no dedicated adjustment type. A mistaken row is corrected in one of three ways:
+
+- update it in place (the effective type/sign and date rules are revalidated);
+- soft-delete it, which removes it from running balances and billing;
+- add a compensating row of an appropriate type.
+
+Delete and restore change visibility only and never rewrite financial values. See [Soft-Delete Visibility Rules](../soft_delete_visibility.md). Manual adjustments that fit no type are currently recorded as legacy `other` rows, which is part of the DG-08 ambiguity.
+
+### Running-balance ordering
+
+The running balance is never stored. Reads compute it per tournament over **live rows only** with `SUM(amount) OVER (PARTITION BY tournament_id ORDER BY transacted_at, created_at, id)`, returned as a 64-bit integer. The `id` tie-breaker exists only for determinism. Deleted rows listed with `include_deleted=true` and create/update responses return `running_balance: null`.
+
+### Shuttle interaction
+
+Billing prices shuttle usage as `shuttles_used × tournaments.shuttle_price`. For each player, `shuttles_used` is summed over that tournament's matches with status `completed` or `walkover` in which the player appears in any participant snapshot column (`player_a_id`, `player_a2_id`, `player_b_id`, `player_b2_id`; see [ADR-0010](../adr/0010-materialize-match-participant-snapshots-at-assignment-writes.md)). Each participating player is charged the match's full shuttle count. The shuttle bucket requires the tournament `shuttle_deposit` plus this usage cost.
+
+**Incomplete, pending DG-18:** the walkover endpoint does not accept `shuttles_used`. A value stored on the match earlier (at creation, or through match update while the match is neither completed nor a walkover) is still counted after a walkover. No shuttle-usage ledger rows are created automatically from match data. Any shuttle-usage ledger entry is manual, today a negative legacy `other` row, and billing does not consume such rows. Correcting `shuttles_used` through `correct-score` changes derived billing figures on the next read, but it does not adjust any ledger rows.
+
+### Prize interaction
+
+`prize_rank` rows and `prize_payout` transactions are not linked. Prize ranks are created manually, and `shuttle_deduction` is manual input that defaults to `0`. It is not derived from match shuttle usage or ledger rows. Recording a prize payout is a separate manual `prize_payout` transaction. **Incomplete, pending DG-10:** automatic final-match prize-rank creation is not implemented, and correcting a final or third-place result does not adjust prize ranks or payout transactions. The correction only emits a manual prize-review warning in its structured log (see [Match State Machine](../match_state_machine.md#correction-audit-and-observability)).
+
 ---
 
 ## Base Path
