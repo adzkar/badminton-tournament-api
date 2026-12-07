@@ -86,6 +86,34 @@ async fn complete_match(
     .expect("failed to complete fixture match");
 }
 
+async fn complete_match_without_winner(
+    fixtures: &mut FixtureBuilder<'_>,
+    db: &DatabaseConnection,
+    tournament_id: Uuid,
+    round_id: Uuid,
+    pair_a_id: Uuid,
+    pair_b_id: Uuid,
+) {
+    let match_ = fixtures
+        .match_(tournament_id, round_id, Some(pair_a_id), Some(pair_b_id))
+        .await;
+
+    match_entity::ActiveModel {
+        id: sea_orm::ActiveValue::Unchanged(match_.id),
+        winner_id: Set(None),
+        loser_id: Set(Some(pair_b_id)),
+        winner_score: Set(Some(21)),
+        loser_score: Set(Some(10)),
+        status: Set("completed".to_string()),
+        completed_at: Set(Some(Utc::now().into())),
+        updated_at: Set(Utc::now().into()),
+        ..Default::default()
+    }
+    .update(db)
+    .await
+    .expect("failed to write incomplete fixture match");
+}
+
 async fn insert_tied_standings(
     fixtures: &mut FixtureBuilder<'_>,
     db: &DatabaseConnection,
@@ -210,6 +238,59 @@ async fn head_to_head_positions_ignore_knockout_matches_and_handle_mixed_evidenc
         .calculate_positions(group.id)
         .await
         .expect("mixed-evidence position calculation failed");
+
+    let mut pair_ids = [pair_a.id, pair_b.id];
+    pair_ids.sort();
+    let first = standing_row(&test.db, group.id, pair_ids[0]).await;
+    let second = standing_row(&test.db, group.id, pair_ids[1]).await;
+    assert_eq!(Some(1), first.position);
+    assert_eq!(Some(2), second.position);
+    assert_eq!(Some("arbitrary"), first.tiebreak_method.as_deref());
+    assert_eq!(Some("arbitrary"), second.tiebreak_method.as_deref());
+
+    test.cleanup().await;
+}
+
+#[tokio::test]
+async fn head_to_head_positions_treat_missing_winner_as_incomplete_evidence() {
+    let test = TestDb::new().await;
+    let mut fixtures = FixtureBuilder::new(&test.db);
+    let tournament = fixtures.tournament(None).await;
+    let community = fixtures.community(tournament.id).await;
+    let group_phase = fixtures.phase(tournament.id).await;
+    let group_round = fixtures.round(group_phase.id).await;
+    let group = fixtures.group(tournament.id).await;
+    let pair_a = insert_pair(&mut fixtures, tournament.id, community.id).await;
+    let pair_b = insert_pair(&mut fixtures, tournament.id, community.id).await;
+    fixtures.group_member(group.id, pair_a.id).await;
+    fixtures.group_member(group.id, pair_b.id).await;
+    insert_tied_standings(&mut fixtures, &test.db, group.id, pair_a.id, pair_b.id).await;
+
+    complete_match(
+        &mut fixtures,
+        &test.db,
+        tournament.id,
+        group_round.id,
+        pair_a.id,
+        pair_b.id,
+        pair_a.id,
+    )
+    .await;
+    complete_match_without_winner(
+        &mut fixtures,
+        &test.db,
+        tournament.id,
+        group_round.id,
+        pair_a.id,
+        pair_b.id,
+    )
+    .await;
+
+    let service = standing_service(&test.db);
+    service
+        .calculate_positions(group.id)
+        .await
+        .expect("incomplete-evidence position calculation failed");
 
     let mut pair_ids = [pair_a.id, pair_b.id];
     pair_ids.sort();

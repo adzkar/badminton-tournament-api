@@ -415,11 +415,16 @@ async fn head_to_head_winner_in_txn(
         .await
         .map_err(AppError::from_db_err)?;
 
-    let winners = matches
+    let mut winners = HashSet::new();
+    for match_ in matches
         .iter()
         .filter(|match_| round_ids.contains(&match_.round_id))
-        .filter_map(|match_| match_.winner_id)
-        .collect::<HashSet<_>>();
+    {
+        let Some(winner_id) = match_.winner_id else {
+            return Ok(None);
+        };
+        winners.insert(winner_id);
+    }
     if winners.len() == 1 {
         let winner = winners.iter().next().copied();
         Ok(winner.filter(|winner| winner == pair_a_id || winner == pair_b_id))
