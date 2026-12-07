@@ -4,7 +4,9 @@ use std::sync::Arc;
 use crate::api::dto::transaction_dto::TransactionDto;
 use crate::domain::models::community::Community;
 use crate::domain::models::player::Player;
-use crate::domain::models::transaction::{transaction_amount_sign_valid, Transaction};
+use crate::domain::models::transaction::{
+    transaction_amount_sign_valid, transaction_date_valid, Transaction,
+};
 use crate::domain::models::transaction_type::TransactionType;
 use crate::domain::repositories::community_repository::CommunityRepository;
 use crate::domain::repositories::player_repository::PlayerRepository;
@@ -109,6 +111,14 @@ impl TransactionService {
                 transaction_type,
                 amount,
             })
+        }
+    }
+
+    fn validate_transacted_at(&self, transacted_at: chrono::NaiveDate) -> Result<(), AppError> {
+        if transaction_date_valid(transacted_at, chrono::Utc::now().date_naive()) {
+            Ok(())
+        } else {
+            Err(AppError::TransactionInvalidDate)
         }
     }
 
@@ -343,6 +353,8 @@ impl TransactionService {
         // Validate amount zero/sign semantics before writing.
         self.validate_amount_for_type(transaction_type, params.amount)?;
 
+        self.validate_transacted_at(params.transacted_at)?;
+
         // Validate player belongs to tournament
         self.validate_player_belongs_to_tournament(params.player_id, context.tournament_id)
             .await?;
@@ -386,9 +398,11 @@ impl TransactionService {
         let effective_transaction_type =
             validated_transaction_type.unwrap_or(transaction.transaction_type);
         let effective_amount = params.amount.unwrap_or(transaction.amount);
+        let effective_transacted_at = params.transacted_at.unwrap_or(transaction.transacted_at);
 
         // Validate the final type/amount pair, including when only one side is updated.
         self.validate_amount_for_type(effective_transaction_type, effective_amount)?;
+        self.validate_transacted_at(effective_transacted_at)?;
 
         // Validate payment method if provided
         if let Some(payment_method) = &params.payment_method {

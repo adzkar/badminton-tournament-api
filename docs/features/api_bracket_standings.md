@@ -124,7 +124,7 @@ To avoid joining through pairs/players for the most common filters, the `matches
 | `community_a_id` | UUID | Direct reference to pair_a's community_id |
 | `community_b_id` | UUID | Direct reference to pair_b's community_id |
 
-These columns are materialized assignment snapshots, not live derived values; see [ADR-0009](../adr/0009-materialize-match-participant-snapshots-at-assignment-writes.md). They are populated or cleared when participant slots are written:
+These columns are materialized assignment snapshots, not live derived values; see [ADR-0010](../adr/0010-materialize-match-participant-snapshots-at-assignment-writes.md). They are populated or cleared when participant slots are written:
 
 - when a match is created with initial pairs;
 - when a match is seeded, reseeded, or unseeded;
@@ -356,7 +356,7 @@ Mark the match as `completed` and trigger bracket advancement.
   - Incrementally updates `group_standings` for both pairs in that transaction:
     - Winner: `matches_played +1`, `wins +1`, `pf += winner_score`, `pa += loser_score`, `pd = pf - pa`
     - Loser: `matches_played +1`, `losses +1`, `pf += loser_score`, `pa += winner_score`, `pd = pf - pa`
-  - Recalculates positions in the same transaction using wins → pd → pf. Head-to-head is applied only for an exactly two-way tie when the available group-stage evidence agrees on the winner; otherwise tied rows use deterministic `pair_id` ordering and are flagged with `tiebreak_method: "arbitrary"`. Broader deterministic head-to-head correctness remains tracked in WS-03.5 (#25).
+  - Recalculates positions in the same transaction using wins → pd → pf. Head-to-head is applied only for an exactly two-way tie when the available group-stage evidence agrees on the winner; otherwise tied rows use deterministic `pair_id` ordering and are flagged with `tiebreak_method: "arbitrary"`. Multi-way head-to-head sophistication remains outside this conservative contract.
   - Standings membership, integrity, and position errors propagate rather than being swallowed.
   - ⚠️ **Note**: `second_place_rankings` are no longer automatically computed when all groups are done. Admins must manually trigger generation via `POST /tournaments/{tournament_id}/second-place-rankings/generate` after reviewing standings. The generation logic reads the knockout phase's `second_place_slots` column to determine how many runner-ups advance directly to knockout.
   - ⚠️ No bracket wiring happens — group advancement is handled manually via `/seed` after the admin reviews standings.
@@ -520,7 +520,7 @@ Generate an entire knockout bracket atomically. Creates all rounds and match she
 }
 ```
 
-**`second_place_slots` (required):** Number of runner-ups from the group stage that advance directly to the knockout phase. During second-place ranking generation, ranks up to this count become `direct_knockout`; when the tournament has an active playoff phase, all lower-ranked runner-ups become `playoff`-eligible, otherwise they become `eliminated` (see [ADR-0008](../adr/0008-use-playoff-phase-existence-for-runner-up-advancement.md)).
+**`second_place_slots` (required):** Number of runner-ups from the group stage that advance directly to the knockout phase. During second-place ranking generation, ranks up to this count become `direct_knockout`; when the tournament has an active playoff phase, all lower-ranked runner-ups become `playoff`-eligible, otherwise they become `eliminated` (see [ADR-0009](../adr/0009-use-playoff-phase-existence-for-runner-up-advancement.md)).
 
 **Response `200`:** Returns the generated bracket object directly (not a `SuccessResponse` envelope). Rounds are returned in descending sequence order (Final first):
 
@@ -632,7 +632,7 @@ Returns all runner-ups ranked against each other across groups.
 
 Generate or refresh second-place rankings from finalized group standings. No request body. The response is HTTP 200 with the regenerated ranking array in the standard success envelope.
 
-Runner-ups are ordered by wins, point differential, points for, then `pair_id` as the final deterministic tie-breaker. Advancement follows ADR-0008: direct slots first, then every remaining runner-up is playoff-eligible when at least one active playoff phase exists, or eliminated when no active playoff phase exists.
+Runner-ups are ordered by wins, point differential, points for, then `pair_id` as the final deterministic tie-breaker. Advancement follows ADR-0009: direct slots first, then every remaining runner-up is playoff-eligible when at least one active playoff phase exists, or eliminated when no active playoff phase exists.
 
 ---
 

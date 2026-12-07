@@ -15,8 +15,9 @@ Update this table in the same pull request as any new ADR or ADR status change.
 | [0005](0005-preserve-http-200-success-compatibility.md) | Preserve HTTP 200 success compatibility in the unversioned API | accepted | 2026-12-05 | #45 / DG-22 |
 | [0006](0006-use-stateless-jwts-with-fresh-authorization-state.md) | Use stateless JWTs with fresh per-request authorization state | accepted | 2026-12-06 | #1 / DG-12 |
 | [0007](0007-rate-limit-auth-and-public-mutations.md) | Rate-limit authentication and public mutation endpoints with Redis | accepted | 2026-12-06 | #1, #44 / DG-13 |
-| [0008](0008-use-playoff-phase-existence-for-runner-up-advancement.md) | Use playoff phase existence for runner-up advancement | accepted | 2026-12-06 | #25 / — |
-| [0009](0009-materialize-match-participant-snapshots-at-assignment-writes.md) | Materialize match participant snapshots at assignment writes | accepted | 2026-12-06 | #26 / — |
+| [0008](0008-bound-transaction-dates-to-server-utc.md) | Bound transaction dates to server UTC | accepted | 2026-12-06 | #27 / — |
+| [0009](0009-use-playoff-phase-existence-for-runner-up-advancement.md) | Use playoff phase existence for runner-up advancement | accepted | 2026-12-06 | #25 / — |
+| [0010](0010-materialize-match-participant-snapshots-at-assignment-writes.md) | Materialize match participant snapshots at assignment writes | accepted | 2026-12-06 | #26 / — |
 
 ## When an ADR is required
 

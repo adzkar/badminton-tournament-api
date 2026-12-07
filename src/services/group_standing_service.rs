@@ -4,9 +4,7 @@ use uuid::Uuid;
 use crate::domain::models::group::Group;
 use crate::domain::models::group_standing::GroupStanding;
 use crate::domain::repositories::group_repository::GroupRepository;
-use crate::domain::repositories::group_standing_repository::{
-    GroupStandingRepository, MatchStandingResult,
-};
+use crate::domain::repositories::group_standing_repository::GroupStandingRepository;
 use crate::error::AppError;
 use crate::services::tournament_access_policy::{TournamentAccessPolicy, TournamentActor};
 
@@ -132,50 +130,6 @@ impl GroupStandingService {
         }
 
         Ok(result)
-    }
-
-    /// Reverse standings incrementally to undo a previously recorded match result
-    /// Called before re-applying corrected scores
-    pub async fn reverse_standings_after_match(
-        &self,
-        group_id: Uuid,
-        old_winner_pair_id: Uuid,
-        old_loser_pair_id: Uuid,
-        old_winner_score: i16,
-        old_loser_score: i16,
-    ) -> Result<(), AppError> {
-        self.standing_repo
-            .reverse_match_result(MatchStandingResult {
-                group_id,
-                winner_pair_id: old_winner_pair_id,
-                loser_pair_id: old_loser_pair_id,
-                winner_score: old_winner_score,
-                loser_score: old_loser_score,
-            })
-            .await?;
-        self.calculate_positions(group_id).await
-    }
-
-    /// Update standings incrementally after a match is completed
-    /// This is called for each completed/walkover match in group stage
-    pub async fn update_standings_after_match(
-        &self,
-        group_id: Uuid,
-        winner_pair_id: Uuid,
-        loser_pair_id: Uuid,
-        winner_score: i16,
-        loser_score: i16,
-    ) -> Result<(), AppError> {
-        self.standing_repo
-            .apply_match_result(MatchStandingResult {
-                group_id,
-                winner_pair_id,
-                loser_pair_id,
-                winner_score,
-                loser_score,
-            })
-            .await?;
-        self.calculate_positions(group_id).await
     }
 
     /// Calculate and update positions for all pairs in a group using the transactional implementation.

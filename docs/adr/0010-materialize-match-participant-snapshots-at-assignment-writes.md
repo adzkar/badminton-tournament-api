@@ -1,4 +1,4 @@
-# ADR-0009: Materialize match participant snapshots at assignment writes
+# ADR-0010: Materialize match participant snapshots at assignment writes
 
 ## Status
 

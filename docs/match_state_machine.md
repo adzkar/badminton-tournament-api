@@ -259,7 +259,7 @@ overwrite:
    sibling feeder slot is preserved. Court, schedule, scoring configuration, and `shuttles_used` are
    preserved; shuttle financial semantics remain DG-18/#26 rather than being silently rewritten by
    reversal. Denormalized player/community snapshots are refreshed after every participant change
-   and follow the ADR-0009 materialized assignment-snapshot contract.
+   and follow the ADR-0010 materialized assignment-snapshot contract.
 5. Rewrite the source result in place, re-advance the corrected winner into its direct downstream
    slot, and re-route the corrected semifinal loser into its deterministic third-place slot. No match
    rows are created or deleted.
