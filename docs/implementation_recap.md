@@ -13,7 +13,7 @@ This document provides a comprehensive recap of the implementation status, mappi
 | Users & Roles            | 4      | 4                      | ✅ Complete | None |
 | Tournaments              | 1      | 1                      | ✅ Complete | None |
 | Communities & Players    | 4      | 4                      | ✅ Complete | None |
-| Groups & Standings       | 4      | 4                      | ✅ Complete | Broader deterministic head-to-head correctness remains tracked in #25 |
+| Groups & Standings       | 4      | 4                      | ✅ Complete | Multi-way head-to-head sophistication remains outside the current contract |
 | Courts                   | 1      | 1                      | ✅ Complete | Court/time conflict detection is not implemented |
 | Phases, Rounds & Matches | 4      | 4                      | ✅ Complete | Reset remains the limited operation; walkover correction is decision-gated (DG-17) |
 | Financial Ledger         | 2      | 2                      | ✅ Complete | None |

@@ -355,7 +355,7 @@ Mark the match as `completed` and trigger bracket advancement.
   - Incrementally updates `group_standings` for both pairs in that transaction:
     - Winner: `matches_played +1`, `wins +1`, `pf += winner_score`, `pa += loser_score`, `pd = pf - pa`
     - Loser: `matches_played +1`, `losses +1`, `pf += loser_score`, `pa += winner_score`, `pd = pf - pa`
-  - Recalculates positions in the same transaction using wins → pd → pf. Head-to-head is applied only for an exactly two-way tie when the available group-stage evidence agrees on the winner; otherwise tied rows use deterministic `pair_id` ordering and are flagged with `tiebreak_method: "arbitrary"`. Broader deterministic head-to-head correctness remains tracked in WS-03.5 (#25).
+  - Recalculates positions in the same transaction using wins → pd → pf. Head-to-head is applied only for an exactly two-way tie when the available group-stage evidence agrees on the winner; otherwise tied rows use deterministic `pair_id` ordering and are flagged with `tiebreak_method: "arbitrary"`. Multi-way head-to-head sophistication remains outside this conservative contract.
   - Standings membership, integrity, and position errors propagate rather than being swallowed.
   - ⚠️ **Note**: `second_place_rankings` are no longer automatically computed when all groups are done. Admins must manually trigger generation via `POST /tournaments/{tournament_id}/second-place-rankings/generate` after reviewing standings. The generation logic reads the knockout phase's `second_place_slots` column to determine how many runner-ups advance directly to knockout.
   - ⚠️ No bracket wiring happens — group advancement is handled manually via `/seed` after the admin reviews standings.
