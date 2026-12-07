@@ -4,7 +4,7 @@ This document defines the full normalized PostgreSQL schema for the tournament m
 
 ---
 
-> **Constraint inventory:** Database-enforced uniqueness and check constraints are tracked in [Database Constraint Inventory](database_constraint_inventory.md). Several physical tables are singular (`transaction`, `transaction_type`, `prize_rank`, `match`, `round`, `phase`, `group_standing`, `second_place_ranking`, `player_registration`). This document uses the physical names throughout; migrations and raw SQL must use them too. `"match"` and `"transaction"` must be quoted in raw SQL.
+> **Constraint inventory:** Database-enforced uniqueness and check constraints are tracked in [Database Constraint Inventory](database_constraint_inventory.md). Several physical tables are singular (`transaction`, `transaction_type`, `prize_rank`, `match`, `round`, `phase`, `group_standing`, `second_place_ranking`, `player_registration`). This document uses the physical names throughout; migrations and raw SQL must use them too. Neither `match` nor `transaction` is reserved in PostgreSQL, but both are SQL key words and are quoted in raw SQL throughout this codebase for consistency and portability.
 
 > **Soft-delete visibility:** per-resource list, count, detail, enrichment, restore, and parent/child visibility rules are in [Soft-Delete Visibility Rules](soft_delete_visibility.md).
 
@@ -73,9 +73,9 @@ Stores all authenticated users of the system.
 | Column          | Type         | Constraints             | Notes            |
 | --------------- | ------------ | ----------------------- | ---------------- |
 | `id`            | UUID         | PK                      | App-generated    |
-| `name`          | VARCHAR(100) | NOT NULL                | Display name     |
-| `email`         | VARCHAR(255) | NOT NULL, UNIQUE        | Login identifier |
-| `password_hash` | VARCHAR(255) | NOT NULL                | bcrypt hash      |
+| `name`          | VARCHAR      | NOT NULL                | Display name; no declared length   |
+| `email`         | VARCHAR      | NOT NULL, live-row UNIQUE (`uq_users_live_email`) | Login identifier; no declared length |
+| `password_hash` | VARCHAR      | NOT NULL                | bcrypt hash; no declared length    |
 | `created_at`    | TIMESTAMPTZ  | NOT NULL, DEFAULT now() |                  |
 | `updated_at`    | TIMESTAMPTZ  | NOT NULL, DEFAULT now() |                  |
 | `deleted_at`    | TIMESTAMPTZ  | NULL                    | Soft delete      |
@@ -87,7 +87,7 @@ Lookup table for role definitions. Seeded at migration time, not user-editable. 
 | Column | Type        | Constraints      | Notes                           |
 | ------ | ----------- | ---------------- | ------------------------------- |
 | `id`   | SMALLINT    | PK               |                                 |
-| `name` | VARCHAR(50) | NOT NULL, UNIQUE | `superadmin`, `admin`, `viewer` |
+| `name` | VARCHAR | NOT NULL, UNIQUE | `superadmin`, `admin`, `viewer`; no declared length |
 
 **Seed values:**
 
@@ -137,13 +137,13 @@ One row per tournament event. Financial parameters live here since they can diff
 | Column             | Type         | Constraints               | Notes                          |
 | ------------------ | ------------ | ------------------------- | ------------------------------ |
 | `id`               | UUID         | PK                        |                                |
-| `name`             | VARCHAR(150) | NOT NULL                  | e.g. "Ramadan Cup 2026"        |
+| `name`             | VARCHAR      | NOT NULL                  | e.g. "Ramadan Cup 2026"; no declared length |
 | `started_at`       | DATE         | NULL                      |                                |
 | `ended_at`         | DATE         | NULL                      |                                |
 | `registration_fee` | INTEGER      | NOT NULL, DEFAULT 0       | Per person, in IDR             |
 | `shuttle_deposit`  | INTEGER      | NOT NULL, DEFAULT 0       | Per person, in IDR             |
 | `shuttle_price`    | INTEGER      | NOT NULL, DEFAULT 0       | Per shuttlecock, in IDR        |
-| `status`           | VARCHAR(20)  | NOT NULL, DEFAULT 'draft' | `draft`, `active`, `completed` |
+| `status`           | VARCHAR      | NOT NULL, DEFAULT 'draft' | `draft`, `active`, `completed`; no declared length |
 | `created_by`       | UUID         | FK → `users.id`           |                                |
 | `created_at`       | TIMESTAMPTZ  | NOT NULL, DEFAULT now()   |                                |
 | `updated_at`       | TIMESTAMPTZ  | NOT NULL, DEFAULT now()   |                                |
@@ -161,7 +161,7 @@ Scoped per tournament. The same community name may appear across multiple tourna
 | --------------- | ------------ | --------------------------------------- | ------------------------------- |
 | `id`            | UUID         | PK                                      |                                 |
 | `tournament_id` | UUID         | FK → `tournaments.id` ON DELETE CASCADE |                                 |
-| `name`          | VARCHAR(100) | NOT NULL                                | e.g. "Kiniminton", "SKB", "RMC" |
+| `name`          | VARCHAR      | NOT NULL                                | e.g. "Kiniminton", "SKB", "RMC"; no declared length |
 | `created_at`    | TIMESTAMPTZ  | NOT NULL, DEFAULT now()                 |                                 |
 | `updated_at`    | TIMESTAMPTZ  | NOT NULL, DEFAULT now()                 |                                 |
 | `deleted_at`    | TIMESTAMPTZ  | NULL                                    | Soft delete                     |
@@ -197,7 +197,7 @@ A doubles pair competing in a tournament. Each pair is made up of exactly two pl
 | `updated_at`    | TIMESTAMPTZ | NOT NULL, DEFAULT now()                 |                              |
 | `deleted_at`    | TIMESTAMPTZ | NULL                                    | Soft delete                  |
 
-**Constraints:** `player1_id <> player2_id` (`ck_player_pairs_distinct_players`); canonical ordering `player1_id < player2_id` with live-row uniqueness (`uq_player_pairs_live_canonical`). See the constraint inventory.
+**Constraints:** `player1_id <> player2_id` (`ck_player_pairs_distinct_players`); canonical ordering `player1_id < player2_id` (`ck_player_pairs_canonical_order`) with live-row uniqueness (`uq_player_pairs_live_canonical`). See the constraint inventory.
 
 ### `player_registration`
 
@@ -243,7 +243,7 @@ Which player_pairs belong to which group. Hard delete — reassigning a player_p
 | ---------- | ---- | ---------------------------------- | ----- |
 | `id`       | UUID | PK                                 |       |
 | `group_id` | UUID | FK → `groups.id` ON DELETE CASCADE |       |
-| `pair_id`  | UUID | FK → `player_pairs.id`             |       |
+| `pair_id`  | UUID | FK → `player_pairs.id` ON DELETE CASCADE |       |
 
 **Unique constraint:** (`group_id`, `pair_id`)
 
@@ -366,7 +366,7 @@ One row per match. Self-referential via `next_match_id` to wire the bracket. **N
 | ----------------- | ----------- | --------------------------------------- | ----------------------------------------------------------------------------- |
 | `id`              | UUID        | PK                                      |                                                                               |
 | `tournament_id`   | UUID        | FK → `tournaments.id` ON DELETE CASCADE |                                                                               |
-| `round_id`        | UUID        | FK → `round.id`                         | Round→phase tournament alignment is validated in the writing transaction      |
+| `round_id`        | UUID        | FK → `round.id` ON DELETE CASCADE       | Round→phase tournament alignment is validated in the writing transaction      |
 | `pair_a_id`       | UUID        | FK → `player_pairs.id` NULL plus composite `(tournament_id, pair_a_id)` FK | NULL until bracket is seeded                   |
 | `pair_b_id`       | UUID        | FK → `player_pairs.id` NULL plus composite `(tournament_id, pair_b_id)` FK | NULL until bracket is seeded                   |
 | `winner_id`       | UUID        | FK → `player_pairs.id` NULL plus composite `(tournament_id, winner_id)` FK | NULL until match is completed                  |
@@ -403,7 +403,7 @@ When a match is marked `completed`, the service layer:
 3. Writes `winner_id` into `pair_a_id` or `pair_b_id` of the next match accordingly
 4. New downstream shells are already `pending`; legacy `created` rows become `pending` when both slots are filled
 
-When a match is marked `walkover`, the service layer follows the same progression steps (1–4) but must also set `walkover_reason` explaining why. The winning pair still advances normally. Advancement writes only into the wired empty slot of a `pending` downstream match; occupied slots and non-`pending` downstream matches reject the whole lifecycle transaction (see [Match State Machine](match_state_machine.md)).
+When a match is marked `walkover`, the service layer follows the same progression steps (1–4) but must also set `walkover_reason` explaining why. The winning pair still advances normally. Advancement writes into the wired slot of a `pending` downstream match when that slot is empty. If the wired slot already contains the advancing winner, advancement is an idempotent no-op success. A different occupant or a non-`pending` downstream match rejects the whole lifecycle transaction; when the wired slot is empty, winner duplication in the sibling slot also rejects it (see [Match State Machine](match_state_machine.md)).
 
 For the **Final**, `next_match_id` is NULL. No downstream match is updated. Automatic prize-rank writes are **not implemented**: final prize-rank automation is open under DG-10, and prize ranks remain manual until that gate is decided.
 
@@ -543,7 +543,7 @@ Most other tournament-scoped list queries already benefit from the composite for
 - **Score correction** locks the source and affected downstream matches with the same ordering and performs full reversal and reapplication, including standings recomputation and invalidation of generated second-place rankings, in one transaction.
 - **Participant-slot writes** (seed, unseed, third-place clearing) perform the slot write and the [ADR-0010](adr/0010-materialize-match-participant-snapshots-at-assignment-writes.md) snapshot refresh in one transaction while holding the match row lock.
 - **Group-standing writes** lock the parent group row before updating standing rows. This parent-before-child order serializes same-group writers and avoids winner/loser lock-order deadlocks.
-- **Not yet transactional (incomplete):** `start` is not a conditional or locked transition, and standalone `reset` clears only the current row without reversing downstream state. Both remain documented gaps in the state machine.
+- **Not yet transactional (incomplete):** `start` is not a conditional or locked transition. Standalone `reset` removes a verified semifinal loser from its deterministic third-place slot in a separate transaction, then clears the current row's result fields in a separate write without reversing winner advancement, downstream progression, standings, rankings, or prize effects; the overall reset is not atomic. Both remain documented gaps in the state machine.
 - Standing primitives validate group/pair tournament alignment but do not themselves require current `group_members` membership. Completion and walkover apply standings only when both participants share a group in an active group phase, and membership errors propagate instead of being swallowed.
 
 ---
