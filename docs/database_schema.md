@@ -4,7 +4,9 @@ This document defines the full normalized PostgreSQL schema for the tournament m
 
 ---
 
-> **Constraint inventory:** Database-enforced uniqueness and check constraints are tracked in [Database Constraint Inventory](database_constraint_inventory.md). Several physical tables are singular (`transaction`, `transaction_type`, `prize_rank`, `match`, `round`, `phase`, `group_standing`, `second_place_ranking`, `player_registration`); migrations and raw SQL must use those physical names rather than the legacy plural names still present in parts of this document.
+> **Constraint inventory:** Database-enforced uniqueness and check constraints are tracked in [Database Constraint Inventory](database_constraint_inventory.md). Several physical tables are singular (`transaction`, `transaction_type`, `prize_rank`, `match`, `round`, `phase`, `group_standing`, `second_place_ranking`, `player_registration`). This document uses the physical names throughout; migrations and raw SQL must use them too. `"match"` and `"transaction"` must be quoted in raw SQL.
+
+> **Soft-delete visibility:** per-resource list, count, detail, enrichment, restore, and parent/child visibility rules are in [Soft-Delete Visibility Rules](soft_delete_visibility.md).
 
 ## 🧭 Design Principles
 
@@ -16,7 +18,7 @@ This document defines the full normalized PostgreSQL schema for the tournament m
 - **Soft deletes** are used across most tables via a `deleted_at TIMESTAMPTZ NULL` column. A non-null value means the record is deleted. All queries must filter `WHERE deleted_at IS NULL` unless explicitly fetching deleted records.
 - `match` rows have **no delete operation at all** — not soft, not hard. Once created, match identity is permanent. Score corrections preserve the match row but may also perform the limited downstream reapplication documented in the match state machine.
 - Lookup/seed tables (`roles`, `transaction_type`) are never deleted.
-- Tournament format (group-only, group+playoff+knockout, pure knockout) is determined entirely by which `phases` rows exist and how `"match".next_match_id` is wired — not by any enum or flag on the tournament itself.
+- Tournament format (group-only, group+playoff+knockout, pure knockout) is determined entirely by which `phase` rows exist and how `"match".next_match_id` is wired — not by any enum or flag on the tournament itself.
 
 ---
 
@@ -30,18 +32,18 @@ This document defines the full normalized PostgreSQL schema for the tournament m
 | `tournaments`           | ✅          | —           | —                   |
 | `communities`           | ✅          | —           | —                   |
 | `players`               | ✅          | —           | —                   |
-| `player_registrations`  | —           | ✅          | —                   |
+| `player_registration`   | —           | ✅          | —                   |
 | `player_pairs`          | ✅          | —           | —                   |
 | `groups`                | ✅          | —           | —                   |
 | `group_members`         | —           | ✅          | —                   |
-| `group_standings`       | —           | —           | ✅ (update only)    |
-| `second_place_rankings` | —           | —           | ✅ (update only)    |
+| `group_standing`        | —           | —           | ✅ (update only)    |
+| `second_place_ranking`  | —           | —           | ✅ (update only)    |
 | `courts`                | ✅          | —           | —                   |
-| `phases`                | ✅          | —           | —                   |
-| `rounds`                | ✅          | —           | —                   |
-| `matches`               | —           | —           | ✅ (no delete ever) |
+| `phase`                 | ✅          | —           | —                   |
+| `round`                 | ✅          | —           | —                   |
+| `"match"`               | —           | —           | ✅ (no delete ever) |
 | `transaction`           | ✅          | —           | —                   |
-| `prize_ranks`           | ✅          | —           | —                   |
+| `prize_rank`            | ✅          | —           | —                   |
 | `roles`                 | —           | —           | ✅ (seed only)      |
 | `transaction_type`      | —           | —           | ✅ (seed only)      |
 
@@ -191,12 +193,13 @@ A doubles pair competing in a tournament. Each pair is made up of exactly two pl
 | `player2_id`    | UUID        | FK → `players.id`                       |                              |
 | `status`        | VARCHAR(20) | NOT NULL, DEFAULT 'active'              | `active`, `disqualified`     |
 | `notes`         | TEXT        | NULL                                    | e.g. disqualification reason |
+| `created_at`    | TIMESTAMPTZ | NOT NULL, DEFAULT now()                 |                              |
 | `updated_at`    | TIMESTAMPTZ | NOT NULL, DEFAULT now()                 |                              |
 | `deleted_at`    | TIMESTAMPTZ | NULL                                    | Soft delete                  |
 
-**Constraint:** `player1_id <> player2_id`
+**Constraints:** `player1_id <> player2_id` (`ck_player_pairs_distinct_players`); canonical ordering `player1_id < player2_id` with live-row uniqueness (`uq_player_pairs_live_canonical`). See the constraint inventory.
 
-### `player_registrations`
+### `player_registration`
 
 Tracks which players have registered for a tournament. Registration is an immutable event record — once created, it is never updated. To undo a registration, hard delete the row. No soft delete needed.
 
@@ -229,6 +232,7 @@ Logical groups within a tournament (e.g. Group A through Group J).
 | `tournament_id` | UUID        | FK → `tournaments.id` ON DELETE CASCADE |                    |
 | `name`          | VARCHAR(10) | NOT NULL                                | e.g. "A", "B", "J" |
 | `created_at`    | TIMESTAMPTZ | NOT NULL, DEFAULT now()                 |                    |
+| `updated_at`    | TIMESTAMPTZ | NOT NULL, DEFAULT now()                 |                    |
 | `deleted_at`    | TIMESTAMPTZ | NULL                                    | Soft delete        |
 
 ### `group_members`
@@ -243,7 +247,7 @@ Which player_pairs belong to which group. Hard delete — reassigning a player_p
 
 **Unique constraint:** (`group_id`, `pair_id`)
 
-### `group_standings`
+### `group_standing`
 
 Computed standings per pair within their group. Updated after each group stage match completes. No delete — standings are either present or reset via UPDATE. PF, PA, and PD are **set-based** (sets won/lost), not point-based.
 
@@ -251,7 +255,7 @@ Computed standings per pair within their group. Updated after each group stage m
 | ----------------- | ----------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | `id`              | UUID        | PK                                 |                                                                                                                          |
 | `group_id`        | UUID        | FK → `groups.id` ON DELETE CASCADE |                                                                                                                          |
-| `pair_id`         | UUID        | FK → `player_pairs.id`             |                                                                                                                          |
+| `pair_id`         | UUID        | FK → `player_pairs.id` ON DELETE CASCADE |                                                                                                                          |
 | `matches_played`  | SMALLINT    | NOT NULL, DEFAULT 0                |                                                                                                                          |
 | `wins`            | SMALLINT    | NOT NULL, DEFAULT 0                |                                                                                                                          |
 | `losses`          | SMALLINT    | NOT NULL, DEFAULT 0                |                                                                                                                          |
@@ -279,7 +283,7 @@ Result: `pf = 4`, `pa = 1`, `pd = 3`
 4. Exact two-way head-to-head result, using only unanimous completed/walkover evidence from active group-phase matches
 5. `pair_id` ascending as the deterministic arbitrary fallback
 
-### `second_place_rankings`
+### `second_place_ranking`
 
 Ranks all runner-ups across groups against each other to determine direct knockout advancement and playoff eligibility. No delete — update only.
 
@@ -287,8 +291,8 @@ Ranks all runner-ups across groups against each other to determine direct knocko
 | --------------- | ----------- | --------------------------------------- | ----------------------------------------------------------------- |
 | `id`            | UUID        | PK                                      |                                                                   |
 | `tournament_id` | UUID        | FK → `tournaments.id` ON DELETE CASCADE |                                                                   |
-| `pair_id`       | UUID        | FK → `player_pairs.id`                  |                                                                   |
-| `group_id`      | UUID        | FK → `groups.id`                        | Source group                                                      |
+| `pair_id`       | UUID        | FK → `player_pairs.id` ON DELETE CASCADE |                                                                  |
+| `group_id`      | UUID        | FK → `groups.id` ON DELETE CASCADE      | Source group                                                      |
 | `rank`          | SMALLINT    | NULL                                    | Overall rank among all 2nd places (1 = best). NULL until computed |
 | `advancement`   | VARCHAR(20) | NULL                                    | `direct_knockout`, `playoff`, or `eliminated`; see ADR-0009. NULL until computed |
 | `updated_at`    | TIMESTAMPTZ | NOT NULL, DEFAULT now()                 |                                                                   |
@@ -316,7 +320,7 @@ Physical courts available in the tournament venue(s).
 
 This is the core of the bracket system. The tournament format is determined entirely by which phases exist and how matches are wired via `next_match_id`.
 
-### `phases`
+### `phase`
 
 Defines the high-level stages of a tournament. Only phases that actually apply are created.
 
@@ -327,7 +331,9 @@ Defines the high-level stages of a tournament. Only phases that actually apply a
 | `type`               | VARCHAR(20)  | NOT NULL                                | `group`, `playoff`, `knockout`                                                                                                  |
 | `name`               | VARCHAR(100) | NOT NULL                                | e.g. "Group Stage", "Playoff Round", "Top 32"                                                                                   |
 | `sequence`           | SMALLINT     | NOT NULL                                | Ordering: group=1, playoff=2 (if exists), knockout=last                                                                         |
-| `second_place_slots` | SMALLINT     | NULL                                    | Only set on knockout phases. Number of runner-ups that advance directly to knockout. Drives `second_place_rankings` computation |
+| `second_place_slots` | SMALLINT     | NULL                                    | Only set on knockout phases. Number of runner-ups that advance directly to knockout. Drives `second_place_ranking` computation |
+| `created_at`         | TIMESTAMPTZ  | NOT NULL, DEFAULT now()                 |                                                                                                                                 |
+| `updated_at`         | TIMESTAMPTZ  | NOT NULL, DEFAULT now()                 |                                                                                                                                 |
 | `deleted_at`         | TIMESTAMPTZ  | NULL                                    | Soft delete                                                                                                                     |
 
 **Format examples:**
@@ -338,16 +344,18 @@ Defines the high-level stages of a tournament. Only phases that actually apply a
 | Group → playoff → knockout | `group` (seq 1), `playoff` (seq 2), `knockout` (seq 3) |
 | Pure knockout              | `knockout` (seq 1)                                     |
 
-### `rounds`
+### `round`
 
 A round within a phase. E.g. the knockout phase has Round of 32, Quarterfinals, Semifinals, Final.
 
 | Column       | Type         | Constraints                        | Notes                                    |
 | ------------ | ------------ | ---------------------------------- | ---------------------------------------- |
 | `id`         | UUID         | PK                                 |                                          |
-| `phase_id`   | UUID         | FK → `phases.id` ON DELETE CASCADE |                                          |
+| `phase_id`   | UUID         | FK → `phase.id` ON DELETE CASCADE  |                                          |
 | `name`       | VARCHAR(100) | NOT NULL                           | e.g. "Round of 32", "Semifinal", "Final" |
 | `sequence`   | SMALLINT     | NOT NULL                           | Ordering within the phase                |
+| `created_at` | TIMESTAMPTZ  | NOT NULL, DEFAULT now()            |                                          |
+| `updated_at` | TIMESTAMPTZ  | NOT NULL, DEFAULT now()            |                                          |
 | `deleted_at` | TIMESTAMPTZ  | NULL                               | Soft delete                              |
 
 ### `"match"`
@@ -395,9 +403,9 @@ When a match is marked `completed`, the service layer:
 3. Writes `winner_id` into `pair_a_id` or `pair_b_id` of the next match accordingly
 4. New downstream shells are already `pending`; legacy `created` rows become `pending` when both slots are filled
 
-When a match is marked `walkover`, the service layer follows the same progression steps (1–4) but must also set `walkover_reason` explaining why. The winning pair still advances normally. Current advancement does not yet protect occupied downstream slots or non-`pending` downstream matches; transactional guards are owned by later integrity work.
+When a match is marked `walkover`, the service layer follows the same progression steps (1–4) but must also set `walkover_reason` explaining why. The winning pair still advances normally. Advancement writes only into the wired empty slot of a `pending` downstream match; occupied slots and non-`pending` downstream matches reject the whole lifecycle transaction (see [Match State Machine](match_state_machine.md)).
 
-For the **Final**, `next_match_id` is NULL. No downstream match is updated. Automatic prize-rank writes are not currently implemented; that behavior is decision-gated and tracked separately.
+For the **Final**, `next_match_id` is NULL. No downstream match is updated. Automatic prize-rank writes are **not implemented**: final prize-rank automation is open under DG-10, and prize ranks remain manual until that gate is decided.
 
 ## 7. Financial Ledger
 
@@ -408,7 +416,7 @@ Lookup table for transaction categories. Seeded at migration time. No delete.
 | Column | Type        | Constraints      | Notes |
 | ------ | ----------- | ---------------- | ----- |
 | `id`   | SMALLINT    | PK               |       |
-| `name` | VARCHAR(50) | NOT NULL, UNIQUE |       |
+| `name` | VARCHAR     | NOT NULL, UNIQUE | No declared length |
 
 **Seed values:**
 
@@ -422,19 +430,19 @@ Lookup table for transaction categories. Seeded at migration time. No delete.
 
 ### `transaction`
 
-One row per financial event per player. `amount` is signed: positive = money in, negative = money out. Registration-fee and shuttle-deposit rows must be positive; refund and prize-payout rows must be negative; legacy `other` rows may use either non-zero sign while DG-08 remains open.
+One row per financial event per player. `amount` is signed: positive = money in, negative = money out. Registration-fee and shuttle-deposit rows must be positive; refund and prize-payout rows must be negative; legacy `other` rows may use either non-zero sign while DG-08 remains open (database check `ck_transaction_type_sign`). Ledger meaning, billing interpretation, and shuttle/prize interactions are canonical in [Financial Ledger](features/api_financial_ledger.md#ledger-semantics).
 
 | Column             | Type        | Constraints                             | Notes                                                  |
 | ------------------ | ----------- | --------------------------------------- | ------------------------------------------------------ |
 | `id`               | UUID        | PK                                      |                                                        |
 | `tournament_id`    | UUID        | FK → `tournaments.id` ON DELETE CASCADE |                                                        |
-| `player_id`        | UUID        | FK → `players.id`                       |                                                        |
-| `transaction_type` | SMALLINT    | NOT NULL, FK → `transaction_type.id`    | Database-enforced reference                            |
-| `payment_method`   | VARCHAR(20) | NOT NULL, CHECK                         | `transfer`, `cash`                                     |
+| `player_id`        | UUID        | NOT NULL, FK → `players.id` ON DELETE CASCADE |                                                  |
+| `transaction_type` | SMALLINT    | NOT NULL, FK → `transaction_type.id`    | Created as `INTEGER`; converted to `SMALLINT` with `fk_transaction_transaction_type` by `m20261203_000100_enforce_transaction_integrity` |
+| `payment_method`   | VARCHAR     | NOT NULL, CHECK                         | `transfer`, `cash` (`ck_transaction_payment_method`)   |
 | `amount`           | INTEGER     | NOT NULL, CHECK `amount <> 0`           | Positive = money in, negative = money out, in IDR      |
-| `notes`            | TEXT        | NULL                                    |                                                        |
-| `transacted_at`    | DATE        | NOT NULL                                | Actual transaction date                                |
-| `created_by`       | UUID        | FK → `users.id`                         |                                                        |
+| `notes`            | VARCHAR     | NULL                                    |                                                        |
+| `transacted_at`    | DATE        | NOT NULL                                | Actual transaction date; API bound per ADR-0008        |
+| `created_by`       | UUID        | NOT NULL, FK → `users.id` ON DELETE RESTRICT |                                                   |
 | `created_at`       | TIMESTAMPTZ | NOT NULL, DEFAULT now()                 |                                                        |
 | `updated_at`       | TIMESTAMPTZ | NOT NULL, DEFAULT now()                 |                                                        |
 | `deleted_at`       | TIMESTAMPTZ | NULL                                    | Soft delete                                            |
@@ -459,20 +467,21 @@ ORDER BY t.transacted_at, t.created_at, t.id;
 
 ## 8. Prizes
 
-### `prize_ranks`
+### `prize_rank`
 
-Records final standings and prize amounts. `shuttle_deduction` is calculated from shuttlecocks used multiplied by `tournaments.shuttle_price`.
+Records final standings and prize amounts. Rows are created manually; `shuttle_deduction` is manual input and `net_amount = gross_amount - shuttle_deduction` is computed by the service and enforced by `ck_prize_rank_net_amount`. Automatic creation and shuttle-derived deductions are incomplete pending DG-10 and DG-18.
 
 | Column              | Type        | Constraints                             | Notes                                              |
 | ------------------- | ----------- | --------------------------------------- | -------------------------------------------------- |
 | `id`                | UUID        | PK                                      |                                                    |
 | `tournament_id`     | UUID        | FK → `tournaments.id` ON DELETE CASCADE |                                                    |
-| `rank`              | SMALLINT    | NOT NULL                                | 1 = champion, 2 = runner-up, 3 = joint third, etc. |
-| `pair_id`           | UUID        | FK → `player_pairs.id`                  |                                                    |
+| `rank`              | INTEGER     | NOT NULL                                | 1 = champion, 2 = runner-up, 3 = joint third, etc. Positive; intentionally not unique |
+| `pair_id`           | UUID        | FK → `player_pairs.id` ON DELETE CASCADE | Unique among live rows per tournament             |
 | `gross_amount`      | INTEGER     | NOT NULL                                | Total prize before deductions, in IDR              |
-| `shuttle_deduction` | INTEGER     | NOT NULL, DEFAULT 0                     | Shuttlecocks used × shuttle_price, in IDR          |
+| `shuttle_deduction` | INTEGER     | NOT NULL, DEFAULT 0                     | Manual input in IDR; automatic derivation from shuttle usage is not implemented (DG-10/DG-18) |
 | `net_amount`        | INTEGER     | NOT NULL                                | `gross_amount - shuttle_deduction`, in IDR         |
 | `created_at`        | TIMESTAMPTZ | NOT NULL, DEFAULT now()                 |                                                    |
+| `updated_at`        | TIMESTAMPTZ | NOT NULL, DEFAULT now()                 |                                                    |
 | `deleted_at`        | TIMESTAMPTZ | NULL                                    | Soft delete                                        |
 
 ---
@@ -481,20 +490,21 @@ Records final standings and prize amounts. `shuttle_deduction` is calculated fro
 
 ```
 tournaments
-  ├── phases
-  │   └── rounds
-  │       └── matches ──────────────────────┐
+  ├── phase
+  │   └── round
+  │       └── "match" ──────────────────────┐
   │           └── next_match_id ────────────┘
   ├── groups
   │   ├── group_members         (→ player_pairs)
-  │   ├── group_standings       (→ player_pairs)
-  │   └── second_place_rankings (→ player_pairs)
+  │   ├── group_standing        (→ player_pairs)
+  │   └── second_place_ranking  (→ player_pairs)
   ├── communities
   ├── players                   (→ communities)
   │   ├── player_pairs             (→ player1, player2)
-  │   └── player_registrations    (one per registered player per tournament)
+  │   └── player_registration     (one per registered player per tournament)
   ├── courts
-  └── prize_ranks               (→ player_pairs)
+  ├── transaction               (→ players, transaction_type, users.created_by)
+  └── prize_rank                (→ player_pairs)
 
 users
   ├── user_roles                (→ roles)
@@ -523,16 +533,18 @@ Most other tournament-scoped list queries already benefit from the composite for
 
 ---
 
-## Concurrency primitives and WS-03 handoff
+## Concurrency primitives and transactional match writes
 
-- `infrastructure::database::match_concurrency::transition_match_status` is the match compare-and-swap primitive. It updates `status` only when the current database value is one of the caller-supplied expected statuses and returns whether its row update won. A `false` result means the transition was not applied; the match service layer must decide whether that is a conflict, an idempotent retry, or a domain rejection.
-- `infrastructure::database::match_concurrency::lock_match_for_update` acquires a `SELECT ... FOR UPDATE` row lock inside a caller-owned transaction. Multi-step lifecycle writers should lock the match row before dependent bracket or standings writes.
-- These primitives deliberately do not encode the valid match state machine, score rules, advancement, reversal, or correction behavior. Workstream #3 owns those decisions and must consume these primitives rather than inventing parallel transaction handling.
-- The current completion, walkover, and correction orchestration is not considered race-safe until #3 applies the primitives end to end. In particular, #3 must propagate standings/bracket write failures, choose the correct reversal scope, and keep the match transition plus dependent writes in one rollback-safe workflow.
-- Group-standing result and position writes first lock the parent group row and then update standing rows inside the same transaction. This deterministic parent-before-child order serializes same-group writers and avoids winner/loser lock-order deadlocks without encoding standings semantics in the database layer.
-- The current service still performs the standings delta and the subsequent position recalculation as separate transaction scopes. Individual writes are serialized, but positions can still be computed from a stale snapshot when concurrent same-group writers interleave between those scopes. #3 must compose delta application/reversal, position recalculation, bracket effects, and error propagation inside one transaction or parent-lock scope when it implements match behavior.
-- The reverse primitive is only a mechanical delta inverse with the legacy count-clamping behavior. It does not decide how correction handles missing or inconsistent standing rows; that validation and recovery behavior is part of the #3 correction workflow.
-- Standing primitives validate group/pair tournament alignment but intentionally do not require current `group_members` membership. That lower-level allowance permits mechanical reversal of historical rows after membership changes; #3 must decide whether newly applied results require current membership and how member replacement cleans up or preserves standings.
+[Match State Machine](match_state_machine.md) is the authority for lifecycle semantics. This section records only the database-level primitives and which write paths use them.
+
+- `infrastructure::database::match_concurrency::transition_match_status` is the match compare-and-swap primitive. It updates `status` only when the current database value is one of the caller-supplied expected statuses and reports whether the update won. The service maps a lost transition to a typed lifecycle conflict.
+- `infrastructure::database::match_concurrency::lock_match_for_update` acquires a `SELECT ... FOR UPDATE` row lock inside a caller-owned transaction.
+- **Completion and walkover** lock the source, downstream, and third-place rows in ascending match-UUID order, apply the conditional status transition, perform guarded winner advancement, third-place routing, participant-snapshot refresh, and eligible group-standing delta plus position recalculation in one transaction. Failures roll everything back, except the documented deferred third-place topology case.
+- **Score correction** locks the source and affected downstream matches with the same ordering and performs full reversal and reapplication, including standings recomputation and invalidation of generated second-place rankings, in one transaction.
+- **Participant-slot writes** (seed, unseed, third-place clearing) perform the slot write and the [ADR-0010](adr/0010-materialize-match-participant-snapshots-at-assignment-writes.md) snapshot refresh in one transaction while holding the match row lock.
+- **Group-standing writes** lock the parent group row before updating standing rows. This parent-before-child order serializes same-group writers and avoids winner/loser lock-order deadlocks.
+- **Not yet transactional (incomplete):** `start` is not a conditional or locked transition, and standalone `reset` clears only the current row without reversing downstream state. Both remain documented gaps in the state machine.
+- Standing primitives validate group/pair tournament alignment but do not themselves require current `group_members` membership. Completion and walkover apply standings only when both participants share a group in an active group phase, and membership errors propagate instead of being swallowed.
 
 ---
 
@@ -541,17 +553,17 @@ Most other tournament-scoped list queries already benefit from the composite for
 When generating migrations, queries, or Rust domain models from this schema, follow these rules:
 
 - **Soft deletes are the default.** All queries against soft-deletable tables must include `WHERE deleted_at IS NULL` unless explicitly fetching deleted records. Never omit this filter.
-- **`matches` have no delete operation.** Do not generate DELETE queries, soft or hard, for this table under any circumstances. Score corrections go through UPDATE on the `matches` row only.
+- **`"match"` has no delete operation.** Do not generate DELETE queries, soft or hard, for this table under any circumstances. Score corrections go through the transactional correction workflow on the existing `"match"` row.
 - **`roles` and `transaction_type` have no delete operation.** These are seed-only tables.
 - **Never store derived values.** Running balance is always computed via window function at query time. Do not add a stored running balance column.
-- **PD must stay in sync.** Whenever `pf` or `pa` is updated on `group_standings`, the service layer must also recompute and write `pd = pf - pa` in the same UPDATE statement.
-- **Scoring config lives on `matches` only.** `points_to_win` is the only scoring parameter in the schema. Do not add scoring fields to `tournaments`, `phases`, or `rounds`.
+- **PD must stay in sync.** Whenever `pf` or `pa` is updated on `group_standing`, the service layer must also recompute and write `pd = pf - pa` in the same UPDATE statement.
+- **Scoring config lives on `"match"` only.** `points_to_win` is the only scoring parameter in the schema. Do not add scoring fields to `tournaments`, `phase`, or `round`.
 - **Respect NULL semantics.** A NULL `pair_a_id` or `pair_b_id` on a match means the bracket slot is not yet filled — it is not an error. Do not add NOT NULL constraints to bracket slot columns.
 - **Bracket wiring is app-side.** The `next_match_id` chain is built by the service layer during bracket generation — not by database triggers or stored procedures.
 - **Tiebreakers are service-side.** Group standings position and second-place rankings are computed and written by the service layer after each group stage match completes. The DB stores the result, not the logic.
 - **Computed writes are atomic.** Both sides of a match-result standing update, each batch of standing position assignments, group member replacement, and each second-place ranking replacement must commit or roll back as one transaction. Do not implement these as independent row writes.
 - **Monetary values are INTEGER in IDR.** Never use DECIMAL or FLOAT for money columns.
-- **`player_registrations` uses hard delete.** Registration is an immutable event record. To undo a registration, hard delete the row. No soft delete, no `updated_at`.
+- **`player_registration` uses hard delete.** Registration is an immutable event record. To undo a registration, hard delete the row. No soft delete, no `updated_at`.
 - **UUIDs are app-generated.** Do not use `gen_random_uuid()` as a column default. The application layer provides the UUID on INSERT.
 - **All timestamps are TIMESTAMPTZ.** Never use TIMESTAMP WITHOUT TIME ZONE.
 - **Cascade deletes follow tournament scope.** Any table with `tournament_id` as a FK should use `ON DELETE CASCADE`. Records do not outlive their tournament.
