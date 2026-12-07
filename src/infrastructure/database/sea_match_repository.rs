@@ -1,5 +1,5 @@
 use async_trait::async_trait;
-use chrono::Utc;
+use chrono::{NaiveTime, Utc};
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, FromQueryResult,
     IntoActiveModel, Order, PaginatorTrait, QueryFilter, QueryOrder, QuerySelect, QueryTrait, Set,
@@ -34,6 +34,14 @@ use crate::infrastructure::database::match_third_place::{
 };
 use crate::infrastructure::database::tournament_access::check_tournament_access;
 use crate::infrastructure::database::tournament_integrity::ensure_round_in_tournament;
+
+/// Last whole second of a day, used as the inclusive upper bound for
+/// date filters. Evaluated at compile time, so the `None` arm can never
+/// be reached at runtime.
+const END_OF_DAY: NaiveTime = match NaiveTime::from_hms_opt(23, 59, 59) {
+    Some(time) => time,
+    None => panic!("23:59:59 is a valid time"),
+};
 
 pub struct SeaMatchRepository {
     db: Arc<DatabaseConnection>,
@@ -221,8 +229,8 @@ impl MatchRepository for SeaMatchRepository {
         }
 
         if let Some(date) = params.date {
-            let start_of_day = date.and_hms_opt(0, 0, 0).unwrap();
-            let end_of_day = date.and_hms_opt(23, 59, 59).unwrap();
+            let start_of_day = date.and_time(NaiveTime::MIN);
+            let end_of_day = date.and_time(END_OF_DAY);
             query = query.filter(
                 match_entity::Column::ScheduledAt
                     .gte(start_of_day)
@@ -533,8 +541,8 @@ impl MatchRepository for SeaMatchRepository {
         }
 
         if let Some(date) = params.date {
-            let start_of_day = date.and_hms_opt(0, 0, 0).unwrap();
-            let end_of_day = date.and_hms_opt(23, 59, 59).unwrap();
+            let start_of_day = date.and_time(NaiveTime::MIN);
+            let end_of_day = date.and_time(END_OF_DAY);
             query = query.filter(
                 match_entity::Column::ScheduledAt
                     .gte(start_of_day)
