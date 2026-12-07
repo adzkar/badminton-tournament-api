@@ -24,6 +24,15 @@ fn total(body: &Value) -> i64 {
     body["data"]["total"].as_i64().expect("missing total")
 }
 
+fn item_ids(body: &Value) -> Vec<String> {
+    body["data"]["items"]
+        .as_array()
+        .expect("missing items")
+        .iter()
+        .map(|item| item["id"].as_str().expect("missing item id").to_string())
+        .collect()
+}
+
 #[tokio::test]
 async fn search_input_is_literal_case_insensitive_and_safely_bound() {
     let test = TestDb::new().await;
@@ -228,5 +237,99 @@ async fn search_input_is_literal_case_insensitive_and_safely_bound() {
     assert_eq!(court.id.to_string(), court_body["data"]["items"][0]["id"]);
 
     assert_ne!(Uuid::nil(), pair.id);
+    test.cleanup().await;
+}
+
+#[tokio::test]
+async fn phase_search_treats_wildcards_apostrophes_and_injection_payloads_literally() {
+    let test = TestDb::new().await;
+    let mut fixtures = FixtureBuilder::new(&test.db);
+    let superadmin = fixtures.superadmin().await;
+    let tournament = fixtures.tournament(Some(superadmin.id)).await;
+    let percent_phase = fixtures
+        .phase_named(tournament.id, "Percent 100% Phase")
+        .await;
+    let underscore_phase = fixtures
+        .phase_named(tournament.id, "Underscore _ Phase")
+        .await;
+    let backslash_phase = fixtures
+        .phase_named(tournament.id, "Backslash \\%\\_ Phase")
+        .await;
+    let apostrophe_phase = fixtures
+        .phase_named(tournament.id, "Apostrophe ' Phase")
+        .await;
+    let plain_phase = fixtures
+        .phase_named(tournament.id, "Plain Group Phase")
+        .await;
+    let token = bearer_token(superadmin.id, &superadmin.email, &["superadmin"]);
+
+    let phases_uri = |search: &str| {
+        format!(
+            "/tournaments/{}/phases?{}",
+            tournament.id,
+            search_query(search)
+        )
+    };
+
+    let percent_body = get_list(&test.app, &token, phases_uri("%")).await;
+    assert_eq!(
+        2,
+        total(&percent_body),
+        "percent should match only literal percent characters"
+    );
+    let percent_ids = item_ids(&percent_body);
+    assert!(percent_ids.contains(&percent_phase.id.to_string()));
+    assert!(percent_ids.contains(&backslash_phase.id.to_string()));
+
+    let underscore_body = get_list(&test.app, &token, phases_uri("_")).await;
+    assert_eq!(
+        2,
+        total(&underscore_body),
+        "underscore should match only literal underscore characters"
+    );
+    let underscore_ids = item_ids(&underscore_body);
+    assert!(underscore_ids.contains(&underscore_phase.id.to_string()));
+    assert!(underscore_ids.contains(&backslash_phase.id.to_string()));
+
+    for search in ["\\%", "\\_", "\\%\\_"] {
+        let body = get_list(&test.app, &token, phases_uri(search)).await;
+        assert_eq!(
+            1,
+            total(&body),
+            "backslash/wildcard combination {search:?} was not treated literally"
+        );
+        assert_eq!(
+            backslash_phase.id.to_string(),
+            body["data"]["items"][0]["id"]
+        );
+    }
+
+    let apostrophe_body = get_list(&test.app, &token, phases_uri("'")).await;
+    assert_eq!(1, total(&apostrophe_body));
+    assert_eq!(
+        apostrophe_phase.id.to_string(),
+        apostrophe_body["data"]["items"][0]["id"]
+    );
+
+    for payload in ["' OR '1'='1", "'; DROP TABLE phase; --"] {
+        let body = get_list(&test.app, &token, phases_uri(payload)).await;
+        assert_eq!(
+            0,
+            total(&body),
+            "SQL-shaped payload did not behave as literal phase search input"
+        );
+    }
+
+    let control_body = get_list(&test.app, &token, phases_uri("Plain Group")).await;
+    assert_eq!(
+        1,
+        total(&control_body),
+        "ordinary phase substring search failed after SQL-shaped payloads"
+    );
+    assert_eq!(
+        plain_phase.id.to_string(),
+        control_body["data"]["items"][0]["id"]
+    );
+
     test.cleanup().await;
 }
