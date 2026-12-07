@@ -42,7 +42,7 @@ state, but they must not create or delete match rows.
 | `created` or `pending` | unseed one slot | same state | **Enforced now.** The selected slot is cleared. `pending` remains `pending` even when the match becomes partially or fully unseeded; legacy `created` rows remain `created`. |
 | `ongoing` / `completed` / `walkover` | unseed one slot | — | **Enforced now.** Rejected. |
 | `pending` | start | `ongoing` | **Enforced now.** Both pair slots must be filled. Sets `started_at`. The status update is not yet conditional/locked; start was outside the transactional completion/walkover slice and remains a separate lifecycle-hardening gap. |
-| `ongoing` | complete | `completed` | **Enforced now.** Both pair slots must be filled, winner must be one of those pairs and belong to the tournament, and scores must pass the conservative invariant below. When third-place topology is valid, the source result, winner advancement, deterministic semifinal-loser routing, participant snapshots, and eligible group-standing updates commit or roll back together. Downstream writes refuse occupied slots and non-`pending` downstream matches. Malformed or ambiguous third-place route resolution follows the deferred exception documented below. |
+| `ongoing` | complete | `completed` | **Enforced now.** Both pair slots must be filled, winner must be one of those pairs and belong to the tournament, and scores must pass the conservative invariant below. When third-place topology is valid, the source result, winner advancement, deterministic semifinal-loser routing, participant snapshots, and eligible group-standing updates commit or roll back together. Downstream writes treat a wired slot already containing the advancing winner as an idempotent no-op; other occupied slots and non-`pending` downstream matches reject. Malformed or ambiguous third-place route resolution follows the deferred exception documented below. |
 | `pending` or `ongoing` | walkover | `walkover` | **Currently enforced, provisional under DG-16.** Both pair slots must be filled, winner must be one of those pairs and belong to the tournament, and a non-blank `walkover_reason` is required. It uses the same transactional advancement/routing/standings contract as completion, including the deferred route-resolution exception. Whether walkover from `pending` remains legal is unresolved. |
 | `completed` | correct-score | `completed` | **Enforced now.** Scores must pass the conservative invariant below. Correction reverses dependent downstream state, deterministic third-place placement, group standings, and generated second-place ranking decisions in one transaction before reapplying the corrected result. See the correction policy for exact invariants and observability. |
 | `walkover` | correct-score | — | **Enforced now.** Rejected. Whether walkover correction should be allowed, and whether status remains `walkover`, is DG-17. |
@@ -51,7 +51,7 @@ state, but they must not create or delete match rows.
 | `created` / `pending` / `ongoing` | update scheduling/config | unchanged | **Enforced now as currently implemented.** Court ownership is validated. Completed and walkover matches are rejected. Updating an ongoing match is currently allowed and should be treated as legacy behavior until lifecycle mutation policy is finalized. |
 | `completed` / `walkover` | update scheduling/config | — | **Enforced now.** Rejected as terminal-state mutation. |
 | any state | clear schedule | unchanged | **Currently implemented.** Clears `court_id` and `scheduled_at` without a status guard. Terminal-state scheduling semantics have not been tightened in WS-03.1. |
-| downstream shell | winner advancement | unchanged `pending` | **Enforced now for completion/walkover.** The winner is written only into the wired empty slot of a `pending` downstream match. Occupied slots, sibling-slot duplication, and non-`pending` downstream matches reject the whole lifecycle transaction. Legacy `created` downstream rows are not automatically activated by normal completion. |
+| downstream shell | winner advancement | unchanged `pending` | **Enforced now for completion/walkover.** The winner is written into the wired slot of a `pending` downstream match when that slot is empty. A wired slot already containing the advancing winner is an idempotent no-op success. A different occupant in the wired slot, winner duplication in the sibling slot when the wired slot is empty, and non-`pending` downstream matches reject the whole lifecycle transaction. Legacy `created` downstream rows are not automatically activated by normal completion. |
 
 ## Timestamp and result-field behavior
 
@@ -107,8 +107,10 @@ Completion and walkover share one transactional orchestration path:
    attempts without overwriting one another.
 2. The source status is changed with the WS-02 conditional status-transition primitive. A lost or
    invalid transition is a typed lifecycle conflict rather than a silent overwrite.
-3. Winner advancement requires the downstream match to remain `pending` and the wired slot to be
-   empty. The sibling slot is never overwritten. Third-place routing uses the conservative
+3. Winner advancement requires the downstream match to remain `pending`. If the wired slot
+   already contains the advancing winner, advancement is an idempotent no-op; otherwise the wired
+   slot must be empty. A different occupant or winner duplication in the sibling slot rejects.
+   The sibling slot is never overwritten. Third-place routing uses the conservative
    topology-derived slot contract documented below.
 4. Group standings are updated only when the match's round belongs to an active `group` phase and
    both participants share a group. If the round or phase is missing or soft-deleted, completion

@@ -23,6 +23,8 @@ Unless an endpoint is explicitly documented as public, endpoints marked for admi
 
 ## Soft-delete visibility and restore behavior
 
+The per-resource reference (detail, enrichment, parent/child visibility, and uniqueness interaction) is [Soft-Delete Visibility Rules](soft_delete_visibility.md). This section summarizes the cross-cutting contract.
+
 Administrative list endpoints that document `include_deleted` apply the same visibility filter to both the returned page and the `total` count. The default is `include_deleted=false`; public endpoints always behave as if it were false. Soft deletion is a visibility state rather than a cascading timestamp copy: child rows remain bound to their original tournament and may retain administrative audit visibility when `include_deleted=true`, while public and active operational queries omit deleted rows.
 
 Delete and restore operations are state-aware:

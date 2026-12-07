@@ -15,11 +15,11 @@ This document provides a comprehensive recap of the implementation status, mappi
 | Communities & Players    | 4      | 4                      | ✅ Complete | None |
 | Groups & Standings       | 4      | 4                      | ✅ Complete | Multi-way head-to-head sophistication remains outside the current contract |
 | Courts                   | 1      | 1                      | ✅ Complete | Court/time conflict detection is not implemented |
-| Phases, Rounds & Matches | 4      | 4                      | ✅ Complete | Reset remains the limited operation; walkover correction is decision-gated (DG-17) |
-| Financial Ledger         | 2      | 2                      | ✅ Complete | None |
-| Prizes                   | 1      | 1                      | ✅ Complete | Automatic final prize-rank creation remains decision-gated and unimplemented |
+| Phases, Rounds & Matches | 3      | 3                      | ⚠️ Routes complete; behavior partly open | `start` is not a locked/conditional transition and reset stays limited. Walkover correction (DG-17), final prize-rank automation (DG-10), and walkover `shuttles_used` capture (DG-18) are open. |
+| Financial Ledger         | 2      | 2                      | ⚠️ Routes complete; semantics interim | Type-5 `other` meaning (DG-08), credit settlement (DG-09), shuttle-usage ledger integration (DG-18), and billing due dates (DG-20) are open. |
+| Prizes                   | 1      | 1                      | ⚠️ Manual workflow only | Automatic final prize-rank creation (DG-10) and shuttle-derived deductions (DG-18) are not implemented. |
 
-## **Overall Progress: 21/21 schema entities have API/service coverage (100.0%); functional limitations are listed separately** |
+## **Overall Progress: 20/20 physical tables have API/service coverage. That is route coverage, not functional completeness: open decision gates are marked ⚠️ above and listed per module.**
 
 ## 🎯 Presentation Progress
 
@@ -46,14 +46,14 @@ This document provides a comprehensive recap of the implementation status, mappi
 - [x] Group standings tracking
 - [x] Second place rankings
 
-### Phase 4: Match Management (✅ Complete)
+### Phase 4: Match Management (⚠️ Routes complete; DG-10, DG-17, DG-18 open)
 
 - [x] Phase management (group, playoff, knockout)
 - [x] Round management
 - [x] Match scheduling and scoring
 - [x] Bracket progression
 
-### Phase 5: Financial Management (✅ Complete)
+### Phase 5: Financial Management (⚠️ Routes complete; DG-08, DG-09, DG-18, DG-20 open)
 
 - [x] Transaction type management (read-only)
 - [x] Transaction tracking with CRUD operations
@@ -62,7 +62,7 @@ This document provides a comprehensive recap of the implementation status, mappi
 - [x] Outstanding payment calculations and receipt tracking
 - [x] Comprehensive billing summaries with pagination
 
-### Phase 6: Prize Distribution (✅ Completed)
+### Phase 6: Prize Distribution (⚠️ Manual workflow only; DG-10 open)
 
 - [x] Prize rank management
 - [x] Manual shuttle-deduction input
@@ -147,7 +147,7 @@ POST   /tournaments/{id}/restore (superadmin)
 - `communities` - Tournament-scoped communities (soft delete)
 - `players` - Individual participants (soft delete)
 - `player_pairs` - Doubles pairs (soft delete)
-- `player_registrations` - Registration events (hard delete, no soft delete)
+- `player_registration` - Registration events (hard delete, no soft delete)
 
 **API Routes:**
 
@@ -189,8 +189,8 @@ GET    /tournaments/{tournament_id}/player-registrations/summary (admin, superad
 **Implementation Notes:**
 
 - ✅ Soft delete for communities, players, player_pairs
-- ✅ Hard delete for player_registrations (as per schema)
-- ✅ No `updated_at` on player_registrations (immutable event)
+- ✅ Hard delete for `player_registration` (as per schema)
+- ✅ No `updated_at` on `player_registration` (immutable event)
 - ✅ Minimized `/public` endpoints for QR-based self-registration; unprefixed registration routes are staff-only
 - ✅ Contextual access for admins
 - ✅ Registration status integrated into player/pair DTOs
@@ -205,8 +205,8 @@ GET    /tournaments/{tournament_id}/player-registrations/summary (admin, superad
 
 - `groups` - Logical groups (soft delete)
 - `group_members` - Group-to-pair assignments (hard delete)
-- `group_standings` - Computed standings (update only, no delete)
-- `second_place_rankings` - Runner-up rankings (update only, no delete)
+- `group_standing` - Computed standings (update only, no delete)
+- `second_place_ranking` - Runner-up rankings (update only, no delete)
 
 **API Routes:**
 
@@ -243,8 +243,8 @@ POST   /tournaments/{tournament_id}/second-place-rankings/generate
 
 - ✅ groups - Fully implemented (model, repository, service, dto, handler, routes)
 - ✅ group_members - Managed internally via group service (no standalone CRUD endpoints by design)
-- ✅ group_standings - Fully implemented as read-only (GET by group, GET all by tournament); write operations are auto-computed on eligible group-phase match completion
-- ✅ second_place_rankings - Fully implemented (model, repository, service, dto, handler, routes)
+- ✅ `group_standing` - Fully implemented as read-only (GET by group, GET all by tournament); write operations are auto-computed on eligible group-phase match completion
+- ✅ `second_place_ranking` - Fully implemented (model, repository, service, dto, handler, routes)
 
 **Gaps:** Standings positions and head-to-head tiebreaks use the conservative documented exact-two-way/evidence-agreement policy; broader multi-way tiebreak sophistication remains outside the current contract.
 
@@ -279,13 +279,13 @@ POST   /tournaments/{tournament_id}/courts/{id}/restore  (admin, superadmin)
 
 ---
 
-### 6. Phases, Rounds & Matches (✅ Complete)
+### 6. Phases, Rounds & Matches (⚠️ Routes complete; behavior partly open)
 
 **Schema Tables:**
 
-- `phases` - Tournament phases (group, playoff, knockout) (soft delete)
-- `rounds` - Rounds within phases (soft delete)
-- `matches` - Individual matches (NO DELETE - permanent)
+- `phase` - Tournament phases (group, playoff, knockout) (soft delete)
+- `round` - Rounds within phases (soft delete)
+- `"match"` - Individual matches (NO DELETE - permanent)
 
 **API Routes:**
 
@@ -329,11 +329,13 @@ POST   /tournaments/{tournament_id}/brackets/generate
 - Tournament format determined by which phases exist
 - Bracket progression via `next_match_id` and `next_match_slot`
 - When match completes, winner advances to next match
-- Final-match prize-rank automation is intended but **not currently implemented**; behavior is decision-gated in WS-03.6
+- Final-match prize-rank automation is **not implemented**. It is open under DG-10, and prize ranks are manual until that gate is decided.
+- Walkover `shuttles_used` capture is **incomplete** under DG-18: the walkover endpoint does not accept it, and no shuttle-usage ledger rows are generated from match data.
 - No delete on matches (corrections via UPDATE only)
 - `points_to_win` configurable per match
 - Match statuses: `pending` canonical for new rows, `created` legacy, `ongoing`, `completed`, `walkover`
-- Denormalized participant player/community fields follow the materialized assignment-snapshot contract in ADR-0010
+- Denormalized participant player/community fields follow the materialized assignment-snapshot contract in ADR-0010. Participant-slot writes refresh them in the same transaction under the match row lock, and mutation responses return the post-refresh row (#78).
+- Second-place advancement follows ADR-0009: an active playoff phase makes lower-ranked runner-ups `playoff`-eligible, and otherwise they are `eliminated` (#77).
 
 **Complex Business Logic:**
 
@@ -344,18 +346,25 @@ POST   /tournaments/{tournament_id}/brackets/generate
 
 **Implementation Status:**
 
-- ✅ phases - Fully implemented (model, repository, service, dto, handler, routes)
-- ✅ rounds - Fully implemented (model, repository, service, dto, handler, routes)
-- ✅ matches - Fully implemented (model, repository, service, dto, handler, routes) including bracket generation, seeding, start, complete, walkover, correction, reset, and schedule operations. Completion and walkover use transactional bracket/standings side effects; correction performs the transactional full-reversal workflow, and reset remains the limited operation documented in `docs/match_state_machine.md`.
-- ✅ match_sets - Not required by design; aggregate scores (winner_score/loser_score) on the matches table are sufficient; per-set breakdown is out of scope
+- ✅ `phase` - Fully implemented (model, repository, service, dto, handler, routes)
+- ✅ `round` - Fully implemented (model, repository, service, dto, handler, routes)
+- ✅ `"match"` - Fully implemented (model, repository, service, dto, handler, routes) including bracket generation, seeding, start, complete, walkover, correction, reset, and schedule operations. Completion and walkover use transactional bracket/standings side effects; correction performs the transactional full-reversal workflow, and reset remains the limited operation documented in `docs/match_state_machine.md`.
+- ✅ Per-set breakdown - Not required by design; aggregate scores (`winner_score`/`loser_score`) on `"match"` are sufficient; per-set breakdown is out of scope
 
-**Gaps:** Reset remains the limited operation — it clears the current row's result and removes a verified semifinal loser only from its deterministic third-place slot, without reversing downstream state; walkover correction is decision-gated (DG-17); court/time conflict detection is not implemented; automatic final prize-rank creation remains decision-gated and unimplemented.
+**Gaps:**
+
+- Reset remains the limited operation. It clears the current row's result and removes a verified semifinal loser only from its deterministic third-place slot, without reversing downstream state.
+- `start` is not a conditional or locked status transition.
+- Walkover correction is decision-gated (DG-17).
+- Court/time conflict detection is not implemented.
+- Automatic final prize-rank creation is open (DG-10).
+- Walkover shuttle capture and the shuttle financial contract are open (DG-18).
 
 **Priority:** Critical - Core tournament functionality
 
 ---
 
-### 7. Financial Ledger (✅ Complete)
+### 7. Financial Ledger (⚠️ Routes complete; semantics interim)
 
 **Schema Tables:**
 
@@ -382,8 +391,9 @@ POST   /tournaments/{tournament_id}/transactions/{id}/restore
 
 - Transaction types seeded at migration
 - Running balance computed via SQL window function (never stored)
-- Amount signed: positive = money in, negative = money out
+- Amount signed: positive = money in, negative = money out. Types 1–2 must be positive and types 3–4 negative. Type 5 `other` accepts either sign pending DG-08. Enforced by the API and by `ck_transaction_type_sign`.
 - Payment methods: transfer, cash
+- Canonical semantics (sign matrix, payments, refunds, credit, shuttle/prize interaction): [Financial Ledger: Ledger Semantics](features/api_financial_ledger.md#ledger-semantics)
 
 **Seed Data for Transaction Types:**
 
@@ -402,7 +412,7 @@ INSERT INTO transaction_type (id, name) VALUES
 - ✅ transaction - Fully implemented with CRUD operations
 - ✅ billing - Business logic layer implemented on top of transactions
 
-**Business Logic Layer - Billing (✅ Complete):**
+**Business Logic Layer - Billing (⚠️ Interim per ADR-0004):**
 
 In addition to core transaction tracking, a comprehensive billing system provides financial insights:
 
@@ -428,17 +438,22 @@ GET /tournaments/{tournament_id}/billing/communities/{community_id}/summary
 - Community-level billing with pagination
 - RBAC: Admin and superadmin access only
 
-**Gaps:** None
+**Gaps (documented interim behavior, not final):**
 
-**Priority:** Complete - Core financial management implemented
+- **DG-08:** type 5 `other` stays an overloaded legacy type. Positive values count as shuttle overflow payments, and negative values (legacy shuttle usage or manual adjustments) are ignored by billing.
+- **DG-09:** credit is reported per bucket but never refunded, carried forward, or applied. Refund rows do not reduce billing paid totals or credit.
+- **DG-18:** shuttle usage cost is derived from match `shuttles_used`. No shuttle-usage ledger rows are created automatically, and walkover shuttle capture is undecided.
+- **DG-20:** outstanding-item `due_date` is always `null`.
+
+**Priority:** Routes and validation implemented; final ledger semantics depend on the open gates above
 
 ---
 
-### 8. Prizes (✅ Complete)
+### 8. Prizes (⚠️ Manual workflow only)
 
 **Schema Tables:**
 
-- `prize_ranks` - Final standings and prize amounts (soft delete)
+- `prize_rank` - Final standings and prize amounts (soft delete)
 
 **API Routes:**
 
@@ -454,13 +469,14 @@ POST   /tournaments/{tournament_id}/prize-ranks/{id}/restore
 **Implementation Requirements:**
 
 - Records final standings (1 = champion, 2 = runner-up, etc.)
-- `shuttle_deduction` is optional manual input defaulting to zero; automatic calculation from shuttle usage remains decision-gated and unimplemented
+- `shuttle_deduction` is optional manual input defaulting to zero; automatic calculation from shuttle usage is not implemented (DG-10/DG-18)
 - Net amount = gross_amount - shuttle_deduction and is derived by the service
-- Rows are currently created manually through POST; automatic creation when the Final match completes is decision-gated and not implemented
+- Rows are created manually through POST. Automatic creation when the Final completes is not implemented (DG-10). Correcting a final or third-place result does not update prize ranks and only logs a manual prize-review warning.
+- Prize ranks are not linked to `prize_payout` ledger transactions
 
 **Implementation Status:** ✅ Manual CRUD endpoints implemented with RBAC
 
-**Gaps:** Automatic final-match prize-rank creation and automatic shuttle-deduction calculation remain decision-gated and unimplemented.
+**Gaps:** Automatic final-match prize-rank creation (DG-10) and automatic shuttle-deduction calculation (DG-18) are not implemented.
 
 **Priority:** Complete for the manual prize-rank workflow; automation remains a separate decision-gated enhancement
 
@@ -488,17 +504,17 @@ POST   /tournaments/{tournament_id}/prize-ranks/{id}/restore
 | player_pairs          | Soft delete        | ✅ Implemented           | ✅     |
 | courts                | Soft delete        | ✅ Implemented           | ✅     |
 | groups                | Soft delete        | ✅ Implemented           | ✅     |
-| phases                | Soft delete        | ✅ Implemented           | ✅     |
-| rounds                | Soft delete        | ✅ Implemented           | ✅     |
+| phase                 | Soft delete        | ✅ Implemented           | ✅     |
+| round                 | Soft delete        | ✅ Implemented           | ✅     |
 | transaction           | Soft delete        | ✅ Implemented           | ✅     |
-| prize_ranks           | Soft delete        | ✅ Implemented           | ✅     |
+| prize_rank            | Soft delete        | ✅ Implemented           | ✅     |
 | user_roles            | Hard delete        | ✅ Implemented           | ✅     |
 | tournament_admins     | Hard delete        | ✅ Implemented           | ✅     |
-| player_registrations  | Hard delete        | ✅ Implemented           | ✅     |
+| player_registration   | Hard delete        | ✅ Implemented           | ✅     |
 | group_members         | Hard delete        | ✅ Implemented           | ✅     |
-| group_standings       | No delete          | ✅ No delete endpoints by design | ✅     |
-| second_place_rankings | No delete          | ✅ No delete endpoints by design | ✅     |
-| matches               | No delete          | ✅ No delete endpoints by design | ✅     |
+| group_standing        | No delete          | ✅ No delete endpoints by design | ✅     |
+| second_place_ranking  | No delete          | ✅ No delete endpoints by design | ✅     |
+| match                 | No delete          | ✅ No delete endpoints by design | ✅     |
 | roles                 | Seed only          | ✅ Implemented           | ✅     |
 | transaction_type      | Seed only          | ✅ Implemented           | ✅     |
 
@@ -529,7 +545,13 @@ POST   /tournaments/{tournament_id}/prize-ranks/{id}/restore
 | rbac_system.md               | ✅ Complete | -            | RBAC documentation        |
 | player_registration.md       | ✅ Complete | -            | Feature-specific doc      |
 | api_endpoints.md             | ✅ Complete | -            | Canonical endpoint contract |
-| implementation_recap.md      | ✅ New      | Now          | This document             |
+| endpoint_policy_matrix.md    | ✅ Complete | -            | Canonical authorization and public-endpoint matrix |
+| match_state_machine.md       | ✅ Complete | -            | Canonical match lifecycle; open gates marked |
+| database_constraint_inventory.md | ✅ Complete | -        | Constraint ownership and gate-pending rows |
+| soft_delete_visibility.md    | ✅ Complete | -            | Canonical soft-delete visibility rules |
+| features/api_financial_ledger.md | ⚠️ Interim | -          | Canonical ledger semantics; DG-08/09/18/20 open |
+| deployment_runbook.md        | ✅ Complete | -            | Migration and operations runbook |
+| implementation_recap.md      | ✅ Current  | -            | This document             |
 
 **Documentation Notes:**
 
@@ -566,7 +588,7 @@ The original implementation sequence is retained for historical context. All ite
 2. **Phases & Rounds** — phase and round management plus format structure.
 3. **Matches** — match operations, bracket generation/progression, seeding, winner advancement, and scheduling operations.
 4. **Financial Ledger** — transaction types, transaction tracking, running-balance computation, and billing read models.
-5. **Prizes** — manual prize-rank management with soft delete and restore.
+5. **Prizes** — manual prize-rank management with soft delete and restore. Automation is not part of the completed scope (DG-10).
 
 ---
 
@@ -635,9 +657,9 @@ Automated test coverage percentages are not maintained in this recap; use the cu
 
 ## 📅 Current Follow-up Areas
 
-The modules in this recap are implemented. Remaining work is enhancement or decision resolution rather than initial CRUD implementation:
+Every module in this recap has its routes implemented. The remaining work is resolving open decisions and hardening, not initial CRUD implementation:
 
-1. Resolve decision-gated match/scoring and prize-automation questions before implementing them.
+1. Resolve the open decision gates before implementing their behavior: DG-08 (transaction-type normalization), DG-10 (final prize-rank automation), DG-18 (walkover shuttle capture and shuttle-usage ledger integration), and the related DG-09, DG-17, and DG-20. Until then the interim behavior above is the documented contract.
 2. Maintain endpoint-policy and compatibility documentation alongside any route or response-surface change.
 3. Add integration coverage for critical match, registration, billing, and public viewer flows as those flows evolve.
 4. Evaluate court scheduling optimization and financial reporting dashboards as separate product enhancements.
@@ -646,8 +668,8 @@ The modules in this recap are implemented. Remaining work is enhancement or deci
 
 ## 📌 Conclusion
 
-The Badminton Tournament API implementation is complete across the schema modules summarized in this recap. The layered architecture, RBAC system, soft-delete policies, tournament-scoped access checks, match operations, financial ledger, billing read models, and manual prize-rank management are implemented.
+The Badminton Tournament API has route and service coverage for every schema module in this recap. Ledger semantics, prize automation, and parts of the match lifecycle are interim behind open decision gates, as marked ⚠️ above. The layered architecture, RBAC system, soft-delete policies, tournament-scoped access checks, match operations, financial ledger, billing read models, and manual prize-rank management are implemented.
 
 For current consumers, `docs/api_endpoints.md` is the canonical endpoint contract and `docs/endpoint_policy_matrix.md` is the canonical authentication, minimized-public-data, and abuse-control matrix. This recap is a module-level implementation summary and should not override those documents.
 
-**Overall Assessment:** Complete core implementation with clearly documented compatibility behavior and decision-gated future enhancements.
+**Overall Assessment:** The core implementation is functional. Interim behavior is documented explicitly wherever a decision gate (DG-08, DG-10, DG-18, and others) is still open.

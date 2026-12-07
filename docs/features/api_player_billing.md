@@ -21,6 +21,8 @@ Billing endpoints use endpoint-specific response wrappers containing only a top-
 
 ## Numeric representation
 
+Transaction types, sign rules, and refund, credit, and shuttle semantics are defined canonically in [Financial Ledger: Ledger Semantics](api_financial_ledger.md#ledger-semantics). This document describes the billing read models built on them.
+
 Individual ledger rows store `amount` as a signed 32-bit integer in IDR. Billing outputs that are calculated from multiple rows or priced shuttle usage — paid totals, outstanding totals, required totals, deposit consumption, and community aggregates — are represented as signed 64-bit integers so cumulative IDR values cannot silently wrap or truncate at the 32-bit boundary. Individual receipt rows still expose their stored transaction amount.
 
 ## Payment buckets and credit
