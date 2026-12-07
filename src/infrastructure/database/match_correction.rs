@@ -66,6 +66,13 @@ impl CorrectionOutcome {
     pub(crate) fn corrected_match(&self) -> &match_entity::Model {
         &self.corrected_match
     }
+
+    pub(crate) fn manual_prize_review_required(&self) -> bool {
+        manual_prize_review_required(
+            self.terminal_reset_count,
+            self.corrected_match.next_match_id,
+        )
+    }
 }
 
 pub(crate) struct CorrectionAudit {
@@ -116,10 +123,7 @@ impl CorrectionAudit {
             reset_actions = ?outcome.reset_actions,
             reset_match_count = outcome.reset_match_count,
             terminal_reset_count = outcome.terminal_reset_count,
-            manual_prize_review_required = manual_prize_review_required(
-                outcome.terminal_reset_count,
-                outcome.corrected_match.next_match_id,
-            ),
+            manual_prize_review_required = outcome.manual_prize_review_required(),
             invalidated_second_place_count = outcome.invalidated_second_place_count,
             correction_attempts = self.attempts,
             correction_successes = successes,

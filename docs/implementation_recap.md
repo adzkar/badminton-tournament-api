@@ -15,9 +15,9 @@ This document provides a comprehensive recap of the implementation status, mappi
 | Communities & Players    | 4      | 4                      | ✅ Complete | None |
 | Groups & Standings       | 4      | 4                      | ✅ Complete | Multi-way head-to-head sophistication remains outside the current contract |
 | Courts                   | 1      | 1                      | ✅ Complete | Court/time conflict detection is not implemented |
-| Phases, Rounds & Matches | 3      | 3                      | ⚠️ Routes complete; behavior partly open | `start` is not a locked/conditional transition and reset stays limited. Walkover correction (DG-17), final prize-rank automation (DG-10), and walkover `shuttles_used` capture (DG-18) are open. |
-| Financial Ledger         | 2      | 2                      | ⚠️ Routes complete; semantics interim | Type-5 `other` meaning (DG-08), credit settlement (DG-09), shuttle-usage ledger integration (DG-18), and billing due dates (DG-20) are open. |
-| Prizes                   | 1      | 1                      | ⚠️ Manual workflow only | Automatic final prize-rank creation (DG-10) and shuttle-derived deductions (DG-18) are not implemented. |
+| Phases, Rounds & Matches | 3      | 3                      | ⚠️ Routes complete; behavior partly open | `start` is not a locked/conditional transition and reset stays limited. Walkover correction (DG-17) is open. |
+| Financial Ledger         | 2      | 2                      | ⚠️ Routes complete; semantics interim | Type-5 `other` meaning (DG-08), credit settlement (DG-09), and billing due dates (DG-20) are open. |
+| Prizes                   | 1      | 1                      | ⚠️ Manual workflow (interim) | Prize money automation decided in ADR-0011, pending #32. |
 
 ## **Overall Progress: 20/20 physical tables have API/service coverage. That is route coverage, not functional completeness: open decision gates are marked ⚠️ above and listed per module.**
 
@@ -46,14 +46,14 @@ This document provides a comprehensive recap of the implementation status, mappi
 - [x] Group standings tracking
 - [x] Second place rankings
 
-### Phase 4: Match Management (⚠️ Routes complete; DG-10, DG-17, DG-18 open)
+### Phase 4: Match Management (⚠️ Routes complete; DG-17 open)
 
 - [x] Phase management (group, playoff, knockout)
 - [x] Round management
 - [x] Match scheduling and scoring
 - [x] Bracket progression
 
-### Phase 5: Financial Management (⚠️ Routes complete; DG-08, DG-09, DG-18, DG-20 open)
+### Phase 5: Financial Management (⚠️ Routes complete; DG-08, DG-09, DG-20 open)
 
 - [x] Transaction type management (read-only)
 - [x] Transaction tracking with CRUD operations
@@ -62,7 +62,7 @@ This document provides a comprehensive recap of the implementation status, mappi
 - [x] Outstanding payment calculations and receipt tracking
 - [x] Comprehensive billing summaries with pagination
 
-### Phase 6: Prize Distribution (⚠️ Manual workflow only; DG-10 open)
+### Phase 6: Prize Distribution (⚠️ Manual workflow; money automation pending #32)
 
 - [x] Prize rank management
 - [x] Manual shuttle-deduction input
@@ -329,8 +329,8 @@ POST   /tournaments/{tournament_id}/brackets/generate
 - Tournament format determined by which phases exist
 - Bracket progression via `next_match_id` and `next_match_slot`
 - When match completes, winner advances to next match
-- Final-match prize-rank automation is **not implemented**. It is open under DG-10, and prize ranks are manual until that gate is decided.
-- Walkover `shuttles_used` capture is **incomplete** under DG-18: the walkover endpoint does not accept it, and no shuttle-usage ledger rows are generated from match data.
+- Prize-rank placement is manual ([ADR-0011](adr/0011-keep-prize-placement-manual-and-derive-prize-money.md)).
+- Walkover accepts an optional non-negative `shuttles_used`; shuttle cost is derived, with no automatic ledger rows (ADR-0011).
 - No delete on matches (corrections via UPDATE only)
 - `points_to_win` configurable per match
 - Match statuses: `pending` canonical for new rows, `created` legacy, `ongoing`, `completed`, `walkover`
@@ -357,8 +357,6 @@ POST   /tournaments/{tournament_id}/brackets/generate
 - `start` is not a conditional or locked status transition.
 - Walkover correction is decision-gated (DG-17).
 - Court/time conflict detection is not implemented.
-- Automatic final prize-rank creation is open (DG-10).
-- Walkover shuttle capture and the shuttle financial contract are open (DG-18).
 
 **Priority:** Critical - Core tournament functionality
 
@@ -442,7 +440,6 @@ GET /tournaments/{tournament_id}/billing/communities/{community_id}/summary
 
 - **DG-08:** type 5 `other` stays an overloaded legacy type. Positive values count as shuttle overflow payments, and negative values (legacy shuttle usage or manual adjustments) are ignored by billing.
 - **DG-09:** credit is reported per bucket but never refunded, carried forward, or applied. Refund rows do not reduce billing paid totals or credit.
-- **DG-18:** shuttle usage cost is derived from match `shuttles_used`. No shuttle-usage ledger rows are created automatically, and walkover shuttle capture is undecided.
 - **DG-20:** outstanding-item `due_date` is always `null`.
 
 **Priority:** Routes and validation implemented; final ledger semantics depend on the open gates above
@@ -469,16 +466,16 @@ POST   /tournaments/{tournament_id}/prize-ranks/{id}/restore
 **Implementation Requirements:**
 
 - Records final standings (1 = champion, 2 = runner-up, etc.)
-- `shuttle_deduction` is optional manual input defaulting to zero; automatic calculation from shuttle usage is not implemented (DG-10/DG-18)
+- Interim until #32: `gross_amount` and `shuttle_deduction` (default zero) are manual input
 - Net amount = gross_amount - shuttle_deduction and is derived by the service
-- Rows are created manually through POST. Automatic creation when the Final completes is not implemented (DG-10). Correcting a final or third-place result does not update prize ranks and only logs a manual prize-review warning.
-- Prize ranks are not linked to `prize_payout` ledger transactions
+- Placement is manual through POST (ADR-0011). Correcting a final or third-place result does not update prize ranks; the correction response and log flag a manual prize review.
+- Interim until #32: prize ranks are not linked to `prize_payout` ledger transactions
 
 **Implementation Status:** ✅ Manual CRUD endpoints implemented with RBAC
 
-**Gaps:** Automatic final-match prize-rank creation (DG-10) and automatic shuttle-deduction calculation (DG-18) are not implemented.
+**Gaps:** Per-rank prize configuration, calculated gross and deduction, mark-as-paid ledger rows, payout locking, and void (#32).
 
-**Priority:** Complete for the manual prize-rank workflow; automation remains a separate decision-gated enhancement
+**Priority:** Manual workflow works; money automation is tracked in #32
 
 ---
 
@@ -588,7 +585,7 @@ The original implementation sequence is retained for historical context. All ite
 2. **Phases & Rounds** — phase and round management plus format structure.
 3. **Matches** — match operations, bracket generation/progression, seeding, winner advancement, and scheduling operations.
 4. **Financial Ledger** — transaction types, transaction tracking, running-balance computation, and billing read models.
-5. **Prizes** — manual prize-rank management with soft delete and restore. Automation is not part of the completed scope (DG-10).
+5. **Prizes** — manual prize-rank management with soft delete and restore. Money automation is pending #32 (ADR-0011).
 
 ---
 
@@ -620,8 +617,8 @@ Automated test coverage percentages are not maintained in this recap; use the cu
 2. **Preserve compatibility explicitly**
    - Follow ADR-0005 for successful create/update/delete/restore responses. Any move to REST-conventional 201/204 responses requires a superseding ADR and migration plan.
 
-3. **Keep decision-gated behavior marked as unimplemented**
-   - Automatic prize-rank creation and automatic shuttle-deduction calculation must remain clearly marked as decision-gated until their owning decisions are resolved.
+3. **Keep unresolved decision-gated behavior marked as unimplemented**
+   - Once a decision is resolved, replace gate-pending wording with the ADR link and the current implementation status; reserve decision-gated wording for gates that remain open.
 
 ### Workflow Maintenance Recommendations
 
@@ -659,7 +656,7 @@ Automated test coverage percentages are not maintained in this recap; use the cu
 
 Every module in this recap has its routes implemented. The remaining work is resolving open decisions and hardening, not initial CRUD implementation:
 
-1. Resolve the open decision gates before implementing their behavior: DG-08 (transaction-type normalization), DG-10 (final prize-rank automation), DG-18 (walkover shuttle capture and shuttle-usage ledger integration), and the related DG-09, DG-17, and DG-20. Until then the interim behavior above is the documented contract.
+1. Resolve the open decision gates before implementing their behavior: DG-08 (transaction-type normalization), DG-09, DG-17, and DG-20. Until then the interim behavior above is the documented contract.
 2. Maintain endpoint-policy and compatibility documentation alongside any route or response-surface change.
 3. Add integration coverage for critical match, registration, billing, and public viewer flows as those flows evolve.
 4. Evaluate court scheduling optimization and financial reporting dashboards as separate product enhancements.
@@ -672,4 +669,4 @@ The Badminton Tournament API has route and service coverage for every schema mod
 
 For current consumers, `docs/api_endpoints.md` is the canonical endpoint contract and `docs/endpoint_policy_matrix.md` is the canonical authentication, minimized-public-data, and abuse-control matrix. This recap is a module-level implementation summary and should not override those documents.
 
-**Overall Assessment:** The core implementation is functional. Interim behavior is documented explicitly wherever a decision gate (DG-08, DG-10, DG-18, and others) is still open.
+**Overall Assessment:** The core implementation is functional. Interim behavior is documented explicitly wherever a decision gate (DG-08 and others) is still open.

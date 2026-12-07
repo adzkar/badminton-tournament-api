@@ -344,7 +344,7 @@ Mark the match as `completed` and trigger bracket advancement.
 }
 ```
 
-`shuttles_used` is optional.
+`shuttles_used` is optional and non-negative. Unlike walkover and correct-score, omitting it on completion clears any previously stored count.
 
 **Constraints:** The match must be `ongoing`, both `pair_a_id` and `pair_b_id` must be non-null, and the winner must be one of those pairs. The service rejects unseeded matches with `Match not fully seeded`. Scores must be nonnegative and `winner_score` must be greater than `loser_score`; stricter badminton scoring rules remain decision-gated under DG-04. The server derives `loser_id` as the non-winning pair.
 
@@ -365,7 +365,7 @@ Mark the match as `completed` and trigger bracket advancement.
   - Writes `winner_id` into the `next_match_id` slot (`pair_a_id` or `pair_b_id`) of the next match only when that downstream match is still `pending` and the wired slot is empty. Occupied slots, sibling duplication, or a non-`pending` downstream match reject the whole completion transaction.
   - Generated downstream shells are already `pending`; legacy `created` rows are not automatically activated by normal completion.
 - **If this is a verified semifinal with a configured third-place match:** routes the loser into the deterministic third-place slot matching the semifinal's championship-feeding slot (`pair_a` → `pair_a`, `pair_b` → `pair_b`). Matches that do not satisfy the semifinal topology invariant — including quarterfinals, finals, and non-semifinal playoff matches — are not routed, regardless of their round or phase label. Routing uses bracket topology rather than round display names, ignores soft-deleted rounds, accepts legacy `created` third-place shells and activates them once both slots are filled, refuses to overwrite an occupied deterministic slot or mutate a progressed third-place match, and never silently guesses among duplicate topology candidates. Malformed or ambiguous third-place route resolution does not block recording the source result and winner advancement; the topology conflict is returned after those core effects commit, leaving third-place routing for a later correction. See [Match State Machine](../match_state_machine.md#conservative-third-place-routing-identity).
-- **If this is the Final** (`next_match_id = null`): no downstream match is updated and its loser is not routed to third place. Automatic prize-rank writes are **not currently implemented**; final prize-rank behavior is decision-gated and tracked in WS-03.6 (#26).
+- **If this is the Final** (`next_match_id = null`): no downstream match is updated and its loser is not routed to third place. Prize ranks are not written automatically; placement is manual ([ADR-0011](../adr/0011-keep-prize-placement-manual-and-derive-prize-money.md)).
 
 **Response `200`:** Returns the completed match.
 
@@ -380,13 +380,14 @@ Mark the match as `walkover`. Follows same bracket progression as `complete`.
 ```json
 {
   "winner_id": "...",
-  "walkover_reason": "Pair B did not show up at scheduled time"
+  "walkover_reason": "Pair B did not show up at scheduled time",
+  "shuttles_used": 1
 }
 ```
 
 **Constraints:** The match must currently be `pending` or `ongoing`, both `pair_a_id` and `pair_b_id` must be non-null, and the winner must be one of those pairs. The service rejects unseeded matches with `Match not fully seeded`. The server derives `loser_id` as the non-winning pair. Walkover from `pending` is currently allowed but remains provisional under DG-16.
 
-`walkover_reason` is **required** and must not be blank.
+`walkover_reason` is **required** and must not be blank. `shuttles_used` is optional and non-negative; when omitted, the stored value is kept.
 
 **Server-side effects:** Uses the same atomic bracket, third-place, and phase-aware standings transaction as `/complete`, including its deferred exception for malformed or ambiguous third-place route resolution. The only differences are:
 
@@ -422,11 +423,11 @@ Rewrite the recorded result of a `completed` match. Walkover matches are current
 }
 ```
 
-Scores use the same conservative invariant as completion: nonnegative and `winner_score > loser_score`. Correction uses the transactional full-reversal workflow documented in [Match State Machine](../match_state_machine.md#correction-policy-full-reversal-workflow): dependent downstream matches are recursively reset while sibling feeder slots are preserved, third-place participants are re-routed deterministically, group standings are recomputed exactly, and previously generated second-place ranking decisions are invalidated for manual regeneration. Any validation or topology failure rolls back the entire correction.
+Scores use the same conservative invariant as completion: nonnegative and `winner_score > loser_score`. `shuttles_used` is optional and non-negative; when omitted, the stored value is kept. Correction uses the transactional full-reversal workflow documented in [Match State Machine](../match_state_machine.md#correction-policy-full-reversal-workflow): dependent downstream matches are recursively reset while sibling feeder slots are preserved, third-place participants are re-routed deterministically, group standings are recomputed exactly, and previously generated second-place ranking decisions are invalidated for manual regeneration. Any validation or topology failure rolls back the entire correction.
 
-Prize-rank rows are not automatically mutated because prize automation remains decision-gated under #26; correcting a terminal match itself or resetting terminal downstream matches emits an audit warning requiring manual prize review.
+Prize-rank rows are not mutated ([ADR-0011](../adr/0011-keep-prize-placement-manual-and-derive-prize-money.md)); correcting a match with no downstream winner match, or resetting terminal downstream matches, sets `manual_prize_review_required`.
 
-**Response `200`:** Returns the flat `MatchListDto` for the updated match.
+**Response `200`:** Returns the flat `MatchListDto` fields plus `manual_prize_review_required`.
 
 ---
 

@@ -76,6 +76,12 @@ pub struct WalkoverMatchParams {
     pub walkover_reason: String,
     pub winner_score: i16,
     pub loser_score: i16,
+    pub shuttles_used: Option<i16>,
+}
+
+pub struct CorrectedMatch {
+    pub match_: Match,
+    pub manual_prize_review_required: bool,
 }
 
 #[async_trait]
@@ -117,7 +123,7 @@ pub trait MatchRepository: Send + Sync {
         id: Uuid,
         params: CorrectScoreParams,
         context: CorrectScoreContext,
-    ) -> Result<Match, AppError>;
+    ) -> Result<CorrectedMatch, AppError>;
     async fn reset(&self, id: Uuid) -> Result<Match, AppError>;
     async fn clear_schedule(&self, id: Uuid) -> Result<Match, AppError>;
     async fn check_tournament_access(

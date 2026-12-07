@@ -142,7 +142,7 @@ One row per tournament event. Financial parameters live here since they can diff
 | `ended_at`         | DATE         | NULL                      |                                |
 | `registration_fee` | INTEGER      | NOT NULL, DEFAULT 0       | Per person, in IDR             |
 | `shuttle_deposit`  | INTEGER      | NOT NULL, DEFAULT 0       | Per person, in IDR             |
-| `shuttle_price`    | INTEGER      | NOT NULL, DEFAULT 0       | Per shuttlecock, in IDR        |
+| `shuttle_price`    | INTEGER      | NOT NULL, DEFAULT 0       | Price per player per shuttle, in IDR |
 | `status`           | VARCHAR      | NOT NULL, DEFAULT 'draft' | `draft`, `active`, `completed`; no declared length |
 | `created_by`       | UUID         | FK → `users.id`           |                                |
 | `created_at`       | TIMESTAMPTZ  | NOT NULL, DEFAULT now()   |                                |
@@ -405,7 +405,7 @@ When a match is marked `completed`, the service layer:
 
 When a match is marked `walkover`, the service layer follows the same progression steps (1–4) but must also set `walkover_reason` explaining why. The winning pair still advances normally. Advancement writes into the wired slot of a `pending` downstream match when that slot is empty. If the wired slot already contains the advancing winner, advancement is an idempotent no-op success. A different occupant or a non-`pending` downstream match rejects the whole lifecycle transaction; when the wired slot is empty, winner duplication in the sibling slot also rejects it (see [Match State Machine](match_state_machine.md)).
 
-For the **Final**, `next_match_id` is NULL. No downstream match is updated. Automatic prize-rank writes are **not implemented**: final prize-rank automation is open under DG-10, and prize ranks remain manual until that gate is decided.
+For the **Final**, `next_match_id` is NULL. No downstream match is updated. Prize ranks are not written automatically; placement is manual ([ADR-0011](adr/0011-keep-prize-placement-manual-and-derive-prize-money.md)).
 
 ## 7. Financial Ledger
 
@@ -469,7 +469,7 @@ ORDER BY t.transacted_at, t.created_at, t.id;
 
 ### `prize_rank`
 
-Records final standings and prize amounts. Rows are created manually; `shuttle_deduction` is manual input and `net_amount = gross_amount - shuttle_deduction` is computed by the service and enforced by `ck_prize_rank_net_amount`. Automatic creation and shuttle-derived deductions are incomplete pending DG-10 and DG-18.
+Records final standings and prize amounts. Placement is manual ([ADR-0011](adr/0011-keep-prize-placement-manual-and-derive-prize-money.md)). The decided contract derives `gross_amount` from per-rank prize configuration and `shuttle_deduction` from the unpaid shuttle balance capped at gross. **Interim until #32:** both are manual input. `net_amount = gross_amount - shuttle_deduction` is computed by the service and enforced by `ck_prize_rank_net_amount`.
 
 | Column              | Type        | Constraints                             | Notes                                              |
 | ------------------- | ----------- | --------------------------------------- | -------------------------------------------------- |
@@ -478,7 +478,7 @@ Records final standings and prize amounts. Rows are created manually; `shuttle_d
 | `rank`              | INTEGER     | NOT NULL                                | 1 = champion, 2 = runner-up, 3 = joint third, etc. Positive; intentionally not unique |
 | `pair_id`           | UUID        | FK → `player_pairs.id` ON DELETE CASCADE | Unique among live rows per tournament             |
 | `gross_amount`      | INTEGER     | NOT NULL                                | Total prize before deductions, in IDR              |
-| `shuttle_deduction` | INTEGER     | NOT NULL, DEFAULT 0                     | Manual input in IDR; automatic derivation from shuttle usage is not implemented (DG-10/DG-18) |
+| `shuttle_deduction` | INTEGER     | NOT NULL, DEFAULT 0                     | In IDR. Interim manual input; #32 derives it (ADR-0011) |
 | `net_amount`        | INTEGER     | NOT NULL                                | `gross_amount - shuttle_deduction`, in IDR         |
 | `created_at`        | TIMESTAMPTZ | NOT NULL, DEFAULT now()                 |                                                    |
 | `updated_at`        | TIMESTAMPTZ | NOT NULL, DEFAULT now()                 |                                                    |
