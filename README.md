@@ -7,7 +7,7 @@ A comprehensive tournament management system built with Rust, Axum, and PostgreS
 - **Tournament Management**: Create and manage tournaments with flexible formats (group stages, playoffs, knockouts)
 - **Player & Player Pair Registration**: Register individual players and player pairs for doubles competitions
 - **Match Management**: Schedule matches, track scores, and manage tournament progression
-- **Financial Ledger**: Complete prize money and transaction tracking
+- **Financial Ledger**: Signed transaction ledger with computed running balances and billing read models (some semantics are interim pending open decision gates; see the ledger semantics document)
 - **User Authentication**: JWT authentication with current user/role validation and role-based access control
 - **Community Management**: Organize tournaments by communities/clubs
 
@@ -145,9 +145,9 @@ src/
 The database uses a comprehensive normalized schema with the following key features:
 
 - **UUID Primary Keys**: Application-generated for distributed safety
-- **Soft Deletes**: Most tables use `deleted_at` for soft deletion
-- **Immutable Match Records**: Match scores are permanent (updates only)
-- **Financial Ledger**: Complete audit trail for all monetary transactions
+- **Soft Deletes**: Most tables use `deleted_at` for soft deletion; visibility and restore rules are in [docs/soft_delete_visibility.md](docs/soft_delete_visibility.md)
+- **Permanent Match Records**: Match rows are never deleted; results change only through the transactional correction workflow
+- **Financial Ledger**: Signed ledger rows with soft delete and restore; semantics in [docs/features/api_financial_ledger.md](docs/features/api_financial_ledger.md#ledger-semantics)
 - **Timezone-aware Timestamps**: All timestamps use `TIMESTAMPTZ`
 
 For detailed schema information, see [docs/database_schema.md](docs/database_schema.md)
@@ -160,6 +160,8 @@ For detailed schema information, see [docs/database_schema.md](docs/database_sch
 - [Match State Machine](docs/match_state_machine.md) - Match lifecycle states, transitions, validation, and decision gates
 - [Database Integrity Preflight](docs/database_integrity_preflight.md) - Constraint preflight and migration-safety procedure
 - [Database Constraint Inventory](docs/database_constraint_inventory.md) - Constraint decisions, implementation status, and gate-pending rows
+- [Soft-Delete Visibility Rules](docs/soft_delete_visibility.md) - Per-resource list/detail/count/enrichment, restore, parent/child, and uniqueness behavior for soft-deleted rows
+- [Financial Ledger Semantics](docs/features/api_financial_ledger.md#ledger-semantics) - Canonical transaction types, sign matrix, payment/refund/credit semantics, running-balance ordering, and shuttle/prize interactions
 - [Deployment and Migration Runbook](docs/deployment_runbook.md) - Container rollout, migration, backup, rollback, and verification procedure
 - [Project Architecture](docs/axum_project_architecture.md) - Architecture patterns
 - [Architecture Decision Records](docs/adr/README.md) - Decision index, process, and ADR template
@@ -176,6 +178,9 @@ For detailed schema information, see [docs/database_schema.md](docs/database_sch
 - [Player Registration](docs/features/player_registration.md) - Player and pair registration workflow
 - [Groups Module](docs/features/groups_module.md) - Tournament group management
 - [API Bracket Standings](docs/features/api_bracket_standings.md) - Tournament bracket calculations
+- [Financial Ledger](docs/features/api_financial_ledger.md) - Transaction endpoints and canonical ledger semantics
+- [Player Billing](docs/features/api_player_billing.md) - Outstanding, receipts, and billing summaries
+- [Prize Ranks](docs/features/prize_ranks_module.md) - Manual prize-rank workflow
 
 ## Development
 
