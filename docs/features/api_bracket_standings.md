@@ -124,12 +124,13 @@ To avoid joining through pairs/players for the most common filters, the `matches
 | `community_a_id` | UUID | Direct reference to pair_a's community_id |
 | `community_b_id` | UUID | Direct reference to pair_b's community_id |
 
-These columns are populated:
+These columns are materialized assignment snapshots, not live derived values; see [ADR-0009](../adr/0009-materialize-match-participant-snapshots-at-assignment-writes.md). They are populated or cleared when participant slots are written:
 
-- When a match is created (if pairs are known)
-- When a match is seeded via `/seed` or filled through bracket advancement
+- when a match is created with initial pairs;
+- when a match is seeded, reseeded, or unseeded;
+- when winner advancement or third-place routing fills a slot, or correction/reset reversal clears and reapplies one.
 
-They are not currently recomputed automatically if a pair's composition changes after those writes.
+They are not recomputed on reads and are not automatically recomputed if a pair's composition or related player/community rows change independently. Starting or completing a match does not refresh them because participant slots do not change. Later pair or player soft-deletion does not erase an occupied slot's snapshot; clearing the participant slot clears that slot's snapshot columns. Mutation responses for participant writes use the post-refresh row.
 
 **Indexes on denormalized columns:**
 

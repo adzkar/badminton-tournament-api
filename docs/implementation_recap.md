@@ -333,6 +333,7 @@ POST   /tournaments/{tournament_id}/brackets/generate
 - No delete on matches (corrections via UPDATE only)
 - `points_to_win` configurable per match
 - Match statuses: `pending` canonical for new rows, `created` legacy, `ongoing`, `completed`, `walkover`
+- Denormalized participant player/community fields follow the materialized assignment-snapshot contract in ADR-0009
 
 **Complex Business Logic:**
 

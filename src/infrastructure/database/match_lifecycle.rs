@@ -1,8 +1,5 @@
 use chrono::Utc;
-use sea_orm::{
-    ActiveModelTrait, ColumnTrait, ConnectionTrait, DatabaseTransaction, EntityTrait, QueryFilter,
-    Set,
-};
+use sea_orm::{ActiveModelTrait, DatabaseTransaction, EntityTrait, Set};
 use std::collections::HashMap;
 use std::str::FromStr;
 use uuid::Uuid;
@@ -11,11 +8,12 @@ use crate::domain::models::match_model::{MatchStatus, NextMatchSlot};
 use crate::domain::repositories::group_standing_repository::MatchStandingResult;
 use crate::domain::repositories::match_repository::{CompleteMatchParams, WalkoverMatchParams};
 use crate::error::AppError;
-use crate::infrastructure::database::entities::{player_pairs, players, r#match as match_entity};
+use crate::infrastructure::database::entities::r#match as match_entity;
 use crate::infrastructure::database::group_standing_tx::apply_group_match_result_in_txn;
 use crate::infrastructure::database::match_concurrency::{
     lock_match_for_update, transition_match_status,
 };
+use crate::infrastructure::database::match_denormalized::refresh_denormalized_model;
 use crate::infrastructure::database::match_third_place::{
     resolve_third_place_route, write_third_place_loser, ThirdPlaceResolution,
 };
@@ -267,8 +265,7 @@ async fn persist_result_in_txn(
     if let (Some(ThirdPlaceResolution::Route(route)), Some(loser_id)) =
         (third_place_resolution.as_ref(), loser_id)
     {
-        let third_place_match = write_third_place_loser(txn, route, loser_id).await?;
-        refresh_denormalized_fields(txn, third_place_match.id).await?;
+        write_third_place_loser(txn, route, loser_id).await?;
     }
 
     if let Some(effect) = standing_effect {
@@ -353,89 +350,7 @@ pub(crate) async fn advance_winner_guarded_in_txn(
         NextMatchSlot::PairA => active.pair_a_id = Set(Some(winner_id)),
         NextMatchSlot::PairB => active.pair_b_id = Set(Some(winner_id)),
     }
-    active.update(txn).await.map_err(AppError::from_db_err)?;
-    refresh_denormalized_fields(txn, next_match_id).await?;
-
-    let updated = match_entity::Entity::find_by_id(next_match_id)
-        .one(txn)
-        .await
-        .map_err(AppError::from_db_err)?
-        .ok_or(AppError::MatchNotFound(next_match_id))?;
+    let advanced = active.update(txn).await.map_err(AppError::from_db_err)?;
+    let updated = refresh_denormalized_model(txn, advanced).await?;
     Ok(Some(updated))
-}
-
-/// Refresh player/community snapshot columns using a caller-owned connection.
-pub(crate) async fn refresh_denormalized_fields(
-    connection: &impl ConnectionTrait,
-    match_id: Uuid,
-) -> Result<(), AppError> {
-    let match_entity_model = match_entity::Entity::find_by_id(match_id)
-        .one(connection)
-        .await
-        .map_err(AppError::from_db_err)?
-        .ok_or(AppError::MatchNotFound(match_id))?;
-
-    let mut player_a_id = None;
-    let mut player_a2_id = None;
-    let mut player_b_id = None;
-    let mut player_b2_id = None;
-    let mut community_a_id = None;
-    let mut community_b_id = None;
-
-    if let Some(pair_a_id) = match_entity_model.pair_a_id {
-        if let Some(pair_a) = player_pairs::Entity::find_by_id(pair_a_id)
-            .filter(player_pairs::Column::DeletedAt.is_null())
-            .one(connection)
-            .await
-            .map_err(AppError::from_db_err)?
-        {
-            player_a_id = Some(pair_a.player1_id);
-            player_a2_id = Some(pair_a.player2_id);
-            if let Some(player1) = players::Entity::find_by_id(pair_a.player1_id)
-                .filter(players::Column::DeletedAt.is_null())
-                .one(connection)
-                .await
-                .map_err(AppError::from_db_err)?
-            {
-                community_a_id = Some(player1.community_id);
-            }
-        }
-    }
-
-    if let Some(pair_b_id) = match_entity_model.pair_b_id {
-        if let Some(pair_b) = player_pairs::Entity::find_by_id(pair_b_id)
-            .filter(player_pairs::Column::DeletedAt.is_null())
-            .one(connection)
-            .await
-            .map_err(AppError::from_db_err)?
-        {
-            player_b_id = Some(pair_b.player1_id);
-            player_b2_id = Some(pair_b.player2_id);
-            if let Some(player1) = players::Entity::find_by_id(pair_b.player1_id)
-                .filter(players::Column::DeletedAt.is_null())
-                .one(connection)
-                .await
-                .map_err(AppError::from_db_err)?
-            {
-                community_b_id = Some(player1.community_id);
-            }
-        }
-    }
-
-    match_entity::ActiveModel {
-        id: sea_orm::ActiveValue::Unchanged(match_entity_model.id),
-        player_a_id: Set(player_a_id),
-        player_a2_id: Set(player_a2_id),
-        player_b_id: Set(player_b_id),
-        player_b2_id: Set(player_b2_id),
-        community_a_id: Set(community_a_id),
-        community_b_id: Set(community_b_id),
-        updated_at: Set(Utc::now().into()),
-        ..Default::default()
-    }
-    .update(connection)
-    .await
-    .map_err(AppError::from_db_err)?;
-
-    Ok(())
 }

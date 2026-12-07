@@ -2,7 +2,7 @@ mod common;
 
 use axum::http::{Method, StatusCode};
 use badminton_tournament_api::infrastructure::database::entities::{
-    player_pairs, r#match as match_entity, round,
+    player_pairs, players, r#match as match_entity, round,
 };
 use chrono::Utc;
 use common::auth::{bearer_token, call_app};
@@ -323,6 +323,58 @@ async fn reload_match(db: &DatabaseConnection, id: Uuid) -> match_entity::Model 
         .expect("match missing")
 }
 
+async fn assert_assignment_snapshot(
+    db: &DatabaseConnection,
+    match_model: &match_entity::Model,
+    pair: &player_pairs::Model,
+    slot: &str,
+) {
+    let player1 = players::Entity::find_by_id(pair.player1_id)
+        .one(db)
+        .await
+        .expect("failed to reload pair player")
+        .expect("pair player missing");
+    let (player1_id, player2_id, community_id) = match slot {
+        "a" => (
+            match_model.player_a_id,
+            match_model.player_a2_id,
+            match_model.community_a_id,
+        ),
+        "b" => (
+            match_model.player_b_id,
+            match_model.player_b2_id,
+            match_model.community_b_id,
+        ),
+        _ => panic!("unknown match slot {slot}"),
+    };
+    assert_eq!(Some(pair.player1_id), player1_id, "stale player1 snapshot");
+    assert_eq!(Some(pair.player2_id), player2_id, "stale player2 snapshot");
+    assert_eq!(
+        Some(player1.community_id),
+        community_id,
+        "stale community snapshot"
+    );
+}
+
+fn assert_empty_assignment_snapshot(match_model: &match_entity::Model, slot: &str) {
+    let (player1_id, player2_id, community_id) = match slot {
+        "a" => (
+            match_model.player_a_id,
+            match_model.player_a2_id,
+            match_model.community_a_id,
+        ),
+        "b" => (
+            match_model.player_b_id,
+            match_model.player_b2_id,
+            match_model.community_b_id,
+        ),
+        _ => panic!("unknown match slot {slot}"),
+    };
+    assert_eq!(None, player1_id, "player1 snapshot was not cleared");
+    assert_eq!(None, player2_id, "player2 snapshot was not cleared");
+    assert_eq!(None, community_id, "community snapshot was not cleared");
+}
+
 async fn set_match_status(db: &DatabaseConnection, match_id: Uuid, status: &str) {
     match_entity::ActiveModel {
         id: sea_orm::ActiveValue::Unchanged(match_id),
@@ -434,6 +486,14 @@ async fn semifinal_losers_use_deterministic_slots_regardless_of_completion_order
     let third_place = reload_match(&test.db, bracket.third_place_match_id).await;
     assert_eq!(Some(bracket.pairs[1].id), third_place.pair_a_id);
     assert_eq!(Some(bracket.pairs[3].id), third_place.pair_b_id);
+    assert_assignment_snapshot(&test.db, &third_place, &bracket.pairs[1], "a").await;
+    assert_assignment_snapshot(&test.db, &third_place, &bracket.pairs[3], "b").await;
+
+    let final_match = reload_match(&test.db, bracket.single_match("Final")).await;
+    assert_eq!(Some(bracket.pairs[0].id), final_match.pair_a_id);
+    assert_eq!(Some(bracket.pairs[2].id), final_match.pair_b_id);
+    assert_assignment_snapshot(&test.db, &final_match, &bracket.pairs[0], "a").await;
+    assert_assignment_snapshot(&test.db, &final_match, &bracket.pairs[2], "b").await;
 
     test.cleanup().await;
 }
@@ -811,6 +871,8 @@ async fn reset_unroutes_only_the_source_semifinal_loser_slot() {
     let third_place = reload_match(&test.db, bracket.third_place_match_id).await;
     assert_eq!(None, third_place.pair_a_id);
     assert_eq!(Some(bracket.pairs[3].id), third_place.pair_b_id);
+    assert_empty_assignment_snapshot(&third_place, "a");
+    assert_assignment_snapshot(&test.db, &third_place, &bracket.pairs[3], "b").await;
 
     test.cleanup().await;
 }

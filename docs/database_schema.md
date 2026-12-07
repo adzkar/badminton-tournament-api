@@ -384,6 +384,8 @@ One row per match. Self-referential via `next_match_id` to wire the bracket. **N
 | `created_at`      | TIMESTAMPTZ | NOT NULL, DEFAULT now()                 |                                                                               |
 | `updated_at`      | TIMESTAMPTZ | NOT NULL, DEFAULT now()                 |                                                                               |
 
+**Denormalized participant snapshots:** the six player/community columns are materialized assignment snapshots, not live derived values; see [ADR-0009](adr/0009-materialize-match-participant-snapshots-at-assignment-writes.md). They refresh when participant slots are written by creation, seeding/reseeding, unseeding, winner advancement, third-place routing or clearing, and correction reversal. They are not recomputed on reads or when pair composition changes independently, and starting/completing a match does not refresh them because those operations do not change participant slots. Later pair or player soft-deletion does not erase an occupied slot's snapshot; clearing the participant slot is what clears that slot's snapshot columns.
+
 **How bracket progression works:**
 
 When a match is marked `completed`, the service layer:
