@@ -7,14 +7,15 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::api::dto::match_dto::{
-    CompleteMatchDto, CorrectScoreDto, CreateMatchDto, GenerateBracketDto, GroupDto, MatchDto,
-    MatchListDto, MatchQueryParams, SeedMatchDto, UpdateMatchDto, WalkoverMatchDto,
+    CompleteMatchDto, CorrectScoreDto, CorrectedMatchDto, CreateMatchDto, GenerateBracketDto,
+    GroupDto, MatchDto, MatchListDto, MatchQueryParams, SeedMatchDto, UpdateMatchDto,
+    WalkoverMatchDto,
 };
 use crate::api::dto::response_dto::{ListResponse, SuccessResponse};
 use crate::domain::models::match_model::{MatchStatus, NextMatchSlot};
 use crate::domain::repositories::match_repository::{
-    CompleteMatchParams, CorrectScoreParams, CreateMatchParams, MatchListParams, SeedMatchParams,
-    UpdateMatchParams, WalkoverMatchParams,
+    CompleteMatchParams, CorrectScoreParams, CorrectedMatch, CreateMatchParams, MatchListParams,
+    SeedMatchParams, UpdateMatchParams, WalkoverMatchParams,
 };
 use crate::error::AppError;
 use crate::services::auth_service::Claims;
@@ -666,6 +667,7 @@ pub async fn walkover_match(
         walkover_reason: dto.walkover_reason,
         winner_score: points_to_win,
         loser_score: 0,
+        shuttles_used: dto.shuttles_used,
     };
 
     let match_ = match_service.walkover(id, params, context).await?;
@@ -714,7 +716,7 @@ pub async fn correct_score_match(
     Extension(claims): Extension<Claims>,
     Path((tournament_id, id)): Path<(Uuid, String)>,
     Json(dto): Json<CorrectScoreDto>,
-) -> Result<Json<SuccessResponse<MatchListDto>>, AppError> {
+) -> Result<Json<SuccessResponse<CorrectedMatchDto>>, AppError> {
     let id = Uuid::parse_str(&id)
         .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
 
@@ -735,7 +737,10 @@ pub async fn correct_score_match(
         is_superadmin,
     };
 
-    let match_ = match_service.correct_score(id, params, context).await?;
+    let CorrectedMatch {
+        match_,
+        manual_prize_review_required,
+    } = match_service.correct_score(id, params, context).await?;
 
     let match_dto = MatchListDto {
         id: match_.id,
@@ -769,7 +774,10 @@ pub async fn correct_score_match(
 
     Ok(Json(SuccessResponse::new(
         "Match score corrected successfully",
-        match_dto,
+        CorrectedMatchDto {
+            match_: match_dto,
+            manual_prize_review_required,
+        },
     )))
 }
 

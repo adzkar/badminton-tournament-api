@@ -161,6 +161,14 @@ pub struct CorrectScoreDto {
 pub struct WalkoverMatchDto {
     pub winner_id: Uuid,
     pub walkover_reason: String,
+    pub shuttles_used: Option<i16>,
+}
+
+#[derive(Serialize)]
+pub struct CorrectedMatchDto {
+    #[serde(flatten)]
+    pub match_: MatchListDto,
+    pub manual_prize_review_required: bool,
 }
 
 #[derive(Deserialize)]

@@ -1,5 +1,5 @@
 use chrono::Utc;
-use sea_orm::{ActiveModelTrait, DatabaseTransaction, EntityTrait, Set};
+use sea_orm::{ActiveModelTrait, ActiveValue, DatabaseTransaction, EntityTrait, Set};
 use std::collections::HashMap;
 use std::str::FromStr;
 use uuid::Uuid;
@@ -22,7 +22,7 @@ struct LifecycleResultInput {
     winner_id: Uuid,
     winner_score: i16,
     loser_score: i16,
-    shuttles_used: Option<i16>,
+    shuttles_used: ActiveValue<Option<i16>>,
     target_status: MatchStatus,
     walkover_reason: Option<String>,
     allowed_statuses: Vec<MatchStatus>,
@@ -102,7 +102,7 @@ pub(crate) async fn complete_match_in_txn(
             winner_id: params.winner_id,
             winner_score: params.winner_score,
             loser_score: params.loser_score,
-            shuttles_used: params.shuttles_used,
+            shuttles_used: Set(params.shuttles_used),
             target_status: MatchStatus::Completed,
             walkover_reason: None,
             allowed_statuses: vec![MatchStatus::Ongoing],
@@ -127,7 +127,10 @@ pub(crate) async fn walkover_match_in_txn(
             winner_id: params.winner_id,
             winner_score: params.winner_score,
             loser_score: params.loser_score,
-            shuttles_used: Some(0),
+            // NotSet leaves the value on the locked row untouched when the request omits it.
+            shuttles_used: params
+                .shuttles_used
+                .map_or(ActiveValue::NotSet, |value| Set(Some(value))),
             target_status: MatchStatus::Walkover,
             walkover_reason: Some(params.walkover_reason.clone()),
             allowed_statuses: vec![MatchStatus::Pending, MatchStatus::Ongoing],
@@ -236,12 +239,12 @@ async fn persist_result_in_txn(
     }
 
     let mut result_active = match_entity::ActiveModel {
-        id: sea_orm::ActiveValue::Unchanged(id),
+        id: ActiveValue::Unchanged(id),
         winner_id: Set(Some(input.winner_id)),
         loser_id: Set(loser_id),
         winner_score: Set(Some(input.winner_score)),
         loser_score: Set(Some(input.loser_score)),
-        shuttles_used: Set(input.shuttles_used),
+        shuttles_used: input.shuttles_used,
         completed_at: Set(Some(Utc::now().into())),
         updated_at: Set(Utc::now().into()),
         ..Default::default()

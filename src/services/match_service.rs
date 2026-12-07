@@ -6,8 +6,9 @@ use crate::domain::repositories::court_repository::CourtRepository;
 use crate::domain::repositories::group_member_repository::GroupMemberRepository;
 use crate::domain::repositories::group_standing_repository::MatchStandingResult;
 use crate::domain::repositories::match_repository::{
-    CompleteMatchParams, CorrectScoreContext, CorrectScoreParams, CreateMatchParams,
-    MatchListParams, MatchRepository, SeedMatchParams, UpdateMatchParams, WalkoverMatchParams,
+    CompleteMatchParams, CorrectScoreContext, CorrectScoreParams, CorrectedMatch,
+    CreateMatchParams, MatchListParams, MatchRepository, SeedMatchParams, UpdateMatchParams,
+    WalkoverMatchParams,
 };
 use crate::domain::repositories::player_pair_repository::PlayerPairRepository;
 use crate::error::AppError;
@@ -194,6 +195,15 @@ impl MatchService {
         if winner_score <= loser_score {
             return Err(AppError::BadRequest(
                 "Winner score must be greater than loser score".to_string(),
+            ));
+        }
+        Ok(())
+    }
+
+    fn validate_shuttles_used(shuttles_used: Option<i16>) -> Result<(), AppError> {
+        if shuttles_used.is_some_and(|value| value < 0) {
+            return Err(AppError::BadRequest(
+                "shuttles_used cannot be negative".to_string(),
             ));
         }
         Ok(())
@@ -490,6 +500,7 @@ impl MatchService {
         }
 
         Self::validate_minimum_result_scores(params.winner_score, params.loser_score)?;
+        Self::validate_shuttles_used(params.shuttles_used)?;
 
         self.validate_pairs_belong_to_tournament(vec![params.winner_id], match_.tournament_id)
             .await?;
@@ -530,6 +541,7 @@ impl MatchService {
             ));
         }
         Self::validate_minimum_result_scores(params.winner_score, params.loser_score)?;
+        Self::validate_shuttles_used(params.shuttles_used)?;
 
         self.validate_pairs_belong_to_tournament(vec![params.winner_id], match_.tournament_id)
             .await?;
@@ -554,7 +566,7 @@ impl MatchService {
         id: Uuid,
         params: CorrectScoreParams,
         context: MatchOperationContext,
-    ) -> Result<Match, AppError> {
+    ) -> Result<CorrectedMatch, AppError> {
         let match_ = self.authorize_match(id, &context).await?;
 
         // Only completed matches can have scores corrected
@@ -565,6 +577,7 @@ impl MatchService {
         }
 
         Self::validate_minimum_result_scores(params.winner_score, params.loser_score)?;
+        Self::validate_shuttles_used(params.shuttles_used)?;
 
         self.validate_pairs_belong_to_tournament(vec![params.winner_id], match_.tournament_id)
             .await?;

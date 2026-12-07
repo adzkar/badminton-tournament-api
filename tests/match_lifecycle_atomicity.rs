@@ -747,7 +747,7 @@ async fn walkover_from_pending_advances_winner_atomically() {
     let source = reload_match(&test.db, fixture.semifinal_a_id).await;
     assert_eq!("walkover", source.status);
     assert_eq!(Some(fixture.pairs[0].id), source.winner_id);
-    assert_eq!(Some(0), source.shuttles_used);
+    assert_eq!(None, source.shuttles_used);
     let final_match = reload_match(&test.db, fixture.final_id).await;
     assert_eq!(Some(fixture.pairs[0].id), final_match.pair_a_id);
     assert_eq!(None, final_match.pair_b_id);

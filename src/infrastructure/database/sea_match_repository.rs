@@ -14,8 +14,9 @@ use crate::domain::models::match_model::{
 };
 use crate::domain::repositories::group_standing_repository::MatchStandingResult;
 use crate::domain::repositories::match_repository::{
-    CompleteMatchParams, CorrectScoreContext, CorrectScoreParams, CreateMatchParams,
-    MatchListParams, MatchRepository, SeedMatchParams, UpdateMatchParams, WalkoverMatchParams,
+    CompleteMatchParams, CorrectScoreContext, CorrectScoreParams, CorrectedMatch,
+    CreateMatchParams, MatchListParams, MatchRepository, SeedMatchParams, UpdateMatchParams,
+    WalkoverMatchParams,
 };
 use crate::error::AppError;
 use crate::infrastructure::database::entities::{
@@ -91,11 +92,14 @@ impl SeaMatchRepository {
         commit_result: Result<(), sea_orm::DbErr>,
         audit: CorrectionAudit,
         outcome: Box<CorrectionOutcome>,
-    ) -> Result<Match, AppError> {
+    ) -> Result<CorrectedMatch, AppError> {
         match commit_result {
             Ok(()) => {
                 audit.log_success(&outcome);
-                Ok(Self::match_from_model(outcome.corrected_match()))
+                Ok(CorrectedMatch {
+                    match_: Self::match_from_model(outcome.corrected_match()),
+                    manual_prize_review_required: outcome.manual_prize_review_required(),
+                })
             }
             Err(error) => {
                 let error = AppError::from_db_err(error);
@@ -1209,7 +1213,7 @@ impl MatchRepository for SeaMatchRepository {
         id: Uuid,
         params: CorrectScoreParams,
         context: CorrectScoreContext,
-    ) -> Result<Match, AppError> {
+    ) -> Result<CorrectedMatch, AppError> {
         let txn = self.db.begin().await.map_err(AppError::from_db_err)?;
         let audit = CorrectionAudit::new(id, &params, context);
         let outcome = correct_score_in_txn(&txn, id, &params, context)
