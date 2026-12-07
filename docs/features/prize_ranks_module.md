@@ -10,10 +10,11 @@
 
 - Prize ranks record final standings and prize amounts per pair in a tournament.
 - All monetary values are **integers in IDR** — no decimals.
-- `shuttle_deduction` is optional manual input defaulting to `0`; automatic calculation from shuttle usage is decision-gated and not currently implemented.
+- Decided contract ([ADR-0011](../adr/0011-keep-prize-placement-manual-and-derive-prize-money.md)): placement is manual; `gross_amount` comes from per-tournament, per-rank prize configuration; `shuttle_deduction` is the pair's unpaid shuttle balance capped at gross; neither is admin-editable; "mark as paid" writes the ledger rows and locks the prize rank.
+- **Interim until #32:** `gross_amount` and `shuttle_deduction` (default `0`) are still manual input on POST and PUT, and nothing is linked to the ledger.
 - `net_amount` = `gross_amount − shuttle_deduction`. Calculated by the service and stored (not recomputed on every read).
-- **Auto-creation:** automatic insertion of prize-rank rows when Final or 3rd-place matches complete is a decision-gated design under WS-03.6 (#26); it is **not currently implemented**.
-- **Manual creation/update:** admins can manually POST or PUT prize ranks for corrections, custom prize configs, or tournaments without a bracket phase.
+- **No auto-creation:** completing a Final or 3rd-place match does not insert prize ranks.
+- **Manual creation/update:** admins POST or PUT prize ranks to choose rank and pair.
 - **Explicit restore endpoint.** Soft-deleted rows can be restored without changing their rank, pair, or amounts.
 
 ---
@@ -43,8 +44,8 @@ All endpoints that return a prize rank use this shape:
 | `pair_id`           | uuid    |                                                                  |
 | `player1`           | object  | `{ id, name, community }` — joined from `player_pairs → players` |
 | `player2`           | object  | `{ id, name, community }` — joined from `player_pairs → players` |
-| `gross_amount`      | integer | Total prize before deductions, in IDR                            |
-| `shuttle_deduction` | integer | Shuttlecocks used × `shuttle_price`, in IDR                      |
+| `gross_amount`      | integer | Total prize before deductions, in IDR. Interim manual input until #32 |
+| `shuttle_deduction` | integer | In IDR. Interim manual input; #32 derives it from the unpaid shuttle balance |
 | `net_amount`        | integer | `gross_amount − shuttle_deduction`, in IDR                       |
 | `created_at`        | string  | ISO 8601                                                         |
 | `deleted_at`        | string? | ISO 8601, nullable                                               |
@@ -347,23 +348,6 @@ Restore a soft-deleted prize rank's visibility without changing its rank, pair, 
 
 ---
 
-## Auto-Creation on Match Completion (decision-gated, not implemented)
-
-Automatic prize-rank creation is design intent tracked by WS-03.6 (#26), not current behavior. Completing a Final or 3rd-place match currently does **not** insert prize-rank rows.
-
-Under the proposed behavior, when the service marks a match as `completed`, it would check whether the match is a **Final** or **3rd-place match** (determined by `round.name` or `next_match_id IS NULL`):
-
-| Match type      | Rows inserted                                                                 |
-| --------------- | ----------------------------------------------------------------------------- |
-| Final           | `rank = 1` → `winner_id`; `rank = 2` → `loser_id`                             |
-| 3rd-place match | `rank = 3` → `winner_id` (joint third); `rank = 3` → `loser_id` (joint third) |
-
-Under that proposal, `shuttle_deduction` would be computed per pair: sum of `matches.shuttles_used` across all matches where the pair participated, multiplied by `tournaments.shuttle_price`.
-
-If a prize rank for the pair already exists (active), the proposed auto-creation would be skipped to avoid duplicates — admins can manually correct via PUT.
-
----
-
 ## Common Error Responses
 
 **`401` — missing or invalid token**
@@ -391,14 +375,6 @@ If a prize rank for the pair already exists (active), the proposed auto-creation
 **`net_amount` is derived, never accepted as input.**
 
 The service always computes `net_amount = gross_amount − shuttle_deduction` before writing. Accepting it from the client would risk inconsistency with stored `gross_amount` and `shuttle_deduction`.
-
-**Proposed auto-creation is intended to be idempotent.**
-
-If the decision-gated Final-match automation is implemented and a row already exists (e.g. admin pre-created it manually), the intended design is to skip insertion rather than failing or overwriting. This would prevent double entries while keeping the manual override path open.
-
-**Proposed shuttle deduction is per-pair, not per-match.**
-
-Under the decision-gated automation design, the service would aggregate `SUM(shuttles_used)` across all matches where `pair_a_id = pair_id OR pair_b_id = pair_id` for the tournament, then multiply by `tournaments.shuttle_price`. This total would be stored at creation time and would not change when more matches are played (since prize ranks are created at tournament end).
 
 **Soft delete with explicit restore.**
 

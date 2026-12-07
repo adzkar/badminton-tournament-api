@@ -43,7 +43,7 @@ state, but they must not create or delete match rows.
 | `ongoing` / `completed` / `walkover` | unseed one slot | — | **Enforced now.** Rejected. |
 | `pending` | start | `ongoing` | **Enforced now.** Both pair slots must be filled. Sets `started_at`. The status update is not yet conditional/locked; start was outside the transactional completion/walkover slice and remains a separate lifecycle-hardening gap. |
 | `ongoing` | complete | `completed` | **Enforced now.** Both pair slots must be filled, winner must be one of those pairs and belong to the tournament, and scores must pass the conservative invariant below. When third-place topology is valid, the source result, winner advancement, deterministic semifinal-loser routing, participant snapshots, and eligible group-standing updates commit or roll back together. Downstream writes treat a wired slot already containing the advancing winner as an idempotent no-op; other occupied slots and non-`pending` downstream matches reject. Malformed or ambiguous third-place route resolution follows the deferred exception documented below. |
-| `pending` or `ongoing` | walkover | `walkover` | **Currently enforced, provisional under DG-16.** Both pair slots must be filled, winner must be one of those pairs and belong to the tournament, and a non-blank `walkover_reason` is required. It uses the same transactional advancement/routing/standings contract as completion, including the deferred route-resolution exception. Whether walkover from `pending` remains legal is unresolved. |
+| `pending` or `ongoing` | walkover | `walkover` | **Currently enforced, provisional under DG-16.** Both pair slots must be filled, winner must be one of those pairs and belong to the tournament, and a non-blank `walkover_reason` is required. It uses the same transactional advancement/routing/standings contract as completion, including the deferred route-resolution exception. Whether walkover from `pending` remains legal is unresolved. An optional non-negative `shuttles_used` is stored; when omitted, the stored value is kept (ADR-0011). |
 | `completed` | correct-score | `completed` | **Enforced now.** Scores must pass the conservative invariant below. Correction reverses dependent downstream state, deterministic third-place placement, group standings, and generated second-place ranking decisions in one transaction before reapplying the corrected result. See the correction policy for exact invariants and observability. |
 | `walkover` | correct-score | — | **Enforced now.** Rejected. Whether walkover correction should be allowed, and whether status remains `walkover`, is DG-17. |
 | `created` / `ongoing` / `completed` / `walkover` | reset | `pending` | **Legacy/accidental and decision-required.** Reset clears result fields and timestamps on this row and removes a verified semifinal loser only from its deterministic third-place slot. It does not reverse winner advancement, downstream match progression, standings, rankings, or prize effects. Resetting a completed or walkover match can therefore corrupt downstream state. Correction, not reset, is the supported full-reversal workflow. |
@@ -82,11 +82,10 @@ is unresolved and must not be treated as a final contract.
 Walkover scores are symbolic rather than evidence of normal gameplay. The implemented API computes
 them server-side as `winner_score = points_to_win` (or the current fallback of 21 when null) and
 `loser_score = 0`; clients cannot supply walkover scores. Final walkover scoring remains tied to
-DG-04 and DG-18.
+DG-04.
 
-Shuttle-count financial interpretation is outside WS-03.1. The database already enforces nonnegative
-`shuttles_used` through `ck_match_numeric_values`; walkover shuttle capture and financial semantics are
-tracked in WS-03.6 (#26).
+Completion, walkover, and correction reject a negative `shuttles_used`, and the database enforces the
+same through `ck_match_numeric_values`. Shuttle cost is derived from it per [ADR-0011](adr/0011-keep-prize-placement-manual-and-derive-prize-money.md).
 
 WS-02 enforces the unconditional numeric floor through `ck_match_numeric_values`: `winner_score` and
 `loser_score` are nonnegative when present, `shuttles_used` is nonnegative when present, and
@@ -259,8 +258,7 @@ overwrite:
    `pending`, clears `winner_id`, `loser_id`, scores, `started_at`, `completed_at`, and
    `walkover_reason`, and clears only the participant slot wired from the reversed feeder. The
    sibling feeder slot is preserved. Court, schedule, scoring configuration, and `shuttles_used` are
-   preserved; shuttle financial semantics remain DG-18/#26 rather than being silently rewritten by
-   reversal. Denormalized player/community snapshots are refreshed after every participant change
+   preserved; shuttle cost is derived from the stored counts (ADR-0011). Denormalized player/community snapshots are refreshed after every participant change
    and follow the ADR-0010 materialized assignment-snapshot contract.
 5. Rewrite the source result in place, re-advance the corrected winner into its direct downstream
    slot, and re-route the corrected semifinal loser into its deterministic third-place slot. No match
@@ -275,11 +273,11 @@ overwrite:
    invalidates their derived `rank` and `advancement` decisions in the same transaction while
    preserving the rows. Administrators must regenerate and review rankings after correction; silent
    automatic promotion is not performed.
-8. Prize-rank assignment is not automated today. Correction does not mutate prize-rank rows. When
+8. Prize-rank placement is manual (ADR-0011). Correction does not mutate prize-rank rows. When
    the corrected match itself has no downstream winner match (for example the final or third-place
-   match) or a terminal downstream match is reset, the audit log includes a manual prize-review
-   warning. If a future financially settled prize integration makes reversal impossible, that must
-   become an explicit documented rejection invariant before such integration is enabled.
+   match) or a terminal downstream match is reset, the response returns
+   `manual_prize_review_required: true` and the audit log records it. Any match without a downstream
+   winner match, including group-stage matches, sets the flag. Payout locking is delivered by #32.
 9. Recompute or reapply all effects in one database transaction. Any validation, topology,
    standings, ranking, or database error rolls back the entire correction.
 
@@ -315,5 +313,5 @@ documented in the transition inventory and must not be treated as a safe termina
 | DG-17 correction of walkover matches | Current rejection is retained. |
 | #22 transactional lifecycle operations | Completion and walkover now use row locks, conditional status transitions, guarded downstream writes, and in-transaction standings updates as documented above. Start and the standalone reset endpoint remain outside that transactional slice. |
 | #23 stable third-place routing | Conservative topology-derived routing is implemented as documented above. DG-05 remains open because round identity is still inferred rather than schema-backed, and a missing configured third-place round cannot be distinguished from a bracket intentionally generated without one. |
-| #24 full correction reversal | Implemented for `correct-score` as documented above. DG-17 keeps walkover-source correction rejected, DG-19 keeps audit persistence log-only for now, and prize/shuttle financial automation remains outside this slice. |
-| #26 prize-rank and shuttle behavior | Final-match prize-rank automation and walkover shuttle semantics are unresolved and unchanged. |
+| #24 full correction reversal | Implemented for `correct-score` as documented above. DG-17 keeps walkover-source correction rejected, DG-19 keeps audit persistence log-only for now, and prize money automation belongs to #32. |
+| #26 prize-rank and shuttle behavior | Decided in [ADR-0011](adr/0011-keep-prize-placement-manual-and-derive-prize-money.md): manual placement, walkover `shuttles_used` capture, derived shuttle cost, and the prize-review signal. Prize money automation is delivered by #32; until then gross and deduction are manual input. |

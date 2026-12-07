@@ -380,13 +380,14 @@ Mark the match as `walkover`. Follows same bracket progression as `complete`.
 ```json
 {
   "winner_id": "...",
-  "walkover_reason": "Pair B did not show up at scheduled time"
+  "walkover_reason": "Pair B did not show up at scheduled time",
+  "shuttles_used": 1
 }
 ```
 
 **Constraints:** The match must currently be `pending` or `ongoing`, both `pair_a_id` and `pair_b_id` must be non-null, and the winner must be one of those pairs. The service rejects unseeded matches with `Match not fully seeded`. The server derives `loser_id` as the non-winning pair. Walkover from `pending` is currently allowed but remains provisional under DG-16.
 
-`walkover_reason` is **required** and must not be blank.
+`walkover_reason` is **required** and must not be blank. `shuttles_used` is optional and non-negative; when omitted, the stored value is kept.
 
 **Server-side effects:** Uses the same atomic bracket, third-place, and phase-aware standings transaction as `/complete`, including its deferred exception for malformed or ambiguous third-place route resolution. The only differences are:
 
@@ -424,9 +425,9 @@ Rewrite the recorded result of a `completed` match. Walkover matches are current
 
 Scores use the same conservative invariant as completion: nonnegative and `winner_score > loser_score`. Correction uses the transactional full-reversal workflow documented in [Match State Machine](../match_state_machine.md#correction-policy-full-reversal-workflow): dependent downstream matches are recursively reset while sibling feeder slots are preserved, third-place participants are re-routed deterministically, group standings are recomputed exactly, and previously generated second-place ranking decisions are invalidated for manual regeneration. Any validation or topology failure rolls back the entire correction.
 
-Prize-rank rows are not automatically mutated because prize automation remains decision-gated under #26; correcting a terminal match itself or resetting terminal downstream matches emits an audit warning requiring manual prize review.
+Prize-rank rows are not mutated ([ADR-0011](../adr/0011-keep-prize-placement-manual-and-derive-prize-money.md)); correcting a match with no downstream winner match, or resetting terminal downstream matches, sets `manual_prize_review_required`.
 
-**Response `200`:** Returns the flat `MatchListDto` for the updated match.
+**Response `200`:** Returns the flat `MatchListDto` fields plus `manual_prize_review_required`.
 
 ---
 

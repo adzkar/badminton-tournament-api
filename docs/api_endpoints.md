@@ -1253,7 +1253,7 @@ Creates a staff-attributed registration. Tournament access is verified before th
 
 See [Match State Machine](match_state_machine.md) for lifecycle transitions, conservative score validation, reset limitations, correction policy, and decision-gated behavior.
 
-Match list/detail reads use the nested `MatchDto` shape. Match create, update, seeding, unseed, start, complete, walkover, correction, reset, and clear-schedule mutations use the flat `MatchListDto` shape in the standard success envelope. Bracket generation uses the endpoint-specific unenveloped `GeneratedBracketDto` documented below.
+Match list/detail reads use the nested `MatchDto` shape. Match create, update, seeding, unseed, start, complete, walkover, correction, reset, and clear-schedule mutations use the flat `MatchListDto` shape in the standard success envelope (correction adds `manual_prize_review_required`). Bracket generation uses the endpoint-specific unenveloped `GeneratedBracketDto` documented below.
 
 ### `GET /tournaments/{tournament_id}/matches` - List matches (authenticated, admin and superadmin)
 
@@ -1469,7 +1469,8 @@ Match list/detail reads use the nested `MatchDto` shape. Match create, update, s
 ```json
 {
   "winner_id": "uuid (R)",
-  "walkover_reason": "string (R)"
+  "walkover_reason": "string (R)",
+  "shuttles_used": "number (O, >= 0; stored value is kept when omitted)"
 }
 ```
 
@@ -1490,7 +1491,7 @@ Match list/detail reads use the nested `MatchDto` shape. Match create, update, s
 }
 ```
 
-**Response:** `MatchListDto`
+**Response:** `MatchListDto` fields plus `manual_prize_review_required` (boolean). `true` means prize ranks should be reviewed by hand; they are never changed automatically.
 
 ---
 

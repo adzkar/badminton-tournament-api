@@ -18,6 +18,7 @@ Update this table in the same pull request as any new ADR or ADR status change.
 | [0008](0008-bound-transaction-dates-to-server-utc.md) | Bound transaction dates to server UTC | accepted | 2026-12-06 | #27 / — |
 | [0009](0009-use-playoff-phase-existence-for-runner-up-advancement.md) | Use playoff phase existence for runner-up advancement | accepted | 2026-12-06 | #25 / — |
 | [0010](0010-materialize-match-participant-snapshots-at-assignment-writes.md) | Materialize match participant snapshots at assignment writes | accepted | 2026-12-06 | #26 / — |
+| [0011](0011-keep-prize-placement-manual-and-derive-prize-money.md) | Keep prize placement manual and derive prize money and shuttle cost | accepted | 2026-12-07 | #26, #32 / DG-10, DG-18 |
 
 ## When an ADR is required
 
