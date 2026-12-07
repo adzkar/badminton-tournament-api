@@ -617,8 +617,8 @@ Automated test coverage percentages are not maintained in this recap; use the cu
 2. **Preserve compatibility explicitly**
    - Follow ADR-0005 for successful create/update/delete/restore responses. Any move to REST-conventional 201/204 responses requires a superseding ADR and migration plan.
 
-3. **Keep decision-gated behavior marked as unimplemented**
-   - Automatic prize-rank creation and automatic shuttle-deduction calculation must remain clearly marked as decision-gated until their owning decisions are resolved.
+3. **Keep unresolved decision-gated behavior marked as unimplemented**
+   - Once a decision is resolved, replace gate-pending wording with the ADR link and the current implementation status; reserve decision-gated wording for gates that remain open.
 
 ### Workflow Maintenance Recommendations
 

@@ -178,7 +178,7 @@ Fetch a single prize rank by ID.
 
 Manually create a prize rank entry. Used for corrections or when prizes are configured outside a bracket flow.
 
-> **Note:** Automatic insertion on Final or 3rd-place completion is decision-gated (WS-03.6, #26) and not currently implemented. Manual POST is currently the only creation path.
+> **Note:** Placement is manual ([ADR-0011](../adr/0011-keep-prize-placement-manual-and-derive-prize-money.md)): Final and 3rd-place completion never insert prize-rank rows, so manual POST is the only creation path. The amount fields remain interim manual input until #32.
 
 **Request payload**
 

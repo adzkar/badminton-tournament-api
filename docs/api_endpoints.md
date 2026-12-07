@@ -1454,9 +1454,11 @@ Match list/detail reads use the nested `MatchDto` shape. Match create, update, s
   "winner_id": "uuid (R)",
   "winner_score": "number (R)",
   "loser_score": "number (R)",
-  "shuttles_used": "number (O)"
+  "shuttles_used": "number (O, >= 0; omitting clears any previously stored value)"
 }
 ```
+
+Unlike walkover and correct-score, completion does not keep a previously stored shuttle count when `shuttles_used` is omitted; omitting it writes `null`.
 
 **Response:** `MatchListDto`
 
@@ -1487,7 +1489,7 @@ Match list/detail reads use the nested `MatchDto` shape. Match create, update, s
   "winner_id": "uuid (R)",
   "winner_score": "number (R)",
   "loser_score": "number (R)",
-  "shuttles_used": "number (O)"
+  "shuttles_used": "number (O, >= 0; stored value is kept when omitted)"
 }
 ```
 
