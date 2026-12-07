@@ -41,6 +41,8 @@ credit      = max(paid - required, 0)
 
 Credit is never netted across the registration and shuttle buckets. For example, overpaying registration does not silently satisfy a shuttle shortfall; the response can therefore contain both outstanding amount and credit at the same time. `total_credit` fields are rollups of the bucket credits. This is only the interim DG-09 representation: the API does not refund, carry forward, or settle credit automatically.
 
+Prize ranks use the shuttle-bucket `outstanding` as the pair's unpaid shuttle balance: the sum over both players, capped at the prize gross ([ADR-0012](../adr/0012-bound-prize-ranks-by-rank-configuration-and-recompute-prize-money-on-read.md)). They call the same calculation as these read models. Displaying a prize deduction writes no ledger rows, so billing figures are unchanged until a payment is recorded.
+
 `remaining_deposit` is the shuttle money available for usage consumption: `shuttle_deposit paid + overflow_payment - shuttle usage cost`. It is informational and is separate from the bucket outstanding/credit calculation.
 
 Outstanding item `due_date` is explicitly `null` until DG-20 defines real due-date semantics. The API does not synthesize the current date.

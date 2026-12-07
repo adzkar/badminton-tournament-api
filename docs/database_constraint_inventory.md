@@ -5,7 +5,7 @@ This document records the issue #2 constraint-inventory outcome using the physic
 ## Decision outcomes
 
 - **DG-06:** uniqueness on soft-deletable tables applies to live rows only through partial unique indexes with `WHERE deleted_at IS NULL`. Deleted-row values may be reused. This applies to player pairs, prize ranks, phases, rounds, and user email addresses.
-- **Prize-rank rank sharing:** prize-rank `rank` values are intentionally not unique at the database level because documented joint-third outcomes produce multiple live rows with `rank = 3`. Live-row uniqueness applies only to `(tournament_id, pair_id)`.
+- **Prize-rank rank sharing:** prize-rank `rank` values are intentionally not unique at the database level because documented joint-third outcomes produce multiple live rows with `rank = 3`. Live-row uniqueness applies only to `(tournament_id, pair_id)`. The number of live rows per rank is bounded by `tournament_prize.max_pairs`. That bound is application-enforced under a `SELECT ... FOR UPDATE` lock on the live `tournament_prize` row, not by a database constraint ([ADR-0012](adr/0012-bound-prize-ranks-by-rank-configuration-and-recompute-prize-money-on-read.md)).
 - **DG-14:** player pairs use canonical storage ordering `player1_id < player2_id`. The write path normalizes reversed input before insertion or update, and the database rejects non-canonical rows. Reversed existing rows are swapped during migration because pair-member order has no competitive meaning; the original byte ordering is not recoverable.
 - **DG-15:** exact match status and score-ordering checks remain pending because they depend on the issue #3 state machine and DG-04. Non-negative numeric invariants are already enforced.
 - **Second-place rank shape:** `UNIQUE(tournament_id, pair_id)` is implemented because a pair cannot hold two second-place rows in one tournament. Additional uniqueness for `(tournament_id, group_id)` and rank ordering remains pending on issue #3 advancement semantics.
@@ -21,7 +21,7 @@ This document records the issue #2 constraint-inventory outcome using the physic
 | 5 | `second_place_ranking` | pair/group/rank uniqueness | Partially implemented: `uq_second_place_ranking_tournament_pair`; group/rank shape gate-pending on #3 |
 | 6 | `player_pairs` | `player1_id <> player2_id` | Implemented: `ck_player_pairs_distinct_players` |
 | 7 | `player_pairs` | canonical duplicate prevention | Implemented: canonical-order check plus `uq_player_pairs_live_canonical` |
-| 8 | `prize_rank` | shared rank values | Intentionally not unique-constrained: joint-third rows can share `rank = 3` |
+| 8 | `prize_rank` | shared rank values | Intentionally not unique-constrained: joint-third rows can share `rank = 3`. Live rows per rank are capped at `tournament_prize.max_pairs` by the application under a configuration row lock (ADR-0012) |
 | 9 | `prize_rank` | `UNIQUE(tournament_id, pair_id)` | Implemented for live rows: `uq_prize_rank_live_tournament_pair` |
 | 10 | `prize_rank` | positive rank | Implemented: `ck_prize_rank_rank_positive` |
 | 11 | `prize_rank` | net arithmetic | Implemented: `ck_prize_rank_net_amount` |
@@ -45,6 +45,10 @@ This document records the issue #2 constraint-inventory outcome using the physic
 | 29 | `"match"` | distinct pair slots | Implemented: `ck_match_distinct_pair_slots` |
 | 30 | `tournaments` | valid status and date ordering | Implemented: `ck_tournaments_status_valid`, `ck_tournaments_date_order` |
 | 31 | `users` | live-row email uniqueness | Implemented: permanent `users_email_key` replaced by `uq_users_live_email` |
+| 32 | `tournament_prize` | `UNIQUE(tournament_id, rank)` | Implemented for live rows: `uq_tournament_prize_live_tournament_rank` (unique index) |
+| 33 | `tournament_prize` | positive rank | Implemented: `ck_tournament_prize_rank_positive` (check) |
+| 34 | `tournament_prize` | non-negative amount | Implemented: `ck_tournament_prize_amount_nonnegative` (check) |
+| 35 | `tournament_prize` | at least one pair per rank | Implemented: `ck_tournament_prize_max_pairs_positive` (check) |
 
 ## Migration safety notes
 

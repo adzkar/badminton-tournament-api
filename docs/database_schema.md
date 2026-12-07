@@ -4,7 +4,7 @@ This document defines the full normalized PostgreSQL schema for the tournament m
 
 ---
 
-> **Constraint inventory:** Database-enforced uniqueness and check constraints are tracked in [Database Constraint Inventory](database_constraint_inventory.md). Several physical tables are singular (`transaction`, `transaction_type`, `prize_rank`, `match`, `round`, `phase`, `group_standing`, `second_place_ranking`, `player_registration`). This document uses the physical names throughout; migrations and raw SQL must use them too. Neither `match` nor `transaction` is reserved in PostgreSQL. Migration raw SQL quotes both names, while application-layer raw SQL currently uses them unquoted in some queries; quote both in new raw SQL for consistency and portability.
+> **Constraint inventory:** Database-enforced uniqueness and check constraints are tracked in [Database Constraint Inventory](database_constraint_inventory.md). Several physical tables are singular (`transaction`, `transaction_type`, `prize_rank`, `tournament_prize`, `match`, `round`, `phase`, `group_standing`, `second_place_ranking`, `player_registration`). This document uses the physical names throughout; migrations and raw SQL must use them too. Neither `match` nor `transaction` is reserved in PostgreSQL. Migration raw SQL quotes both names, while application-layer raw SQL currently uses them unquoted in some queries; quote both in new raw SQL for consistency and portability.
 
 > **Soft-delete visibility:** per-resource list, count, detail, enrichment, restore, and parent/child visibility rules are in [Soft-Delete Visibility Rules](soft_delete_visibility.md).
 
@@ -44,6 +44,7 @@ This document defines the full normalized PostgreSQL schema for the tournament m
 | `"match"`               | —           | —           | ✅ (no delete ever) |
 | `transaction`           | ✅          | —           | —                   |
 | `prize_rank`            | ✅          | —           | —                   |
+| `tournament_prize`      | ✅          | —           | —                   |
 | `roles`                 | —           | —           | ✅ (seed only)      |
 | `transaction_type`      | —           | —           | ✅ (seed only)      |
 
@@ -469,7 +470,7 @@ ORDER BY t.transacted_at, t.created_at, t.id;
 
 ### `prize_rank`
 
-Records final standings and prize amounts. Placement is manual ([ADR-0011](adr/0011-keep-prize-placement-manual-and-derive-prize-money.md)). The decided contract derives `gross_amount` from per-rank prize configuration and `shuttle_deduction` from the unpaid shuttle balance capped at gross. **Interim until #32:** both are manual input. `net_amount = gross_amount - shuttle_deduction` is computed by the service and enforced by `ck_prize_rank_net_amount`.
+Records final standings and prize amounts. Placement is manual ([ADR-0011](adr/0011-keep-prize-placement-manual-and-derive-prize-money.md)). Money is system-calculated ([ADR-0012](adr/0012-bound-prize-ranks-by-rank-configuration-and-recompute-prize-money-on-read.md)): `gross_amount` is the live `tournament_prize.amount` for the rank, and `shuttle_deduction` is the pair's unpaid shuttle balance (both players' shuttle-bucket outstanding) capped at gross. The stored amount columns are a snapshot refreshed on create, update, and restore. API reads recompute them live. `net_amount = gross_amount - shuttle_deduction` is enforced by the `ck_prize_rank_net_amount` check. The number of live rows per rank is capped by `tournament_prize.max_pairs` under a configuration row lock. The index `idx_prize_rank_live_tournament_rank` supports that count.
 
 | Column              | Type        | Constraints                             | Notes                                              |
 | ------------------- | ----------- | --------------------------------------- | -------------------------------------------------- |
@@ -477,12 +478,27 @@ Records final standings and prize amounts. Placement is manual ([ADR-0011](adr/0
 | `tournament_id`     | UUID        | FK → `tournaments.id` ON DELETE CASCADE |                                                    |
 | `rank`              | INTEGER     | NOT NULL                                | 1 = champion, 2 = runner-up, 3 = joint third, etc. Positive; intentionally not unique |
 | `pair_id`           | UUID        | FK → `player_pairs.id` ON DELETE CASCADE | Unique among live rows per tournament             |
-| `gross_amount`      | INTEGER     | NOT NULL                                | Total prize before deductions, in IDR              |
-| `shuttle_deduction` | INTEGER     | NOT NULL, DEFAULT 0                     | In IDR. Interim manual input; #32 derives it (ADR-0011) |
+| `gross_amount`      | INTEGER     | NOT NULL                                | Snapshot of the configured rank amount, in IDR     |
+| `shuttle_deduction` | INTEGER     | NOT NULL, DEFAULT 0                     | In IDR. Snapshot of the calculated deduction (ADR-0012) |
 | `net_amount`        | INTEGER     | NOT NULL                                | `gross_amount - shuttle_deduction`, in IDR         |
 | `created_at`        | TIMESTAMPTZ | NOT NULL, DEFAULT now()                 |                                                    |
 | `updated_at`        | TIMESTAMPTZ | NOT NULL, DEFAULT now()                 |                                                    |
 | `deleted_at`        | TIMESTAMPTZ | NULL                                    | Soft delete                                        |
+
+### `tournament_prize`
+
+Per-tournament, per-rank prize configuration ([ADR-0012](adr/0012-bound-prize-ranks-by-rank-configuration-and-recompute-prize-money-on-read.md)). Ranks 1 to N are configured as needed. `max_pairs > 1` allows a joint rank, such as two pairs at rank 3, and each pair receives the full `amount`.
+
+| Column          | Type        | Constraints                             | Notes                                                        |
+| --------------- | ----------- | --------------------------------------- | ------------------------------------------------------------ |
+| `id`            | UUID        | PK                                      |                                                              |
+| `tournament_id` | UUID        | FK → `tournaments.id` ON DELETE CASCADE |                                                              |
+| `rank`          | INTEGER     | NOT NULL, check `ck_tournament_prize_rank_positive` (`>= 1`) | Unique among live rows per tournament (`uq_tournament_prize_live_tournament_rank`, partial unique index). Not updatable |
+| `amount`        | INTEGER     | NOT NULL, check `ck_tournament_prize_amount_nonnegative` (`>= 0`) | Gross prize per pair, in IDR                |
+| `max_pairs`     | INTEGER     | NOT NULL, DEFAULT 1, check `ck_tournament_prize_max_pairs_positive` (`>= 1`) | Maximum live prize ranks at this rank |
+| `created_at`    | TIMESTAMPTZ | NOT NULL, DEFAULT now()                 |                                                              |
+| `updated_at`    | TIMESTAMPTZ | NOT NULL, DEFAULT now()                 |                                                              |
+| `deleted_at`    | TIMESTAMPTZ | NULL                                    | Soft delete. Rejected while live prize ranks hold the rank   |
 
 ---
 
@@ -504,7 +520,8 @@ tournaments
   │   └── player_registration     (one per registered player per tournament)
   ├── courts
   ├── transaction               (→ players, transaction_type, users.created_by)
-  └── prize_rank                (→ player_pairs)
+  ├── prize_rank                (→ player_pairs; rank bounded by tournament_prize)
+  └── tournament_prize          (one live row per rank)
 
 users
   ├── user_roles                (→ roles)

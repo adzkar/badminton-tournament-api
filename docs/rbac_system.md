@@ -132,6 +132,12 @@ The permission matrix below describes the unprefixed administrative API. A separ
 | `/tournaments/{tournament_id}/prize-ranks/{id}`                               | PUT    | ✓          | ✓     | ✗      |
 | `/tournaments/{tournament_id}/prize-ranks/{id}`                               | DELETE | ✓          | ✓     | ✗      |
 | `/tournaments/{tournament_id}/prize-ranks/{id}/restore`                       | POST   | ✓          | ✓     | ✗      |
+| `/tournaments/{tournament_id}/prize-configs`                                  | GET    | ✓          | ✓     | ✗      |
+| `/tournaments/{tournament_id}/prize-configs/{id}`                             | GET    | ✓          | ✓     | ✗      |
+| `/tournaments/{tournament_id}/prize-configs`                                  | POST   | ✓          | ✓     | ✗      |
+| `/tournaments/{tournament_id}/prize-configs/{id}`                             | PUT    | ✓          | ✓     | ✗      |
+| `/tournaments/{tournament_id}/prize-configs/{id}`                             | DELETE | ✓          | ✓     | ✗      |
+| `/tournaments/{tournament_id}/prize-configs/{id}/restore`                     | POST   | ✓          | ✓     | ✗      |
 | `/tournaments/{tournament_id}/billing/players/{player_id}/outstanding`        | GET    | ✓          | ✓     | ✗      |
 | `/tournaments/{tournament_id}/billing/players/{player_id}/receipts`           | GET    | ✓          | ✓     | ✗      |
 | `/tournaments/{tournament_id}/billing/players/{player_id}/summary`            | GET    | ✓          | ✓     | ✗      |

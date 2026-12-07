@@ -138,6 +138,9 @@ This table covers every route currently mounted by `build_app`. Method rows are 
 | GET, POST | `/tournaments/{tournament_id}/prize-ranks` | Yes | admin+superadmin; tournament scope | — | — |
 | GET, PUT, DELETE | `/tournaments/{tournament_id}/prize-ranks/{id}` | Yes | admin+superadmin; tournament scope | — | — |
 | POST | `/tournaments/{tournament_id}/prize-ranks/{id}/restore` | Yes | admin+superadmin; tournament scope | — | — |
+| GET, POST | `/tournaments/{tournament_id}/prize-configs` | Yes | admin+superadmin; tournament scope | — | — |
+| GET, PUT, DELETE | `/tournaments/{tournament_id}/prize-configs/{id}` | Yes | admin+superadmin; tournament scope | — | — |
+| POST | `/tournaments/{tournament_id}/prize-configs/{id}/restore` | Yes | admin+superadmin; tournament scope | — | — |
 | GET | `/tournaments/{tournament_id}/billing/players/{player_id}/outstanding` | Yes | admin+superadmin; tournament scope | — | — |
 | GET | `/tournaments/{tournament_id}/billing/players/{player_id}/receipts` | Yes | admin+superadmin; tournament scope | — | — |
 | GET | `/tournaments/{tournament_id}/billing/players/{player_id}/summary` | Yes | admin+superadmin; tournament scope | — | — |
@@ -152,7 +155,7 @@ This table covers every route currently mounted by `build_app`. Method rows are 
 - The only public mutation outside authentication is QR self-registration. It is rate limited, minimized, attributed to the player, and bound to the tournament/player path pair.
 - `GET /tournaments/{tournament_id}/second-place-rankings` is not public in its administrative form. The intentional public exposure is the minimized `/public/tournaments/{tournament_id}/second-place-rankings` variant.
 - The unprefixed QR player-detail and staff-registration endpoints are protected administrative paths. The intentional unauthenticated exposures are the minimized `/public/tournaments/{tournament_id}/player-registrations/{player_id}` read and `/public/tournaments/{tournament_id}/player-registrations/{player_id}/register` mutation.
-- Financial transactions, billing, prize ranks, users, roles, transaction types, registration summaries, registration deletion, bracket generation, and match mutations have no public variant.
+- Financial transactions, billing, prize ranks, prize configuration, users, roles, transaction types, registration summaries, registration deletion, bracket generation, and match mutations have no public variant.
 - The QR player-detail read currently has no distributed rate-limit class. That is documented as current behavior; adding or changing a limit is a behavior/policy change outside this audit-only slice.
 - Billing routes are mounted only through `src/api/router.rs` and `build_app`. The former orphaned `src/api/routes/billing_routes.rs` pre-refactor file has been removed; it was never declared in `src/api/mod.rs` or compiled into the canonical route surface. The billing rows above are the actual mounted routes.
 - Application/domain errors generally use `{"message": "...", "error": {}}`, but malformed JSON handled by Axum's raw `Json` extractor in match mutation and bracket-generation handlers currently returns framework HTTP 422 plain-text rejections. Most other resource handlers use `JsonExtractor` and map malformed/missing required JSON fields to HTTP 400 in the application error envelope. That extractor split is recorded as current compatibility behavior, not silently changed by this audit.
