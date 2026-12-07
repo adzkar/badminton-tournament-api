@@ -9,3 +9,7 @@ Use the current canonical documentation as starting context:
 ## Architecture decision records
 
 Before implementing or reviewing a change, consult the architectural-significance threshold in [docs/adr/README.md](docs/adr/README.md#when-an-adr-is-required). If the change crosses that threshold, the same pull request must include the ADR and index update. Never encode architectural decisions silently only in code, commits, or review comments. If unsure whether the threshold is crossed, ask rather than skipping the ADR.
+
+## Review-driven conventions
+
+- Participant-slot mutations that refresh denormalized match snapshots must perform the slot write and refresh in one database transaction while holding the match row lock; do not derive snapshots from a stale in-memory row across separate auto-commit statements. Reference implementations: `SeaMatchRepository::seed`, `SeaMatchRepository::unseed_slot`, and `clear_loser_from_resolved_third_place` in `src/infrastructure/database/sea_match_repository.rs`.

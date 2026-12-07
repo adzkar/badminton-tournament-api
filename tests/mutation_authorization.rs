@@ -18,7 +18,6 @@ use uuid::Uuid;
 
 use badminton_tournament_api::infrastructure::database::sea_group_repository::SeaGroupRepository;
 use badminton_tournament_api::infrastructure::database::sea_group_standing_repository::SeaGroupStandingRepository;
-use badminton_tournament_api::infrastructure::database::sea_match_repository::SeaMatchRepository;
 use badminton_tournament_api::services::group_standing_service::GroupStandingService;
 use badminton_tournament_api::services::tournament_access_policy::TournamentAccessPolicy;
 
@@ -1043,8 +1042,7 @@ async fn standings_positions_skip_soft_deleted_pairs() {
     let access_policy = Arc::new(TournamentAccessPolicy::new(db_arc.clone()));
     let service = GroupStandingService::new(
         Arc::new(SeaGroupStandingRepository::new(db_arc.clone())),
-        Arc::new(SeaGroupRepository::new(db_arc.clone())),
-        Arc::new(SeaMatchRepository::new(db_arc)),
+        Arc::new(SeaGroupRepository::new(db_arc)),
         access_policy,
     );
     service

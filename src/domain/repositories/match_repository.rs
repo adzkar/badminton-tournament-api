@@ -139,7 +139,6 @@ pub trait MatchRepository: Send + Sync {
         player_ids: &[Uuid],
         tournament_id: Uuid,
     ) -> Result<std::collections::HashMap<Uuid, i64>, AppError>;
-    async fn update_denormalized_fields(&self, match_id: Uuid) -> Result<(), AppError>;
     async fn generate_bracket(
         &self,
         phase_id: Uuid,
@@ -147,12 +146,4 @@ pub trait MatchRepository: Send + Sync {
         second_place_slots: i16,
         include_third_place_match: bool,
     ) -> Result<Vec<(Uuid, String, i16, Vec<(Uuid, Option<Uuid>, Option<String>)>)>, AppError>; // (round_id, name, sequence, matches)
-                                                                                                // TODO: Method will be used for head-to-head tiebreaker in group standings
-    #[allow(dead_code)]
-    async fn find_head_to_head_match(
-        &self,
-        group_id: Uuid,
-        pair_a_id: Uuid,
-        pair_b_id: Uuid,
-    ) -> Result<Option<Uuid>, AppError>; // Returns winner_id if completed match exists
 }

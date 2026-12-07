@@ -125,6 +125,21 @@ Completion and walkover share one transactional orchestration path:
 `correct-score` uses the full correction-reversal contract documented below. Standalone `reset` does
 not; it remains a limited legacy operation.
 
+## Group-standing position ordering
+
+Visible standings are ordered by wins descending, point differential descending, then points for
+descending. Head-to-head is consulted only for an exact two-way tie, and only when both pairs are
+members of the tied group. That lookup considers every completed or walkover match between the two
+pairs in the same tournament whose round belongs to an active `group` phase; knockout and playoff
+matches are never evidence. If all such matches have the same recorded winner, that winner ranks
+ahead of the other tied pair. Missing, incomplete, or mixed head-to-head evidence does not select a
+winner.
+
+When head-to-head cannot select a winner, or when more than two pairs are tied, the ordering falls
+back to ascending `pair_id` and is marked with `tiebreak_method = "arbitrary"`. This is deterministic
+even when several group-stage matches exist; repeated unanimous evidence is used, while contradictory
+evidence is treated conservatively rather than depending on database row ordering.
+
 ## Reference ownership and bracket-wiring validation
 
 Current application-level ownership validation requires the following references to belong to the
@@ -243,7 +258,8 @@ overwrite:
    `walkover_reason`, and clears only the participant slot wired from the reversed feeder. The
    sibling feeder slot is preserved. Court, schedule, scoring configuration, and `shuttles_used` are
    preserved; shuttle financial semantics remain DG-18/#26 rather than being silently rewritten by
-   reversal. Denormalized player/community snapshots are refreshed after every participant change.
+   reversal. Denormalized player/community snapshots are refreshed after every participant change
+   and follow the ADR-0010 materialized assignment-snapshot contract.
 5. Rewrite the source result in place, re-advance the corrected winner into its direct downstream
    slot, and re-route the corrected semifinal loser into its deterministic third-place slot. No match
    rows are created or deleted.

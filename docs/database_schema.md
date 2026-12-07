@@ -276,11 +276,12 @@ Result: `pf = 4`, `pa = 1`, `pd = 3`
 1. Wins (descending)
 2. PD — `pf - pa` (descending)
 3. PF (descending)
-4. Head-to-head result
+4. Exact two-way head-to-head result, using only unanimous completed/walkover evidence from active group-phase matches
+5. `pair_id` ascending as the deterministic arbitrary fallback
 
 ### `second_place_rankings`
 
-Ranks all runner-ups across groups against each other to determine who advances directly to knockout vs who must go through the playoff round. No delete — update only.
+Ranks all runner-ups across groups against each other to determine direct knockout advancement and playoff eligibility. No delete — update only.
 
 | Column          | Type        | Constraints                             | Notes                                                             |
 | --------------- | ----------- | --------------------------------------- | ----------------------------------------------------------------- |
@@ -289,8 +290,10 @@ Ranks all runner-ups across groups against each other to determine who advances 
 | `pair_id`       | UUID        | FK → `player_pairs.id`                  |                                                                   |
 | `group_id`      | UUID        | FK → `groups.id`                        | Source group                                                      |
 | `rank`          | SMALLINT    | NULL                                    | Overall rank among all 2nd places (1 = best). NULL until computed |
-| `advancement`   | VARCHAR(20) | NULL                                    | `direct_knockout`, `playoff`, `eliminated`. NULL until decided    |
+| `advancement`   | VARCHAR(20) | NULL                                    | `direct_knockout`, `playoff`, or `eliminated`; see ADR-0009. NULL until computed |
 | `updated_at`    | TIMESTAMPTZ | NOT NULL, DEFAULT now()                 |                                                                   |
+
+Runner-up ranks are ordered by wins, point differential, points for, then `pair_id` as the final deterministic tie-breaker. Ranks up to `second_place_slots` are `direct_knockout`. When at least one active playoff phase exists, all lower-ranked runner-ups are `playoff`-eligible; otherwise they are `eliminated`. `playoff` does not itself assign a pair to a concrete playoff match slot (see [ADR-0009](adr/0009-use-playoff-phase-existence-for-runner-up-advancement.md)).
 
 ---
 
@@ -380,6 +383,8 @@ One row per match. Self-referential via `next_match_id` to wire the bracket. **N
 | `community_b_id`  | UUID        | NULL                                    | **Denormalized:** Direct reference to pair_b's community_id (for performance) |
 | `created_at`      | TIMESTAMPTZ | NOT NULL, DEFAULT now()                 |                                                                               |
 | `updated_at`      | TIMESTAMPTZ | NOT NULL, DEFAULT now()                 |                                                                               |
+
+**Denormalized participant snapshots:** the six player/community columns are materialized assignment snapshots, not live derived values; see [ADR-0010](adr/0010-materialize-match-participant-snapshots-at-assignment-writes.md). They refresh when participant slots are written by creation, seeding/reseeding, unseeding, winner advancement, third-place routing or clearing, and correction reversal. They are not recomputed on reads or when pair composition changes independently, and starting/completing a match does not refresh them because those operations do not change participant slots. Later pair or player soft-deletion does not erase an occupied slot's snapshot; clearing the participant slot is what clears that slot's snapshot columns.
 
 **How bracket progression works:**
 

@@ -13,8 +13,9 @@ use crate::domain::repositories::match_repository::{CorrectScoreContext, Correct
 use crate::error::AppError;
 use crate::infrastructure::database::entities::{r#match as match_entity, second_place_ranking};
 use crate::infrastructure::database::group_standing_tx::recompute_group_standings_in_txn;
+use crate::infrastructure::database::match_denormalized::refresh_denormalized_model;
 use crate::infrastructure::database::match_lifecycle::{
-    advance_winner_guarded_in_txn, lock_matches_in_order, refresh_denormalized_fields, slot_value,
+    advance_winner_guarded_in_txn, lock_matches_in_order, slot_value,
 };
 use crate::infrastructure::database::match_third_place::{
     resolve_third_place_route, write_third_place_loser, ThirdPlaceResolution, ThirdPlaceRoute,
@@ -428,8 +429,9 @@ async fn reset_dependent_match_in_txn(
         NextMatchSlot::PairA => active.pair_a_id = Set(None),
         NextMatchSlot::PairB => active.pair_b_id = Set(None),
     }
-    active.update(txn).await.map_err(AppError::from_db_err)?;
-    refresh_denormalized_fields(txn, edge.target_match_id).await
+    let reset = active.update(txn).await.map_err(AppError::from_db_err)?;
+    refresh_denormalized_model(txn, reset).await?;
+    Ok(())
 }
 
 async fn invalidate_second_place_rankings_in_txn(
@@ -579,8 +581,7 @@ async fn correct_score_inner(
             .third_place_route
             .as_ref()
             .expect("loser dependency edge must carry third-place route metadata");
-        let third_place_match = write_third_place_loser(txn, route, new_loser_id).await?;
-        refresh_denormalized_fields(txn, third_place_match.id).await?;
+        write_third_place_loser(txn, route, new_loser_id).await?;
     }
 
     let mut invalidated_second_place_count = 0usize;

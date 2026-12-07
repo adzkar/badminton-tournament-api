@@ -182,6 +182,18 @@ impl PhaseRepository for SeaPhaseRepository {
         }))
     }
 
+    async fn has_playoff_phase(&self, tournament_id: Uuid) -> Result<bool, AppError> {
+        let count = phase::Entity::find()
+            .filter(phase::Column::TournamentId.eq(tournament_id))
+            .filter(phase::Column::Type.eq("playoff"))
+            .filter(phase::Column::DeletedAt.is_null())
+            .count(self.db.as_ref())
+            .await
+            .map_err(AppError::from_db_err)?;
+
+        Ok(count > 0)
+    }
+
     async fn create(
         &self,
         tournament_id: Uuid,

@@ -8,6 +8,7 @@ use uuid::Uuid;
 use crate::domain::models::match_model::{MatchStatus, NextMatchSlot};
 use crate::error::AppError;
 use crate::infrastructure::database::entities::{r#match as match_entity, round};
+use crate::infrastructure::database::match_denormalized::refresh_denormalized_model;
 
 /// Deterministic third-place routing facts derived from bracket topology.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -322,7 +323,8 @@ pub(crate) async fn write_third_place_loser(
 
     let target_slot = slot_value(&third_place_match, &route.slot);
     if target_slot == Some(loser_id) {
-        return activate_created_shell_if_both_slots_filled(connection, third_place_match).await;
+        let refreshed = refresh_denormalized_model(connection, third_place_match).await?;
+        return activate_created_shell_if_both_slots_filled(connection, refreshed).await;
     }
     if target_slot.is_some() {
         return Err(route_lifecycle_conflict(
@@ -358,7 +360,8 @@ pub(crate) async fn write_third_place_loser(
         .update(connection)
         .await
         .map_err(AppError::from_db_err)?;
-    activate_created_shell_if_both_slots_filled(connection, result).await
+    let refreshed = refresh_denormalized_model(connection, result).await?;
+    activate_created_shell_if_both_slots_filled(connection, refreshed).await
 }
 
 /// Clear the deterministic third-place slot for a reversed semifinal loser.
@@ -386,7 +389,7 @@ pub(crate) async fn clear_third_place_loser(
     ensure_third_place_match_not_progressed(route, &third_place_match)?;
 
     match slot_value(&third_place_match, &route.slot) {
-        None => return Ok(third_place_match),
+        None => return refresh_denormalized_model(connection, third_place_match).await,
         Some(occupant) => {
             let source_participants = [source_match.pair_a_id, source_match.pair_b_id];
             let reversible_occupant =
@@ -411,8 +414,9 @@ pub(crate) async fn clear_third_place_loser(
         NextMatchSlot::PairB => active.pair_b_id = Set(None),
     }
 
-    active
+    let result = active
         .update(connection)
         .await
-        .map_err(AppError::from_db_err)
+        .map_err(AppError::from_db_err)?;
+    refresh_denormalized_model(connection, result).await
 }

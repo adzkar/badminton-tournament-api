@@ -13,7 +13,7 @@ This document provides a comprehensive recap of the implementation status, mappi
 | Users & Roles            | 4      | 4                      | ✅ Complete | None |
 | Tournaments              | 1      | 1                      | ✅ Complete | None |
 | Communities & Players    | 4      | 4                      | ✅ Complete | None |
-| Groups & Standings       | 4      | 4                      | ✅ Complete | Broader deterministic head-to-head correctness remains tracked in #25 |
+| Groups & Standings       | 4      | 4                      | ✅ Complete | Multi-way head-to-head sophistication remains outside the current contract |
 | Courts                   | 1      | 1                      | ✅ Complete | Court/time conflict detection is not implemented |
 | Phases, Rounds & Matches | 4      | 4                      | ✅ Complete | Reset remains the limited operation; walkover correction is decision-gated (DG-17) |
 | Financial Ledger         | 2      | 2                      | ✅ Complete | None |
@@ -236,7 +236,7 @@ POST   /tournaments/{tournament_id}/second-place-rankings/generate
 - Groups need to be scoped to tournaments
 - Group standings must be computed after each eligible group-phase match completion
 - Tiebreaker logic starts with wins → PD → PF; exact two-way head-to-head and deterministic fallback behavior are documented in `docs/match_state_machine.md`
-- Second place rankings determine playoff vs direct knockout advancement
+- Second place rankings determine direct knockout advancement and playoff eligibility according to ADR-0009
 - No delete on standings/rankings (update only)
 
 **Implementation Status:**
@@ -246,7 +246,7 @@ POST   /tournaments/{tournament_id}/second-place-rankings/generate
 - ✅ group_standings - Fully implemented as read-only (GET by group, GET all by tournament); write operations are auto-computed on eligible group-phase match completion
 - ✅ second_place_rankings - Fully implemented (model, repository, service, dto, handler, routes)
 
-**Gaps:** Broader deterministic head-to-head correctness beyond the implemented exact-two-way/evidence-agreement case remains tracked in WS-03.5 (#25).
+**Gaps:** Standings positions and head-to-head tiebreaks use the conservative documented exact-two-way/evidence-agreement policy; broader multi-way tiebreak sophistication remains outside the current contract.
 
 **Priority:** High - Required for group stage tournaments
 
@@ -333,12 +333,13 @@ POST   /tournaments/{tournament_id}/brackets/generate
 - No delete on matches (corrections via UPDATE only)
 - `points_to_win` configurable per match
 - Match statuses: `pending` canonical for new rows, `created` legacy, `ongoing`, `completed`, `walkover`
+- Denormalized participant player/community fields follow the materialized assignment-snapshot contract in ADR-0010
 
 **Complex Business Logic:**
 
 - Bracket seeding algorithm
 - Automatic winner progression
-- Playoff vs knockout determination
+- Playoff eligibility and direct knockout determination
 - Court scheduling optimization remains a future enhancement; current scheduling validates court ownership/lifecycle but does not implement conflict detection
 
 **Implementation Status:**

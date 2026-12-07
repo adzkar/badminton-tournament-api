@@ -21,11 +21,13 @@ use crate::error::AppError;
 use crate::infrastructure::database::entities::{
     communities, phase, player_pairs, players, r#match as match_entity, round,
 };
+use crate::infrastructure::database::match_concurrency::lock_match_for_update;
 use crate::infrastructure::database::match_correction::{
     correct_score_in_txn, CorrectionAudit, CorrectionOutcome,
 };
+use crate::infrastructure::database::match_denormalized::refresh_denormalized_model;
 use crate::infrastructure::database::match_lifecycle::{
-    complete_match_in_txn, refresh_denormalized_fields, walkover_match_in_txn,
+    complete_match_in_txn, walkover_match_in_txn,
 };
 use crate::infrastructure::database::match_third_place::{
     clear_third_place_loser, resolve_third_place_route, ThirdPlaceResolution, ThirdPlaceRoute,
@@ -101,10 +103,10 @@ impl SeaMatchRepository {
         loser_id: Uuid,
         source_match: &match_entity::Model,
     ) -> Result<Match, AppError> {
+        let txn = self.db.begin().await.map_err(AppError::from_db_err)?;
         let third_place_match =
-            clear_third_place_loser(self.db.as_ref(), route, loser_id, source_match).await?;
-        self.update_denormalized_fields(third_place_match.id)
-            .await?;
+            clear_third_place_loser(&txn, route, loser_id, source_match).await?;
+        txn.commit().await.map_err(AppError::from_db_err)?;
         Ok(Self::match_from_model(&third_place_match))
     }
 
@@ -863,54 +865,16 @@ impl MatchRepository for SeaMatchRepository {
             updated_at: Set(Utc::now().into()),
         };
 
-        let result = new_match
+        let mut result = new_match
             .insert(&txn)
             .await
             .map_err(AppError::from_db_err)?;
+        if params.pair_a_id.is_some() || params.pair_b_id.is_some() {
+            result = refresh_denormalized_model(&txn, result).await?;
+        }
         txn.commit().await.map_err(AppError::from_db_err)?;
 
-        // Update denormalized fields if pairs are provided
-        if params.pair_a_id.is_some() || params.pair_b_id.is_some() {
-            self.update_denormalized_fields(result.id).await?;
-            // Re-fetch the match to get the updated denormalized fields
-            let _result = match_entity::Entity::find_by_id(result.id)
-                .one(self.db.as_ref())
-                .await
-                .map_err(AppError::from_db_err)?
-                .ok_or(AppError::MatchNotFound(result.id))?;
-        }
-
-        Ok(Match {
-            id: result.id,
-            tournament_id: result.tournament_id,
-            round_id: result.round_id,
-            pair_a_id: result.pair_a_id,
-            pair_b_id: result.pair_b_id,
-            winner_id: result.winner_id,
-            loser_id: result.loser_id,
-            winner_score: result.winner_score,
-            loser_score: result.loser_score,
-            next_match_id: result.next_match_id,
-            next_match_slot: result
-                .next_match_slot
-                .and_then(|s| NextMatchSlot::from_str(&s).ok()),
-            court_id: result.court_id,
-            points_to_win: result.points_to_win,
-            shuttles_used: result.shuttles_used,
-            scheduled_at: result.scheduled_at.map(|dt| dt.to_utc()),
-            started_at: result.started_at.map(|dt| dt.to_utc()),
-            completed_at: result.completed_at.map(|dt| dt.to_utc()),
-            status: MatchStatus::from_str(&result.status).unwrap_or(MatchStatus::Pending),
-            walkover_reason: result.walkover_reason,
-            player_a_id: result.player_a_id,
-            player_a2_id: result.player_a2_id,
-            player_b_id: result.player_b_id,
-            player_b2_id: result.player_b2_id,
-            community_a_id: result.community_a_id,
-            community_b_id: result.community_b_id,
-            created_at: result.created_at.to_utc(),
-            updated_at: result.updated_at.to_utc(),
-        })
+        Ok(Self::match_from_model(&result))
     }
 
     async fn update(&self, id: Uuid, params: UpdateMatchParams) -> Result<Match, AppError> {
@@ -1002,11 +966,8 @@ impl MatchRepository for SeaMatchRepository {
     }
 
     async fn seed(&self, id: Uuid, params: SeedMatchParams) -> Result<Match, AppError> {
-        let match_entity = match_entity::Entity::find_by_id(id)
-            .one(self.db.as_ref())
-            .await
-            .map_err(AppError::from_db_err)?
-            .ok_or(AppError::MatchNotFound(id))?;
+        let txn = self.db.begin().await.map_err(AppError::from_db_err)?;
+        let match_entity = lock_match_for_update(&txn, id).await?;
 
         let mut match_active = match_entity::ActiveModel {
             id: sea_orm::ActiveValue::Unchanged(match_entity.id),
@@ -1046,99 +1007,31 @@ impl MatchRepository for SeaMatchRepository {
         }
 
         let result = match_active
-            .update(self.db.as_ref())
+            .update(&txn)
             .await
             .map_err(AppError::from_db_err)?;
-
-        // Update denormalized fields
-        self.update_denormalized_fields(id).await?;
+        let both_slots_filled = result.pair_a_id.is_some() && result.pair_b_id.is_some();
+        let match_id = result.id;
+        let mut refreshed = refresh_denormalized_model(&txn, result).await?;
 
         // Check if both slots are now filled, transition to pending
-        if result.pair_a_id.is_some() && result.pair_b_id.is_some() {
-            let match_active = match_entity::ActiveModel {
-                id: sea_orm::ActiveValue::Unchanged(result.id),
+        if both_slots_filled {
+            refreshed = match_entity::ActiveModel {
+                id: sea_orm::ActiveValue::Unchanged(match_id),
                 status: Set("pending".to_string()),
                 updated_at: Set(Utc::now().into()),
                 ..Default::default()
-            };
-            let result = match_active
-                .update(self.db.as_ref())
-                .await
-                .map_err(AppError::from_db_err)?;
-
-            return Ok(Match {
-                id: result.id,
-                tournament_id: result.tournament_id,
-                round_id: result.round_id,
-                pair_a_id: result.pair_a_id,
-                pair_b_id: result.pair_b_id,
-                winner_id: result.winner_id,
-                loser_id: result.loser_id,
-                winner_score: result.winner_score,
-                loser_score: result.loser_score,
-                next_match_id: result.next_match_id,
-                next_match_slot: result
-                    .next_match_slot
-                    .and_then(|s| NextMatchSlot::from_str(&s).ok()),
-                court_id: result.court_id,
-                points_to_win: result.points_to_win,
-                shuttles_used: result.shuttles_used,
-                scheduled_at: result.scheduled_at.map(|dt| dt.to_utc()),
-                started_at: result.started_at.map(|dt| dt.to_utc()),
-                completed_at: result.completed_at.map(|dt| dt.to_utc()),
-                status: MatchStatus::from_str(&result.status).unwrap_or(MatchStatus::Pending),
-                walkover_reason: result.walkover_reason,
-                player_a_id: result.player_a_id,
-                player_a2_id: result.player_a2_id,
-                player_b_id: result.player_b_id,
-                player_b2_id: result.player_b2_id,
-                community_a_id: result.community_a_id,
-                community_b_id: result.community_b_id,
-                created_at: result.created_at.to_utc(),
-                updated_at: result.updated_at.to_utc(),
-            });
+            }
+            .update(&txn)
+            .await
+            .map_err(AppError::from_db_err)?;
         }
+        txn.commit().await.map_err(AppError::from_db_err)?;
 
-        Ok(Match {
-            id: result.id,
-            tournament_id: result.tournament_id,
-            round_id: result.round_id,
-            pair_a_id: result.pair_a_id,
-            pair_b_id: result.pair_b_id,
-            winner_id: result.winner_id,
-            loser_id: result.loser_id,
-            winner_score: result.winner_score,
-            loser_score: result.loser_score,
-            next_match_id: result.next_match_id,
-            next_match_slot: result
-                .next_match_slot
-                .and_then(|s| NextMatchSlot::from_str(&s).ok()),
-            court_id: result.court_id,
-            points_to_win: result.points_to_win,
-            shuttles_used: result.shuttles_used,
-            scheduled_at: result.scheduled_at.map(|dt| dt.to_utc()),
-            started_at: result.started_at.map(|dt| dt.to_utc()),
-            completed_at: result.completed_at.map(|dt| dt.to_utc()),
-            status: MatchStatus::from_str(&result.status).unwrap_or(MatchStatus::Pending),
-            walkover_reason: result.walkover_reason,
-            player_a_id: result.player_a_id,
-            player_a2_id: result.player_a2_id,
-            player_b_id: result.player_b_id,
-            player_b2_id: result.player_b2_id,
-            community_a_id: result.community_a_id,
-            community_b_id: result.community_b_id,
-            created_at: result.created_at.to_utc(),
-            updated_at: result.updated_at.to_utc(),
-        })
+        Ok(Self::match_from_model(&refreshed))
     }
 
     async fn unseed_slot(&self, id: Uuid, slot: char) -> Result<Match, AppError> {
-        let match_entity = match_entity::Entity::find_by_id(id)
-            .one(self.db.as_ref())
-            .await
-            .map_err(AppError::from_db_err)?
-            .ok_or(AppError::MatchNotFound(id))?;
-
         let slot_field = match slot {
             'a' => Some(match_entity::Column::PairAId),
             'b' => Some(match_entity::Column::PairBId),
@@ -1148,6 +1041,9 @@ impl MatchRepository for SeaMatchRepository {
                 ))
             }
         };
+
+        let txn = self.db.begin().await.map_err(AppError::from_db_err)?;
+        let match_entity = lock_match_for_update(&txn, id).await?;
 
         let mut match_active = match_entity::ActiveModel {
             id: sea_orm::ActiveValue::Unchanged(match_entity.id),
@@ -1186,47 +1082,13 @@ impl MatchRepository for SeaMatchRepository {
         }
 
         let result = match_active
-            .update(self.db.as_ref())
+            .update(&txn)
             .await
             .map_err(AppError::from_db_err)?;
+        let refreshed = refresh_denormalized_model(&txn, result).await?;
+        txn.commit().await.map_err(AppError::from_db_err)?;
 
-        // Update denormalized fields
-        self.update_denormalized_fields(id).await?;
-
-        // Pending remains the canonical state for both seeded and unseeded shells.
-        let final_status = result;
-
-        Ok(Match {
-            id: final_status.id,
-            tournament_id: final_status.tournament_id,
-            round_id: final_status.round_id,
-            pair_a_id: final_status.pair_a_id,
-            pair_b_id: final_status.pair_b_id,
-            winner_id: final_status.winner_id,
-            loser_id: final_status.loser_id,
-            winner_score: final_status.winner_score,
-            loser_score: final_status.loser_score,
-            next_match_id: final_status.next_match_id,
-            next_match_slot: final_status
-                .next_match_slot
-                .and_then(|s| NextMatchSlot::from_str(&s).ok()),
-            court_id: final_status.court_id,
-            points_to_win: final_status.points_to_win,
-            shuttles_used: final_status.shuttles_used,
-            scheduled_at: final_status.scheduled_at.map(|dt| dt.to_utc()),
-            started_at: final_status.started_at.map(|dt| dt.to_utc()),
-            completed_at: final_status.completed_at.map(|dt| dt.to_utc()),
-            status: MatchStatus::from_str(&final_status.status).unwrap_or(MatchStatus::Pending),
-            walkover_reason: final_status.walkover_reason,
-            player_a_id: final_status.player_a_id,
-            player_a2_id: final_status.player_a2_id,
-            player_b_id: final_status.player_b_id,
-            player_b2_id: final_status.player_b2_id,
-            community_a_id: final_status.community_a_id,
-            community_b_id: final_status.community_b_id,
-            created_at: final_status.created_at.to_utc(),
-            updated_at: final_status.updated_at.to_utc(),
-        })
+        Ok(Self::match_from_model(&refreshed))
     }
 
     async fn start(&self, id: Uuid) -> Result<Match, AppError> {
@@ -1630,10 +1492,6 @@ impl MatchRepository for SeaMatchRepository {
             .collect())
     }
 
-    async fn update_denormalized_fields(&self, match_id: Uuid) -> Result<(), AppError> {
-        refresh_denormalized_fields(self.db.as_ref(), match_id).await
-    }
-
     async fn generate_bracket(
         &self,
         phase_id: Uuid,
@@ -1864,58 +1722,5 @@ impl MatchRepository for SeaMatchRepository {
         txn.commit().await.map_err(AppError::from_db_err)?;
 
         Ok(result)
-    }
-
-    async fn find_head_to_head_match(
-        &self,
-        group_id: Uuid,
-        pair_a_id: Uuid,
-        pair_b_id: Uuid,
-    ) -> Result<Option<Uuid>, AppError> {
-        use crate::infrastructure::database::entities::group_members;
-
-        // Find matches where both pairs played each other in the specified group
-        // We need to check that both pairs are in the same group via group_members
-        let match_entity = match_entity::Entity::find()
-            .filter(
-                match_entity::Column::PairAId
-                    .eq(pair_a_id)
-                    .and(match_entity::Column::PairBId.eq(pair_b_id))
-                    .or(match_entity::Column::PairAId
-                        .eq(pair_b_id)
-                        .and(match_entity::Column::PairBId.eq(pair_a_id))),
-            )
-            .filter(
-                match_entity::Column::Status
-                    .eq("completed")
-                    .or(match_entity::Column::Status.eq("walkover")),
-            )
-            .one(self.db.as_ref())
-            .await
-            .map_err(AppError::from_db_err)?;
-
-        if let Some(match_result) = match_entity {
-            // Verify that both pairs are in the specified group
-            let pair_a_in_group = group_members::Entity::find()
-                .filter(group_members::Column::PairId.eq(pair_a_id))
-                .filter(group_members::Column::GroupId.eq(group_id))
-                .one(self.db.as_ref())
-                .await
-                .map_err(AppError::from_db_err)?;
-
-            let pair_b_in_group = group_members::Entity::find()
-                .filter(group_members::Column::PairId.eq(pair_b_id))
-                .filter(group_members::Column::GroupId.eq(group_id))
-                .one(self.db.as_ref())
-                .await
-                .map_err(AppError::from_db_err)?;
-
-            if pair_a_in_group.is_some() && pair_b_in_group.is_some() {
-                // Both pairs are in the group, return the winner
-                return Ok(match_result.winner_id);
-            }
-        }
-
-        Ok(None)
     }
 }

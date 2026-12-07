@@ -236,9 +236,8 @@ pub(crate) async fn recompute_group_standings_in_txn(
 ///
 /// Head-to-head is used only for an exactly two-way tie when all available
 /// group-stage matches between the pairs agree on the same winner. Mixed or
-/// repeated head-to-head evidence remains conservative and falls back to the
-/// documented arbitrary ordering; the broader deterministic head-to-head
-/// contract is owned by #25.
+/// missing head-to-head evidence remains conservative and falls back to the
+/// documented arbitrary ordering.
 pub(crate) async fn calculate_positions_in_txn(
     connection: &impl ConnectionTrait,
     group_id: Uuid,
@@ -313,20 +312,13 @@ pub(crate) async fn calculate_positions_in_txn(
                 if let Some(winner_pair_id) = head_to_head_winner_in_txn(
                     connection,
                     group.tournament_id,
+                    group_id,
                     &tied_group[0].pair_id,
                     &tied_group[1].pair_id,
                 )
                 .await?
                 {
-                    tied_group.sort_by(|left, right| {
-                        if left.pair_id == winner_pair_id {
-                            std::cmp::Ordering::Less
-                        } else if right.pair_id == winner_pair_id {
-                            std::cmp::Ordering::Greater
-                        } else {
-                            std::cmp::Ordering::Equal
-                        }
-                    });
+                    tied_group.sort_by_key(|standing| standing.pair_id != winner_pair_id);
                     None
                 } else {
                     Some(TiebreakMethod::Arbitrary)
@@ -361,9 +353,23 @@ pub(crate) async fn calculate_positions_in_txn(
 async fn head_to_head_winner_in_txn(
     connection: &impl ConnectionTrait,
     tournament_id: Uuid,
+    group_id: Uuid,
     pair_a_id: &Uuid,
     pair_b_id: &Uuid,
 ) -> Result<Option<Uuid>, AppError> {
+    let member_pair_ids = group_members::Entity::find()
+        .filter(group_members::Column::GroupId.eq(group_id))
+        .filter(group_members::Column::PairId.is_in(vec![*pair_a_id, *pair_b_id]))
+        .all(connection)
+        .await
+        .map_err(AppError::from_db_err)?
+        .into_iter()
+        .map(|member| member.pair_id)
+        .collect::<HashSet<_>>();
+    if !member_pair_ids.contains(pair_a_id) || !member_pair_ids.contains(pair_b_id) {
+        return Ok(None);
+    }
+
     let group_phases = phase::Entity::find()
         .filter(phase::Column::TournamentId.eq(tournament_id))
         .filter(phase::Column::Type.eq("group"))
@@ -409,13 +415,19 @@ async fn head_to_head_winner_in_txn(
         .await
         .map_err(AppError::from_db_err)?;
 
-    let winners = matches
+    let mut winners = HashSet::new();
+    for match_ in matches
         .iter()
         .filter(|match_| round_ids.contains(&match_.round_id))
-        .filter_map(|match_| match_.winner_id)
-        .collect::<HashSet<_>>();
+    {
+        let Some(winner_id) = match_.winner_id else {
+            return Ok(None);
+        };
+        winners.insert(winner_id);
+    }
     if winners.len() == 1 {
-        Ok(winners.iter().next().copied())
+        let winner = winners.iter().next().copied();
+        Ok(winner.filter(|winner| winner == pair_a_id || winner == pair_b_id))
     } else {
         Ok(None)
     }

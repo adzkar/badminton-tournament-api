@@ -24,6 +24,8 @@ pub trait PhaseRepository: Send + Sync {
     async fn find_by_id(&self, id: Uuid) -> Result<Phase, AppError>;
     async fn find_by_id_including_deleted(&self, id: Uuid) -> Result<Phase, AppError>;
     async fn find_knockout_phase(&self, tournament_id: Uuid) -> Result<Option<Phase>, AppError>;
+    /// Return whether the tournament has at least one active playoff phase.
+    async fn has_playoff_phase(&self, tournament_id: Uuid) -> Result<bool, AppError>;
     async fn create(
         &self,
         tournament_id: Uuid,
