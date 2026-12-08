@@ -12,6 +12,7 @@ use crate::api::dto::player_pair_dto::PlayerPairStatus;
 use crate::domain::models::player_pair::{
     canonical_player_order, PlayerPairWithPlayers, PlayerRegistrationInfo,
 };
+use crate::domain::pagination;
 use crate::domain::repositories::player_pair_repository::{
     PlayerPairListParams, PlayerPairRepository,
 };
@@ -157,8 +158,7 @@ impl PlayerPairRepository for SeaPlayerPairRepository {
         &self,
         params: PlayerPairListParams,
     ) -> Result<Vec<PlayerPairWithPlayers>, AppError> {
-        let page = params.page.max(1);
-        let page_size = params.page_size.clamp(1, 100);
+        let (page, page_size) = pagination::normalize(params.page, params.page_size);
 
         // Use custom query with JOINs for better performance when searching
         let mut query = player_pairs::Entity::find();

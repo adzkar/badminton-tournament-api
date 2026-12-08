@@ -3,6 +3,7 @@ use sea_orm::{DatabaseConnection, EntityTrait, Order, PaginatorTrait, QueryFilte
 use std::sync::Arc;
 
 use crate::domain::models::role::Role;
+use crate::domain::pagination;
 use crate::domain::repositories::role_repository::{RoleListParams, RoleRepository};
 use crate::error::AppError;
 use crate::infrastructure::database::entities::roles;
@@ -21,8 +22,7 @@ impl SeaRoleRepository {
 #[async_trait]
 impl RoleRepository for SeaRoleRepository {
     async fn list(&self, params: RoleListParams) -> Result<Vec<Role>, AppError> {
-        let page = params.page.max(1);
-        let page_size = params.page_size.clamp(1, 100);
+        let (page, page_size) = pagination::normalize(params.page, params.page_size);
 
         let mut query = roles::Entity::find();
 

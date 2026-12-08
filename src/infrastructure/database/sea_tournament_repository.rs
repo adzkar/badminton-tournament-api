@@ -8,6 +8,7 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::domain::models::tournament::Tournament;
+use crate::domain::pagination;
 use crate::domain::repositories::tournament_repository::{
     TournamentCreateParams, TournamentListParams, TournamentRepository, TournamentUpdateParams,
 };
@@ -28,8 +29,7 @@ impl SeaTournamentRepository {
 #[async_trait]
 impl TournamentRepository for SeaTournamentRepository {
     async fn list(&self, params: TournamentListParams) -> Result<Vec<Tournament>, AppError> {
-        let page = params.page.max(1);
-        let page_size = params.page_size.clamp(1, 100);
+        let (page, page_size) = pagination::normalize(params.page, params.page_size);
 
         let mut query = tournaments::Entity::find();
 

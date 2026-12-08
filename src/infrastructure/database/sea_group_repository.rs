@@ -8,6 +8,7 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::domain::models::group::Group;
+use crate::domain::pagination;
 use crate::domain::repositories::group_repository::{GroupListParams, GroupRepository};
 use crate::error::AppError;
 use crate::infrastructure::database::entities::{group_members, groups, player_pairs, players};
@@ -116,8 +117,7 @@ impl SeaGroupRepository {
 #[async_trait]
 impl GroupRepository for SeaGroupRepository {
     async fn list(&self, params: GroupListParams) -> Result<Vec<Group>, AppError> {
-        let page = params.page.max(1);
-        let page_size = params.page_size.clamp(1, 100);
+        let (page, page_size) = pagination::normalize(params.page, params.page_size);
 
         let mut query = groups::Entity::find();
 

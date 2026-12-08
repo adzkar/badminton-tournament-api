@@ -8,6 +8,7 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::domain::models::round::RoundWithPhase;
+use crate::domain::pagination;
 use crate::domain::repositories::round_repository::{RoundListParams, RoundRepository};
 use crate::error::AppError;
 use crate::infrastructure::database::entities::{phase, round};
@@ -29,8 +30,7 @@ impl RoundRepository for SeaRoundRepository {
         &self,
         params: RoundListParams,
     ) -> Result<Vec<RoundWithPhase>, AppError> {
-        let page = params.page.max(1);
-        let page_size = params.page_size.clamp(1, 100);
+        let (page, page_size) = pagination::normalize(params.page, params.page_size);
 
         let mut query = QuerySelect::join(
             round::Entity::find(),

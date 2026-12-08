@@ -6,6 +6,7 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::api::dto::billing_dto::*;
+use crate::domain::pagination;
 use crate::error::AppError;
 use crate::services::auth_service::Claims;
 use crate::services::billing_service::{BillingOperationContext, BillingService};
@@ -22,10 +23,7 @@ fn operation_context(
 }
 
 fn normalized_page_params(params: &CommunityBillingQueryParams) -> (u64, u64) {
-    (
-        params.page.unwrap_or(1).max(1),
-        params.page_size.unwrap_or(20).clamp(1, 100),
-    )
+    pagination::normalize(params.page.unwrap_or(1), params.page_size.unwrap_or(20))
 }
 
 // Player Billing Endpoints

@@ -8,6 +8,7 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::domain::models::community::Community;
+use crate::domain::pagination;
 use crate::domain::repositories::community_repository::{CommunityListParams, CommunityRepository};
 use crate::error::AppError;
 use crate::infrastructure::database::entities::communities;
@@ -38,8 +39,7 @@ impl SeaCommunityRepository {
 #[async_trait]
 impl CommunityRepository for SeaCommunityRepository {
     async fn list(&self, params: CommunityListParams) -> Result<Vec<Community>, AppError> {
-        let page = params.page.max(1);
-        let page_size = params.page_size.clamp(1, 100);
+        let (page, page_size) = pagination::normalize(params.page, params.page_size);
 
         let mut query = communities::Entity::find();
 
