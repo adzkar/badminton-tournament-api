@@ -44,13 +44,13 @@ python3 scripts/regenerate_postman_collection.py
 
 The runner resets `postman/api_collection.json` to a minimal skeleton, authenticates once for protected fixture setup, runs every real generator in a stable order, and then runs `scripts/validate_postman_collection.py`. It intentionally excludes the `gen_postman_<resource_name>.py` template. If generation or validation fails, it restores the pre-run collection rather than leaving a partial tracked file. `BASE_URL` selects the disposable API used for live captures, while the committed `{{base_url}}` collection variable defaults to the canonical local URL `http://localhost:3000`; override that stored value only deliberately with `POSTMAN_COLLECTION_BASE_URL`. Most resource generators create their own disposable tournaments and rows through `scripts/postman_smoke_fixture.py`; they do not mutate arbitrary pre-existing tournament data. Fixture rows are generally left behind in the disposable database rather than deleted, because deleting tournament structures is not a supported cascade-safe cleanup operation.
 
-The validator is offline and can also be run independently:
+The validator is offline, runs in CI, and can also be run independently:
 
 ```bash
 python3 scripts/validate_postman_collection.py
 ```
 
-It compares collection requests and router-mounted pairs with all 121 canonical method/path pairs in [the endpoint policy matrix](endpoint_policy_matrix.md), including all 22 intentionally unauthenticated pairs, and checks stale routes, missing routes, path-variable names, Authorization headers in primary and saved original requests, collection variables, 201/204 drift, error-example envelopes, forbidden administrative keys in minimized public success examples, unredacted operator `created_by` identifiers, duplicate exact requests, and common bearer-token leakage. The `public` folder is the single complete public-surface folder. In particular, the public QR detail/registration requests intentionally live only there; the `player_registrations` folder contains the protected staff workflow without duplicating those public requests.
+It compares collection requests and router-mounted pairs with every canonical method/path pair in [the endpoint policy matrix](endpoint_policy_matrix.md), including the intentionally unauthenticated pairs, and checks stale routes, missing routes, path-variable names, Authorization headers in primary and saved original requests, collection variables, 201/204 drift, error-example envelopes, forbidden administrative keys in minimized public success examples, unredacted operator `created_by` identifiers, duplicate exact requests, and common bearer-token leakage. The `public` folder is the single complete public-surface folder. In particular, the public QR detail/registration requests intentionally live only there; the `player_registrations` folder contains the protected staff workflow without duplicating those public requests.
 
 Individual generators still support append/update mode for focused development, but the canonical committed collection should come from the runner so stale folders and examples cannot accumulate.
 

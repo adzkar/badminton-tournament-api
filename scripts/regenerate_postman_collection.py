@@ -46,6 +46,7 @@ GENERATORS = [
     "gen_postman_player_registrations.py",
     "gen_postman_transactions.py",
     "gen_postman_prize_ranks.py",
+    "gen_postman_prize_configs.py",
     "gen_postman_billing.py",
     "gen_postman_public.py",
 ]
@@ -86,6 +87,7 @@ def write_base_collection(base_url):
             {"key": "match_id", "value": "", "type": "string"},
             {"key": "transaction_id", "value": "", "type": "string"},
             {"key": "prize_rank_id", "value": "", "type": "string"},
+            {"key": "prize_config_id", "value": "", "type": "string"},
             {"key": "search_term", "value": "", "type": "string"},
         ],
         "item": [],
