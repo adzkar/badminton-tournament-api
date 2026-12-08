@@ -12,9 +12,9 @@ Audited against `origin/master` at `db289ca` (#26 closed; #83 merged for #32 L1/
 
 | Gate | Status | Where it is recorded |
 | --- | --- | --- |
-| DG-01 public registration / viewer model | **open.** Interim invariant enforced: registration disabled, viewers have no financial access | [#1 closeout audit](https://github.com/adzkar/badminton-tournament-api/issues/1), [endpoint_policy_matrix.md](endpoint_policy_matrix.md) |
-| DG-02 public endpoint inventory | **open.** Interim minimized `/public` surface | [endpoint_policy_matrix.md](endpoint_policy_matrix.md) |
-| DG-03 authorization failure semantics | secure default: uniform `403` before lookup, resource `404` after authorization | [endpoint_policy_matrix.md](endpoint_policy_matrix.md), [rbac_system.md](rbac_system.md) |
+| DG-01 public registration / viewer model | **deferred.** Registration disabled, only superadmins create users, viewers have no financial access | [ADR-0013](adr/0013-record-registration-public-surface-and-access-error-decisions.md) |
+| DG-02 public endpoint inventory | **open.** 22 public pairs and public second-place rankings confirmed; QR token design pending | [ADR-0013](adr/0013-record-registration-public-surface-and-access-error-decisions.md), #92 |
+| DG-03 authorization failure semantics | decided: uniform `403` before lookup, resource `404` after authorization | [ADR-0013](adr/0013-record-registration-public-surface-and-access-error-decisions.md) |
 | DG-04 / DG-15 exact scoring and status/score DB checks | **open.** Conservative score invariant enforced | [match_state_machine.md](match_state_machine.md) |
 | DG-05 semantic round identity | **open.** Conservative topology derivation | [match_state_machine.md](match_state_machine.md), [features/bracket_wiring_rules.md](features/bracket_wiring_rules.md) |
 | DG-06 soft-delete uniqueness | decided: live-row partial unique indexes | [database_constraint_inventory.md](database_constraint_inventory.md) |
@@ -48,8 +48,8 @@ Audited against `origin/master` at `db289ca` (#26 closed; #83 merged for #32 L1/
 | Transaction viewer behavior (no financial access) | Test | `tests/tournament_authorization_foundation.rs::transactions_require_assignment_and_path_binding` |
 | Authorization-matrix helper: superadmin, assigned admin, unassigned admin, viewer, anonymous, with side-effect checks | Test | `tests/harness_smoke.rs::authorization_matrix_helper_checks_bodies_and_side_effects` |
 | Unassigned direct reads do not leak existence | Test | `tests/tournament_authorization_foundation.rs::unassigned_direct_resource_reads_do_not_leak_existence` |
-| Final DG-01 viewer/registration model | Gap | Owner: product, #1. The interim invariant is enforced and tested above. The decision has no ADR yet. |
-| Superadmin `/users` API takes numeric `role_id` instead of role names | Gap | Owner: product, #1. Needs a public-API decision (ADR threshold). |
+| Final DG-01 viewer/registration model | Decision | Deferred in [ADR-0013](adr/0013-record-registration-public-surface-and-access-error-decisions.md). The interim invariant is enforced and tested above. |
+| Superadmin `/users` API takes numeric `role_id` instead of role names | Decision | Numeric `role_id` kept, [ADR-0013](adr/0013-record-registration-public-surface-and-access-error-decisions.md). |
 | Rotation of reused test credentials in deployed environments | Non-goal (code) | Owner: operations, #1. This is operational; no test can verify it. |
 
 ## SQL injection and malicious search input
@@ -76,7 +76,7 @@ Audited against `origin/master` at `db289ca` (#26 closed; #83 merged for #32 L1/
 | Register email-enumeration contract | Decision | Registration is disabled (403), so there is nothing to enumerate. See the DG-01 row above. |
 | Login rate limiting without leaking account existence | Test | `tests/cors_rate_limiting.rs::login_rate_limit_uses_email_and_ip_dimension` |
 | Logout does not revoke a stateless token (chosen policy) | Test | `tests/auth_token_freshness.rs::logout_does_not_revoke_the_current_stateless_token` ([ADR-0006](adr/0006-use-stateless-jwts-with-fresh-authorization-state.md)) |
-| Public second-place-ranking exposure | Decision | Interim DG-02 policy in [endpoint_policy_matrix.md](endpoint_policy_matrix.md). Inventory enforced by `tests/public_endpoint_policy.rs::public_inventory_excludes_unapproved_resources_and_mutations`. |
+| Public second-place-ranking exposure | Decision | Confirmed public in [ADR-0013](adr/0013-record-registration-public-surface-and-access-error-decisions.md). Inventory enforced by `tests/public_endpoint_policy.rs::public_inventory_excludes_unapproved_resources_and_mutations`. |
 
 ## Tournament path/resource mismatch
 
@@ -191,7 +191,9 @@ Audited against `origin/master` at `db289ca` (#26 closed; #83 merged for #32 L1/
 | Gap | Owner | Tracked by |
 | --- | --- | --- |
 | Prize mark-as-paid / void (payout locking) | #32 L3, waiting on a product decision | #32 |
-| DG-01, DG-02 final decisions; `/users` numeric `role_id`; deployed credential rotation | product / operations, #1 | #1 closeout audit |
+| DG-02 QR registration token design (gate open) | product, #1 | #92 |
+| DG-01 registration / viewer model (deferred) | product | [ADR-0013](adr/0013-record-registration-public-surface-and-access-error-decisions.md) |
+| Deployed test-credential rotation (pending) | operations, #1 | #1 |
 | DG-04/DG-15, DG-05, DG-16, DG-17, DG-19 | product, #3 | interim invariants in [match_state_machine.md](match_state_machine.md) |
 | DG-08 type-5 normalization | product, #4 | [features/api_financial_ledger.md](features/api_financial_ledger.md) |
 | DG-09 credit settlement; DG-20 billing due-date semantics | product, #4 | [ADR-0004](adr/0004-represent-billing-credit-in-independent-buckets.md), [features/api_player_billing.md](features/api_player_billing.md) |

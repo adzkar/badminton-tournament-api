@@ -663,7 +663,7 @@ Automated test coverage percentages are not maintained in this recap; use the cu
 
 Every module in this recap has its routes implemented. The remaining work is resolving open decisions and hardening, not initial CRUD implementation:
 
-1. Resolve the open decision gates before implementing their behavior: DG-08 (transaction-type normalization), DG-09, DG-17, and DG-20. Until then the interim behavior above is the documented contract.
+1. Resolve the open decision gates tracked in the [regression matrix decision-inputs table](regression_matrix.md#decision-inputs) before implementing their behavior. Until then the interim behavior above is the documented contract. Access-policy gates are recorded in [ADR-0013](adr/0013-record-registration-public-surface-and-access-error-decisions.md): DG-01 is deferred, DG-03 is resolved, and DG-02 stays open only for the QR registration token design (#92).
 2. Maintain endpoint-policy and compatibility documentation alongside any route or response-surface change.
 3. Add integration coverage for critical match, registration, billing, and public viewer flows as those flows evolve.
 4. Evaluate court scheduling optimization and financial reporting dashboards as separate product enhancements.
