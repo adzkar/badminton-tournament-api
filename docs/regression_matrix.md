@@ -20,13 +20,17 @@ Audited against `origin/master` at `db289ca` (#26 closed; #83 merged for #32 L1/
 | DG-06 soft-delete uniqueness | decided: live-row partial unique indexes | [database_constraint_inventory.md](database_constraint_inventory.md) |
 | DG-07 DB-enforced cross-tournament integrity | decided: composite FKs where listed, application validation everywhere | [database_constraint_inventory.md](database_constraint_inventory.md) |
 | DG-08 type-5 `other` normalization | **open.** Legacy either-sign semantics documented | [features/api_financial_ledger.md](features/api_financial_ledger.md) |
-| DG-09 credit settlement | decided: independent buckets, no automatic refund or carry-forward | [ADR-0004](adr/0004-represent-billing-credit-in-independent-buckets.md) |
+| DG-09 credit settlement | **open.** Interim contract decided: independent buckets, no automatic refund or carry-forward | [ADR-0004](adr/0004-represent-billing-credit-in-independent-buckets.md) |
 | DG-10 prize-rank automation | decided: manual placement, derived money | [ADR-0011](adr/0011-keep-prize-placement-manual-and-derive-prize-money.md), [ADR-0012](adr/0012-bound-prize-ranks-by-rank-configuration-and-recompute-prize-money-on-read.md); sign-off on [#32](https://github.com/adzkar/badminton-tournament-api/issues/32) |
 | DG-11 / DG-23 migrations | decided: forward-only, explicit deployment step | [ADR-0003](adr/0003-use-forward-only-explicit-production-migrations.md), [deployment_runbook.md](deployment_runbook.md) |
 | DG-12 JWT lifecycle | decided: stateless JWT, fresh per-request authorization state | [ADR-0006](adr/0006-use-stateless-jwts-with-fresh-authorization-state.md) |
 | DG-13 rate limiting | decided: Redis-backed limits on auth and public mutations | [ADR-0007](adr/0007-rate-limit-auth-and-public-mutations.md) |
+| DG-14 canonical pair order | decided: player pairs use canonical storage order `player1_id < player2_id` | [database_constraint_inventory.md](database_constraint_inventory.md) |
 | DG-16 walkover from `pending` / DG-17 walkover correction | **open.** Current behavior is provisional | [match_state_machine.md](match_state_machine.md) |
 | DG-18 shuttle usage | decided: optional walkover `shuttles_used`; usage cost derived, not automated | [ADR-0011](adr/0011-keep-prize-placement-manual-and-derive-prize-money.md) |
+| DG-19 correction audit persistence | **open.** Correction audit events are structured logs and metrics only; database-backed persistence is undecided | [match_state_machine.md](match_state_machine.md) |
+| DG-20 billing due-date semantics | **open.** Interim contract decided: outstanding-item `due_date` is explicitly `null`; no synthetic current date | [ADR-0004](adr/0004-represent-billing-credit-in-independent-buckets.md), [features/api_player_billing.md](features/api_player_billing.md) |
+| DG-21 deployment topology | decided: reference single-host Docker deployment topology | [ADR-0002](adr/0002-support-single-host-docker-deployment.md), [deployment_runbook.md](deployment_runbook.md) |
 | DG-22 success-status compatibility | decided: HTTP 200 for success | [ADR-0005](adr/0005-preserve-http-200-success-compatibility.md) |
 
 ## Security and authorization
@@ -191,6 +195,7 @@ Audited against `origin/master` at `db289ca` (#26 closed; #83 merged for #32 L1/
 | Start not conditional/locked | #3 | #86 |
 | List metadata echoes unclamped `page`/`page_size` | #6 follow-up | none yet |
 | DG-01, DG-02 final decisions; `/users` numeric `role_id`; deployed credential rotation | product / operations, #1 | #1 closeout audit |
-| DG-04/DG-15, DG-05, DG-16, DG-17 | product, #3 | interim invariants in [match_state_machine.md](match_state_machine.md) |
+| DG-04/DG-15, DG-05, DG-16, DG-17, DG-19 | product, #3 | interim invariants in [match_state_machine.md](match_state_machine.md) |
 | DG-08 type-5 normalization | product, #4 | [features/api_financial_ledger.md](features/api_financial_ledger.md) |
+| DG-09 credit settlement; DG-20 billing due-date semantics | product, #4 | [ADR-0004](adr/0004-represent-billing-credit-in-independent-buckets.md), [features/api_player_billing.md](features/api_player_billing.md) |
 | Singles | product owner | deferred non-goal |
