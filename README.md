@@ -165,6 +165,7 @@ For detailed schema information, see [docs/database_schema.md](docs/database_sch
 - [Deployment and Migration Runbook](docs/deployment_runbook.md) - Container rollout, migration, backup, rollback, and verification procedure
 - [Project Architecture](docs/axum_project_architecture.md) - Architecture patterns
 - [Architecture Decision Records](docs/adr/README.md) - Decision index, process, and ADR template
+- [Regression Matrix](docs/regression_matrix.md) - Milestone closeout map from each critical scenario to its test, decision record, or recorded gap with owner
 - [RBAC System](docs/rbac_system.md) - Role-based access control implementation
 - [AI Development Guide](docs/ai_init_guide.md) - AI assistant development guidelines
 - [CRUD Operations Guide](docs/ai_crud_guide.md) - Database operation patterns

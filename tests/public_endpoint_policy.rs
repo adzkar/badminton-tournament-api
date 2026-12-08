@@ -1311,3 +1311,88 @@ async fn public_inventory_excludes_unapproved_resources_and_mutations() {
 
     test.cleanup().await;
 }
+
+#[tokio::test]
+async fn repeated_public_qr_registration_is_rejected_deterministically() {
+    let test = TestDb::new().await;
+    let mut fixtures = FixtureBuilder::new(&test.db);
+    let superadmin = fixtures.superadmin().await;
+    let fixture = fixtures.tournament_with_pair(Some(superadmin.id)).await;
+    let register_uri = |player_id: Uuid| {
+        format!(
+            "/public/tournaments/{}/player-registrations/{}/register",
+            fixture.tournament.id, player_id
+        )
+    };
+    let registration_count = |player_id: Uuid| {
+        let db = test.db.clone();
+        async move {
+            player_registration::Entity::find()
+                .filter(player_registration::Column::PlayerId.eq(player_id))
+                .all(&db)
+                .await
+                .expect("failed to count registrations")
+                .len()
+        }
+    };
+
+    let sequential_uri = register_uri(fixture.player1.id);
+    let (status, body) = call_app(
+        &test.app,
+        Method::POST,
+        &sequential_uri,
+        None,
+        Some(json!({ "device_info": "first" })),
+    )
+    .await;
+    assert_eq!(StatusCode::OK, status, "first registration failed: {body}");
+
+    let (status, body) = call_app(
+        &test.app,
+        Method::POST,
+        &sequential_uri,
+        None,
+        Some(json!({ "device_info": "second" })),
+    )
+    .await;
+    assert_eq!(
+        StatusCode::CONFLICT,
+        status,
+        "repeated registration must be rejected: {body}"
+    );
+    assert_eq!(1, registration_count(fixture.player1.id).await);
+    let stored = registration_for(&test.db, fixture.player1.id)
+        .await
+        .expect("registration missing");
+    assert_eq!(Some("first".to_string()), stored.device_info);
+
+    let concurrent_uri = register_uri(fixture.player2.id);
+    let (first, second) = tokio::join!(
+        call_app(
+            &test.app,
+            Method::POST,
+            &concurrent_uri,
+            None,
+            Some(json!({}))
+        ),
+        call_app(
+            &test.app,
+            Method::POST,
+            &concurrent_uri,
+            None,
+            Some(json!({}))
+        ),
+    );
+    let mut statuses = [first.0, second.0];
+    statuses.sort_by_key(|status| status.as_u16());
+    assert_eq!(
+        [StatusCode::OK, StatusCode::CONFLICT],
+        statuses,
+        "concurrent registrations must produce one success and one conflict: {:?} / {:?}",
+        first.1,
+        second.1
+    );
+    assert_eq!(1, registration_count(fixture.player2.id).await);
+
+    test.cleanup().await;
+}
