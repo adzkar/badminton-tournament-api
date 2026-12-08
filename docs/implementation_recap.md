@@ -15,7 +15,7 @@ This document provides a comprehensive recap of the implementation status, mappi
 | Communities & Players    | 4      | 4                      | ✅ Complete | None |
 | Groups & Standings       | 4      | 4                      | ✅ Complete | Multi-way head-to-head sophistication remains outside the current contract |
 | Courts                   | 1      | 1                      | ✅ Complete | Court/time conflict detection is not implemented |
-| Phases, Rounds & Matches | 3      | 3                      | ⚠️ Routes complete; behavior partly open | `start` is not a locked/conditional transition and reset stays limited. Walkover correction (DG-17) is open. |
+| Phases, Rounds & Matches | 3      | 3                      | ⚠️ Routes complete; behavior partly open | Reset stays limited. Walkover correction (DG-17) is open. |
 | Financial Ledger         | 2      | 2                      | ⚠️ Routes complete; semantics interim | Type-5 `other` meaning (DG-08), credit settlement (DG-09), and billing due dates (DG-20) are open. |
 | Prizes                   | 2      | 2                      | ⚠️ Payout step pending | Per-rank configuration and calculated gross/deduction implemented (ADR-0012). Mark as paid, payout locking, and void are pending in #32. |
 
@@ -349,13 +349,12 @@ POST   /tournaments/{tournament_id}/brackets/generate
 
 - ✅ `phase` - Fully implemented (model, repository, service, dto, handler, routes)
 - ✅ `round` - Fully implemented (model, repository, service, dto, handler, routes)
-- ✅ `"match"` - Fully implemented (model, repository, service, dto, handler, routes) including bracket generation, seeding, start, complete, walkover, correction, reset, and schedule operations. Completion and walkover use transactional bracket/standings side effects; correction performs the transactional full-reversal workflow, and reset remains the limited operation documented in `docs/match_state_machine.md`.
+- ✅ `"match"` - Fully implemented (model, repository, service, dto, handler, routes) including bracket generation, seeding, start, complete, walkover, correction, reset, and schedule operations. Start is a locked conditional transition. Completion and walkover use transactional bracket/standings side effects; correction performs the transactional full-reversal workflow, and reset remains the limited operation documented in `docs/match_state_machine.md`.
 - ✅ Per-set breakdown - Not required by design; aggregate scores (`winner_score`/`loser_score`) on `"match"` are sufficient; per-set breakdown is out of scope
 
 **Gaps:**
 
 - Reset remains the limited operation. It clears the current row's result and removes a verified semifinal loser only from its deterministic third-place slot, without reversing downstream state.
-- `start` is not a conditional or locked status transition.
 - Walkover correction is decision-gated (DG-17).
 - Court/time conflict detection is not implemented.
 
