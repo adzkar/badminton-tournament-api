@@ -165,6 +165,25 @@ def build_folder(examples):
     }
 
 
+def load_or_create_collection():
+    if os.path.exists(COLLECTION_PATH):
+        with open(COLLECTION_PATH, "r", encoding="utf-8") as collection_file:
+            return json.load(collection_file)
+    os.makedirs(os.path.dirname(COLLECTION_PATH), exist_ok=True)
+    return {
+        "info": {
+            "name": "Badminton Tournament API",
+            "description": (
+                "Auto-generated dynamically from live smoke tests.\n"
+                "Examples are captured from disposable fixtures."
+            ),
+            "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+        },
+        "variable": [],
+        "item": [],
+    }
+
+
 def main():
     try:
         examples = smoke_test()
@@ -172,10 +191,8 @@ def main():
         print(f"❌ {error}")
         return 1
 
-    with open(COLLECTION_PATH, "r", encoding="utf-8") as collection_file:
-        collection = json.load(collection_file)
-
-    existing = {variable["key"] for variable in collection["variable"]}
+    collection = load_or_create_collection()
+    existing = {variable["key"] for variable in collection.setdefault("variable", [])}
     for key in ("base_url", "token", "tournament_id", "prize_config_id"):
         if key not in existing:
             value = BASE_URL if key == "base_url" else ""
