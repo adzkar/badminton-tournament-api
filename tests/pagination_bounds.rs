@@ -80,11 +80,25 @@ async fn list_metadata_reports_effective_page_and_limit() {
     let public_route = format!("/public/tournaments/{}/courts", tournament.id);
 
     for (route, token) in [(admin_route, Some(token.as_str())), (public_route, None)] {
-        let uri = format!("{route}?page=0&page_size=1000");
-        let (status, body) = call_app(&test.app, Method::GET, &uri, token, None).await;
-        assert_eq!(StatusCode::OK, status, "list failed for {uri}: {body}");
-        assert_eq!(Some(1), body["data"]["page"].as_i64(), "{uri}: {body}");
-        assert_eq!(Some(100), body["data"]["limit"].as_i64(), "{uri}: {body}");
+        for (query, expected_page, expected_limit) in [
+            ("page=0&page_size=1000", 1, 100),
+            ("page=1&page_size=18446744073709551615", 1, 100),
+            ("page=9223372036854775808&page_size=1", i64::MAX, 1),
+        ] {
+            let uri = format!("{route}?{query}");
+            let (status, body) = call_app(&test.app, Method::GET, &uri, token, None).await;
+            assert_eq!(StatusCode::OK, status, "list failed for {uri}: {body}");
+            assert_eq!(
+                Some(expected_page),
+                body["data"]["page"].as_i64(),
+                "{uri}: {body}"
+            );
+            assert_eq!(
+                Some(expected_limit),
+                body["data"]["limit"].as_i64(),
+                "{uri}: {body}"
+            );
+        }
     }
 
     test.cleanup().await;

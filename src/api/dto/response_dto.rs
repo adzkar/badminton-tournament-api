@@ -33,8 +33,8 @@ impl<T> ListResponse<T> {
     /// effective ones.
     pub fn new(items: Vec<T>, total: i64, page: i64, limit: i64) -> Self {
         let (page, limit) = pagination::normalize(
-            u64::try_from(page).unwrap_or(0),
-            u64::try_from(limit).unwrap_or(0),
+            u64::try_from(page).unwrap_or(i64::MAX as u64),
+            u64::try_from(limit).unwrap_or(i64::MAX as u64),
         );
         Self {
             items,
