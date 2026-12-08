@@ -7,7 +7,7 @@ accepted — 2026-12-09
 ## References
 
 - GitHub issues: #1, #6; QR token design in #92
-- Pull request: documentation PR recording these decisions; DG-03 behavior shipped in #13
+- Pull request: #93; DG-03 behavior shipped in #13
 - Decision gates: DG-01 (deferred), DG-02 (partly decided, open), DG-03 (resolved)
 
 ## Context
