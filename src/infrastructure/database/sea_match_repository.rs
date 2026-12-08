@@ -33,7 +33,7 @@ use crate::infrastructure::database::match_lifecycle::{
     complete_match_in_txn, walkover_match_in_txn,
 };
 use crate::infrastructure::database::match_third_place::{
-    clear_third_place_loser, resolve_third_place_route, ThirdPlaceResolution, ThirdPlaceRoute,
+    clear_third_place_loser, resolve_third_place_route, ThirdPlaceResolution,
 };
 use crate::infrastructure::database::tournament_access::check_tournament_access;
 use crate::infrastructure::database::tournament_integrity::ensure_round_in_tournament;
@@ -109,42 +109,6 @@ impl SeaMatchRepository {
                 Err(error)
             }
         }
-    }
-
-    async fn clear_loser_from_resolved_third_place(
-        &self,
-        route: &ThirdPlaceRoute,
-        loser_id: Uuid,
-        source_match: &match_entity::Model,
-    ) -> Result<Match, AppError> {
-        let txn = self.db.begin().await.map_err(AppError::from_db_err)?;
-        let third_place_match =
-            clear_third_place_loser(&txn, route, loser_id, source_match).await?;
-        txn.commit().await.map_err(AppError::from_db_err)?;
-        Ok(Self::match_from_model(&third_place_match))
-    }
-
-    async fn unroute_loser_from_third_place(
-        &self,
-        match_id: Uuid,
-        loser_id: Uuid,
-    ) -> Result<Option<Match>, AppError> {
-        let source_match = match_entity::Entity::find_by_id(match_id)
-            .one(self.db.as_ref())
-            .await
-            .map_err(AppError::from_db_err)?
-            .ok_or(AppError::MatchNotFound(match_id))?;
-
-        let ThirdPlaceResolution::Route(route) =
-            resolve_third_place_route(self.db.as_ref(), &source_match).await?
-        else {
-            return Ok(None);
-        };
-
-        let third_place_match = self
-            .clear_loser_from_resolved_third_place(&route, loser_id, &source_match)
-            .await?;
-        Ok(Some(third_place_match))
     }
 }
 
@@ -1185,82 +1149,42 @@ impl MatchRepository for SeaMatchRepository {
     }
 
     async fn reset(&self, id: Uuid) -> Result<Match, AppError> {
-        let match_entity = match_entity::Entity::find_by_id(id)
-            .one(self.db.as_ref())
-            .await
-            .map_err(AppError::from_db_err)?
-            .ok_or(AppError::MatchNotFound(id))?;
-
-        if let Some(old_loser) = match_entity.loser_id {
-            self.unroute_loser_from_third_place(id, old_loser).await?;
+        let txn = self.db.begin().await.map_err(AppError::from_db_err)?;
+        let locked = lock_match_for_update(&txn, id).await?;
+        // Re-checked under the row lock: another reset may have won since the service read.
+        if locked.status == MatchStatus::Pending.as_str() {
+            return Err(AppError::BadRequest(
+                "Cannot reset a match that is already pending".to_string(),
+            ));
         }
 
-        let match_active = match_entity::ActiveModel {
-            id: sea_orm::ActiveValue::Unchanged(match_entity.id),
-            tournament_id: sea_orm::ActiveValue::Unchanged(match_entity.tournament_id),
-            round_id: sea_orm::ActiveValue::Unchanged(match_entity.round_id),
-            pair_a_id: sea_orm::ActiveValue::Unchanged(match_entity.pair_a_id),
-            pair_b_id: sea_orm::ActiveValue::Unchanged(match_entity.pair_b_id),
+        if let Some(old_loser) = locked.loser_id {
+            if let ThirdPlaceResolution::Route(route) =
+                resolve_third_place_route(&txn, &locked).await?
+            {
+                clear_third_place_loser(&txn, &route, old_loser, &locked).await?;
+            }
+        }
+
+        let result = match_entity::ActiveModel {
+            id: sea_orm::ActiveValue::Unchanged(id),
             winner_id: Set(None),
             loser_id: Set(None),
             winner_score: Set(None),
             loser_score: Set(None),
-            next_match_id: sea_orm::ActiveValue::Unchanged(match_entity.next_match_id),
-            next_match_slot: sea_orm::ActiveValue::Unchanged(match_entity.next_match_slot),
-            court_id: sea_orm::ActiveValue::Unchanged(match_entity.court_id),
-            points_to_win: sea_orm::ActiveValue::Unchanged(match_entity.points_to_win),
-            shuttles_used: sea_orm::ActiveValue::Unchanged(match_entity.shuttles_used),
-            scheduled_at: sea_orm::ActiveValue::Unchanged(match_entity.scheduled_at),
             started_at: Set(None),
             completed_at: Set(None),
-            status: Set("pending".to_string()),
+            status: Set(MatchStatus::Pending.as_str().to_string()),
             walkover_reason: Set(None),
-            player_a_id: sea_orm::ActiveValue::Unchanged(match_entity.player_a_id),
-            player_a2_id: sea_orm::ActiveValue::Unchanged(match_entity.player_a2_id),
-            player_b_id: sea_orm::ActiveValue::Unchanged(match_entity.player_b_id),
-            player_b2_id: sea_orm::ActiveValue::Unchanged(match_entity.player_b2_id),
-            community_a_id: sea_orm::ActiveValue::Unchanged(match_entity.community_a_id),
-            community_b_id: sea_orm::ActiveValue::Unchanged(match_entity.community_b_id),
-            created_at: sea_orm::ActiveValue::Unchanged(match_entity.created_at),
             updated_at: Set(Utc::now().into()),
-        };
+            ..Default::default()
+        }
+        .update(&txn)
+        .await
+        .map_err(AppError::from_db_err)?;
+        txn.commit().await.map_err(AppError::from_db_err)?;
 
-        let result = match_active
-            .update(self.db.as_ref())
-            .await
-            .map_err(AppError::from_db_err)?;
-
-        Ok(Match {
-            id: result.id,
-            tournament_id: result.tournament_id,
-            round_id: result.round_id,
-            pair_a_id: result.pair_a_id,
-            pair_b_id: result.pair_b_id,
-            winner_id: result.winner_id,
-            loser_id: result.loser_id,
-            winner_score: result.winner_score,
-            loser_score: result.loser_score,
-            next_match_id: result.next_match_id,
-            next_match_slot: result
-                .next_match_slot
-                .and_then(|s| NextMatchSlot::from_str(&s).ok()),
-            court_id: result.court_id,
-            points_to_win: result.points_to_win,
-            shuttles_used: result.shuttles_used,
-            scheduled_at: result.scheduled_at.map(|dt| dt.to_utc()),
-            started_at: result.started_at.map(|dt| dt.to_utc()),
-            completed_at: result.completed_at.map(|dt| dt.to_utc()),
-            status: MatchStatus::from_str(&result.status).unwrap_or(MatchStatus::Pending),
-            walkover_reason: result.walkover_reason,
-            player_a_id: result.player_a_id,
-            player_a2_id: result.player_a2_id,
-            player_b_id: result.player_b_id,
-            player_b2_id: result.player_b2_id,
-            community_a_id: result.community_a_id,
-            community_b_id: result.community_b_id,
-            created_at: result.created_at.to_utc(),
-            updated_at: result.updated_at.to_utc(),
-        })
+        Ok(Self::match_from_model(&result))
     }
 
     async fn clear_schedule(&self, id: Uuid) -> Result<Match, AppError> {

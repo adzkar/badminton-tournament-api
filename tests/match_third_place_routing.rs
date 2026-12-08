@@ -8,7 +8,9 @@ use chrono::Utc;
 use common::auth::{bearer_token, call_app};
 use common::builders::FixtureBuilder;
 use common::test_db::TestDb;
-use sea_orm::{ActiveModelTrait, DatabaseConnection, EntityTrait, Set};
+use sea_orm::{
+    ActiveModelTrait, ConnectionTrait, DatabaseConnection, DbBackend, EntityTrait, Set, Statement,
+};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use uuid::Uuid;
@@ -872,6 +874,81 @@ async fn reset_unroutes_only_the_source_semifinal_loser_slot() {
     assert_eq!(None, third_place.pair_a_id);
     assert_eq!(Some(bracket.pairs[3].id), third_place.pair_b_id);
     assert_empty_assignment_snapshot(&third_place, "a");
+    assert_assignment_snapshot(&test.db, &third_place, &bracket.pairs[3], "b").await;
+
+    test.cleanup().await;
+}
+
+async fn execute_sql(db: &DatabaseConnection, sql: String) {
+    db.execute(Statement::from_string(DbBackend::Postgres, sql))
+        .await
+        .expect("failed to execute test SQL");
+}
+
+#[tokio::test]
+async fn failed_reset_row_write_rolls_back_the_third_place_unroute() {
+    let test = TestDb::new().await;
+    let bracket = setup_semifinal_bracket(&test).await;
+    let semifinal_a = bracket.semifinal_by_slot("pair_a");
+    let semifinal_b = bracket.semifinal_by_slot("pair_b");
+    seed_start_and_complete(
+        &test,
+        &bracket,
+        semifinal_a,
+        bracket.pairs[0].id,
+        bracket.pairs[1].id,
+        bracket.pairs[0].id,
+    )
+    .await;
+    seed_start_and_complete(
+        &test,
+        &bracket,
+        semifinal_b,
+        bracket.pairs[2].id,
+        bracket.pairs[3].id,
+        bracket.pairs[2].id,
+    )
+    .await;
+    let source_before = reload_match(&test.db, semifinal_a).await;
+    let third_place_before = reload_match(&test.db, bracket.third_place_match_id).await;
+
+    // Fail the source row write only once the unroute is visible to the writing
+    // transaction, so the failure lands between the two writes.
+    execute_sql(
+        &test.db,
+        format!(
+            "CREATE OR REPLACE FUNCTION fail_reset_row_write() RETURNS trigger AS $$ BEGIN IF NEW.id = '{semifinal_a}' AND NEW.status = 'pending' AND EXISTS (SELECT 1 FROM \"match\" WHERE id = '{}' AND pair_a_id IS NULL) THEN RAISE EXCEPTION 'forced reset failure'; END IF; RETURN NEW; END; $$ LANGUAGE plpgsql",
+            bracket.third_place_match_id
+        ),
+    )
+    .await;
+    execute_sql(
+        &test.db,
+        "CREATE TRIGGER fail_reset_row_write BEFORE UPDATE ON \"match\" FOR EACH ROW EXECUTE FUNCTION fail_reset_row_write()".to_string(),
+    )
+    .await;
+
+    let uri = format!(
+        "/tournaments/{}/matches/{}/reset",
+        bracket.tournament_id, semifinal_a
+    );
+    let (status, body) = call_app(&test.app, Method::POST, &uri, Some(&bracket.token), None).await;
+    assert_eq!(StatusCode::INTERNAL_SERVER_ERROR, status, "{body}");
+    assert_eq!(source_before, reload_match(&test.db, semifinal_a).await);
+    assert_eq!(
+        third_place_before,
+        reload_match(&test.db, bracket.third_place_match_id).await
+    );
+
+    execute_sql(
+        &test.db,
+        "DROP TRIGGER fail_reset_row_write ON \"match\"".to_string(),
+    )
+    .await;
+    reset_match_success(&test, &bracket, semifinal_a).await;
+    let third_place = reload_match(&test.db, bracket.third_place_match_id).await;
+    assert_eq!(None, third_place.pair_a_id);
+    assert_eq!(Some(bracket.pairs[3].id), third_place.pair_b_id);
     assert_assignment_snapshot(&test.db, &third_place, &bracket.pairs[3], "b").await;
 
     test.cleanup().await;
