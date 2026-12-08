@@ -117,7 +117,7 @@ Audited against `origin/master` at `db289ca` (#26 closed; #83 merged for #32 L1/
 | Walkover shuttles captured; omission keeps the stored value; negatives rejected (DG-18) | Test | `tests/match_shuttle_usage_and_prize_review.rs::walkover_without_shuttles_keeps_the_stored_value`, `::negative_shuttles_are_rejected_on_walkover_complete_and_correction` |
 | Final/third-place correction surfaces manual prize review (DG-10) | Test | `tests/match_shuttle_usage_and_prize_review.rs::correcting_a_terminal_final_reports_manual_prize_review` |
 | **Standalone reset is non-atomic:** `SeaMatchRepository::reset` calls `unroute_loser_from_third_place` outside the row write's transaction (`src/infrastructure/database/sea_match_repository.rs:1230-1238`) | Gap | Owner: #3, tracked by #85. Reset is documented as legacy and decision-required; correction is the supported reversal workflow ([match_state_machine.md](match_state_machine.md)). |
-| **Start is not conditional/locked** ([match_state_machine.md:44](match_state_machine.md)) | Gap | Owner: #3, tracked by #86. It was outside the transactional completion slice. The `pending` check runs on an unlocked read and the write is unconditional, so a delayed start can rewrite `started_at` or flip a match that has since completed back to `ongoing` (`MatchService::start`, `SeaMatchRepository::start`). |
+| Start applies exactly once, never rewrites `started_at`, and never regresses a finished match | Test | `tests/match_start_conditional.rs::concurrent_starts_apply_exactly_once`, `::late_start_does_not_overwrite_started_at`, `::late_start_does_not_regress_a_finished_match`, `::start_rejects_a_slot_cleared_after_the_service_read_without_partial_write` |
 | Walkover from `pending` (DG-16) and walkover correction (DG-17) | Gap | Owner: product, #3. Current behavior is provisional and tested in `tests/match_lifecycle_validation.rs::lifecycle_operations_reject_wrong_states`. |
 | Singles matches | Non-goal | Owner: product owner. Deferred; the model is doubles-only (player pairs). |
 
@@ -192,7 +192,6 @@ Audited against `origin/master` at `db289ca` (#26 closed; #83 merged for #32 L1/
 | --- | --- | --- |
 | Prize mark-as-paid / void (payout locking) | #32 L3, waiting on a product decision | #32 |
 | Standalone reset non-atomic | #3 | #85 |
-| Start not conditional/locked | #3 | #86 |
 | List metadata echoes unclamped `page`/`page_size` | #6 follow-up | none yet |
 | DG-01, DG-02 final decisions; `/users` numeric `role_id`; deployed credential rotation | product / operations, #1 | #1 closeout audit |
 | DG-04/DG-15, DG-05, DG-16, DG-17, DG-19 | product, #3 | interim invariants in [match_state_machine.md](match_state_machine.md) |

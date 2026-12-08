@@ -14,9 +14,9 @@ using row locks and conditional status transitions. Malformed or ambiguous third
 resolution is an explicit deferred exception: the core result, advancement, snapshots, and standings
 can commit without third-place routing before the topology conflict is returned. Winner-advancement
 wiring failures are not part of that exception. Score correction is also transactional and uses the
-full reversal workflow documented below. Other lifecycle operations — including start, seeding, and
-reset — are not end-to-end transactional reversal workflows; reset limitations remain documented
-explicitly below.
+full reversal workflow documented below. Start is a locked, conditional transition. Other lifecycle
+operations — including seeding and reset — are not end-to-end transactional reversal workflows;
+reset limitations remain documented explicitly below.
 
 ## Status meanings
 
@@ -41,7 +41,7 @@ state, but they must not create or delete match rows.
 | `completed` / `walkover` | seed | — | **Enforced now.** Rejected as terminal-state mutation. |
 | `created` or `pending` | unseed one slot | same state | **Enforced now.** The selected slot is cleared. `pending` remains `pending` even when the match becomes partially or fully unseeded; legacy `created` rows remain `created`. |
 | `ongoing` / `completed` / `walkover` | unseed one slot | — | **Enforced now.** Rejected. |
-| `pending` | start | `ongoing` | **Enforced now.** Both pair slots must be filled. Sets `started_at`. The status update is not yet conditional/locked; start was outside the transactional completion/walkover slice and remains a separate lifecycle-hardening gap. |
+| `pending` | start | `ongoing` | **Enforced now.** Both pair slots must be filled. Sets `started_at`. Start locks the row, applies the conditional status transition, and writes `started_at` in one transaction, re-checking both slots under the lock. A losing or non-`pending` start is rejected without writing. |
 | `ongoing` | complete | `completed` | **Enforced now.** Both pair slots must be filled, winner must be one of those pairs and belong to the tournament, and scores must pass the conservative invariant below. When third-place topology is valid, the source result, winner advancement, deterministic semifinal-loser routing, participant snapshots, and eligible group-standing updates commit or roll back together. Downstream writes treat a wired slot already containing the advancing winner as an idempotent no-op; other occupied slots and non-`pending` downstream matches reject. Malformed or ambiguous third-place route resolution follows the deferred exception documented below. |
 | `pending` or `ongoing` | walkover | `walkover` | **Currently enforced, provisional under DG-16.** Both pair slots must be filled, winner must be one of those pairs and belong to the tournament, and a non-blank `walkover_reason` is required. It uses the same transactional advancement/routing/standings contract as completion, including the deferred route-resolution exception. Whether walkover from `pending` remains legal is unresolved. An optional non-negative `shuttles_used` is stored; when omitted, the stored value is kept (ADR-0011). |
 | `completed` | correct-score | `completed` | **Enforced now.** Scores must pass the conservative invariant below. Correction reverses dependent downstream state, deterministic third-place placement, group standings, and generated second-place ranking decisions in one transaction before reapplying the corrected result. See the correction policy for exact invariants and observability. |
@@ -311,7 +311,7 @@ documented in the transition inventory and must not be treated as a safe termina
 | DG-15 exact status/score database checks | WS-02 enforces nonnegative score/shuttle values and positive `points_to_win`; exact status values and winner/loser score-ordering database checks remain gate-pending. No status migration is added in WS-03.1. |
 | DG-16 walkover from `pending` | Current allowance is retained and is provisional. A pending walkover can have `completed_at` without `started_at`. |
 | DG-17 correction of walkover matches | Current rejection is retained. |
-| #22 transactional lifecycle operations | Completion and walkover now use row locks, conditional status transitions, guarded downstream writes, and in-transaction standings updates as documented above. Start and the standalone reset endpoint remain outside that transactional slice. |
+| #22 transactional lifecycle operations | Completion and walkover now use row locks, conditional status transitions, guarded downstream writes, and in-transaction standings updates as documented above. Start is now a locked, conditional transition (#86); the standalone reset endpoint remains outside that transactional slice. |
 | #23 stable third-place routing | Conservative topology-derived routing is implemented as documented above. DG-05 remains open because round identity is still inferred rather than schema-backed, and a missing configured third-place round cannot be distinguished from a bracket intentionally generated without one. |
 | #24 full correction reversal | Implemented for `correct-score` as documented above. DG-17 keeps walkover-source correction rejected, DG-19 keeps audit persistence log-only for now, and prize money automation belongs to #32. |
 | #26 prize-rank and shuttle behavior | Decided in [ADR-0011](adr/0011-keep-prize-placement-manual-and-derive-prize-money.md): manual placement, walkover `shuttles_used` capture, derived shuttle cost, and the prize-review signal. Prize gross and deduction are system-calculated ([ADR-0012](adr/0012-bound-prize-ranks-by-rank-configuration-and-recompute-prize-money-on-read.md)); mark as paid, payout locking, and void remain with #32. |

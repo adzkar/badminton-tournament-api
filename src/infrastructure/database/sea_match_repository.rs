@@ -22,7 +22,9 @@ use crate::error::AppError;
 use crate::infrastructure::database::entities::{
     communities, phase, player_pairs, players, r#match as match_entity, round,
 };
-use crate::infrastructure::database::match_concurrency::lock_match_for_update;
+use crate::infrastructure::database::match_concurrency::{
+    lock_match_for_update, transition_match_status,
+};
 use crate::infrastructure::database::match_correction::{
     correct_score_in_txn, CorrectionAudit, CorrectionOutcome,
 };
@@ -1104,78 +1106,33 @@ impl MatchRepository for SeaMatchRepository {
     }
 
     async fn start(&self, id: Uuid) -> Result<Match, AppError> {
-        let match_entity = match_entity::Entity::find_by_id(id)
-            .one(self.db.as_ref())
-            .await
-            .map_err(AppError::from_db_err)?
-            .ok_or(AppError::MatchNotFound(id))?;
+        let txn = self.db.begin().await.map_err(AppError::from_db_err)?;
+        let locked = lock_match_for_update(&txn, id).await?;
 
-        let match_active = match_entity::ActiveModel {
-            id: sea_orm::ActiveValue::Unchanged(match_entity.id),
-            tournament_id: sea_orm::ActiveValue::Unchanged(match_entity.tournament_id),
-            round_id: sea_orm::ActiveValue::Unchanged(match_entity.round_id),
-            pair_a_id: sea_orm::ActiveValue::Unchanged(match_entity.pair_a_id),
-            pair_b_id: sea_orm::ActiveValue::Unchanged(match_entity.pair_b_id),
-            winner_id: sea_orm::ActiveValue::Unchanged(match_entity.winner_id),
-            loser_id: sea_orm::ActiveValue::Unchanged(match_entity.loser_id),
-            winner_score: sea_orm::ActiveValue::Unchanged(match_entity.winner_score),
-            loser_score: sea_orm::ActiveValue::Unchanged(match_entity.loser_score),
-            next_match_id: sea_orm::ActiveValue::Unchanged(match_entity.next_match_id),
-            next_match_slot: sea_orm::ActiveValue::Unchanged(match_entity.next_match_slot),
-            court_id: sea_orm::ActiveValue::Unchanged(match_entity.court_id),
-            points_to_win: sea_orm::ActiveValue::Unchanged(match_entity.points_to_win),
-            shuttles_used: sea_orm::ActiveValue::Unchanged(match_entity.shuttles_used),
-            scheduled_at: sea_orm::ActiveValue::Unchanged(match_entity.scheduled_at),
-            status: Set("ongoing".to_string()),
+        let started =
+            transition_match_status(&txn, id, &[MatchStatus::Pending], MatchStatus::Ongoing)
+                .await?;
+        if !started {
+            return Err(AppError::BadRequest(
+                "Can only start pending matches".to_string(),
+            ));
+        }
+        // Re-checked under the row lock: a slot may have been cleared since the service read.
+        if locked.pair_a_id.is_none() || locked.pair_b_id.is_none() {
+            return Err(AppError::BadRequest("Match not fully seeded".to_string()));
+        }
+
+        let result = match_entity::ActiveModel {
+            id: sea_orm::ActiveValue::Unchanged(id),
             started_at: Set(Some(Utc::now().into())),
-            completed_at: sea_orm::ActiveValue::Unchanged(match_entity.completed_at),
-            walkover_reason: sea_orm::ActiveValue::Unchanged(match_entity.walkover_reason),
-            player_a_id: sea_orm::ActiveValue::Unchanged(match_entity.player_a_id),
-            player_a2_id: sea_orm::ActiveValue::Unchanged(match_entity.player_a2_id),
-            player_b_id: sea_orm::ActiveValue::Unchanged(match_entity.player_b_id),
-            player_b2_id: sea_orm::ActiveValue::Unchanged(match_entity.player_b2_id),
-            community_a_id: sea_orm::ActiveValue::Unchanged(match_entity.community_a_id),
-            community_b_id: sea_orm::ActiveValue::Unchanged(match_entity.community_b_id),
-            created_at: sea_orm::ActiveValue::Unchanged(match_entity.created_at),
-            updated_at: Set(Utc::now().into()),
-        };
+            ..Default::default()
+        }
+        .update(&txn)
+        .await
+        .map_err(AppError::from_db_err)?;
+        txn.commit().await.map_err(AppError::from_db_err)?;
 
-        let result = match_active
-            .update(self.db.as_ref())
-            .await
-            .map_err(AppError::from_db_err)?;
-
-        Ok(Match {
-            id: result.id,
-            tournament_id: result.tournament_id,
-            round_id: result.round_id,
-            pair_a_id: result.pair_a_id,
-            pair_b_id: result.pair_b_id,
-            winner_id: result.winner_id,
-            loser_id: result.loser_id,
-            winner_score: result.winner_score,
-            loser_score: result.loser_score,
-            next_match_id: result.next_match_id,
-            next_match_slot: result
-                .next_match_slot
-                .and_then(|s| NextMatchSlot::from_str(&s).ok()),
-            court_id: result.court_id,
-            points_to_win: result.points_to_win,
-            shuttles_used: result.shuttles_used,
-            scheduled_at: result.scheduled_at.map(|dt| dt.to_utc()),
-            started_at: result.started_at.map(|dt| dt.to_utc()),
-            completed_at: result.completed_at.map(|dt| dt.to_utc()),
-            status: MatchStatus::from_str(&result.status).unwrap_or(MatchStatus::Pending),
-            walkover_reason: result.walkover_reason,
-            player_a_id: result.player_a_id,
-            player_a2_id: result.player_a2_id,
-            player_b_id: result.player_b_id,
-            player_b2_id: result.player_b2_id,
-            community_a_id: result.community_a_id,
-            community_b_id: result.community_b_id,
-            created_at: result.created_at.to_utc(),
-            updated_at: result.updated_at.to_utc(),
-        })
+        Ok(Self::match_from_model(&result))
     }
 
     async fn complete(
