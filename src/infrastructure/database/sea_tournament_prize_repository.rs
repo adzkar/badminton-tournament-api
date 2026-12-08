@@ -219,8 +219,11 @@ impl TournamentPrizeRepository for SeaTournamentPrizeRepository {
     }
 
     async fn restore(&self, id: Uuid) -> Result<TournamentPrize, AppError> {
+        let txn = self.db.begin().await.map_err(AppError::from_db_err)?;
+
         let existing = tournament_prize::Entity::find_by_id(id)
-            .one(self.db.as_ref())
+            .lock_exclusive()
+            .one(&txn)
             .await
             .map_err(AppError::from_db_err)?
             .ok_or(AppError::TournamentPrizeNotFound(id))?;
@@ -233,10 +236,9 @@ impl TournamentPrizeRepository for SeaTournamentPrizeRepository {
         active.updated_at = Set(Utc::now().into());
         // A live row for the same rank makes this fail on
         // uq_tournament_prize_live_tournament_rank.
-        let model = active
-            .update(self.db.as_ref())
-            .await
-            .map_err(AppError::from_db_err)?;
+        let model = active.update(&txn).await.map_err(AppError::from_db_err)?;
+
+        txn.commit().await.map_err(AppError::from_db_err)?;
         Ok(Self::to_domain(model))
     }
 }
