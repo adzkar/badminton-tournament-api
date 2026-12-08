@@ -1,18 +1,48 @@
 use async_trait::async_trait;
 use chrono::Utc;
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, IntoActiveModel, Order,
-    PaginatorTrait, QueryFilter, QueryOrder, Set,
+    ActiveModelTrait, ColumnTrait, ConnectionTrait, DatabaseConnection, EntityTrait,
+    IntoActiveModel, Order, PaginatorTrait, QueryFilter, QueryOrder, QuerySelect, Set,
+    TransactionTrait,
 };
 use std::sync::Arc;
 use uuid::Uuid;
 
-use crate::domain::models::prize_rank::PrizeRank;
+use crate::domain::models::prize_rank::{PrizeAmounts, PrizeRank};
 use crate::domain::repositories::prize_rank_repository::{
     PrizeRankCreateParams, PrizeRankListParams, PrizeRankRepository, PrizeRankUpdateParams,
 };
 use crate::error::AppError;
 use crate::infrastructure::database::entities::prize_rank;
+use crate::infrastructure::database::sea_tournament_prize_repository::{
+    count_live_prize_ranks_at_rank, lock_live_prize_config,
+};
+
+/// Lock the rank configuration and check that one more live prize rank fits.
+/// Returns the calculated amounts for the configured rank.
+async fn reserve_rank_slot(
+    connection: &impl ConnectionTrait,
+    tournament_id: Uuid,
+    rank: i32,
+    exclude_id: Option<Uuid>,
+    pair_shuttle_outstanding: i64,
+) -> Result<PrizeAmounts, AppError> {
+    let config = lock_live_prize_config(connection, tournament_id, rank)
+        .await?
+        .ok_or(AppError::PrizeRankNotConfigured(rank))?;
+    let assigned =
+        count_live_prize_ranks_at_rank(connection, tournament_id, rank, exclude_id).await?;
+    if assigned >= config.max_pairs as u64 {
+        return Err(AppError::PrizeRankRankFull {
+            rank,
+            max_pairs: config.max_pairs,
+        });
+    }
+    Ok(PrizeAmounts::calculate(
+        config.amount,
+        pair_shuttle_outstanding,
+    ))
+}
 
 pub struct SeaPrizeRankRepository {
     db: Arc<DatabaseConnection>,
@@ -117,59 +147,76 @@ impl PrizeRankRepository for SeaPrizeRankRepository {
     }
 
     async fn create(&self, params: PrizeRankCreateParams) -> Result<PrizeRank, AppError> {
+        let txn = self.db.begin().await.map_err(AppError::from_db_err)?;
+        let amounts = reserve_rank_slot(
+            &txn,
+            params.tournament_id,
+            params.rank,
+            None,
+            params.pair_shuttle_outstanding,
+        )
+        .await?;
+
+        let now = Utc::now();
         let new_prize_rank = prize_rank::ActiveModel {
             id: Set(Uuid::new_v4()),
             tournament_id: Set(params.tournament_id),
             rank: Set(params.rank),
             pair_id: Set(params.pair_id),
-            gross_amount: Set(params.gross_amount),
-            shuttle_deduction: Set(params.shuttle_deduction),
-            net_amount: Set(params.net_amount),
-            created_at: Set(Utc::now().into()),
-            updated_at: Set(Utc::now().into()),
+            gross_amount: Set(amounts.gross_amount),
+            shuttle_deduction: Set(amounts.shuttle_deduction),
+            net_amount: Set(amounts.net_amount),
+            created_at: Set(now.into()),
+            updated_at: Set(now.into()),
             deleted_at: Set(None),
         };
 
+        // A live row for the same pair fails on uq_prize_rank_live_tournament_pair.
         let result = new_prize_rank
-            .insert(self.db.as_ref())
+            .insert(&txn)
             .await
             .map_err(AppError::from_db_err)?;
+        txn.commit().await.map_err(AppError::from_db_err)?;
 
         Ok(Self::to_domain(result))
     }
 
     async fn update(&self, id: Uuid, params: PrizeRankUpdateParams) -> Result<PrizeRank, AppError> {
-        // Find the prize rank first to check if it exists and is not deleted
+        let txn = self.db.begin().await.map_err(AppError::from_db_err)?;
         let prize_rank_model = prize_rank::Entity::find_by_id(id)
             .filter(prize_rank::Column::DeletedAt.is_null())
-            .one(self.db.as_ref())
+            .lock_exclusive()
+            .one(&txn)
             .await
             .map_err(AppError::from_db_err)?
             .ok_or(AppError::PrizeRankNotFound(id))?;
 
-        let mut prize_rank_active: prize_rank::ActiveModel = prize_rank_model.into_active_model();
+        let effective_rank = params.rank.unwrap_or(prize_rank_model.rank);
+        // The row being updated already occupies a slot at its current rank.
+        let amounts = reserve_rank_slot(
+            &txn,
+            prize_rank_model.tournament_id,
+            effective_rank,
+            Some(id),
+            params.pair_shuttle_outstanding,
+        )
+        .await?;
 
-        if let Some(rank) = params.rank {
-            prize_rank_active.rank = Set(rank);
-        }
+        let mut prize_rank_active: prize_rank::ActiveModel = prize_rank_model.into_active_model();
+        prize_rank_active.rank = Set(effective_rank);
         if let Some(pair_id) = params.pair_id {
             prize_rank_active.pair_id = Set(pair_id);
         }
-        if let Some(gross_amount) = params.gross_amount {
-            prize_rank_active.gross_amount = Set(gross_amount);
-        }
-        if let Some(shuttle_deduction) = params.shuttle_deduction {
-            prize_rank_active.shuttle_deduction = Set(shuttle_deduction);
-        }
-        if let Some(net_amount) = params.net_amount {
-            prize_rank_active.net_amount = Set(net_amount);
-        }
+        prize_rank_active.gross_amount = Set(amounts.gross_amount);
+        prize_rank_active.shuttle_deduction = Set(amounts.shuttle_deduction);
+        prize_rank_active.net_amount = Set(amounts.net_amount);
         prize_rank_active.updated_at = Set(Utc::now().into());
 
         let result = prize_rank_active
-            .update(self.db.as_ref())
+            .update(&txn)
             .await
             .map_err(AppError::from_db_err)?;
+        txn.commit().await.map_err(AppError::from_db_err)?;
 
         Ok(Self::to_domain(result))
     }
@@ -196,9 +243,15 @@ impl PrizeRankRepository for SeaPrizeRankRepository {
         Ok(())
     }
 
-    async fn restore(&self, id: Uuid) -> Result<PrizeRank, AppError> {
+    async fn restore(
+        &self,
+        id: Uuid,
+        pair_shuttle_outstanding: i64,
+    ) -> Result<PrizeRank, AppError> {
+        let txn = self.db.begin().await.map_err(AppError::from_db_err)?;
         let prize_rank_model = prize_rank::Entity::find_by_id(id)
-            .one(self.db.as_ref())
+            .lock_exclusive()
+            .one(&txn)
             .await
             .map_err(AppError::from_db_err)?
             .ok_or(AppError::PrizeRankNotFound(id))?;
@@ -207,13 +260,27 @@ impl PrizeRankRepository for SeaPrizeRankRepository {
             return Err(AppError::PrizeRankNotDeleted(id));
         }
 
+        let amounts = reserve_rank_slot(
+            &txn,
+            prize_rank_model.tournament_id,
+            prize_rank_model.rank,
+            Some(id),
+            pair_shuttle_outstanding,
+        )
+        .await?;
+
         let mut prize_rank_active: prize_rank::ActiveModel = prize_rank_model.into_active_model();
         prize_rank_active.deleted_at = Set(None);
+        prize_rank_active.gross_amount = Set(amounts.gross_amount);
+        prize_rank_active.shuttle_deduction = Set(amounts.shuttle_deduction);
+        prize_rank_active.net_amount = Set(amounts.net_amount);
         prize_rank_active.updated_at = Set(Utc::now().into());
+        // A live row for the same pair fails on uq_prize_rank_live_tournament_pair.
         let result = prize_rank_active
-            .update(self.db.as_ref())
+            .update(&txn)
             .await
             .map_err(AppError::from_db_err)?;
+        txn.commit().await.map_err(AppError::from_db_err)?;
 
         Ok(Self::to_domain(result))
     }

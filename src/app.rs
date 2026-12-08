@@ -24,6 +24,7 @@ use crate::infrastructure::database::sea_prize_rank_repository::SeaPrizeRankRepo
 use crate::infrastructure::database::sea_role_repository::SeaRoleRepository;
 use crate::infrastructure::database::sea_round_repository::SeaRoundRepository;
 use crate::infrastructure::database::sea_second_place_ranking_repository::SeaSecondPlaceRankingRepository;
+use crate::infrastructure::database::sea_tournament_prize_repository::SeaTournamentPrizeRepository;
 use crate::infrastructure::database::sea_tournament_repository::SeaTournamentRepository;
 use crate::infrastructure::database::sea_transaction_repository::SeaTransactionRepository;
 use crate::infrastructure::database::sea_transaction_type_repository::SeaTransactionTypeRepository;
@@ -44,6 +45,7 @@ use crate::services::prize_rank_service::PrizeRankService;
 use crate::services::round_service::RoundService;
 use crate::services::second_place_ranking_service::SecondPlaceRankingService;
 use crate::services::tournament_access_policy::TournamentAccessPolicy;
+use crate::services::tournament_prize_service::TournamentPrizeService;
 use crate::services::tournament_service::TournamentService;
 use crate::services::transaction_service::TransactionService;
 
@@ -73,6 +75,7 @@ pub fn build_app(
     let second_place_ranking_repo = Arc::new(SeaSecondPlaceRankingRepository::new(db_arc.clone()));
     let transaction_repo = Arc::new(SeaTransactionRepository::new(db_arc.clone()));
     let prize_rank_repo = Arc::new(SeaPrizeRankRepository::new(db_arc.clone()));
+    let tournament_prize_repo = Arc::new(SeaTournamentPrizeRepository::new(db_arc.clone()));
     let auth_service = Arc::new(AuthService::new(
         user_repo.clone(),
         config.jwt_secret.clone(),
@@ -139,19 +142,25 @@ pub fn build_app(
         community_repo.clone(),
         access_policy.clone(),
     ));
-    let prize_rank_service = Arc::new(PrizeRankService::new(
-        prize_rank_repo,
-        player_pair_repo.clone(),
-        access_policy.clone(),
-    ));
     let billing_service = Arc::new(BillingService::new(
         transaction_repo,
         player_repo.clone(),
         community_repo.clone(),
         transaction_type_repo.clone(),
-        access_policy,
+        access_policy.clone(),
         tournament_service.clone(),
         match_repo.clone(),
+    ));
+    let tournament_prize_service = Arc::new(TournamentPrizeService::new(
+        tournament_prize_repo.clone(),
+        access_policy.clone(),
+    ));
+    let prize_rank_service = Arc::new(PrizeRankService::new(
+        prize_rank_repo,
+        tournament_prize_repo,
+        player_pair_repo.clone(),
+        billing_service.clone(),
+        access_policy,
     ));
 
     let player_registration_state =
@@ -226,6 +235,10 @@ pub fn build_app(
         ))
         .merge(router::prize_rank_routes(
             prize_rank_service,
+            auth_service.clone(),
+        ))
+        .merge(router::tournament_prize_routes(
+            tournament_prize_service,
             auth_service.clone(),
         ))
         .merge(router::billing_routes(billing_service, auth_service))

@@ -645,9 +645,7 @@ async fn prize_ranks_require_assignment_and_path_binding() {
         Some(&unassigned_token),
         Some(json!({
             "rank": 2,
-            "pair_id": second_pair.id,
-            "gross_amount": 50000,
-            "shuttle_deduction": 0
+            "pair_id": second_pair.id
         })),
     )
     .await;
@@ -684,7 +682,7 @@ async fn prize_ranks_require_assignment_and_path_binding() {
         Method::PUT,
         &mismatch_uri,
         Some(&dual_token),
-        Some(json!({"gross_amount": 1})),
+        Some(json!({"rank": 2})),
     )
     .await;
     assert_eq!(
@@ -711,7 +709,7 @@ async fn prize_ranks_require_assignment_and_path_binding() {
         .await
         .expect("failed to reload prize rank")
         .expect("prize rank missing");
-    assert_eq!(100_000, persisted.gross_amount);
+    assert_eq!(1, persisted.rank);
     assert!(persisted.deleted_at.is_none());
 
     test.cleanup().await;

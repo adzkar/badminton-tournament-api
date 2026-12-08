@@ -1,14 +1,18 @@
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::api::dto::prize_rank_dto::{
     PlayerInfoDto, PrizeRankCreateDto, PrizeRankDto, PrizeRankUpdateDto,
 };
-use crate::domain::models::prize_rank::PrizeRank;
+use crate::domain::models::player_pair::PlayerPairWithPlayers;
+use crate::domain::models::prize_rank::{PrizeAmounts, PrizeRank};
 use crate::domain::repositories::player_pair_repository::PlayerPairRepository;
 use crate::domain::repositories::prize_rank_repository::{
     PrizeRankCreateParams, PrizeRankListParams, PrizeRankRepository, PrizeRankUpdateParams,
 };
+use crate::domain::repositories::tournament_prize_repository::TournamentPrizeRepository;
 use crate::error::AppError;
+use crate::services::billing_service::{BillingOperationContext, BillingService};
 use crate::services::tournament_access_policy::{TournamentAccessPolicy, TournamentActor};
 
 #[derive(Clone, Copy)]
@@ -26,21 +30,42 @@ pub struct PrizeRankOperationContext {
     pub actor: TournamentActor,
 }
 
+impl PrizeRankOperationContext {
+    fn billing(self) -> BillingOperationContext {
+        BillingOperationContext {
+            tournament_id: self.tournament_id,
+            actor: self.actor,
+        }
+    }
+}
+
+/// Prize-rank placement with system-calculated money (ADR-0011, ADR-0012).
+///
+/// Admins choose rank and pair. `gross_amount` comes from the tournament's
+/// configuration for the rank, and `shuttle_deduction` is the pair's unpaid
+/// shuttle balance from billing, capped at gross. Reads recompute these values
+/// live; the stored columns are the snapshot taken at the last write.
 pub struct PrizeRankService {
     prize_rank_repo: Arc<dyn PrizeRankRepository>,
+    prize_config_repo: Arc<dyn TournamentPrizeRepository>,
     pair_repo: Arc<dyn PlayerPairRepository>,
+    billing_service: Arc<BillingService>,
     access_policy: Arc<TournamentAccessPolicy>,
 }
 
 impl PrizeRankService {
     pub fn new(
         prize_rank_repo: Arc<dyn PrizeRankRepository>,
+        prize_config_repo: Arc<dyn TournamentPrizeRepository>,
         pair_repo: Arc<dyn PlayerPairRepository>,
+        billing_service: Arc<BillingService>,
         access_policy: Arc<TournamentAccessPolicy>,
     ) -> Self {
         Self {
             prize_rank_repo,
+            prize_config_repo,
             pair_repo,
+            billing_service,
             access_policy,
         }
     }
@@ -52,36 +77,11 @@ impl PrizeRankService {
         Ok(())
     }
 
-    fn validate_gross_amount(&self, amount: i32) -> Result<(), AppError> {
-        if amount < 0 {
-            return Err(AppError::PrizeRankInvalidGrossAmount);
-        }
-        Ok(())
-    }
-
-    fn validate_shuttle_deduction(&self, deduction: i32) -> Result<(), AppError> {
-        if deduction < 0 {
-            return Err(AppError::PrizeRankInvalidShuttleDeduction);
-        }
-        Ok(())
-    }
-
-    fn validate_deduction_not_exceeds_gross(
-        &self,
-        deduction: i32,
-        gross: i32,
-    ) -> Result<(), AppError> {
-        if deduction > gross {
-            return Err(AppError::PrizeRankShuttleDeductionExceedsGross);
-        }
-        Ok(())
-    }
-
-    async fn validate_pair_belongs_to_tournament(
+    async fn live_pair_in_tournament(
         &self,
         pair_id: uuid::Uuid,
         tournament_id: uuid::Uuid,
-    ) -> Result<(), AppError> {
+    ) -> Result<PlayerPairWithPlayers, AppError> {
         let pair = self
             .pair_repo
             .find_by_id_with_players_including_deleted(pair_id)
@@ -89,7 +89,7 @@ impl PrizeRankService {
         if pair.tournament_id != tournament_id || pair.deleted_at.is_some() {
             return Err(AppError::PlayerPairNotFound(pair_id));
         }
-        Ok(())
+        Ok(pair)
     }
 
     async fn check_pair_not_already_has_prize_rank(
@@ -98,17 +98,15 @@ impl PrizeRankService {
         pair_id: uuid::Uuid,
         exclude_id: Option<uuid::Uuid>,
     ) -> Result<(), AppError> {
+        // Friendly pre-check; uq_prize_rank_live_tournament_pair is the guarantee.
         let existing = self
             .prize_rank_repo
             .find_by_pair_id(tournament_id, pair_id)
             .await?;
 
         if let Some(existing_rank) = existing {
-            // If we're updating, allow if it's the same record
-            if let Some(exclude) = exclude_id {
-                if existing_rank.id == exclude {
-                    return Ok(());
-                }
+            if Some(existing_rank.id) == exclude_id {
+                return Ok(());
             }
             return Err(AppError::PrizeRankPairAlreadyExists);
         }
@@ -116,33 +114,84 @@ impl PrizeRankService {
         Ok(())
     }
 
-    async fn to_dto(&self, prize_rank: PrizeRank) -> Result<PrizeRankDto, AppError> {
-        let pair = self
-            .pair_repo
-            .find_by_id_with_players_including_deleted(prize_rank.pair_id)
+    /// Unpaid shuttle balance of one pair: both players' shuttle-bucket outstanding.
+    async fn pair_shuttle_outstanding(
+        &self,
+        context: PrizeRankOperationContext,
+        pair: &PlayerPairWithPlayers,
+    ) -> Result<i64, AppError> {
+        let outstanding = self
+            .billing_service
+            .shuttle_outstanding_by_player(context.billing(), &[pair.player1_id, pair.player2_id])
+            .await?;
+        Ok(sum_pair_outstanding(&outstanding, pair))
+    }
+
+    /// Build response DTOs with live-calculated amounts.
+    ///
+    /// A row whose rank has a live configuration shows the configured gross and
+    /// the current unpaid shuttle balance. A row without one (legacy data, or a
+    /// soft-deleted row whose configuration is gone) shows its stored snapshot.
+    async fn to_dtos(
+        &self,
+        context: PrizeRankOperationContext,
+        prize_ranks: Vec<PrizeRank>,
+    ) -> Result<Vec<PrizeRankDto>, AppError> {
+        let mut rows = Vec::with_capacity(prize_ranks.len());
+        for prize_rank in prize_ranks {
+            let pair = self
+                .pair_repo
+                .find_by_id_with_players_including_deleted(prize_rank.pair_id)
+                .await?;
+            rows.push((prize_rank, pair));
+        }
+        if rows.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        let configured_amounts: HashMap<i32, i32> = self
+            .prize_config_repo
+            .list(context.tournament_id, false)
+            .await?
+            .into_iter()
+            .map(|config| (config.rank, config.amount))
+            .collect();
+        let player_ids: Vec<uuid::Uuid> = rows
+            .iter()
+            .flat_map(|(_, pair)| [pair.player1_id, pair.player2_id])
+            .collect();
+        let outstanding = self
+            .billing_service
+            .shuttle_outstanding_by_player(context.billing(), &player_ids)
             .await?;
 
-        Ok(PrizeRankDto {
-            id: prize_rank.id,
-            tournament_id: prize_rank.tournament_id,
-            rank: prize_rank.rank,
-            pair_id: prize_rank.pair_id,
-            player1: PlayerInfoDto {
-                id: pair.player1_id,
-                name: pair.player1_name,
-                community: pair.player1_community_name,
-            },
-            player2: PlayerInfoDto {
-                id: pair.player2_id,
-                name: pair.player2_name,
-                community: pair.player2_community_name,
-            },
-            gross_amount: prize_rank.gross_amount,
-            shuttle_deduction: prize_rank.shuttle_deduction,
-            net_amount: prize_rank.net_amount,
-            created_at: prize_rank.created_at,
-            deleted_at: prize_rank.deleted_at,
-        })
+        Ok(rows
+            .into_iter()
+            .map(|(prize_rank, pair)| {
+                let amounts = match configured_amounts.get(&prize_rank.rank) {
+                    Some(amount) => {
+                        PrizeAmounts::calculate(*amount, sum_pair_outstanding(&outstanding, &pair))
+                    }
+                    None => PrizeAmounts {
+                        gross_amount: prize_rank.gross_amount,
+                        shuttle_deduction: prize_rank.shuttle_deduction,
+                        net_amount: prize_rank.net_amount,
+                    },
+                };
+                to_dto(prize_rank, pair, amounts)
+            })
+            .collect())
+    }
+
+    async fn to_single_dto(
+        &self,
+        context: PrizeRankOperationContext,
+        prize_rank: PrizeRank,
+    ) -> Result<PrizeRankDto, AppError> {
+        self.to_dtos(context, vec![prize_rank])
+            .await?
+            .pop()
+            .ok_or(AppError::Database)
     }
 
     pub async fn list(
@@ -166,10 +215,15 @@ impl PrizeRankService {
             .count(context.tournament_id, context.include_deleted)
             .await?;
 
-        let mut dtos = Vec::new();
-        for prize_rank in prize_ranks {
-            dtos.push(self.to_dto(prize_rank).await?);
-        }
+        let dtos = self
+            .to_dtos(
+                PrizeRankOperationContext {
+                    tournament_id: context.tournament_id,
+                    actor: context.actor,
+                },
+                prize_ranks,
+            )
+            .await?;
 
         Ok((dtos, total))
     }
@@ -188,7 +242,7 @@ impl PrizeRankService {
             return Err(AppError::PrizeRankNotFound(id));
         }
 
-        self.to_dto(prize_rank).await
+        self.to_single_dto(context, prize_rank).await
     }
 
     pub async fn create(
@@ -200,35 +254,24 @@ impl PrizeRankService {
             .require_access(context.actor, context.tournament_id)
             .await?;
 
-        // Validate input
         self.validate_rank(dto.rank)?;
-        self.validate_gross_amount(dto.gross_amount)?;
-
-        let shuttle_deduction = dto.shuttle_deduction.unwrap_or(0);
-        self.validate_shuttle_deduction(shuttle_deduction)?;
-        self.validate_deduction_not_exceeds_gross(shuttle_deduction, dto.gross_amount)?;
-
-        // Validate pair belongs to tournament
-        self.validate_pair_belongs_to_tournament(dto.pair_id, context.tournament_id)
+        let pair = self
+            .live_pair_in_tournament(dto.pair_id, context.tournament_id)
             .await?;
-
-        // Check pair doesn't already have a prize rank
         self.check_pair_not_already_has_prize_rank(context.tournament_id, dto.pair_id, None)
             .await?;
+        let pair_shuttle_outstanding = self.pair_shuttle_outstanding(context, &pair).await?;
 
-        let net_amount = dto.gross_amount - shuttle_deduction;
-
-        let params = PrizeRankCreateParams {
-            tournament_id: context.tournament_id,
-            rank: dto.rank,
-            pair_id: dto.pair_id,
-            gross_amount: dto.gross_amount,
-            shuttle_deduction,
-            net_amount,
-        };
-
-        let prize_rank = self.prize_rank_repo.create(params).await?;
-        self.to_dto(prize_rank).await
+        let prize_rank = self
+            .prize_rank_repo
+            .create(PrizeRankCreateParams {
+                tournament_id: context.tournament_id,
+                rank: dto.rank,
+                pair_id: dto.pair_id,
+                pair_shuttle_outstanding,
+            })
+            .await?;
+        self.to_single_dto(context, prize_rank).await
     }
 
     pub async fn update(
@@ -237,7 +280,6 @@ impl PrizeRankService {
         dto: PrizeRankUpdateDto,
         context: PrizeRankOperationContext,
     ) -> Result<PrizeRankDto, AppError> {
-        // After access validation, fetch the existing prize rank to verify its tournament binding
         self.access_policy
             .require_access(context.actor, context.tournament_id)
             .await?;
@@ -247,51 +289,41 @@ impl PrizeRankService {
             return Err(AppError::PrizeRankNotFound(id));
         }
 
-        // Validate rank if provided
         if let Some(rank) = dto.rank {
             self.validate_rank(rank)?;
         }
 
-        // Validate amounts if provided
-        let effective_gross = dto.gross_amount.unwrap_or(existing.gross_amount);
-        let effective_shuttle = dto.shuttle_deduction.unwrap_or(existing.shuttle_deduction);
-
-        if dto.gross_amount.is_some() {
-            self.validate_gross_amount(effective_gross)?;
-        }
-
-        if dto.shuttle_deduction.is_some() {
-            self.validate_shuttle_deduction(effective_shuttle)?;
-        }
-
-        self.validate_deduction_not_exceeds_gross(effective_shuttle, effective_gross)?;
-
-        // Validate pair if changing
-        if let Some(pair_id) = dto.pair_id {
-            if pair_id != existing.pair_id {
-                self.validate_pair_belongs_to_tournament(pair_id, context.tournament_id)
-                    .await?;
-                self.check_pair_not_already_has_prize_rank(
-                    context.tournament_id,
-                    pair_id,
-                    Some(id),
-                )
+        let effective_pair_id = dto.pair_id.unwrap_or(existing.pair_id);
+        let pair = if effective_pair_id != existing.pair_id {
+            let pair = self
+                .live_pair_in_tournament(effective_pair_id, context.tournament_id)
                 .await?;
-            }
-        }
-
-        let net_amount = effective_gross - effective_shuttle;
-
-        let params = PrizeRankUpdateParams {
-            rank: dto.rank,
-            pair_id: dto.pair_id,
-            gross_amount: dto.gross_amount,
-            shuttle_deduction: dto.shuttle_deduction,
-            net_amount: Some(net_amount),
+            self.check_pair_not_already_has_prize_rank(
+                context.tournament_id,
+                effective_pair_id,
+                Some(id),
+            )
+            .await?;
+            pair
+        } else {
+            self.pair_repo
+                .find_by_id_with_players_including_deleted(effective_pair_id)
+                .await?
         };
+        let pair_shuttle_outstanding = self.pair_shuttle_outstanding(context, &pair).await?;
 
-        let prize_rank = self.prize_rank_repo.update(id, params).await?;
-        self.to_dto(prize_rank).await
+        let prize_rank = self
+            .prize_rank_repo
+            .update(
+                id,
+                PrizeRankUpdateParams {
+                    rank: dto.rank,
+                    pair_id: dto.pair_id,
+                    pair_shuttle_outstanding,
+                },
+            )
+            .await?;
+        self.to_single_dto(context, prize_rank).await
     }
 
     pub async fn delete(
@@ -331,7 +363,52 @@ impl PrizeRankService {
             return Err(AppError::PrizeRankNotFound(id));
         }
 
-        let restored = self.prize_rank_repo.restore(id).await?;
-        self.to_dto(restored).await
+        let pair = self
+            .pair_repo
+            .find_by_id_with_players_including_deleted(existing.pair_id)
+            .await?;
+        let pair_shuttle_outstanding = self.pair_shuttle_outstanding(context, &pair).await?;
+
+        let restored = self
+            .prize_rank_repo
+            .restore(id, pair_shuttle_outstanding)
+            .await?;
+        self.to_single_dto(context, restored).await
+    }
+}
+
+fn sum_pair_outstanding(
+    outstanding: &HashMap<uuid::Uuid, i64>,
+    pair: &PlayerPairWithPlayers,
+) -> i64 {
+    let of = |player_id| outstanding.get(&player_id).copied().unwrap_or(0);
+    of(pair.player1_id) + of(pair.player2_id)
+}
+
+fn to_dto(
+    prize_rank: PrizeRank,
+    pair: PlayerPairWithPlayers,
+    amounts: PrizeAmounts,
+) -> PrizeRankDto {
+    PrizeRankDto {
+        id: prize_rank.id,
+        tournament_id: prize_rank.tournament_id,
+        rank: prize_rank.rank,
+        pair_id: prize_rank.pair_id,
+        player1: PlayerInfoDto {
+            id: pair.player1_id,
+            name: pair.player1_name,
+            community: pair.player1_community_name,
+        },
+        player2: PlayerInfoDto {
+            id: pair.player2_id,
+            name: pair.player2_name,
+            community: pair.player2_community_name,
+        },
+        gross_amount: amounts.gross_amount,
+        shuttle_deduction: amounts.shuttle_deduction,
+        net_amount: amounts.net_amount,
+        created_at: prize_rank.created_at,
+        deleted_at: prize_rank.deleted_at,
     }
 }

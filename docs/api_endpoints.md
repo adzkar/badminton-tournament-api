@@ -34,7 +34,7 @@ Delete and restore operations are state-aware:
 - Restores first validate tournament access and path/resource tournament binding, then mutate. Failed authorization or binding checks leave `deleted_at` unchanged.
 - Restoring a row must satisfy the live-row uniqueness rules. If another live row now occupies the same unique identity, the database rejects the restore instead of replacing or hiding either row.
 - Tournament restore is superadmin-only. User restore is superadmin-only through the user-management route surface. Tournament-scoped resources use the same admin/superadmin assignment rules as their other mutations.
-- Transaction and prize-rank restore endpoints undo only the soft-deleted visibility state; they do not alter amounts, ranks, or payment allocations.
+- Transaction restore undoes only the soft-deleted visibility state; it does not alter amounts or payment allocations. Prize-rank restore keeps rank and pair but refreshes the stored, system-calculated amounts.
 
 ## Success status and response compatibility
 
@@ -1688,7 +1688,7 @@ Runner-ups are ordered by wins, point differential, points for, then `pair_id` a
 
 ## Prize Ranks
 
-Prize-rank data is administrative only; viewers have no access. Amounts are integer IDR values.
+Prize-rank data is administrative only; viewers have no access. Amounts are integer IDR values. Responses always show live-calculated amounts for rows whose rank has a live prize configuration; other rows show their stored snapshot.
 
 ### `GET /tournaments/{tournament_id}/prize-ranks` - List prize ranks (authenticated, admin and superadmin)
 
@@ -1741,18 +1741,18 @@ Prize-rank data is administrative only; viewers have no access. Amounts are inte
 
 ### `POST /tournaments/{tournament_id}/prize-ranks` - Create prize rank (authenticated, admin and superadmin)
 
-`net_amount` is derived as `gross_amount - shuttle_deduction`; clients do not submit it.
+The admin chooses placement only. Money is system-calculated ([ADR-0011](adr/0011-keep-prize-placement-manual-and-derive-prize-money.md), [ADR-0012](adr/0012-bound-prize-ranks-by-rank-configuration-and-recompute-prize-money-on-read.md)): `gross_amount` is the rank's configured amount, `shuttle_deduction` is the pair's unpaid shuttle balance capped at gross, and `net_amount = gross_amount - shuttle_deduction`. Any other field, including `gross_amount`, `shuttle_deduction`, or `net_amount`, is rejected with `400`.
 
 **Request Payload:**
 
 ```json
 {
   "rank": "number (R)",
-  "pair_id": "uuid (R)",
-  "gross_amount": "number (R)",
-  "shuttle_deduction": "number (O)"
+  "pair_id": "uuid (R)"
 }
 ```
+
+**Errors:** `400` when the rank has no live prize configuration; `409` when the rank already holds `max_pairs` live prize ranks or the pair already holds a live prize rank.
 
 **Response:** `PrizeRankDto`
 
@@ -1765,11 +1765,11 @@ Prize-rank data is administrative only; viewers have no access. Amounts are inte
 ```json
 {
   "rank": "number (O)",
-  "pair_id": "uuid (O)",
-  "gross_amount": "number (O)",
-  "shuttle_deduction": "number (O)"
+  "pair_id": "uuid (O)"
 }
 ```
+
+Omitted fields keep their stored value. Every update recalculates and stores the amounts for the effective rank and pair, with the same `400`/`409` rules as create for the effective rank. Money fields are rejected with `400`.
 
 **Response:** `PrizeRankDto`
 
@@ -1783,9 +1783,80 @@ Prize-rank data is administrative only; viewers have no access. Amounts are inte
 
 ### `POST /tournaments/{tournament_id}/prize-ranks/{id}/restore` - Restore deleted prize rank (authenticated, admin and superadmin)
 
-Restores the prize rank's soft-deleted visibility state without changing its rank, pair, or amounts. Live uniqueness rules still apply, and restoring a live prize rank returns `409 Conflict`.
+Restores the prize rank's soft-deleted visibility state without changing its rank or pair, and refreshes the stored amounts. Live pair uniqueness and the rank's `max_pairs` bound still apply. Restoring into an unconfigured rank returns `400`. Restoring a live prize rank, or into a full rank, returns `409 Conflict`.
 
 **Response:** `PrizeRankDto`
+
+---
+
+## Prize Configuration
+
+Per-tournament, per-rank prize amounts ([ADR-0012](adr/0012-bound-prize-ranks-by-rank-configuration-and-recompute-prize-money-on-read.md)). Administrative only; viewers have no access. A prize rank can be placed only at a rank with a live configuration.
+
+**`TournamentPrizeDto`:** `id`, `tournament_id`, `rank`, `amount` (gross per pair, IDR), `max_pairs`, `created_at`, `updated_at`, `deleted_at`.
+
+### `GET /tournaments/{tournament_id}/prize-configs` - List prize configuration (authenticated, admin and superadmin)
+
+**Query Parameters:** `include_deleted` - boolean (O, default: false)
+
+**Response:** `TournamentPrizeDto[]` ordered by `rank` (not paginated).
+
+---
+
+### `GET /tournaments/{tournament_id}/prize-configs/{id}` - Get prize configuration (authenticated, admin and superadmin)
+
+**Response:** `TournamentPrizeDto`
+
+---
+
+### `POST /tournaments/{tournament_id}/prize-configs` - Create prize configuration (authenticated, admin and superadmin)
+
+**Request Payload:**
+
+```json
+{
+  "rank": "number (R, >= 1)",
+  "amount": "number (R, >= 0)",
+  "max_pairs": "number (O, >= 1, default 1)"
+}
+```
+
+`max_pairs: 2` at `rank: 3` models a joint third place; each pair receives the full `amount`. A second live configuration for the same rank returns `409`.
+
+**Response:** `TournamentPrizeDto`
+
+---
+
+### `PUT /tournaments/{tournament_id}/prize-configs/{id}` - Update prize configuration (authenticated, admin and superadmin)
+
+**Request Payload:**
+
+```json
+{
+  "amount": "number (O, >= 0)",
+  "max_pairs": "number (O, >= 1)"
+}
+```
+
+`rank` is not updatable and is rejected with `400`. Delete and recreate the configuration to move it. Lowering `max_pairs` below the number of live prize ranks at that rank returns `409`. An amount change applies to unpaid prize ranks on their next read.
+
+**Response:** `TournamentPrizeDto`
+
+---
+
+### `DELETE /tournaments/{tournament_id}/prize-configs/{id}` - Soft delete prize configuration (authenticated, admin and superadmin)
+
+Returns `409` while live prize ranks hold the rank.
+
+**Response:** Success message
+
+---
+
+### `POST /tournaments/{tournament_id}/prize-configs/{id}/restore` - Restore prize configuration (authenticated, admin and superadmin)
+
+Returns `409` if the row is live or another live configuration already holds the rank.
+
+**Response:** `TournamentPrizeDto`
 
 ---
 

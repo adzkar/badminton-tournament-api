@@ -235,14 +235,36 @@ pub enum AppError {
     #[error("Invalid rank: must be >= 1")]
     PrizeRankInvalidRank,
 
-    #[error("Invalid gross amount: must be >= 0")]
-    PrizeRankInvalidGrossAmount,
+    #[error("Rank {0} has no prize configuration for this tournament")]
+    PrizeRankNotConfigured(i32),
 
-    #[error("Invalid shuttle deduction: must be >= 0")]
-    PrizeRankInvalidShuttleDeduction,
+    #[error("Rank {rank} already holds the configured maximum of {max_pairs} pair(s)")]
+    PrizeRankRankFull { rank: i32, max_pairs: i32 },
 
-    #[error("Shuttle deduction cannot exceed gross amount")]
-    PrizeRankShuttleDeductionExceedsGross,
+    // Tournament prize configuration errors
+    #[error("Prize configuration not found: {0}")]
+    TournamentPrizeNotFound(uuid::Uuid),
+
+    #[error("Prize configuration already deleted: {0}")]
+    TournamentPrizeAlreadyDeleted(uuid::Uuid),
+
+    #[error("Prize configuration is not deleted: {0}")]
+    TournamentPrizeNotDeleted(uuid::Uuid),
+
+    #[error("A live prize configuration already exists for this rank")]
+    TournamentPrizeRankAlreadyExists,
+
+    #[error("Invalid rank: must be >= 1")]
+    TournamentPrizeInvalidRank,
+
+    #[error("Invalid prize amount: must be >= 0")]
+    TournamentPrizeInvalidAmount,
+
+    #[error("Invalid max_pairs: must be >= 1")]
+    TournamentPrizeInvalidMaxPairs,
+
+    #[error("Rank {rank} is held by {assigned} live prize rank(s)")]
+    TournamentPrizeInUse { rank: i32, assigned: u64 },
 
     // Infrastructure errors
     #[error("Database operation failed")]
@@ -274,6 +296,9 @@ impl AppError {
                 }
                 Some("uq_prize_rank_live_tournament_pair") => {
                     return AppError::PrizeRankPairAlreadyExists
+                }
+                Some("uq_tournament_prize_live_tournament_rank") => {
+                    return AppError::TournamentPrizeRankAlreadyExists
                 }
                 Some("uq_phase_live_tournament_sequence") => {
                     return AppError::PhaseSequenceAlreadyExists
@@ -544,9 +569,16 @@ impl IntoResponse for AppError {
             AppError::PrizeRankNotDeleted(_) => StatusCode::CONFLICT,
             AppError::PrizeRankPairAlreadyExists => StatusCode::CONFLICT,
             AppError::PrizeRankInvalidRank => StatusCode::BAD_REQUEST,
-            AppError::PrizeRankInvalidGrossAmount => StatusCode::BAD_REQUEST,
-            AppError::PrizeRankInvalidShuttleDeduction => StatusCode::BAD_REQUEST,
-            AppError::PrizeRankShuttleDeductionExceedsGross => StatusCode::BAD_REQUEST,
+            AppError::PrizeRankNotConfigured(_) => StatusCode::BAD_REQUEST,
+            AppError::PrizeRankRankFull { .. } => StatusCode::CONFLICT,
+            AppError::TournamentPrizeNotFound(_) => StatusCode::NOT_FOUND,
+            AppError::TournamentPrizeAlreadyDeleted(_) => StatusCode::CONFLICT,
+            AppError::TournamentPrizeNotDeleted(_) => StatusCode::CONFLICT,
+            AppError::TournamentPrizeRankAlreadyExists => StatusCode::CONFLICT,
+            AppError::TournamentPrizeInvalidRank => StatusCode::BAD_REQUEST,
+            AppError::TournamentPrizeInvalidAmount => StatusCode::BAD_REQUEST,
+            AppError::TournamentPrizeInvalidMaxPairs => StatusCode::BAD_REQUEST,
+            AppError::TournamentPrizeInUse { .. } => StatusCode::CONFLICT,
             AppError::Database => StatusCode::INTERNAL_SERVER_ERROR,
             AppError::RateLimited { .. } => StatusCode::TOO_MANY_REQUESTS,
             AppError::RateLimitUnavailable => StatusCode::SERVICE_UNAVAILABLE,

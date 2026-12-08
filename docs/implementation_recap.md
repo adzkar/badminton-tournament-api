@@ -17,9 +17,9 @@ This document provides a comprehensive recap of the implementation status, mappi
 | Courts                   | 1      | 1                      | ✅ Complete | Court/time conflict detection is not implemented |
 | Phases, Rounds & Matches | 3      | 3                      | ⚠️ Routes complete; behavior partly open | `start` is not a locked/conditional transition and reset stays limited. Walkover correction (DG-17) is open. |
 | Financial Ledger         | 2      | 2                      | ⚠️ Routes complete; semantics interim | Type-5 `other` meaning (DG-08), credit settlement (DG-09), and billing due dates (DG-20) are open. |
-| Prizes                   | 1      | 1                      | ⚠️ Manual workflow (interim) | Prize money automation decided in ADR-0011, pending #32. |
+| Prizes                   | 2      | 2                      | ⚠️ Payout step pending | Per-rank configuration and calculated gross/deduction implemented (ADR-0012). Mark as paid, payout locking, and void are pending in #32. |
 
-## **Overall Progress: 20/20 physical tables have API/service coverage. That is route coverage, not functional completeness: open decision gates are marked ⚠️ above and listed per module.**
+## **Overall Progress: 21/21 physical tables have API/service coverage. That is route coverage, not functional completeness: open decision gates are marked ⚠️ above and listed per module.**
 
 ## 🎯 Presentation Progress
 
@@ -62,11 +62,12 @@ This document provides a comprehensive recap of the implementation status, mappi
 - [x] Outstanding payment calculations and receipt tracking
 - [x] Comprehensive billing summaries with pagination
 
-### Phase 6: Prize Distribution (⚠️ Manual workflow; money automation pending #32)
+### Phase 6: Prize Distribution (⚠️ Payout step pending #32)
 
-- [x] Prize rank management
-- [x] Manual shuttle-deduction input
-- [x] Service-derived net amount computation
+- [x] Prize rank management (manual placement, ADR-0011)
+- [x] Per-tournament, per-rank prize configuration with `max_pairs` (ADR-0012)
+- [x] System-calculated gross, shuttle deduction, and net, recomputed on read
+- [ ] Mark as paid with ledger rows, payout locking, and void (#32)
 
 ---
 
@@ -461,21 +462,28 @@ GET    /tournaments/{tournament_id}/prize-ranks/{id}
 PUT    /tournaments/{tournament_id}/prize-ranks/{id}
 DELETE /tournaments/{tournament_id}/prize-ranks/{id}
 POST   /tournaments/{tournament_id}/prize-ranks/{id}/restore
+GET    /tournaments/{tournament_id}/prize-configs
+POST   /tournaments/{tournament_id}/prize-configs
+GET    /tournaments/{tournament_id}/prize-configs/{id}
+PUT    /tournaments/{tournament_id}/prize-configs/{id}
+DELETE /tournaments/{tournament_id}/prize-configs/{id}
+POST   /tournaments/{tournament_id}/prize-configs/{id}/restore
 ```
 
 **Implementation Requirements:**
 
 - Records final standings (1 = champion, 2 = runner-up, etc.)
-- Interim until #32: `gross_amount` and `shuttle_deduction` (default zero) are manual input
-- Net amount = gross_amount - shuttle_deduction and is derived by the service
+- `gross_amount` is the rank's configured `tournament_prize.amount`; `shuttle_deduction` is the pair's unpaid shuttle-bucket balance capped at gross; neither is client input (ADR-0012)
+- Net amount = gross_amount - shuttle_deduction; reads recompute all three live
+- Each rank holds at most `max_pairs` live prize ranks, enforced under a configuration row lock
 - Placement is manual through POST (ADR-0011). Correcting a final or third-place result does not update prize ranks; the correction response and log flag a manual prize review.
-- Interim until #32: prize ranks are not linked to `prize_payout` ledger transactions
+- Pending #32: prize ranks are not yet linked to `prize_payout` ledger transactions
 
-**Implementation Status:** ✅ Manual CRUD endpoints implemented with RBAC
+**Implementation Status:** ✅ Prize-rank and prize-configuration CRUD with RBAC; calculated money
 
-**Gaps:** Per-rank prize configuration, calculated gross and deduction, mark-as-paid ledger rows, payout locking, and void (#32).
+**Gaps:** Mark-as-paid ledger rows, payout locking, and void (#32). The void design needs a decision on how offsetting rows fit the transaction sign matrix.
 
-**Priority:** Manual workflow works; money automation is tracked in #32
+**Priority:** Placement and calculation work; the payout step is tracked in #32
 
 ---
 
@@ -585,7 +593,7 @@ The original implementation sequence is retained for historical context. All ite
 2. **Phases & Rounds** — phase and round management plus format structure.
 3. **Matches** — match operations, bracket generation/progression, seeding, winner advancement, and scheduling operations.
 4. **Financial Ledger** — transaction types, transaction tracking, running-balance computation, and billing read models.
-5. **Prizes** — manual prize-rank management with soft delete and restore. Money automation is pending #32 (ADR-0011).
+5. **Prizes** — manual prize-rank placement, per-rank prize configuration, and system-calculated prize money (ADR-0011, ADR-0012). The payout step is pending #32.
 
 ---
 

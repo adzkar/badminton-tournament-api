@@ -35,18 +35,19 @@ pub struct PrizeRankDto {
     pub deleted_at: Option<DateTime<Utc>>,
 }
 
+/// Prize placement request. Money fields are system-calculated (ADR-0011):
+/// `gross_amount` and `shuttle_deduction` are rejected as unknown fields.
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct PrizeRankCreateDto {
     pub rank: i32,
     pub pair_id: Uuid,
-    pub gross_amount: i32,
-    pub shuttle_deduction: Option<i32>,
 }
 
+/// Partial placement update. Money fields are rejected as unknown fields.
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct PrizeRankUpdateDto {
     pub rank: Option<i32>,
     pub pair_id: Option<Uuid>,
-    pub gross_amount: Option<i32>,
-    pub shuttle_deduction: Option<i32>,
 }

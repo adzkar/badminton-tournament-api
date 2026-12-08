@@ -11,23 +11,24 @@ pub struct PrizeRankListParams {
     pub include_deleted: bool,
 }
 
+/// Placement for a new prize rank. Money is not client input: the repository
+/// derives it from the locked rank configuration and the pair's unpaid shuttle
+/// balance (ADR-0011, ADR-0012).
 #[derive(Clone)]
 pub struct PrizeRankCreateParams {
     pub tournament_id: Uuid,
     pub rank: i32,
     pub pair_id: Uuid,
-    pub gross_amount: i32,
-    pub shuttle_deduction: i32,
-    pub net_amount: i32,
+    /// Sum of both players' shuttle-bucket outstanding from billing.
+    pub pair_shuttle_outstanding: i64,
 }
 
 #[derive(Clone)]
 pub struct PrizeRankUpdateParams {
     pub rank: Option<i32>,
     pub pair_id: Option<Uuid>,
-    pub gross_amount: Option<i32>,
-    pub shuttle_deduction: Option<i32>,
-    pub net_amount: Option<i32>,
+    /// Shuttle-bucket outstanding of the effective pair after the update.
+    pub pair_shuttle_outstanding: i64,
 }
 
 #[async_trait]
@@ -41,8 +42,15 @@ pub trait PrizeRankRepository: Send + Sync {
         tournament_id: Uuid,
         pair_id: Uuid,
     ) -> Result<Option<PrizeRank>, AppError>;
+    /// Insert under the rank configuration lock. Rejects an unconfigured rank
+    /// and a rank that already holds `max_pairs` live rows.
     async fn create(&self, params: PrizeRankCreateParams) -> Result<PrizeRank, AppError>;
+    /// Update placement under the row lock and the effective rank's
+    /// configuration lock, refreshing the stored amounts.
     async fn update(&self, id: Uuid, params: PrizeRankUpdateParams) -> Result<PrizeRank, AppError>;
     async fn delete(&self, id: Uuid) -> Result<(), AppError>;
-    async fn restore(&self, id: Uuid) -> Result<PrizeRank, AppError>;
+    /// Restore under the rank configuration lock with the same bounds as
+    /// create, refreshing the stored amounts.
+    async fn restore(&self, id: Uuid, pair_shuttle_outstanding: i64)
+        -> Result<PrizeRank, AppError>;
 }

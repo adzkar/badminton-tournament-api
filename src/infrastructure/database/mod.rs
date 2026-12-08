@@ -19,6 +19,7 @@ pub mod sea_prize_rank_repository;
 pub mod sea_role_repository;
 pub mod sea_round_repository;
 pub mod sea_second_place_ranking_repository;
+pub mod sea_tournament_prize_repository;
 pub mod sea_tournament_repository;
 pub mod sea_transaction_repository;
 pub mod sea_transaction_type_repository;
