@@ -116,7 +116,7 @@ Audited against `origin/master` at `db289ca` (#26 closed; #83 merged for #32 L1/
 | Concurrent correction/completion | Test | `tests/match_correction_reversal.rs::concurrent_correction_and_downstream_completion_leave_consistent_reset_state` |
 | Walkover shuttles captured; omission keeps the stored value; negatives rejected (DG-18) | Test | `tests/match_shuttle_usage_and_prize_review.rs::walkover_without_shuttles_keeps_the_stored_value`, `::negative_shuttles_are_rejected_on_walkover_complete_and_correction` |
 | Final/third-place correction surfaces manual prize review (DG-10) | Test | `tests/match_shuttle_usage_and_prize_review.rs::correcting_a_terminal_final_reports_manual_prize_review` |
-| **Standalone reset is non-atomic:** `SeaMatchRepository::reset` calls `unroute_loser_from_third_place` outside the row write's transaction (`src/infrastructure/database/sea_match_repository.rs:1187-1195`) | Gap | Owner: #3, tracked by #85. Reset is documented as legacy and decision-required; correction is the supported reversal workflow ([match_state_machine.md](match_state_machine.md)). |
+| Standalone reset commits the row and third-place unroute together, uses deterministic lock ordering, and keeps the sibling loser's slot | Test | `tests/match_third_place_routing.rs::failed_reset_row_write_rolls_back_the_third_place_unroute`, `::reset_unroutes_only_the_source_semifinal_loser_slot`, `::reset_locks_an_earlier_sorting_third_place_row_before_the_source`, `::concurrent_reset_and_completion_do_not_deadlock_or_leave_third_place_routed` |
 | Start applies exactly once, never rewrites `started_at`, and never regresses a finished match | Test | `tests/match_start_conditional.rs::concurrent_starts_apply_exactly_once`, `::late_start_does_not_overwrite_started_at`, `::late_start_does_not_regress_a_finished_match`, `::start_rejects_a_slot_cleared_after_the_service_read_without_partial_write` |
 | Walkover from `pending` (DG-16) and walkover correction (DG-17) | Gap | Owner: product, #3. Current behavior is provisional and tested in `tests/match_lifecycle_validation.rs::lifecycle_operations_reject_wrong_states`. |
 | Singles matches | Non-goal | Owner: product owner. Deferred; the model is doubles-only (player pairs). |
@@ -191,7 +191,6 @@ Audited against `origin/master` at `db289ca` (#26 closed; #83 merged for #32 L1/
 | Gap | Owner | Tracked by |
 | --- | --- | --- |
 | Prize mark-as-paid / void (payout locking) | #32 L3, waiting on a product decision | #32 |
-| Standalone reset non-atomic | #3 | #85 |
 | DG-01, DG-02 final decisions; `/users` numeric `role_id`; deployed credential rotation | product / operations, #1 | #1 closeout audit |
 | DG-04/DG-15, DG-05, DG-16, DG-17, DG-19 | product, #3 | interim invariants in [match_state_machine.md](match_state_machine.md) |
 | DG-08 type-5 normalization | product, #4 | [features/api_financial_ledger.md](features/api_financial_ledger.md) |
