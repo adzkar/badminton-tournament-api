@@ -168,7 +168,7 @@ Audited against `origin/master` at `db289ca` (#26 closed; #83 merged for #32 L1/
 | --- | --- | --- |
 | `include_deleted=true` list/count parity | Test | `tests/soft_delete_consistency.rs::admin_list_totals_match_include_deleted_items_across_soft_deletable_resources` |
 | Page size capped at 100; `page=0` behaves as `page=1`; past-end page empty with stable total | Test | `tests/pagination_bounds.rs::page_size_is_capped_and_page_zero_and_past_end_pages_are_deterministic` (added by this audit) |
-| List metadata echoes the raw request `page`/`page_size`, not the clamped values | Gap | Owner: #6 follow-up (no issue yet). Items are capped correctly; only the echoed metadata drifts. Fixing it touches every list handler. |
+| List metadata reports the effective `page`/`limit`, not the raw request values | Test | `tests/pagination_bounds.rs::list_metadata_reports_effective_page_and_limit` (#90) |
 | List and count use the same filters (authorization, soft delete) | Test | `tests/public_endpoint_policy.rs::public_pair_pagination_filters_hidden_rows_before_slicing`, `tests/tournament_authorization_foundation.rs::tournament_detail_matches_list_scoping` |
 | Success statuses follow the compatibility policy | Decision | [ADR-0005](adr/0005-preserve-http-200-success-compatibility.md); conflict semantics in `tests/soft_delete_consistency.rs::repeated_deletes_return_conflict_instead_of_not_found` |
 
@@ -192,7 +192,6 @@ Audited against `origin/master` at `db289ca` (#26 closed; #83 merged for #32 L1/
 | --- | --- | --- |
 | Prize mark-as-paid / void (payout locking) | #32 L3, waiting on a product decision | #32 |
 | Standalone reset non-atomic | #3 | #85 |
-| List metadata echoes unclamped `page`/`page_size` | #6 follow-up | none yet |
 | DG-01, DG-02 final decisions; `/users` numeric `role_id`; deployed credential rotation | product / operations, #1 | #1 closeout audit |
 | DG-04/DG-15, DG-05, DG-16, DG-17, DG-19 | product, #3 | interim invariants in [match_state_machine.md](match_state_machine.md) |
 | DG-08 type-5 normalization | product, #4 | [features/api_financial_ledger.md](features/api_financial_ledger.md) |

@@ -9,6 +9,7 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::domain::models::phase::{Phase, PhaseType};
+use crate::domain::pagination;
 use crate::domain::repositories::phase_repository::{PhaseListParams, PhaseRepository};
 use crate::error::AppError;
 use crate::infrastructure::database::entities::phase;
@@ -28,8 +29,7 @@ impl SeaPhaseRepository {
 #[async_trait]
 impl PhaseRepository for SeaPhaseRepository {
     async fn list(&self, params: PhaseListParams) -> Result<Vec<Phase>, AppError> {
-        let page = params.page.max(1);
-        let page_size = params.page_size.clamp(1, 100);
+        let (page, page_size) = pagination::normalize(params.page, params.page_size);
 
         let mut query = phase::Entity::find();
 

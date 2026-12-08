@@ -8,6 +8,7 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::domain::models::player::Player;
+use crate::domain::pagination;
 use crate::domain::repositories::player_repository::{PlayerListParams, PlayerRepository};
 use crate::error::AppError;
 use crate::infrastructure::database::entities::players;
@@ -40,8 +41,7 @@ impl SeaPlayerRepository {
 #[async_trait]
 impl PlayerRepository for SeaPlayerRepository {
     async fn list(&self, params: PlayerListParams) -> Result<Vec<Player>, AppError> {
-        let page = params.page.max(1);
-        let page_size = params.page_size.clamp(1, 100);
+        let (page, page_size) = pagination::normalize(params.page, params.page_size);
 
         let mut query = players::Entity::find();
 

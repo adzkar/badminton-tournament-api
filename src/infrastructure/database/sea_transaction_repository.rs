@@ -9,6 +9,7 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::domain::models::transaction::{transaction_amount_sign_valid, Transaction};
+use crate::domain::pagination;
 use crate::domain::repositories::transaction_repository::{
     TransactionCreateParams, TransactionListParams, TransactionRepository, TransactionUpdateParams,
 };
@@ -67,8 +68,7 @@ impl SeaTransactionRepository {
 #[async_trait]
 impl TransactionRepository for SeaTransactionRepository {
     async fn list(&self, params: TransactionListParams) -> Result<Vec<Transaction>, AppError> {
-        let page = params.page.max(1);
-        let page_size = params.page_size.clamp(1, 100);
+        let (page, page_size) = pagination::normalize(params.page, params.page_size);
 
         let mut query = transaction::Entity::find();
 

@@ -1,3 +1,4 @@
+use crate::domain::pagination;
 use serde::Serialize;
 
 // --- Success Response Wrapper ---
@@ -28,12 +29,18 @@ pub struct ListResponse<T> {
 }
 
 impl<T> ListResponse<T> {
+    /// `page` and `limit` take the requested values; the response reports the
+    /// effective ones.
     pub fn new(items: Vec<T>, total: i64, page: i64, limit: i64) -> Self {
+        let (page, limit) = pagination::normalize(
+            u64::try_from(page).unwrap_or(0),
+            u64::try_from(limit).unwrap_or(0),
+        );
         Self {
             items,
             total,
-            page,
-            limit,
+            page: page as i64,
+            limit: limit as i64,
         }
     }
 }

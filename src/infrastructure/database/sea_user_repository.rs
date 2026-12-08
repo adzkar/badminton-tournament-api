@@ -10,6 +10,7 @@ use uuid::Uuid;
 
 use crate::domain::models::role::Role;
 use crate::domain::models::user::User;
+use crate::domain::pagination;
 use crate::domain::repositories::user_repository::{UserListParams, UserRepository};
 use crate::error::AppError;
 use crate::infrastructure::database::entities::{roles, tournament_admins, user_roles, users};
@@ -149,8 +150,7 @@ impl SeaUserRepository {
 #[async_trait]
 impl UserRepository for SeaUserRepository {
     async fn list(&self, params: UserListParams) -> Result<Vec<User>, AppError> {
-        let page = params.page.max(1);
-        let page_size = params.page_size.clamp(1, 100);
+        let (page, page_size) = pagination::normalize(params.page, params.page_size);
 
         let mut query = users::Entity::find();
 

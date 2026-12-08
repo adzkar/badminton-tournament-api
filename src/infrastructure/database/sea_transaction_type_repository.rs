@@ -5,6 +5,7 @@ use sea_orm::{
 use std::sync::Arc;
 
 use crate::domain::models::transaction_type::TransactionType;
+use crate::domain::pagination;
 use crate::domain::repositories::transaction_type_repository::{
     TransactionTypeListParams, TransactionTypeRepository,
 };
@@ -28,8 +29,7 @@ impl TransactionTypeRepository for SeaTransactionTypeRepository {
         &self,
         params: TransactionTypeListParams,
     ) -> Result<Vec<TransactionType>, AppError> {
-        let page = params.page.max(1);
-        let page_size = params.page_size.clamp(1, 100);
+        let (page, page_size) = pagination::normalize(params.page, params.page_size);
         let offset = (page - 1) * page_size;
 
         let mut query = transaction_type::Entity::find();

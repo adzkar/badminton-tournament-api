@@ -6,6 +6,7 @@ use crate::domain::models::community::Community;
 use crate::domain::models::player::Player;
 use crate::domain::models::transaction::Transaction;
 use crate::domain::models::transaction_type::TransactionType;
+use crate::domain::pagination;
 use crate::domain::repositories::community_repository::CommunityRepository;
 use crate::domain::repositories::match_repository::MatchRepository;
 use crate::domain::repositories::player_repository::PlayerRepository;
@@ -592,8 +593,7 @@ impl BillingService {
             .await?;
         let community = self.authorize_community(context, community_id).await?;
 
-        let page = page.max(1);
-        let page_size = page_size.clamp(1, 100);
+        let (page, page_size) = pagination::normalize(page, page_size);
         let (players_result, all_player_ids_result) = tokio::join!(
             self.player_repo.list(
                 crate::domain::repositories::player_repository::PlayerListParams {
@@ -708,8 +708,7 @@ impl BillingService {
             .await?;
         let community = self.authorize_community(context, community_id).await?;
 
-        let page = page.max(1);
-        let page_size = page_size.clamp(1, 100);
+        let (page, page_size) = pagination::normalize(page, page_size);
         let (players_result, all_player_ids_result) = tokio::join!(
             self.player_repo.list(
                 crate::domain::repositories::player_repository::PlayerListParams {

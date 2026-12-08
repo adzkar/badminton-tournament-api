@@ -9,6 +9,7 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::domain::models::prize_rank::{PrizeAmounts, PrizeRank};
+use crate::domain::pagination;
 use crate::domain::repositories::prize_rank_repository::{
     PrizeRankCreateParams, PrizeRankListParams, PrizeRankRepository, PrizeRankUpdateParams,
 };
@@ -72,8 +73,7 @@ impl SeaPrizeRankRepository {
 #[async_trait]
 impl PrizeRankRepository for SeaPrizeRankRepository {
     async fn list(&self, params: PrizeRankListParams) -> Result<Vec<PrizeRank>, AppError> {
-        let page = params.page.max(1);
-        let page_size = params.page_size.clamp(1, 100);
+        let (page, page_size) = pagination::normalize(params.page, params.page_size);
 
         let mut query = prize_rank::Entity::find()
             .filter(prize_rank::Column::TournamentId.eq(params.tournament_id));

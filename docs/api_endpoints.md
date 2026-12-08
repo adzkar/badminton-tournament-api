@@ -115,6 +115,8 @@ The same query parameter names are validated as on their administrative counterp
 
 Unless stated otherwise, the shapes below describe the `data` payload inside the standard success envelope. Paginated list `data` is `{"items": [...], "total": 0, "page": 1, "limit": 10}` with `items` using the listed shape.
 
+Paging query values are clamped rather than rejected: `page` below 1 becomes 1, and `page_size` is kept between 1 and 100. The response `page` and `limit` report these effective values, not the raw request.
+
 - `GET /public/tournaments/{tournament_id}` returns `{id, name, started_at, ended_at, status}`.
 - Community list items are `{id, name}`.
 - Court list items are `{id, name}`.

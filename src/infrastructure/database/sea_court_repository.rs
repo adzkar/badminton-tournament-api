@@ -8,6 +8,7 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::domain::models::court::Court;
+use crate::domain::pagination;
 use crate::domain::repositories::court_repository::{CourtListParams, CourtRepository};
 use crate::error::AppError;
 use crate::infrastructure::database::entities::courts;
@@ -36,8 +37,7 @@ impl SeaCourtRepository {
 #[async_trait]
 impl CourtRepository for SeaCourtRepository {
     async fn list(&self, params: CourtListParams) -> Result<Vec<Court>, AppError> {
-        let page = params.page.max(1);
-        let page_size = params.page_size.clamp(1, 100);
+        let (page, page_size) = pagination::normalize(params.page, params.page_size);
 
         let mut query = courts::Entity::find();
 
