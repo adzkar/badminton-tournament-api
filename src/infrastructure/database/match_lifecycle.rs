@@ -77,7 +77,7 @@ pub(crate) async fn lock_matches_in_order(
     Ok(locked)
 }
 
-fn same_static_wiring(
+pub(crate) fn same_static_wiring(
     unlocked_source: &match_entity::Model,
     locked_source: &match_entity::Model,
 ) -> bool {
