@@ -36,21 +36,16 @@ LOGIN_PAYLOAD = {
 # --- Request Payloads for Postman Collection (use collection variables) ---
 CREATE_BODY_SUCCESS = {
     "rank": 1,
-    "pair_id": "{{pair_id}}",
-    "gross_amount": 3000000,
-    "shuttle_deduction": 150000
+    "pair_id": "{{pair_id}}"
 }
 
 CREATE_BODY_BAD_REQUEST = {
     "rank": 0,
-    "pair_id": "{{pair_id}}",
-    "gross_amount": -1000
+    "pair_id": "{{pair_id}}"
 }
 
 UPDATE_BODY = {
-    "rank": 2,
-    "gross_amount": 3500000,
-    "shuttle_deduction": 150000
+    "rank": 2
 }
 
 NOT_FOUND_EXAMPLE_ID = "00000000-0000-0000-0000-000000000000"
@@ -186,25 +181,30 @@ if not pair_id:
     exit(1)
 print(f"✔ Player pair created with ID: {pair_id}")
 
+# Prize-rank money is calculated from the tournament's prize configuration, so
+# both ranks used below must be configured first.
+print("🧪 Creating prize configurations for smoke test...")
+for rank, amount in ((1, 3000000), (2, 1500000)):
+    config_body = {"rank": rank, "amount": amount}
+    status_config, config_res = make_http_call("POST", f"/tournaments/{tournament_id}/prize-configs", token, config_body)
+    if status_config != 200:
+        print(f"❌ Failed to create prize config. Expected 200, got {status_config}. Response: {config_res}")
+        exit(1)
+
 # === ACTUAL PRIZE RANK TESTS ===
 
 CREATE_BODY_SUCCESS_TEST = {
     "rank": 1,
-    "pair_id": pair_id,
-    "gross_amount": 3000000,
-    "shuttle_deduction": 150000
+    "pair_id": pair_id
 }
 
 CREATE_BODY_BAD_REQUEST_TEST = {
     "rank": 0,
-    "pair_id": pair_id,
-    "gross_amount": -1000
+    "pair_id": pair_id
 }
 
 UPDATE_BODY_TEST = {
-    "rank": 2,
-    "gross_amount": 3500000,
-    "shuttle_deduction": 150000
+    "rank": 2
 }
 
 print(f"🧪 Testing POST /tournaments/{{tournament_id}}/{ENTITY_PLURAL} (Success)...")
