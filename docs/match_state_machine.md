@@ -46,7 +46,7 @@ state, but they must not create or delete match rows.
 | `pending` or `ongoing` | walkover | `walkover` | **Currently enforced, provisional under DG-16.** Both pair slots must be filled, winner must be one of those pairs and belong to the tournament, and a non-blank `walkover_reason` is required. It uses the same transactional advancement/routing/standings contract as completion, including the deferred route-resolution exception. Whether walkover from `pending` remains legal is unresolved. An optional non-negative `shuttles_used` is stored; when omitted, the stored value is kept (ADR-0011). |
 | `completed` | correct-score | `completed` | **Enforced now.** Scores must pass the conservative invariant below. Correction reverses dependent downstream state, deterministic third-place placement, group standings, and generated second-place ranking decisions in one transaction before reapplying the corrected result. See the correction policy for exact invariants and observability. |
 | `walkover` | correct-score | — | **Enforced now.** Rejected. Whether walkover correction should be allowed, and whether status remains `walkover`, is DG-17. |
-| `created` / `ongoing` / `completed` / `walkover` | reset | `pending` | **Legacy/accidental and decision-required.** Reset clears result fields and timestamps on this row and removes a verified semifinal loser only from its deterministic third-place slot; both writes (including the third-place participant snapshot) commit or roll back in one transaction holding the source row lock, and the `pending` rejection is re-checked under that lock. It does not reverse winner advancement, downstream match progression, standings, rankings, or prize effects. Resetting a completed or walkover match can therefore corrupt downstream state. Correction, not reset, is the supported full-reversal workflow. |
+| `created` / `ongoing` / `completed` / `walkover` | reset | `pending` | **Legacy/accidental and decision-required.** Reset clears result fields and timestamps on this row and removes a verified semifinal loser only from its deterministic third-place slot; both writes (including the third-place participant snapshot) commit or roll back in one transaction. When a third-place route exists, reset resolves it before locking and locks the source and third-place rows in ascending match-UUID order; the `pending` rejection and loser state are re-checked under those locks. It does not reverse winner advancement, downstream match progression, standings, rankings, or prize effects. Resetting a completed or walkover match can therefore corrupt downstream state. Correction, not reset, is the supported full-reversal workflow. |
 | `pending` | reset | — | **Enforced now.** Rejected because there is no active result to reset. |
 | `created` / `pending` / `ongoing` | update scheduling/config | unchanged | **Enforced now as currently implemented.** Court ownership is validated. Completed and walkover matches are rejected. Updating an ongoing match is currently allowed and should be treated as legacy behavior until lifecycle mutation policy is finalized. |
 | `completed` / `walkover` | update scheduling/config | — | **Enforced now.** Rejected as terminal-state mutation. |
@@ -193,14 +193,15 @@ invariant instead:
    `walkover` third-place matches are already progressed and are refused.
 4. Correction removes the prior loser from that same deterministic slot after the corrected source
    row and winner advancement have been applied, then re-routes the corrected loser there. Reset
-   removes the prior loser before the source row is cleared, in the same transaction. Both preserve the sibling semifinal
-   loser's slot. Because a deferred correction can fail after a loser-changing rewrite while the
-   prior loser remains seated, correction and reset accept either source-semifinal participant —
-   not only the row's current loser — as reversible in that slot. This keeps third-place state
-   repairable through a lifecycle retry once the topology is corrected. Legacy `created` shells
-   remain clearable so reversal does not strand a routed occupant; progressed third-place matches
-   are refused rather than reversed. If the slot contains an unrelated occupant, the operation
-   fails rather than treating unrelated bracket state as reversible.
+   removes the prior loser before the source row is cleared, in the same transaction and with the
+   source and third-place rows locked in ascending match-UUID order. Both preserve the sibling
+   semifinal loser's slot. Because a deferred correction can fail after a loser-changing rewrite
+   while the prior loser remains seated, correction and reset accept either source-semifinal
+   participant — not only the row's current loser — as reversible in that slot. This keeps
+   third-place state repairable through a lifecycle retry once the topology is corrected. Legacy
+   `created` shells remain clearable so reversal does not strand a routed occupant; progressed
+   third-place matches are refused rather than reversed. If the slot contains an unrelated
+   occupant, the operation fails rather than treating unrelated bracket state as reversible.
 
 Completion and walkover attempt topology resolution before mutating the source row so the
 transaction can lock the correct rows. When resolution succeeds, the source result, winner
@@ -311,7 +312,7 @@ documented in the transition inventory and must not be treated as a safe termina
 | DG-15 exact status/score database checks | WS-02 enforces nonnegative score/shuttle values and positive `points_to_win`; exact status values and winner/loser score-ordering database checks remain gate-pending. No status migration is added in WS-03.1. |
 | DG-16 walkover from `pending` | Current allowance is retained and is provisional. A pending walkover can have `completed_at` without `started_at`. |
 | DG-17 correction of walkover matches | Current rejection is retained. |
-| #22 transactional lifecycle operations | Completion and walkover now use row locks, conditional status transitions, guarded downstream writes, and in-transaction standings updates as documented above. Start is now a locked, conditional transition (#86), and standalone reset writes its row and third-place unroute atomically under the row lock (#85). Reset policy is unchanged and it is still not a reversal workflow. |
+| #22 transactional lifecycle operations | Completion and walkover now use row locks, conditional status transitions, guarded downstream writes, and in-transaction standings updates as documented above. Start is now a locked, conditional transition (#86), and standalone reset writes its row and third-place unroute atomically after locking those rows in ascending match-UUID order (#85). Reset policy is unchanged and it is still not a reversal workflow. |
 | #23 stable third-place routing | Conservative topology-derived routing is implemented as documented above. DG-05 remains open because round identity is still inferred rather than schema-backed, and a missing configured third-place round cannot be distinguished from a bracket intentionally generated without one. |
 | #24 full correction reversal | Implemented for `correct-score` as documented above. DG-17 keeps walkover-source correction rejected, DG-19 keeps audit persistence log-only for now, and prize money automation belongs to #32. |
 | #26 prize-rank and shuttle behavior | Decided in [ADR-0011](adr/0011-keep-prize-placement-manual-and-derive-prize-money.md): manual placement, walkover `shuttles_used` capture, derived shuttle cost, and the prize-review signal. Prize gross and deduction are system-calculated ([ADR-0012](adr/0012-bound-prize-ranks-by-rank-configuration-and-recompute-prize-money-on-read.md)); mark as paid, payout locking, and void remain with #32. |

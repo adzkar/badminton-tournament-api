@@ -1,18 +1,23 @@
 mod common;
 
 use axum::http::{Method, StatusCode};
+use badminton_tournament_api::domain::repositories::match_repository::MatchRepository;
 use badminton_tournament_api::infrastructure::database::entities::{
     player_pairs, players, r#match as match_entity, round,
 };
+use badminton_tournament_api::infrastructure::database::sea_match_repository::SeaMatchRepository;
 use chrono::Utc;
 use common::auth::{bearer_token, call_app};
 use common::builders::FixtureBuilder;
 use common::test_db::TestDb;
 use sea_orm::{
-    ActiveModelTrait, ConnectionTrait, DatabaseConnection, DbBackend, EntityTrait, Set, Statement,
+    ActiveModelTrait, ConnectionTrait, DatabaseConnection, DbBackend, EntityTrait, QuerySelect,
+    Set, Statement, TransactionTrait,
 };
 use serde_json::{json, Value};
 use std::collections::HashMap;
+use std::sync::Arc;
+use tokio::time::{sleep, Duration};
 use uuid::Uuid;
 
 #[derive(Debug, Clone)]
@@ -168,6 +173,185 @@ async fn setup_semifinal_bracket(test: &TestDb) -> BracketFixture {
     .await
 }
 
+async fn insert_round_with_id(
+    db: &DatabaseConnection,
+    id: Uuid,
+    phase_id: Uuid,
+    name: &str,
+    sequence: i16,
+) {
+    round::ActiveModel {
+        id: Set(id),
+        phase_id: Set(phase_id),
+        name: Set(name.to_string()),
+        sequence: Set(sequence),
+        deleted_at: Set(None),
+        created_at: Set(Utc::now().into()),
+        updated_at: Set(Utc::now().into()),
+    }
+    .insert(db)
+    .await
+    .expect("failed to insert ordered-test round");
+}
+
+async fn insert_match_with_id(
+    db: &DatabaseConnection,
+    id: Uuid,
+    tournament_id: Uuid,
+    round_id: Uuid,
+    next_match_id: Option<Uuid>,
+    next_match_slot: Option<&str>,
+) {
+    match_entity::ActiveModel {
+        id: Set(id),
+        tournament_id: Set(tournament_id),
+        round_id: Set(round_id),
+        pair_a_id: Set(None),
+        pair_b_id: Set(None),
+        winner_id: Set(None),
+        loser_id: Set(None),
+        winner_score: Set(None),
+        loser_score: Set(None),
+        next_match_id: Set(next_match_id),
+        next_match_slot: Set(next_match_slot.map(str::to_string)),
+        court_id: Set(None),
+        points_to_win: Set(Some(21)),
+        shuttles_used: Set(None),
+        scheduled_at: Set(None),
+        started_at: Set(None),
+        completed_at: Set(None),
+        status: Set("pending".to_string()),
+        walkover_reason: Set(None),
+        player_a_id: Set(None),
+        player_a2_id: Set(None),
+        player_b_id: Set(None),
+        player_b2_id: Set(None),
+        community_a_id: Set(None),
+        community_b_id: Set(None),
+        created_at: Set(Utc::now().into()),
+        updated_at: Set(Utc::now().into()),
+    }
+    .insert(db)
+    .await
+    .expect("failed to insert ordered-test match");
+}
+
+async fn setup_ordered_semifinal_bracket(test: &TestDb) -> BracketFixture {
+    let mut fixtures = FixtureBuilder::new(&test.db);
+    let superadmin = fixtures.superadmin().await;
+    let fixture = fixtures.tournament_with_pair(Some(superadmin.id)).await;
+    let knockout_phase = fixtures.knockout_phase(fixture.tournament.id, 0).await;
+    let admin = fixtures.admin_for_tournament(fixture.tournament.id).await;
+    let token = bearer_token(admin.id, &admin.email, &["admin"]);
+
+    let mut pairs = vec![fixture.pair];
+    while pairs.len() < 4 {
+        pairs.push(add_pair(&mut fixtures, fixture.tournament.id, fixture.community.id).await);
+    }
+
+    let semifinal_round_id = Uuid::from_u128(101);
+    let final_round_id = Uuid::from_u128(102);
+    let third_place_round_id = Uuid::from_u128(103);
+    let third_place_match_id = Uuid::from_u128(1);
+    let semifinal_a_id = Uuid::from_u128(2);
+    let semifinal_b_id = Uuid::from_u128(3);
+    let final_match_id = Uuid::from_u128(4);
+
+    insert_round_with_id(
+        &test.db,
+        semifinal_round_id,
+        knockout_phase.id,
+        "Semifinal",
+        1,
+    )
+    .await;
+    insert_round_with_id(&test.db, final_round_id, knockout_phase.id, "Final", 2).await;
+    insert_round_with_id(
+        &test.db,
+        third_place_round_id,
+        knockout_phase.id,
+        "3rd Place",
+        3,
+    )
+    .await;
+
+    insert_match_with_id(
+        &test.db,
+        final_match_id,
+        fixture.tournament.id,
+        final_round_id,
+        None,
+        None,
+    )
+    .await;
+    insert_match_with_id(
+        &test.db,
+        third_place_match_id,
+        fixture.tournament.id,
+        third_place_round_id,
+        None,
+        None,
+    )
+    .await;
+    insert_match_with_id(
+        &test.db,
+        semifinal_a_id,
+        fixture.tournament.id,
+        semifinal_round_id,
+        Some(final_match_id),
+        Some("pair_a"),
+    )
+    .await;
+    insert_match_with_id(
+        &test.db,
+        semifinal_b_id,
+        fixture.tournament.id,
+        semifinal_round_id,
+        Some(final_match_id),
+        Some("pair_b"),
+    )
+    .await;
+
+    let mut matches_by_round = HashMap::new();
+    matches_by_round.insert(
+        "Semifinal".to_string(),
+        vec![
+            GeneratedMatch {
+                id: semifinal_a_id,
+                next_match_slot: Some("pair_a".to_string()),
+            },
+            GeneratedMatch {
+                id: semifinal_b_id,
+                next_match_slot: Some("pair_b".to_string()),
+            },
+        ],
+    );
+    matches_by_round.insert(
+        "Final".to_string(),
+        vec![GeneratedMatch {
+            id: final_match_id,
+            next_match_slot: None,
+        }],
+    );
+    matches_by_round.insert(
+        "3rd Place".to_string(),
+        vec![GeneratedMatch {
+            id: third_place_match_id,
+            next_match_slot: None,
+        }],
+    );
+
+    BracketFixture {
+        tournament_id: fixture.tournament.id,
+        phase_id: knockout_phase.id,
+        token,
+        pairs,
+        matches_by_round,
+        third_place_round_id,
+        third_place_match_id,
+    }
+}
+
 async fn seed_match(
     test: &TestDb,
     bracket: &BracketFixture,
@@ -283,12 +467,20 @@ async fn seed_start_and_complete(
     complete_match_success(test, bracket, match_id, winner_id).await;
 }
 
-async fn reset_match_success(test: &TestDb, bracket: &BracketFixture, match_id: Uuid) {
+async fn reset_match(
+    test: &TestDb,
+    bracket: &BracketFixture,
+    match_id: Uuid,
+) -> (StatusCode, Value) {
     let uri = format!(
         "/tournaments/{}/matches/{}/reset",
         bracket.tournament_id, match_id
     );
-    let (status, body) = call_app(&test.app, Method::POST, &uri, Some(&bracket.token), None).await;
+    call_app(&test.app, Method::POST, &uri, Some(&bracket.token), None).await
+}
+
+async fn reset_match_success(test: &TestDb, bracket: &BracketFixture, match_id: Uuid) {
+    let (status, body) = reset_match(test, bracket, match_id).await;
     assert_eq!(StatusCode::OK, status, "match reset failed: {body}");
 }
 
@@ -883,6 +1075,162 @@ async fn execute_sql(db: &DatabaseConnection, sql: String) {
     db.execute(Statement::from_string(DbBackend::Postgres, sql))
         .await
         .expect("failed to execute test SQL");
+}
+
+async fn transaction_id(db: &impl ConnectionTrait) -> i64 {
+    let row = db
+        .query_one(Statement::from_string(
+            DbBackend::Postgres,
+            "SELECT txid_current()::bigint AS txid".to_string(),
+        ))
+        .await
+        .expect("failed to inspect transaction id")
+        .expect("transaction id query returned no rows");
+    row.try_get("", "txid")
+        .expect("failed to decode transaction id")
+}
+
+async fn waiting_transaction_lock_count(db: &DatabaseConnection, transaction_id: i64) -> i64 {
+    let row = db
+        .query_one(Statement::from_string(
+            DbBackend::Postgres,
+            format!(
+                "SELECT COUNT(*)::bigint AS count FROM pg_locks WHERE locktype = 'transactionid' AND transactionid = {transaction_id} AND mode = 'ShareLock' AND NOT granted"
+            ),
+        ))
+        .await
+        .expect("failed to inspect PostgreSQL transaction locks")
+        .expect("transaction-lock count query returned no rows");
+    row.try_get("", "count")
+        .expect("failed to decode transaction-lock count")
+}
+
+async fn wait_for_waiting_transaction_lock(db: &DatabaseConnection, transaction_id: i64) {
+    for _ in 0..200 {
+        if waiting_transaction_lock_count(db, transaction_id).await > 0 {
+            return;
+        }
+        sleep(Duration::from_millis(10)).await;
+    }
+    panic!("timed out waiting for reset to block on the third-place row lock");
+}
+
+#[tokio::test]
+async fn reset_locks_an_earlier_sorting_third_place_row_before_the_source() {
+    let test = TestDb::new().await;
+    let bracket = setup_ordered_semifinal_bracket(&test).await;
+    let semifinal_a = bracket.semifinal_by_slot("pair_a");
+    assert!(bracket.third_place_match_id < semifinal_a);
+    seed_start_and_complete(
+        &test,
+        &bracket,
+        semifinal_a,
+        bracket.pairs[0].id,
+        bracket.pairs[1].id,
+        bracket.pairs[0].id,
+    )
+    .await;
+
+    let blocker_txn = test
+        .db
+        .begin()
+        .await
+        .expect("failed to begin third-place blocker transaction");
+    match_entity::Entity::find_by_id(bracket.third_place_match_id)
+        .lock_exclusive()
+        .one(&blocker_txn)
+        .await
+        .expect("failed to lock third-place match")
+        .expect("third-place match missing");
+    let blocker_transaction_id = transaction_id(&blocker_txn).await;
+
+    let repository = SeaMatchRepository::new(Arc::new(test.db.clone()));
+    let reset_task = tokio::spawn(async move { repository.reset(semifinal_a).await });
+    wait_for_waiting_transaction_lock(&test.db, blocker_transaction_id).await;
+
+    let probe_txn = test
+        .db
+        .begin()
+        .await
+        .expect("failed to begin source-lock probe transaction");
+    let probe_result = probe_txn
+        .query_one(Statement::from_string(
+            DbBackend::Postgres,
+            format!("SELECT id FROM \"match\" WHERE id = '{semifinal_a}' FOR UPDATE NOWAIT"),
+        ))
+        .await;
+    assert!(
+        matches!(&probe_result, Ok(Some(_))),
+        "reset held the source lock while waiting for an earlier-sorting third-place row: {probe_result:?}"
+    );
+    probe_txn
+        .rollback()
+        .await
+        .expect("failed to roll back source-lock probe");
+    blocker_txn
+        .commit()
+        .await
+        .expect("failed to release third-place blocker");
+
+    reset_task
+        .await
+        .expect("reset task panicked")
+        .expect("reset failed after the third-place lock was released");
+    let source = reload_match(&test.db, semifinal_a).await;
+    assert_eq!("pending", source.status);
+    assert_eq!(None, source.winner_id);
+    assert_eq!(None, source.loser_id);
+    let third_place = reload_match(&test.db, bracket.third_place_match_id).await;
+    assert_eq!(None, third_place.pair_a_id);
+    assert_empty_assignment_snapshot(&third_place, "a");
+
+    test.cleanup().await;
+}
+
+#[tokio::test]
+async fn concurrent_reset_and_completion_do_not_deadlock_or_leave_third_place_routed() {
+    let test = TestDb::new().await;
+    let bracket = setup_ordered_semifinal_bracket(&test).await;
+    let semifinal_a = bracket.semifinal_by_slot("pair_a");
+    seed_match(
+        &test,
+        &bracket,
+        semifinal_a,
+        bracket.pairs[0].id,
+        bracket.pairs[1].id,
+    )
+    .await;
+    start_match(&test, &bracket, semifinal_a).await;
+
+    let ((reset_status, reset_body), (completion_status, completion_body)) = tokio::join!(
+        reset_match(&test, &bracket, semifinal_a),
+        complete_match(&test, &bracket, semifinal_a, bracket.pairs[0].id),
+    );
+
+    assert_eq!(
+        StatusCode::OK,
+        reset_status,
+        "concurrent reset failed: {reset_body}"
+    );
+    assert!(
+        [
+            StatusCode::OK,
+            StatusCode::CONFLICT,
+            StatusCode::BAD_REQUEST
+        ]
+        .contains(&completion_status),
+        "concurrent completion produced an unexpected outcome: {completion_status} {completion_body}"
+    );
+
+    let source = reload_match(&test.db, semifinal_a).await;
+    assert_eq!("pending", source.status);
+    assert_eq!(None, source.winner_id);
+    assert_eq!(None, source.loser_id);
+    let third_place = reload_match(&test.db, bracket.third_place_match_id).await;
+    assert_eq!(None, third_place.pair_a_id);
+    assert_empty_assignment_snapshot(&third_place, "a");
+
+    test.cleanup().await;
 }
 
 #[tokio::test]

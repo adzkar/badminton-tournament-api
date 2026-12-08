@@ -30,7 +30,7 @@ use crate::infrastructure::database::match_correction::{
 };
 use crate::infrastructure::database::match_denormalized::refresh_denormalized_model;
 use crate::infrastructure::database::match_lifecycle::{
-    complete_match_in_txn, walkover_match_in_txn,
+    complete_match_in_txn, lock_matches_in_order, same_static_wiring, walkover_match_in_txn,
 };
 use crate::infrastructure::database::match_third_place::{
     clear_third_place_loser, resolve_third_place_route, ThirdPlaceResolution,
@@ -1150,7 +1150,33 @@ impl MatchRepository for SeaMatchRepository {
 
     async fn reset(&self, id: Uuid) -> Result<Match, AppError> {
         let txn = self.db.begin().await.map_err(AppError::from_db_err)?;
-        let locked = lock_match_for_update(&txn, id).await?;
+        let unlocked_source = match_entity::Entity::find_by_id(id)
+            .one(&txn)
+            .await
+            .map_err(AppError::from_db_err)?
+            .ok_or(AppError::MatchNotFound(id))?;
+        let initial_route = match resolve_third_place_route(&txn, &unlocked_source).await {
+            Ok(ThirdPlaceResolution::Route(route)) => Some(route),
+            Ok(_) => None,
+            Err(AppError::MatchBracketTopologyInvalid { .. }) => None,
+            Err(error) => return Err(error),
+        };
+
+        let mut reset_match_ids = vec![id];
+        if let Some(route) = &initial_route {
+            reset_match_ids.push(route.third_place_match_id);
+        }
+        let locked_matches = lock_matches_in_order(&txn, reset_match_ids).await?;
+        let locked = locked_matches
+            .get(&id)
+            .expect("source match must be present in reset lock set");
+        if !same_static_wiring(&unlocked_source, locked) {
+            return Err(AppError::MatchBracketTopologyInvalid {
+                match_id: id,
+                reason: "match wiring changed while the reset operation was in progress"
+                    .to_string(),
+            });
+        }
         // Re-checked under the row lock: another reset may have won since the service read.
         if locked.status == MatchStatus::Pending.as_str() {
             return Err(AppError::BadRequest(
@@ -1159,10 +1185,24 @@ impl MatchRepository for SeaMatchRepository {
         }
 
         if let Some(old_loser) = locked.loser_id {
-            if let ThirdPlaceResolution::Route(route) =
-                resolve_third_place_route(&txn, &locked).await?
-            {
-                clear_third_place_loser(&txn, &route, old_loser, &locked).await?;
+            let locked_resolution = resolve_third_place_route(&txn, locked).await?;
+            if let ThirdPlaceResolution::Route(route) = locked_resolution {
+                if initial_route.as_ref() != Some(&route) {
+                    return Err(AppError::MatchBracketTopologyInvalid {
+                        match_id: id,
+                        reason:
+                            "third-place topology changed while the reset operation was in progress"
+                                .to_string(),
+                    });
+                }
+                clear_third_place_loser(&txn, &route, old_loser, locked).await?;
+            } else if initial_route.is_some() {
+                return Err(AppError::MatchBracketTopologyInvalid {
+                    match_id: id,
+                    reason:
+                        "third-place topology changed while the reset operation was in progress"
+                            .to_string(),
+                });
             }
         }
 
