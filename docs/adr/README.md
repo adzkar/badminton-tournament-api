@@ -20,6 +20,7 @@ Update this table in the same pull request as any new ADR or ADR status change.
 | [0010](0010-materialize-match-participant-snapshots-at-assignment-writes.md) | Materialize match participant snapshots at assignment writes | accepted | 2026-12-06 | #26 / — |
 | [0011](0011-keep-prize-placement-manual-and-derive-prize-money.md) | Keep prize placement manual and derive prize money and shuttle cost | accepted | 2026-12-07 | #26, #32 / DG-10, DG-18 |
 | [0012](0012-bound-prize-ranks-by-rank-configuration-and-recompute-prize-money-on-read.md) | Bound prize ranks by rank configuration and recompute prize money on read | accepted | 2026-12-07 | #32 / DG-10, DG-18 |
+| [0013](0013-record-registration-public-surface-and-access-error-decisions.md) | Record registration, public-surface, and access-error decisions | accepted | 2026-12-09 | #1, #6 / DG-01, DG-02, DG-03 |
 
 ## When an ADR is required
 
