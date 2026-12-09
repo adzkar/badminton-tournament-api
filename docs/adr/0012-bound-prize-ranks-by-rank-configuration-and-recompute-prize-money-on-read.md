@@ -2,7 +2,7 @@
 
 ## Status
 
-accepted — 2026-12-07
+accepted — 2026-12-07; amended by [ADR-0014](0014-pay-and-void-prize-ranks-against-a-refundable-shuttle-deposit.md) — 2026-12-09 ("Unpaid shuttle balance" deduction base)
 
 ## References
 
