@@ -149,6 +149,10 @@ fn prize_rank_model(
         created_at: Set(now()),
         updated_at: Set(now()),
         deleted_at: Set(None),
+        paid_at: Set(None),
+        paid_by: Set(None),
+        voided_at: Set(None),
+        voided_by: Set(None),
     }
 }
 
@@ -300,13 +304,29 @@ async fn query_index_migration_rolls_back_and_reapplies() {
     let migration_names: Vec<&str> = migration_files.iter().map(|m| m.name()).collect();
     assert_eq!(
         migration_names.last().copied(),
-        Some("m20261207_000000_create_tournament_prize_table"),
-        "this rollback test must be updated when the tournament-prize migration is no longer the head"
+        Some("m20261209_000000_add_prize_payout_tracking"),
+        "this rollback test must be updated when the prize-payout migration is no longer the head"
     );
     assert_eq!(
         migration_names.iter().rev().nth(1).copied(),
+        Some("m20261207_000000_create_tournament_prize_table"),
+        "the tournament-prize migration must directly precede the prize-payout migration"
+    );
+    assert_eq!(
+        migration_names.iter().rev().nth(2).copied(),
         Some("m20261204_010000_reconcile_transaction_ordering_indexes"),
         "the transaction-ordering migration must directly precede the tournament-prize migration"
+    );
+
+    Migrator::down(&test.db, Some(1))
+        .await
+        .expect("failed to roll back prize-payout migration");
+    assert!(
+        !index_names(&test.db)
+            .await
+            .iter()
+            .any(|index| index == "idx_transaction_prize_rank"),
+        "prize-payout index still exists after rollback"
     );
 
     Migrator::down(&test.db, Some(1))
@@ -362,6 +382,17 @@ async fn query_index_migration_rolls_back_and_reapplies() {
             .iter()
             .any(|index| index == "uq_tournament_prize_live_tournament_rank"),
         "tournament-prize index missing after reapply"
+    );
+
+    Migrator::up(&test.db, Some(1))
+        .await
+        .expect("failed to reapply prize-payout migration");
+    assert!(
+        index_names(&test.db)
+            .await
+            .iter()
+            .any(|index| index == "idx_transaction_prize_rank"),
+        "prize-payout index missing after reapply"
     );
 
     test.cleanup().await;

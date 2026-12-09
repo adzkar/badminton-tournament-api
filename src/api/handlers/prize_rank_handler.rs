@@ -6,7 +6,8 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::api::dto::prize_rank_dto::{
-    PrizeRankCreateDto, PrizeRankDto, PrizeRankQueryParams, PrizeRankUpdateDto,
+    PrizeRankCreateDto, PrizeRankDto, PrizeRankMarkPaidDto, PrizeRankQueryParams,
+    PrizeRankUpdateDto,
 };
 use crate::api::dto::response_dto::{ListResponse, SuccessResponse};
 use crate::error::{AppError, JsonExtractor};
@@ -154,6 +155,45 @@ pub async fn restore_prize_rank(
 
     Ok(Json(SuccessResponse::new(
         "Prize rank restored successfully",
+        prize_rank,
+    )))
+}
+
+/// POST /tournaments/{tournament_id}/prize-ranks/{id}/mark-paid
+/// Protected — requires valid Bearer token.
+/// Freezes the calculated prize money and writes the payout ledger rows (ADR-0014).
+/// RBAC: superadmin (full access), admin (assigned tournaments only)
+pub async fn mark_prize_rank_paid(
+    State(prize_rank_service): State<Arc<PrizeRankService>>,
+    Extension(claims): Extension<Claims>,
+    Path((tournament_id, id)): Path<(Uuid, String)>,
+    JsonExtractor(dto): JsonExtractor<PrizeRankMarkPaidDto>,
+) -> Result<Json<SuccessResponse<PrizeRankDto>>, AppError> {
+    let id = Uuid::parse_str(&id)
+        .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
+    let context = operation_context(tournament_id, &claims)?;
+    let prize_rank = prize_rank_service.mark_paid(id, dto, context).await?;
+    Ok(Json(SuccessResponse::new(
+        "Prize rank marked as paid successfully",
+        prize_rank,
+    )))
+}
+
+/// POST /tournaments/{tournament_id}/prize-ranks/{id}/void-payout
+/// Protected — requires valid Bearer token.
+/// Soft-deletes the payout ledger rows and unlocks the prize rank (ADR-0014).
+/// RBAC: superadmin (full access), admin (assigned tournaments only)
+pub async fn void_prize_rank_payout(
+    State(prize_rank_service): State<Arc<PrizeRankService>>,
+    Extension(claims): Extension<Claims>,
+    Path((tournament_id, id)): Path<(Uuid, String)>,
+) -> Result<Json<SuccessResponse<PrizeRankDto>>, AppError> {
+    let id = Uuid::parse_str(&id)
+        .map_err(|_| AppError::BadRequest("Invalid UUID format".to_string()))?;
+    let context = operation_context(tournament_id, &claims)?;
+    let prize_rank = prize_rank_service.void_payout(id, context).await?;
+    Ok(Json(SuccessResponse::new(
+        "Prize rank payout voided successfully",
         prize_rank,
     )))
 }

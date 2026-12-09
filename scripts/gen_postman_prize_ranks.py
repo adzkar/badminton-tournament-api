@@ -48,6 +48,12 @@ UPDATE_BODY = {
     "rank": 2
 }
 
+# Mark as paid (ADR-0014): amounts are system-calculated; only the payment
+# method of the payout ledger rows is client input.
+MARK_PAID_BODY = {
+    "payment_method": "cash"
+}
+
 NOT_FOUND_EXAMPLE_ID = "00000000-0000-0000-0000-000000000000"
 
 
@@ -261,6 +267,25 @@ if status_restore != 200:
     print(f"❌ Expected 200, got {status_restore}. Response: {example_restore}")
     exit(1)
 
+print(f"🧪 Testing POST /tournaments/{{tournament_id}}/{ENTITY_PLURAL}/{{id}}/mark-paid (Mark Paid)...")
+status_paid, example_mark_paid = make_http_call("POST", f"/tournaments/{tournament_id}/{ENTITY_PLURAL}/{prize_rank_id}/mark-paid", token, MARK_PAID_BODY)
+if status_paid != 200:
+    print(f"❌ Expected 200, got {status_paid}. Response: {example_mark_paid}")
+    exit(1)
+
+print(f"🧪 Testing POST /tournaments/{{tournament_id}}/{ENTITY_PLURAL}/{{id}}/mark-paid (Already Paid)...")
+status_409, example_already_paid = make_http_call("POST", f"/tournaments/{tournament_id}/{ENTITY_PLURAL}/{prize_rank_id}/mark-paid", token, MARK_PAID_BODY)
+if status_409 != 409:
+    print(f"❌ Expected 409, got {status_409}. Response: {example_already_paid}")
+    exit(1)
+require_error_envelope(example_already_paid, "mark-paid conflict")
+
+print(f"🧪 Testing POST /tournaments/{{tournament_id}}/{ENTITY_PLURAL}/{{id}}/void-payout (Void Payout)...")
+status_void, example_void = make_http_call("POST", f"/tournaments/{tournament_id}/{ENTITY_PLURAL}/{prize_rank_id}/void-payout", token)
+if status_void != 200:
+    print(f"❌ Expected 200, got {status_void}. Response: {example_void}")
+    exit(1)
+
 print("✅ Smoke tests passed. Real data captured successfully.")
 
 # Generate fallback for 404 manually to avoid creating/deleting unnecessary data during the run
@@ -427,6 +452,8 @@ get_req = build_pm_request("GET", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_P
 update_req = build_pm_request("PUT", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}/{{{{{ENTITY_VARIABLE}_id}}}}", UPDATE_BODY)
 delete_req = build_pm_request("DELETE", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}/{{{{{ENTITY_VARIABLE}_id}}}}")
 restore_req = build_pm_request("POST", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}/{{{{{ENTITY_VARIABLE}_id}}}}/restore")
+mark_paid_req = build_pm_request("POST", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}/{{{{{ENTITY_VARIABLE}_id}}}}/mark-paid", MARK_PAID_BODY)
+void_req = build_pm_request("POST", f"/tournaments/{{{{tournament_id}}}}/{ENTITY_PLURAL}/{{{{{ENTITY_VARIABLE}_id}}}}/void-payout")
 
 # Load or create collection and get/add folder
 collection, out_file = load_or_create_collection()
@@ -457,6 +484,13 @@ folder["item"] = [
     ]),
     pm_item(f"Restore {ENTITY.replace('-', ' ').title()}", restore_req, [
         pm_response("200 OK", "OK", 200, example_restore, restore_req),
+    ]),
+    pm_item(f"Mark {ENTITY.replace('-', ' ').title()} Paid", mark_paid_req, [
+        pm_response("200 OK", "OK", 200, example_mark_paid, mark_paid_req),
+        pm_response("409 Conflict", "Conflict", 409, example_already_paid, mark_paid_req),
+    ]),
+    pm_item(f"Void {ENTITY.replace('-', ' ').title()} Payout", void_req, [
+        pm_response("200 OK", "OK", 200, example_void, void_req),
     ]),
 ]
 

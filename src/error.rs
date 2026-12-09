@@ -201,6 +201,11 @@ pub enum AppError {
     #[error("Transaction already deleted: {0}")]
     TransactionAlreadyDeleted(uuid::Uuid),
 
+    #[error(
+        "Transaction {0} belongs to a prize payout; mark the prize rank as paid or void it instead"
+    )]
+    TransactionLinkedToPrizePayout(uuid::Uuid),
+
     #[error("Transaction is not deleted: {0}")]
     TransactionNotDeleted(uuid::Uuid),
 
@@ -240,6 +245,15 @@ pub enum AppError {
 
     #[error("Rank {rank} already holds the configured maximum of {max_pairs} pair(s)")]
     PrizeRankRankFull { rank: i32, max_pairs: i32 },
+
+    #[error("Prize rank {0} is paid; void the payout before changing it")]
+    PrizeRankPaid(uuid::Uuid),
+
+    #[error("Prize rank {0} is already marked as paid")]
+    PrizeRankAlreadyPaid(uuid::Uuid),
+
+    #[error("Prize rank {0} is not paid")]
+    PrizeRankNotPaid(uuid::Uuid),
 
     // Tournament prize configuration errors
     #[error("Prize configuration not found: {0}")]
@@ -559,6 +573,7 @@ impl IntoResponse for AppError {
             AppError::TransactionEmptyRequiredField(_) => StatusCode::BAD_REQUEST,
             AppError::TransactionAlreadyDeleted(_) => StatusCode::CONFLICT,
             AppError::TransactionNotDeleted(_) => StatusCode::CONFLICT,
+            AppError::TransactionLinkedToPrizePayout(_) => StatusCode::CONFLICT,
             AppError::TransactionInvalidType(_) => StatusCode::BAD_REQUEST,
             AppError::TransactionInvalidPaymentMethod(_) => StatusCode::BAD_REQUEST,
             AppError::TransactionAmountZero => StatusCode::BAD_REQUEST,
@@ -571,6 +586,9 @@ impl IntoResponse for AppError {
             AppError::PrizeRankInvalidRank => StatusCode::BAD_REQUEST,
             AppError::PrizeRankNotConfigured(_) => StatusCode::BAD_REQUEST,
             AppError::PrizeRankRankFull { .. } => StatusCode::CONFLICT,
+            AppError::PrizeRankPaid(_) => StatusCode::CONFLICT,
+            AppError::PrizeRankAlreadyPaid(_) => StatusCode::CONFLICT,
+            AppError::PrizeRankNotPaid(_) => StatusCode::CONFLICT,
             AppError::TournamentPrizeNotFound(_) => StatusCode::NOT_FOUND,
             AppError::TournamentPrizeAlreadyDeleted(_) => StatusCode::CONFLICT,
             AppError::TournamentPrizeNotDeleted(_) => StatusCode::CONFLICT,

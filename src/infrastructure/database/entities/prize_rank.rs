@@ -16,6 +16,10 @@ pub struct Model {
     pub created_at: DateTimeWithTimeZone,
     pub updated_at: DateTimeWithTimeZone,
     pub deleted_at: Option<DateTimeWithTimeZone>,
+    pub paid_at: Option<DateTimeWithTimeZone>,
+    pub paid_by: Option<Uuid>,
+    pub voided_at: Option<DateTimeWithTimeZone>,
+    pub voided_by: Option<Uuid>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

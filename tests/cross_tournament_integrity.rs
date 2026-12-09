@@ -88,6 +88,7 @@ fn transaction_model(
         created_at: Set(now()),
         updated_at: Set(now()),
         deleted_at: Set(None),
+        prize_rank_id: Set(None),
     }
 }
 
@@ -135,6 +136,10 @@ fn prize_rank_model(tournament_id: Uuid, pair_id: Uuid) -> prize_rank::ActiveMod
         created_at: Set(now()),
         updated_at: Set(now()),
         deleted_at: Set(None),
+        paid_at: Set(None),
+        paid_by: Set(None),
+        voided_at: Set(None),
+        voided_by: Set(None),
     }
 }
 
@@ -229,6 +234,30 @@ async fn prize_rank_pair_must_belong_to_prize_tournament() {
     assert!(
         result.is_err(),
         "database accepted a prize rank whose pair belongs to another tournament"
+    );
+    test.cleanup().await;
+}
+
+#[tokio::test]
+async fn transaction_prize_rank_must_belong_to_transaction_tournament() {
+    let test = TestDb::new().await;
+    let fixture = cross_fixture(&test.db).await;
+    let other_prize_rank = prize_rank_model(fixture.tournament2.id, fixture.pair2.id)
+        .insert(&test.db)
+        .await
+        .expect("failed to insert prize rank");
+
+    let mut row = transaction_model(
+        fixture.tournament1.id,
+        fixture.player1.id,
+        fixture.creator.id,
+    );
+    row.prize_rank_id = Set(Some(other_prize_rank.id));
+    let result = row.insert(&test.db).await;
+
+    assert!(
+        result.is_err(),
+        "database accepted a transaction linked to another tournament's prize rank"
     );
     test.cleanup().await;
 }

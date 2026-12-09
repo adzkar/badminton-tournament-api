@@ -447,6 +447,7 @@ One row per financial event per player. `amount` is signed: positive = money in,
 | `created_at`       | TIMESTAMPTZ | NOT NULL, DEFAULT now()                 |                                                        |
 | `updated_at`       | TIMESTAMPTZ | NOT NULL, DEFAULT now()                 |                                                        |
 | `deleted_at`       | TIMESTAMPTZ | NULL                                    | Soft delete                                            |
+| `prize_rank_id`    | UUID        | NULL, FK `(tournament_id, prize_rank_id)` → `prize_rank(tournament_id, id)` (`fk_transaction_prize_rank_same_tournament`) | Set on rows written by a prize payout; such rows change only through mark as paid and void (ADR-0014). Partial index `idx_transaction_prize_rank` |
 
 **Running balance query (never stored, always computed):**
 
@@ -470,7 +471,7 @@ ORDER BY t.transacted_at, t.created_at, t.id;
 
 ### `prize_rank`
 
-Records final standings and prize amounts. Placement is manual ([ADR-0011](adr/0011-keep-prize-placement-manual-and-derive-prize-money.md)). Money is system-calculated ([ADR-0012](adr/0012-bound-prize-ranks-by-rank-configuration-and-recompute-prize-money-on-read.md)): `gross_amount` is the live `tournament_prize.amount` for the rank, and `shuttle_deduction` is the pair's unpaid shuttle balance (both players' shuttle-bucket outstanding) capped at gross. The stored amount columns are a snapshot refreshed on create, update, and restore. API reads recompute them live. `net_amount = gross_amount - shuttle_deduction` is enforced by the `ck_prize_rank_net_amount` check. The number of live rows per rank is capped by `tournament_prize.max_pairs` under a configuration row lock. The index `idx_prize_rank_live_tournament_rank` supports that count.
+Records final standings and prize amounts. Placement is manual ([ADR-0011](adr/0011-keep-prize-placement-manual-and-derive-prize-money.md)). Money is system-calculated ([ADR-0012](adr/0012-bound-prize-ranks-by-rank-configuration-and-recompute-prize-money-on-read.md), [ADR-0014](adr/0014-pay-and-void-prize-ranks-against-a-refundable-shuttle-deposit.md)): `gross_amount` is the live `tournament_prize.amount` for the rank, and `shuttle_deduction` is the sum of each player's unsettled shuttle usage, `max(usage_cost - shuttle_paid, 0)`, capped at gross. The stored amount columns are a snapshot refreshed on create, update, and restore. API reads recompute them live for unpaid rows. Mark as paid freezes them and sets `paid_at`/`paid_by`; void clears those and sets `voided_at`/`voided_by`. The unique index `uq_prize_rank_tournament_id` on `(tournament_id, id)` is the target of the payout link from `transaction`. `net_amount = gross_amount - shuttle_deduction` is enforced by the `ck_prize_rank_net_amount` check. The number of live rows per rank is capped by `tournament_prize.max_pairs` under a configuration row lock. The index `idx_prize_rank_live_tournament_rank` supports that count.
 
 | Column              | Type        | Constraints                             | Notes                                              |
 | ------------------- | ----------- | --------------------------------------- | -------------------------------------------------- |
@@ -479,11 +480,15 @@ Records final standings and prize amounts. Placement is manual ([ADR-0011](adr/0
 | `rank`              | INTEGER     | NOT NULL                                | 1 = champion, 2 = runner-up, 3 = joint third, etc. Positive; intentionally not unique |
 | `pair_id`           | UUID        | FK → `player_pairs.id` ON DELETE CASCADE | Unique among live rows per tournament             |
 | `gross_amount`      | INTEGER     | NOT NULL                                | Snapshot of the configured rank amount, in IDR     |
-| `shuttle_deduction` | INTEGER     | NOT NULL, DEFAULT 0                     | In IDR. Snapshot of the calculated deduction (ADR-0012) |
+| `shuttle_deduction` | INTEGER     | NOT NULL, DEFAULT 0                     | In IDR. Snapshot of the calculated deduction (ADR-0012, ADR-0014) |
 | `net_amount`        | INTEGER     | NOT NULL                                | `gross_amount - shuttle_deduction`, in IDR         |
 | `created_at`        | TIMESTAMPTZ | NOT NULL, DEFAULT now()                 |                                                    |
 | `updated_at`        | TIMESTAMPTZ | NOT NULL, DEFAULT now()                 |                                                    |
 | `deleted_at`        | TIMESTAMPTZ | NULL                                    | Soft delete                                        |
+| `paid_at`           | TIMESTAMPTZ | NULL, check `ck_prize_rank_paid_pair` with `paid_by` | Set while the payout is frozen; the row is locked |
+| `paid_by`           | UUID        | NULL, FK → `users.id` ON DELETE RESTRICT | User who marked the row as paid                   |
+| `voided_at`         | TIMESTAMPTZ | NULL, check `ck_prize_rank_voided_pair` with `voided_by` | Last void; cleared by the next mark as paid |
+| `voided_by`         | UUID        | NULL, FK → `users.id` ON DELETE RESTRICT | User who voided the last payout                   |
 
 ### `tournament_prize`
 

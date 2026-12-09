@@ -1690,7 +1690,7 @@ Runner-ups are ordered by wins, point differential, points for, then `pair_id` a
 
 ## Prize Ranks
 
-Prize-rank data is administrative only; viewers have no access. Amounts are integer IDR values. Responses always show live-calculated amounts for rows whose rank has a live prize configuration; other rows show their stored snapshot.
+Prize-rank data is administrative only; viewers have no access. Amounts are integer IDR values. Responses show live-calculated amounts for unpaid rows whose rank has a live prize configuration. Paid rows show their frozen payout, and other rows show their stored snapshot ([ADR-0014](adr/0014-pay-and-void-prize-ranks-against-a-refundable-shuttle-deposit.md)).
 
 ### `GET /tournaments/{tournament_id}/prize-ranks` - List prize ranks (authenticated, admin and superadmin)
 
@@ -1723,6 +1723,10 @@ Prize-rank data is administrative only; viewers have no access. Amounts are inte
       "gross_amount": 0,
       "shuttle_deduction": 0,
       "net_amount": 0,
+      "paid_at": "datetime (nullable)",
+      "paid_by": "uuid (nullable)",
+      "voided_at": "datetime (nullable)",
+      "voided_by": "uuid (nullable)",
       "created_at": "datetime",
       "deleted_at": "datetime"
     }
@@ -1743,7 +1747,7 @@ Prize-rank data is administrative only; viewers have no access. Amounts are inte
 
 ### `POST /tournaments/{tournament_id}/prize-ranks` - Create prize rank (authenticated, admin and superadmin)
 
-The admin chooses placement only. Money is system-calculated ([ADR-0011](adr/0011-keep-prize-placement-manual-and-derive-prize-money.md), [ADR-0012](adr/0012-bound-prize-ranks-by-rank-configuration-and-recompute-prize-money-on-read.md)): `gross_amount` is the rank's configured amount, `shuttle_deduction` is the pair's unpaid shuttle balance capped at gross, and `net_amount = gross_amount - shuttle_deduction`. Any other field, including `gross_amount`, `shuttle_deduction`, or `net_amount`, is rejected with `400`.
+The admin chooses placement only. Money is system-calculated ([ADR-0011](adr/0011-keep-prize-placement-manual-and-derive-prize-money.md), [ADR-0012](adr/0012-bound-prize-ranks-by-rank-configuration-and-recompute-prize-money-on-read.md)): `gross_amount` is the rank's configured amount, `shuttle_deduction` is the pair's unsettled shuttle usage (per player `max(usage_cost - shuttle_paid, 0)`, summed with no netting between partners) capped at gross ([ADR-0014](adr/0014-pay-and-void-prize-ranks-against-a-refundable-shuttle-deposit.md)), and `net_amount = gross_amount - shuttle_deduction`. Any other field, including `gross_amount`, `shuttle_deduction`, or `net_amount`, is rejected with `400`.
 
 **Request Payload:**
 
@@ -1771,7 +1775,7 @@ The admin chooses placement only. Money is system-calculated ([ADR-0011](adr/001
 }
 ```
 
-Omitted fields keep their stored value. Every update recalculates and stores the amounts for the effective rank and pair, with the same `400`/`409` rules as create for the effective rank. Money fields are rejected with `400`.
+Omitted fields keep their stored value. Every update recalculates and stores the amounts for the effective rank and pair, with the same `400`/`409` rules as create for the effective rank. Money fields are rejected with `400`. A paid row returns `409` until its payout is voided.
 
 **Response:** `PrizeRankDto`
 
@@ -1779,13 +1783,45 @@ Omitted fields keep their stored value. Every update recalculates and stores the
 
 ### `DELETE /tournaments/{tournament_id}/prize-ranks/{id}` - Soft delete prize rank (authenticated, admin and superadmin)
 
+A paid row returns `409` until its payout is voided.
+
 **Response:** Success message
 
 ---
 
 ### `POST /tournaments/{tournament_id}/prize-ranks/{id}/restore` - Restore deleted prize rank (authenticated, admin and superadmin)
 
-Restores the prize rank's soft-deleted visibility state without changing its rank or pair, and refreshes the stored amounts. Live pair uniqueness and the rank's `max_pairs` bound still apply. Restoring into an unconfigured rank returns `400`. Restoring a live prize rank, or into a full rank, returns `409 Conflict`.
+Restores the prize rank's soft-deleted visibility state without changing its rank or pair, and refreshes the stored amounts. Live pair uniqueness and the rank's `max_pairs` bound still apply. Restoring into an unconfigured rank returns `400`. Restoring a live prize rank, a paid row, or into a full rank returns `409 Conflict`.
+
+**Response:** `PrizeRankDto`
+
+---
+
+### `POST /tournaments/{tournament_id}/prize-ranks/{id}/mark-paid` - Mark prize rank as paid (authenticated, admin and superadmin)
+
+In one transaction under the prize rank's row lock: recompute the amounts, freeze them, record `paid_at`/`paid_by`, and write the payout ledger rows linked through `prize_rank_id`. Those are `prize_payout` rows totalling `-gross_amount` (player 2 gets the floor half, player 1 the remainder) and one positive `shuttle_deposit` row per player for that player's own deduction share. Zero amounts produce no row. The row is then locked against `PUT`, `DELETE`, and restore ([ADR-0014](adr/0014-pay-and-void-prize-ranks-against-a-refundable-shuttle-deposit.md)).
+
+**Request Payload:**
+
+```json
+{
+  "payment_method": "string (R) - cash | transfer"
+}
+```
+
+Unknown fields are rejected with `400`.
+
+**Errors:** `400` for an invalid `payment_method` or when the rank has no live prize configuration; `404` for a missing, soft-deleted, or cross-tournament prize rank; `409` when the row is already paid. Concurrent requests write the payout exactly once.
+
+**Response:** `PrizeRankDto` with the frozen amounts
+
+---
+
+### `POST /tournaments/{tournament_id}/prize-ranks/{id}/void-payout` - Void prize payout (authenticated, admin and superadmin)
+
+In one transaction under the row lock: soft-delete every live ledger row linked to the prize rank, clear `paid_at`/`paid_by`, and record `voided_at`/`voided_by`. The row is unlocked and its amounts go live again. Billing and the running balance drop the voided rows. Marking the rank as paid again writes fresh rows. No request body.
+
+**Errors:** `404` for a missing, soft-deleted, or cross-tournament prize rank; `409` when the row is not paid.
 
 **Response:** `PrizeRankDto`
 
@@ -1897,7 +1933,8 @@ Returns `409` if the row is live or another live configuration already holds the
       "created_by": "uuid",
       "created_at": "datetime",
       "updated_at": "datetime",
-      "deleted_at": "datetime"
+      "deleted_at": "datetime",
+      "prize_rank_id": "uuid (nullable) - set on rows written by a prize payout"
     }
   ],
   "total": 0,
@@ -1948,11 +1985,15 @@ Returns `409` if the row is live or another live configuration already holds the
 }
 ```
 
+A row written by a prize payout (`prize_rank_id` set) returns `409`; use the prize rank's void instead.
+
 **Response:** `TransactionDto`
 
 ---
 
 ### `DELETE /tournaments/{tournament_id}/transactions/{id}` - Soft delete transaction (authenticated, admin and superadmin)
+
+A row written by a prize payout returns `409`.
 
 **Response:** Success message
 
@@ -1960,7 +2001,7 @@ Returns `409` if the row is live or another live configuration already holds the
 
 ### `POST /tournaments/{tournament_id}/transactions/{id}/restore` - Restore deleted transaction (authenticated, admin and superadmin)
 
-Restores the transaction's soft-deleted visibility state without changing its type, amount, payment method, player, or transaction date. Restoring a live transaction returns `409 Conflict`.
+Restores the transaction's soft-deleted visibility state without changing its type, amount, payment method, player, or transaction date. Restoring a live transaction returns `409 Conflict`. A voided prize-payout row (`prize_rank_id` set) is never restored individually and also returns `409`.
 
 **Response:** `TransactionDto`
 

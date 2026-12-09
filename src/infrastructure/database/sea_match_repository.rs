@@ -1,9 +1,9 @@
 use async_trait::async_trait;
 use chrono::{NaiveTime, Utc};
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, FromQueryResult,
-    IntoActiveModel, Order, PaginatorTrait, QueryFilter, QueryOrder, QuerySelect, QueryTrait, Set,
-    Statement, TransactionTrait,
+    ActiveModelTrait, ColumnTrait, ConnectionTrait, DatabaseConnection, EntityTrait,
+    FromQueryResult, IntoActiveModel, Order, PaginatorTrait, QueryFilter, QueryOrder, QuerySelect,
+    QueryTrait, Set, Statement, TransactionTrait,
 };
 use std::str::FromStr;
 use std::sync::Arc;
@@ -45,6 +45,65 @@ const END_OF_DAY: NaiveTime = match NaiveTime::from_hms_opt(23, 59, 59) {
     Some(time) => time,
     None => panic!("23:59:59 is a valid time"),
 };
+
+/// Billable shuttles per player over `completed` and `walkover` matches
+/// (DG-18b). Shared by billing reads and the in-transaction prize payout.
+pub(crate) async fn sum_shuttles_used_by_player_ids(
+    connection: &impl ConnectionTrait,
+    player_ids: &[Uuid],
+    tournament_id: Uuid,
+) -> Result<std::collections::HashMap<Uuid, i64>, AppError> {
+    if player_ids.is_empty() {
+        return Ok(std::collections::HashMap::new());
+    }
+
+    #[derive(Debug, FromQueryResult)]
+    struct ShuttleRow {
+        player_id: Uuid,
+        total_shuttles: i64,
+    }
+
+    let sql = "
+        SELECT p.id AS player_id,
+               COALESCE(SUM(m.shuttles_used), 0) AS total_shuttles
+        FROM unnest($1::uuid[]) AS p(id)
+        LEFT JOIN match m
+               ON m.tournament_id = $2
+              AND m.shuttles_used IS NOT NULL
+              AND m.status IN ('completed', 'walkover')
+              AND (
+                  m.player_a_id  = p.id
+               OR m.player_a2_id = p.id
+               OR m.player_b_id  = p.id
+               OR m.player_b2_id = p.id
+              )
+        GROUP BY p.id
+    ";
+
+    let id_array: Vec<sea_orm::Value> = player_ids.iter().map(|id| (*id).into()).collect();
+
+    let stmt = Statement::from_sql_and_values(
+        sea_orm::DatabaseBackend::Postgres,
+        sql,
+        vec![
+            sea_orm::Value::Array(
+                sea_orm::sea_query::ArrayType::Uuid,
+                Some(Box::new(id_array)),
+            ),
+            tournament_id.into(),
+        ],
+    );
+
+    let rows = ShuttleRow::find_by_statement(stmt)
+        .all(connection)
+        .await
+        .map_err(AppError::from_db_err)?;
+
+    Ok(rows
+        .into_iter()
+        .map(|r| (r.player_id, r.total_shuttles))
+        .collect())
+}
 
 pub struct SeaMatchRepository {
     db: Arc<DatabaseConnection>,
@@ -1373,56 +1432,7 @@ impl MatchRepository for SeaMatchRepository {
         player_ids: &[Uuid],
         tournament_id: Uuid,
     ) -> Result<std::collections::HashMap<Uuid, i64>, AppError> {
-        if player_ids.is_empty() {
-            return Ok(std::collections::HashMap::new());
-        }
-
-        #[derive(Debug, FromQueryResult)]
-        struct ShuttleRow {
-            player_id: Uuid,
-            total_shuttles: i64,
-        }
-
-        let sql = "
-            SELECT p.id AS player_id,
-                   COALESCE(SUM(m.shuttles_used), 0) AS total_shuttles
-            FROM unnest($1::uuid[]) AS p(id)
-            LEFT JOIN match m
-                   ON m.tournament_id = $2
-                  AND m.shuttles_used IS NOT NULL
-                  AND m.status IN ('completed', 'walkover')
-                  AND (
-                      m.player_a_id  = p.id
-                   OR m.player_a2_id = p.id
-                   OR m.player_b_id  = p.id
-                   OR m.player_b2_id = p.id
-                  )
-            GROUP BY p.id
-        ";
-
-        let id_array: Vec<sea_orm::Value> = player_ids.iter().map(|id| (*id).into()).collect();
-
-        let stmt = Statement::from_sql_and_values(
-            sea_orm::DatabaseBackend::Postgres,
-            sql,
-            vec![
-                sea_orm::Value::Array(
-                    sea_orm::sea_query::ArrayType::Uuid,
-                    Some(Box::new(id_array)),
-                ),
-                tournament_id.into(),
-            ],
-        );
-
-        let rows = ShuttleRow::find_by_statement(stmt)
-            .all(self.db.as_ref())
-            .await
-            .map_err(AppError::from_db_err)?;
-
-        Ok(rows
-            .into_iter()
-            .map(|r| (r.player_id, r.total_shuttles))
-            .collect())
+        sum_shuttles_used_by_player_ids(self.db.as_ref(), player_ids, tournament_id).await
     }
 
     async fn generate_bracket(

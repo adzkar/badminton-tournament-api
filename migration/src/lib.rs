@@ -39,6 +39,7 @@ mod m20261203_020100_enforce_cross_tournament_integrity;
 mod m20261204_000000_add_query_driven_indexes;
 mod m20261204_010000_reconcile_transaction_ordering_indexes;
 mod m20261207_000000_create_tournament_prize_table;
+mod m20261209_000000_add_prize_payout_tracking;
 
 pub struct Migrator;
 
@@ -84,6 +85,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261204_000000_add_query_driven_indexes::Migration),
             Box::new(m20261204_010000_reconcile_transaction_ordering_indexes::Migration),
             Box::new(m20261207_000000_create_tournament_prize_table::Migration),
+            Box::new(m20261209_000000_add_prize_payout_tracking::Migration),
         ]
     }
 }

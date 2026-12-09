@@ -2,13 +2,14 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::api::dto::prize_rank_dto::{
-    PlayerInfoDto, PrizeRankCreateDto, PrizeRankDto, PrizeRankUpdateDto,
+    PlayerInfoDto, PrizeRankCreateDto, PrizeRankDto, PrizeRankMarkPaidDto, PrizeRankUpdateDto,
 };
 use crate::domain::models::player_pair::PlayerPairWithPlayers;
 use crate::domain::models::prize_rank::{PrizeAmounts, PrizeRank};
 use crate::domain::repositories::player_pair_repository::PlayerPairRepository;
 use crate::domain::repositories::prize_rank_repository::{
-    PrizeRankCreateParams, PrizeRankListParams, PrizeRankRepository, PrizeRankUpdateParams,
+    PrizePayoutParams, PrizeRankCreateParams, PrizeRankListParams, PrizeRankRepository,
+    PrizeRankUpdateParams,
 };
 use crate::domain::repositories::tournament_prize_repository::TournamentPrizeRepository;
 use crate::error::AppError;
@@ -39,12 +40,14 @@ impl PrizeRankOperationContext {
     }
 }
 
-/// Prize-rank placement with system-calculated money (ADR-0011, ADR-0012).
+/// Prize-rank placement with system-calculated money (ADR-0011, ADR-0012,
+/// ADR-0014).
 ///
 /// Admins choose rank and pair. `gross_amount` comes from the tournament's
-/// configuration for the rank, and `shuttle_deduction` is the pair's unpaid
-/// shuttle balance from billing, capped at gross. Reads recompute these values
-/// live; the stored columns are the snapshot taken at the last write.
+/// configuration for the rank, and `shuttle_deduction` is the pair's unsettled
+/// shuttle usage from billing, capped at gross. Reads recompute these values
+/// live for unpaid rows; the stored columns are the snapshot taken at the last
+/// write, and the frozen payout once the row is marked as paid.
 pub struct PrizeRankService {
     prize_rank_repo: Arc<dyn PrizeRankRepository>,
     prize_config_repo: Arc<dyn TournamentPrizeRepository>,
@@ -114,24 +117,29 @@ impl PrizeRankService {
         Ok(())
     }
 
-    /// Unpaid shuttle balance of one pair: both players' shuttle-bucket outstanding.
-    async fn pair_shuttle_outstanding(
+    /// Unsettled shuttle usage of one pair: the sum of both players' own
+    /// `max(usage_cost - shuttle_paid, 0)`, with no netting between partners.
+    async fn pair_unsettled_usage(
         &self,
         context: PrizeRankOperationContext,
         pair: &PlayerPairWithPlayers,
     ) -> Result<i64, AppError> {
-        let outstanding = self
+        let unsettled = self
             .billing_service
-            .shuttle_outstanding_by_player(context.billing(), &[pair.player1_id, pair.player2_id])
+            .unsettled_shuttle_usage_by_player(
+                context.billing(),
+                &[pair.player1_id, pair.player2_id],
+            )
             .await?;
-        Ok(sum_pair_outstanding(&outstanding, pair))
+        Ok(sum_pair_unsettled(&unsettled, pair))
     }
 
     /// Build response DTOs with live-calculated amounts.
     ///
-    /// A row whose rank has a live configuration shows the configured gross and
-    /// the current unpaid shuttle balance. A row without one (legacy data, or a
-    /// soft-deleted row whose configuration is gone) shows its stored snapshot.
+    /// A paid row shows its frozen payout. An unpaid row whose rank has a live
+    /// configuration shows the configured gross and the current unsettled
+    /// shuttle usage. A row without one (legacy data, or a soft-deleted row
+    /// whose configuration is gone) shows its stored snapshot.
     async fn to_dtos(
         &self,
         context: PrizeRankOperationContext,
@@ -160,23 +168,19 @@ impl PrizeRankService {
             .iter()
             .flat_map(|(_, pair)| [pair.player1_id, pair.player2_id])
             .collect();
-        let outstanding = self
+        let unsettled = self
             .billing_service
-            .shuttle_outstanding_by_player(context.billing(), &player_ids)
+            .unsettled_shuttle_usage_by_player(context.billing(), &player_ids)
             .await?;
 
         Ok(rows
             .into_iter()
             .map(|(prize_rank, pair)| {
                 let amounts = match configured_amounts.get(&prize_rank.rank) {
-                    Some(amount) => {
-                        PrizeAmounts::calculate(*amount, sum_pair_outstanding(&outstanding, &pair))
+                    Some(amount) if !prize_rank.is_paid() => {
+                        PrizeAmounts::calculate(*amount, sum_pair_unsettled(&unsettled, &pair))
                     }
-                    None => PrizeAmounts {
-                        gross_amount: prize_rank.gross_amount,
-                        shuttle_deduction: prize_rank.shuttle_deduction,
-                        net_amount: prize_rank.net_amount,
-                    },
+                    _ => prize_rank.stored_amounts(),
                 };
                 to_dto(prize_rank, pair, amounts)
             })
@@ -260,7 +264,7 @@ impl PrizeRankService {
             .await?;
         self.check_pair_not_already_has_prize_rank(context.tournament_id, dto.pair_id, None)
             .await?;
-        let pair_shuttle_outstanding = self.pair_shuttle_outstanding(context, &pair).await?;
+        let pair_unsettled_usage = self.pair_unsettled_usage(context, &pair).await?;
 
         let prize_rank = self
             .prize_rank_repo
@@ -268,7 +272,7 @@ impl PrizeRankService {
                 tournament_id: context.tournament_id,
                 rank: dto.rank,
                 pair_id: dto.pair_id,
-                pair_shuttle_outstanding,
+                pair_unsettled_usage,
             })
             .await?;
         self.to_single_dto(context, prize_rank).await
@@ -287,6 +291,10 @@ impl PrizeRankService {
         let existing = self.prize_rank_repo.find_by_id(id).await?;
         if existing.tournament_id != context.tournament_id {
             return Err(AppError::PrizeRankNotFound(id));
+        }
+        // Friendly pre-check; the repository re-checks under the row lock.
+        if existing.is_paid() {
+            return Err(AppError::PrizeRankPaid(id));
         }
 
         if let Some(rank) = dto.rank {
@@ -310,7 +318,7 @@ impl PrizeRankService {
                 .find_by_id_with_players_including_deleted(effective_pair_id)
                 .await?
         };
-        let pair_shuttle_outstanding = self.pair_shuttle_outstanding(context, &pair).await?;
+        let pair_unsettled_usage = self.pair_unsettled_usage(context, &pair).await?;
 
         let prize_rank = self
             .prize_rank_repo
@@ -319,7 +327,7 @@ impl PrizeRankService {
                 PrizeRankUpdateParams {
                     rank: dto.rank,
                     pair_id: dto.pair_id,
-                    pair_shuttle_outstanding,
+                    pair_unsettled_usage,
                 },
             )
             .await?;
@@ -367,21 +375,73 @@ impl PrizeRankService {
             .pair_repo
             .find_by_id_with_players_including_deleted(existing.pair_id)
             .await?;
-        let pair_shuttle_outstanding = self.pair_shuttle_outstanding(context, &pair).await?;
+        let pair_unsettled_usage = self.pair_unsettled_usage(context, &pair).await?;
 
         let restored = self
             .prize_rank_repo
-            .restore(id, pair_shuttle_outstanding)
+            .restore(id, pair_unsettled_usage)
             .await?;
         self.to_single_dto(context, restored).await
     }
+
+    /// Freeze the prize money and write the payout ledger rows (ADR-0014).
+    pub async fn mark_paid(
+        &self,
+        id: uuid::Uuid,
+        dto: PrizeRankMarkPaidDto,
+        context: PrizeRankOperationContext,
+    ) -> Result<PrizeRankDto, AppError> {
+        self.access_policy
+            .require_access(context.actor, context.tournament_id)
+            .await?;
+        validate_payment_method(&dto.payment_method)?;
+        let actor_id = context.actor.user_id.ok_or(AppError::Unauthorized)?;
+
+        let paid = self
+            .prize_rank_repo
+            .mark_paid(
+                id,
+                PrizePayoutParams {
+                    tournament_id: context.tournament_id,
+                    actor_id,
+                    payment_method: dto.payment_method,
+                    transacted_at: chrono::Utc::now().date_naive(),
+                },
+            )
+            .await?;
+        self.to_single_dto(context, paid).await
+    }
+
+    /// Soft-delete the payout ledger rows and unlock the prize rank (ADR-0014).
+    pub async fn void_payout(
+        &self,
+        id: uuid::Uuid,
+        context: PrizeRankOperationContext,
+    ) -> Result<PrizeRankDto, AppError> {
+        self.access_policy
+            .require_access(context.actor, context.tournament_id)
+            .await?;
+        let actor_id = context.actor.user_id.ok_or(AppError::Unauthorized)?;
+
+        let voided = self
+            .prize_rank_repo
+            .void_payout(id, context.tournament_id, actor_id)
+            .await?;
+        self.to_single_dto(context, voided).await
+    }
 }
 
-fn sum_pair_outstanding(
-    outstanding: &HashMap<uuid::Uuid, i64>,
-    pair: &PlayerPairWithPlayers,
-) -> i64 {
-    let of = |player_id| outstanding.get(&player_id).copied().unwrap_or(0);
+fn validate_payment_method(payment_method: &str) -> Result<(), AppError> {
+    match payment_method {
+        "transfer" | "cash" => Ok(()),
+        _ => Err(AppError::TransactionInvalidPaymentMethod(
+            payment_method.to_string(),
+        )),
+    }
+}
+
+fn sum_pair_unsettled(unsettled: &HashMap<uuid::Uuid, i64>, pair: &PlayerPairWithPlayers) -> i64 {
+    let of = |player_id| unsettled.get(&player_id).copied().unwrap_or(0);
     of(pair.player1_id) + of(pair.player2_id)
 }
 
@@ -408,6 +468,10 @@ fn to_dto(
         gross_amount: amounts.gross_amount,
         shuttle_deduction: amounts.shuttle_deduction,
         net_amount: amounts.net_amount,
+        paid_at: prize_rank.paid_at,
+        paid_by: prize_rank.paid_by,
+        voided_at: prize_rank.voided_at,
+        voided_by: prize_rank.voided_by,
         created_at: prize_rank.created_at,
         deleted_at: prize_rank.deleted_at,
     }

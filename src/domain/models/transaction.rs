@@ -15,6 +15,9 @@ pub struct Transaction {
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     pub deleted_at: Option<DateTime<Utc>>,
+    /// Prize rank whose payout created this row (ADR-0014). Such rows are
+    /// written and removed only by mark-as-paid and void.
+    pub prize_rank_id: Option<Uuid>,
 }
 
 /// Return whether a non-zero ledger amount uses the documented sign for its transaction type.

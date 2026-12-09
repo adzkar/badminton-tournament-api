@@ -39,6 +39,9 @@ pub struct TransactionDto {
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     pub deleted_at: Option<DateTime<Utc>>,
+    /// Prize rank whose payout wrote this row (ADR-0014); such rows change
+    /// only through mark-as-paid and void.
+    pub prize_rank_id: Option<Uuid>,
 }
 
 #[derive(Deserialize)]

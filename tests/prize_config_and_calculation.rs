@@ -1,17 +1,22 @@
 //! Prize configuration (L1) and system-calculated prize ranks (L2) for #32,
-//! under ADR-0011 and ADR-0012.
+//! under ADR-0011 and ADR-0012, with the ADR-0014 deduction base: each
+//! player's own `max(usage_cost - shuttle_paid, 0)`.
 
 mod common;
 
 use axum::http::{Method, StatusCode};
 use axum::Router;
 use badminton_tournament_api::infrastructure::database::entities::{
-    player_pairs, prize_rank, tournaments, users,
+    player_pairs, prize_rank, r#match, tournaments, users,
 };
+use chrono::Utc;
 use common::auth::{bearer_token, call_app};
 use common::builders::FixtureBuilder;
 use common::test_db::TestDb;
-use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, PaginatorTrait, QueryFilter};
+use sea_orm::{
+    ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, IntoActiveModel,
+    PaginatorTrait, QueryFilter, Set,
+};
 use serde_json::{json, Value};
 use uuid::Uuid;
 
@@ -30,7 +35,8 @@ struct PrizeFixture {
 }
 
 /// Tournament with a shuttle deposit, an assigned admin, and `pair_count` pairs
-/// whose players have paid nothing (each player owes the full deposit).
+/// whose players have paid nothing and used no shuttles. The fixed deposit is
+/// refundable, so on its own it never becomes a prize deduction (ADR-0014).
 async fn prize_fixture(fixtures: &mut FixtureBuilder<'_>, pair_count: usize) -> PrizeFixture {
     let tournament = fixtures
         .tournament_with_finances(None, 0, SHUTTLE_DEPOSIT, SHUTTLE_PRICE)
@@ -87,6 +93,40 @@ async fn create_rank(
         Some(json!({"rank": rank, "pair_id": pair_id})),
     )
     .await
+}
+
+/// Complete a match between two pairs with `shuttles` billable shuttles, so
+/// each of the four players uses `shuttles × SHUTTLE_PRICE`.
+async fn play_match(
+    fixtures: &mut FixtureBuilder<'_>,
+    db: &DatabaseConnection,
+    tournament_id: Uuid,
+    pair_a: &player_pairs::Model,
+    pair_b: &player_pairs::Model,
+    shuttles: i16,
+) {
+    let phase = fixtures.phase(tournament_id).await;
+    let round = fixtures.round(phase.id).await;
+    let created = fixtures
+        .match_(tournament_id, round.id, Some(pair_a.id), Some(pair_b.id))
+        .await;
+    let mut completed = created.into_active_model();
+    completed.status = Set("completed".to_string());
+    completed.shuttles_used = Set(Some(shuttles));
+    completed.started_at = Set(Some(Utc::now().into()));
+    completed.completed_at = Set(Some(Utc::now().into()));
+    completed.winner_id = Set(Some(pair_a.id));
+    completed.loser_id = Set(Some(pair_b.id));
+    completed.winner_score = Set(Some(21));
+    completed.loser_score = Set(Some(18));
+    completed.player_a_id = Set(Some(pair_a.player1_id));
+    completed.player_a2_id = Set(Some(pair_a.player2_id));
+    completed.player_b_id = Set(Some(pair_b.player1_id));
+    completed.player_b2_id = Set(Some(pair_b.player2_id));
+    let _: r#match::Model = completed
+        .update(db)
+        .await
+        .expect("failed to complete match");
 }
 
 fn amounts(body: &Value) -> (i64, i64, i64) {
@@ -268,15 +308,11 @@ async fn joint_third_pairs_each_get_full_amount_and_rank_is_bounded() {
     fixtures
         .tournament_prize(fixture.tournament.id, 3, 100_000, 2)
         .await;
-    let expected_deduction = i64::from(SHUTTLE_DEPOSIT) * 2;
-
     for pair in &fixture.pairs[..2] {
         let (status, body) = create_rank(&test.app, &fixture, 3, pair.id).await;
         assert_eq!(StatusCode::OK, status, "{body}");
-        assert_eq!(
-            (100_000, expected_deduction, 100_000 - expected_deduction),
-            amounts(&body)
-        );
+        // No shuttles used: the unpaid fixed deposit is not deducted.
+        assert_eq!((100_000, 0, 100_000), amounts(&body));
     }
 
     let (status, body) = create_rank(&test.app, &fixture, 3, fixture.pairs[2].id).await;
@@ -294,30 +330,41 @@ async fn joint_third_pairs_each_get_full_amount_and_rank_is_bounded() {
 }
 
 #[tokio::test]
-async fn deduction_is_unpaid_shuttle_balance_capped_at_gross_and_live_on_read() {
+async fn deduction_is_each_players_unsettled_usage_capped_at_gross_and_live_on_read() {
     let test = TestDb::new().await;
     let mut fixtures = FixtureBuilder::new(&test.db);
-    let fixture = prize_fixture(&mut fixtures, 1).await;
+    let fixture = prize_fixture(&mut fixtures, 2).await;
     let pair = &fixture.pairs[0];
     let config = fixtures
-        .tournament_prize(fixture.tournament.id, 1, 30_000, 1)
+        .tournament_prize(fixture.tournament.id, 1, 100_000, 1)
         .await;
+    // 4 shuttles: each player of both pairs uses 20,000.
+    play_match(
+        &mut fixtures,
+        &test.db,
+        fixture.tournament.id,
+        pair,
+        &fixture.pairs[1],
+        4,
+    )
+    .await;
 
-    // Both players owe the full deposit: 40,000 > 30,000 gross, so the cap applies.
+    // Neither player paid anything: each owes their full usage.
     let (status, body) = create_rank(&test.app, &fixture, 1, pair.id).await;
     assert_eq!(StatusCode::OK, status, "{body}");
-    assert_eq!((30_000, 30_000, 0), amounts(&body));
+    assert_eq!((100_000, 40_000, 60_000), amounts(&body));
     let id = body["data"]["id"].as_str().unwrap().to_string();
     let rank_uri = format!("{}/{id}", ranks_uri(fixture.tournament.id));
 
-    // player1 pays the deposit: the pair now owes 20,000, below gross.
+    // player1 deposits more than they used: their share drops to 0, and their
+    // 30,000 surplus does not offset player2's 20,000.
     let shuttle_type = fixtures.transaction_type_id("shuttle_deposit").await;
     fixtures
         .transaction_with_amount(
             fixture.tournament.id,
             pair.player1_id,
             shuttle_type,
-            SHUTTLE_DEPOSIT,
+            50_000,
             fixture.admin.id,
         )
         .await;
@@ -330,15 +377,27 @@ async fn deduction_is_unpaid_shuttle_balance_capped_at_gross_and_live_on_read() 
     )
     .await;
     assert_eq!(StatusCode::OK, status, "{body}");
-    assert_eq!((30_000, 20_000, 10_000), amounts(&body));
+    assert_eq!((100_000, 20_000, 80_000), amounts(&body));
 
-    // Changing the configured amount changes the live gross.
+    // A positive type-5 overflow payment counts as shuttle money paid.
+    let other_type = fixtures.transaction_type_id("other").await;
+    fixtures
+        .transaction_with_amount(
+            fixture.tournament.id,
+            pair.player2_id,
+            other_type,
+            5_000,
+            fixture.admin.id,
+        )
+        .await;
+
+    // Lowering the configured amount caps the deduction at gross.
     let (status, body) = call_app(
         &test.app,
         Method::PUT,
         &format!("{}/{}", configs_uri(fixture.tournament.id), config.id),
         Some(&fixture.token),
-        Some(json!({"amount": 50_000})),
+        Some(json!({"amount": 10_000})),
     )
     .await;
     assert_eq!(StatusCode::OK, status, "{body}");
@@ -352,9 +411,20 @@ async fn deduction_is_unpaid_shuttle_balance_capped_at_gross_and_live_on_read() 
     .await;
     assert_eq!(StatusCode::OK, status, "{body}");
     let item = &body["data"]["items"][0];
-    assert_eq!(50_000, item["gross_amount"]);
-    assert_eq!(20_000, item["shuttle_deduction"]);
-    assert_eq!(30_000, item["net_amount"]);
+    assert_eq!(10_000, item["gross_amount"]);
+    assert_eq!(10_000, item["shuttle_deduction"]);
+    assert_eq!(0, item["net_amount"]);
+
+    // Restoring the amount shows player2's remaining 15,000.
+    let (status, body) = call_app(
+        &test.app,
+        Method::PUT,
+        &format!("{}/{}", configs_uri(fixture.tournament.id), config.id),
+        Some(&fixture.token),
+        Some(json!({"amount": 100_000})),
+    )
+    .await;
+    assert_eq!(StatusCode::OK, status, "{body}");
 
     // A write refreshes the stored snapshot, which satisfies the DB checks.
     let (status, body) = call_app(
@@ -366,13 +436,14 @@ async fn deduction_is_unpaid_shuttle_balance_capped_at_gross_and_live_on_read() 
     )
     .await;
     assert_eq!(StatusCode::OK, status, "{body}");
+    assert_eq!((100_000, 15_000, 85_000), amounts(&body));
     let stored = prize_rank::Entity::find_by_id(Uuid::parse_str(&id).unwrap())
         .one(&test.db)
         .await
         .unwrap()
         .unwrap();
     assert_eq!(
-        (50_000, 20_000, 30_000),
+        (100_000, 15_000, 85_000),
         (
             stored.gross_amount,
             stored.shuttle_deduction,

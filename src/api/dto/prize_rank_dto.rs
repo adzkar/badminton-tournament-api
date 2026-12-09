@@ -31,6 +31,12 @@ pub struct PrizeRankDto {
     pub gross_amount: i32,
     pub shuttle_deduction: i32,
     pub net_amount: i32,
+    /// Set while the payout is frozen (ADR-0014); the row is then locked.
+    pub paid_at: Option<DateTime<Utc>>,
+    pub paid_by: Option<Uuid>,
+    /// Set by the last void; cleared when the rank is marked as paid again.
+    pub voided_at: Option<DateTime<Utc>>,
+    pub voided_by: Option<Uuid>,
     pub created_at: DateTime<Utc>,
     pub deleted_at: Option<DateTime<Utc>>,
 }
@@ -50,4 +56,12 @@ pub struct PrizeRankCreateDto {
 pub struct PrizeRankUpdateDto {
     pub rank: Option<i32>,
     pub pair_id: Option<Uuid>,
+}
+
+/// Mark-as-paid request (ADR-0014). Amounts are system-calculated; only the
+/// payment method of the payout rows is client input.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PrizeRankMarkPaidDto {
+    pub payment_method: String,
 }

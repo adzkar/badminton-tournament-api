@@ -18,9 +18,10 @@ Update this table in the same pull request as any new ADR or ADR status change.
 | [0008](0008-bound-transaction-dates-to-server-utc.md) | Bound transaction dates to server UTC | accepted | 2026-12-06 | #27 / — |
 | [0009](0009-use-playoff-phase-existence-for-runner-up-advancement.md) | Use playoff phase existence for runner-up advancement | accepted | 2026-12-06 | #25 / — |
 | [0010](0010-materialize-match-participant-snapshots-at-assignment-writes.md) | Materialize match participant snapshots at assignment writes | accepted | 2026-12-06 | #26 / — |
-| [0011](0011-keep-prize-placement-manual-and-derive-prize-money.md) | Keep prize placement manual and derive prize money and shuttle cost | accepted | 2026-12-07 | #26, #32 / DG-10, DG-18 |
-| [0012](0012-bound-prize-ranks-by-rank-configuration-and-recompute-prize-money-on-read.md) | Bound prize ranks by rank configuration and recompute prize money on read | accepted | 2026-12-07 | #32 / DG-10, DG-18 |
+| [0011](0011-keep-prize-placement-manual-and-derive-prize-money.md) | Keep prize placement manual and derive prize money and shuttle cost | accepted; amended by [ADR-0014](0014-pay-and-void-prize-ranks-against-a-refundable-shuttle-deposit.md) (void rule) | 2026-12-07 | #26, #32 / DG-10, DG-18 |
+| [0012](0012-bound-prize-ranks-by-rank-configuration-and-recompute-prize-money-on-read.md) | Bound prize ranks by rank configuration and recompute prize money on read | accepted; amended by [ADR-0014](0014-pay-and-void-prize-ranks-against-a-refundable-shuttle-deposit.md) (deduction base) | 2026-12-07 | #32 / DG-10, DG-18 |
 | [0013](0013-record-registration-public-surface-and-access-error-decisions.md) | Record registration, public-surface, and access-error decisions | accepted | 2026-12-09 | #1, #6 / DG-01, DG-02, DG-03 |
+| [0014](0014-pay-and-void-prize-ranks-against-a-refundable-shuttle-deposit.md) | Pay and void prize ranks against a refundable shuttle deposit | accepted | 2026-12-09 | #32 / DG-10, DG-18 |
 
 ## When an ADR is required
 
@@ -48,11 +49,12 @@ If it is unclear whether a change crosses this threshold, ask in the issue or pu
 - `proposed` — a standalone pre-implementation or RFC record still awaiting approval to implement.
 - `accepted` — the decision is approved and binding. ADRs shipped with the implementing pull request use this status when merged.
 - `superseded by ADR-NNNN` — the record is replaced by a newer ADR, which must also link back to the record it supersedes.
+- `accepted; amended by ADR-NNNN (<section>)` — the record stays binding except for the named section, which a newer ADR replaces. The amending ADR names each replaced section and links back. Use it when only part of an accepted record changes.
 - `deprecated` — the decision is no longer relevant and has no direct replacement, or a `proposed` record was withdrawn before acceptance.
 
 ### Immutability
 
-Once an ADR is accepted, its decision body and rationale are immutable. Do not rewrite `Context`, `Decision`, `Consequences`, or `Alternatives considered` to change the historical decision. Correct or replace decisions through a new superseding ADR. Only `Status` metadata, bidirectional superseding links, and this index may be updated in place for an accepted record.
+Once an ADR is accepted, its decision body and rationale are immutable. Do not rewrite `Context`, `Decision`, `Consequences`, or `Alternatives considered` to change the historical decision. Correct or replace decisions through a new superseding ADR. Only `Status` metadata, bidirectional superseding or amending links, and this index may be updated in place for an accepted record.
 
 ### GitHub issue handoff
 

@@ -10,13 +10,13 @@
 
 - Prize ranks record final standings and prize amounts per pair in a tournament.
 - All monetary values are **integers in IDR** — no decimals.
-- Placement is manual and money is system-calculated ([ADR-0011](../adr/0011-keep-prize-placement-manual-and-derive-prize-money.md), [ADR-0012](../adr/0012-bound-prize-ranks-by-rank-configuration-and-recompute-prize-money-on-read.md)). Admins submit only `rank` and `pair_id`.
+- Placement is manual and money is system-calculated ([ADR-0011](../adr/0011-keep-prize-placement-manual-and-derive-prize-money.md), [ADR-0012](../adr/0012-bound-prize-ranks-by-rank-configuration-and-recompute-prize-money-on-read.md), [ADR-0014](../adr/0014-pay-and-void-prize-ranks-against-a-refundable-shuttle-deposit.md)). Admins submit only `rank` and `pair_id`.
 - `gross_amount` is the rank's configured amount from [prize configuration](#prize-configuration). Each pair at a joint rank receives the full amount.
-- `shuttle_deduction` is the pair's **unpaid shuttle balance**: the sum of both players' shuttle-bucket `outstanding` from billing (`max(shuttle_deposit + usage_cost − shuttle_paid, 0)` per player), capped at `gross_amount`. Raw usage is never deducted directly.
+- `shuttle_deduction` is the pair's **unsettled shuttle usage**: per player `max(usage_cost − shuttle_paid, 0)`, where `shuttle_paid` is that player's own positive shuttle deposits plus overflow payments, summed over both players and capped at `gross_amount`. The shuttle deposit is refundable, so the tournament's fixed `shuttle_deposit` is never part of the deduction. This deliberately differs from billing's shuttle `outstanding`, which still requires the fixed deposit until #96.
 - `net_amount` = `gross_amount − shuttle_deduction`.
-- **Recompute on read:** responses show live values for every row whose rank has a live configuration, so a shuttle payment, a match correction, or a configuration amount change shows up on the next read. The stored columns are a snapshot refreshed on create, update, and restore. A row without a live configuration (legacy data, or a soft-deleted row) shows its stored snapshot.
+- **Recompute on read:** responses show live values for every unpaid row whose rank has a live configuration, so a shuttle payment, a match correction, or a configuration amount change shows up on the next read. The stored columns are a snapshot refreshed on create, update, and restore. A paid row shows its frozen payout. A row without a live configuration (legacy data, or a soft-deleted row) shows its stored snapshot.
 - **Rank bound:** a rank holds at most its configured `max_pairs` live prize ranks. Create, update, and restore check this under a row lock on the configuration, so concurrent requests cannot exceed it.
-- **Not yet implemented:** "mark as paid" (ledger rows), payout locking, and void are the remaining #32 work. Prize ranks are not yet linked to `prize_payout` transactions; record a payout as a separate manual transaction meanwhile.
+- **Mark as paid** freezes the amounts and writes the payout ledger rows in one transaction. A paid row is locked until its payout is voided. See [Payout](#payout).
 - **No auto-creation:** completing a Final or 3rd-place match does not insert prize ranks.
 - **Manual creation/update:** admins POST or PUT prize ranks to choose rank and pair.
 - **Explicit restore endpoint.** Soft-deleted rows can be restored without changing their rank or pair. The rank must still be configured and have room.
@@ -33,6 +33,8 @@
 | `/tournaments/{tournament_id}/prize-ranks/{id}` | PUT    | ✓          | ✓                | ✗      |
 | `/tournaments/{tournament_id}/prize-ranks/{id}` | DELETE | ✓          | ✓                | ✗      |
 | `/tournaments/{tournament_id}/prize-ranks/{id}/restore` | POST | ✓          | ✓                | ✗      |
+| `/tournaments/{tournament_id}/prize-ranks/{id}/mark-paid` | POST | ✓          | ✓                | ✗      |
+| `/tournaments/{tournament_id}/prize-ranks/{id}/void-payout` | POST | ✓          | ✓                | ✗      |
 
 ---
 
@@ -48,9 +50,13 @@ All endpoints that return a prize rank use this shape:
 | `pair_id`           | uuid    |                                                                  |
 | `player1`           | object  | `{ id, name, community }` — joined from `player_pairs → players` |
 | `player2`           | object  | `{ id, name, community }` — joined from `player_pairs → players` |
-| `gross_amount`      | integer | Configured rank amount, in IDR. Live on read                     |
-| `shuttle_deduction` | integer | Pair's unpaid shuttle balance capped at gross, in IDR. Live on read |
+| `gross_amount`      | integer | Configured rank amount, in IDR. Live on read until paid          |
+| `shuttle_deduction` | integer | Pair's unsettled shuttle usage capped at gross, in IDR. Live on read until paid |
 | `net_amount`        | integer | `gross_amount − shuttle_deduction`, in IDR                       |
+| `paid_at`           | string? | ISO 8601; set while the payout is frozen and the row is locked   |
+| `paid_by`           | uuid?   | User who marked the row as paid                                  |
+| `voided_at`         | string? | ISO 8601; set by the last void, cleared by the next mark as paid |
+| `voided_by`         | uuid?   | User who voided the last payout                                  |
 | `created_at`        | string  | ISO 8601                                                         |
 | `deleted_at`        | string? | ISO 8601, nullable                                               |
 
@@ -99,6 +105,10 @@ List all active prize ranks for a tournament, ordered by `rank ASC`.
         "gross_amount": 3000000,
         "shuttle_deduction": 150000,
         "net_amount": 2850000,
+        "paid_at": null,
+        "paid_by": null,
+        "voided_at": null,
+        "voided_by": null,
         "created_at": "2026-04-26T18:00:00Z",
         "deleted_at": null
       },
@@ -120,6 +130,10 @@ List all active prize ranks for a tournament, ordered by `rank ASC`.
         "gross_amount": 1500000,
         "shuttle_deduction": 180000,
         "net_amount": 1320000,
+        "paid_at": null,
+        "paid_by": null,
+        "voided_at": null,
+        "voided_by": null,
         "created_at": "2026-04-26T18:00:00Z",
         "deleted_at": null
       }
@@ -160,6 +174,10 @@ Fetch a single prize rank by ID.
     "gross_amount": 3000000,
     "shuttle_deduction": 150000,
     "net_amount": 2850000,
+    "paid_at": null,
+    "paid_by": null,
+    "voided_at": null,
+    "voided_by": null,
     "created_at": "2026-04-26T18:00:00Z",
     "deleted_at": null
   }
@@ -222,6 +240,10 @@ Place a pair at a rank.
     "gross_amount": 3000000,
     "shuttle_deduction": 150000,
     "net_amount": 2850000,
+    "paid_at": null,
+    "paid_by": null,
+    "voided_at": null,
+    "voided_by": null,
     "created_at": "2026-04-26T18:00:00Z",
     "deleted_at": null
   }
@@ -255,7 +277,7 @@ or `Rank <n> already holds the configured maximum of <max_pairs> pair(s)`.
 
 ### `PUT /tournaments/{tournament_id}/prize-ranks/{id}`
 
-Change placement. Both fields are optional; an omitted field keeps its stored value. Every successful update recalculates and stores the amounts for the effective rank and pair. Money fields are rejected with `400`.
+Change placement. Both fields are optional; an omitted field keeps its stored value. Every successful update recalculates and stores the amounts for the effective rank and pair. Money fields are rejected with `400`. A paid row returns `409` (`Prize rank <uuid> is paid; void the payout before changing it`).
 
 **Request payload**
 
@@ -294,6 +316,10 @@ Change placement. Both fields are optional; an omitted field keeps its stored va
     "gross_amount": 3000000,
     "shuttle_deduction": 150000,
     "net_amount": 2850000,
+    "paid_at": null,
+    "paid_by": null,
+    "voided_at": null,
+    "voided_by": null,
     "created_at": "2026-04-26T18:00:00Z",
     "deleted_at": null
   }
@@ -322,7 +348,7 @@ Change placement. Both fields are optional; an omitted field keeps its stored va
 
 ### `DELETE /tournaments/{tournament_id}/prize-ranks/{id}`
 
-Soft-delete a prize rank. Deleting an already-deleted row returns `409 Conflict`; a missing or cross-tournament row returns `404 Not Found`.
+Soft-delete a prize rank. Deleting an already-deleted row or a paid row returns `409 Conflict`; a missing or cross-tournament row returns `404 Not Found`.
 
 **Response `200`**
 
@@ -337,9 +363,58 @@ Soft-delete a prize rank. Deleting an already-deleted row returns `409 Conflict`
 
 ### `POST /tournaments/{tournament_id}/prize-ranks/{id}/restore`
 
-Restore a soft-deleted prize rank's visibility without changing its rank or pair. The stored amounts are refreshed. The rank must still have a live configuration (`400`) and room below `max_pairs` (`409`), and the pair must not hold another live prize rank (`409`). Restoring a row that is not deleted returns `409 Conflict`; a missing or cross-tournament row returns `404 Not Found`.
+Restore a soft-deleted prize rank's visibility without changing its rank or pair. The stored amounts are refreshed. The rank must still have a live configuration (`400`) and room below `max_pairs` (`409`), and the pair must not hold another live prize rank (`409`). Restoring a row that is not deleted, or a paid row, returns `409 Conflict`; a missing or cross-tournament row returns `404 Not Found`.
 
 **Response `200`:** `PrizeRankDto` in the standard success envelope.
+
+---
+
+### `POST /tournaments/{tournament_id}/prize-ranks/{id}/mark-paid`
+
+Pay out a live prize rank. In one database transaction the row is locked (`SELECT ... FOR UPDATE`), the amounts are recomputed from the rank configuration and the ledger, frozen in the row, and the payout ledger rows are written.
+
+**Request payload**
+
+```json
+{
+  "payment_method": "cash"
+}
+```
+
+| Field            | Type   | Required | Rules                                         |
+| ---------------- | ------ | -------- | --------------------------------------------- |
+| `payment_method` | string | ✓        | `cash` or `transfer`; used on every payout row |
+
+Unknown fields, including money fields, are rejected with `400`.
+
+**Ledger rows** (linked through `transaction.prize_rank_id`; zero amounts produce no row):
+
+| Row | Player | Type | Amount |
+| --- | --- | --- | --- |
+| Payout | player 1 | `prize_payout` (4) | `−(gross − floor(gross / 2))` |
+| Payout | player 2 | `prize_payout` (4) | `−floor(gross / 2)` |
+| Deduction | player 1 | `shuttle_deposit` (2) | player 1's unsettled usage |
+| Deduction | player 2 | `shuttle_deposit` (2) | player 2's unsettled usage |
+
+When the cap applies (the pair's usage exceeds gross), the capped deduction is split in proportion to each player's usage: player 2 gets `floor(deduction × d2 / (d1 + d2))` and player 1 the rest. Ledger cash out is `gross − deduction = net`, and each deduction row settles that player's own usage in billing.
+
+**Response `200`:** `PrizeRankDto` with the frozen amounts and `paid_at`/`paid_by` set.
+
+**Response `409`:** `Prize rank <uuid> is already marked as paid`. Concurrent requests write the payout exactly once.
+
+**Response `400`:** an invalid `payment_method`, or the rank no longer has a live configuration. **Response `404`:** a missing, soft-deleted, or cross-tournament prize rank.
+
+---
+
+### `POST /tournaments/{tournament_id}/prize-ranks/{id}/void-payout`
+
+Undo a payout. In one transaction under the row lock, every live ledger row linked to the prize rank is soft-deleted, `paid_at`/`paid_by` are cleared, and `voided_at`/`voided_by` are recorded. The row is unlocked and its amounts go live again. Billing and the running balance drop the voided rows; `include_deleted` transaction lists still show them. Marking the rank as paid again writes fresh rows.
+
+No request body.
+
+**Response `200`:** `PrizeRankDto` with live amounts and `voided_at`/`voided_by` set.
+
+**Response `409`:** `Prize rank <uuid> is not paid`. **Response `404`:** a missing, soft-deleted, or cross-tournament prize rank.
 
 ---
 
@@ -386,15 +461,27 @@ Validation: `rank ≥ 1`, `amount ≥ 0`, `max_pairs ≥ 1` (`400`), also enforc
 
 ---
 
+## Payout
+
+[ADR-0014](../adr/0014-pay-and-void-prize-ranks-against-a-refundable-shuttle-deposit.md) governs payouts.
+
+- **Lock.** A paid row rejects `PUT`, `DELETE`, and restore with `409`. Configuration changes and new payments do not move its frozen amounts. Configuration delete and lowering `max_pairs` are already rejected while live prize ranks hold the rank.
+- **Ledger guard.** Payout ledger rows change only through mark as paid and void. Updating, deleting, or restoring one through `/transactions` returns `409`, so a voided row can never be restored individually.
+- **Concurrency.** Mark as paid and void lock the same row, so they serialize. The amounts are recomputed after the lock, so a mark as paid that follows a void excludes the voided deduction rows.
+- **No netting between partners.** Each player is charged only their own unsettled usage ([ADR-0004](../adr/0004-represent-billing-credit-in-independent-buckets.md)). **Operating practice:** when a pair pays one shared deposit, record it split across both players (for example a 100,000 deposit as 50,000 + 50,000), so each player's surplus or shortfall is their own.
+- **Refunds.** A player whose deposit exceeds their usage keeps the surplus as billing credit. Refunding it stays a manual `refund` transaction (DG-09).
+
+---
+
 ## Design Notes
 
 **Money is derived, never accepted as input.**
 
-The service derives all three amounts (ADR-0011). Configuration supplies gross, billing supplies the unpaid shuttle balance, and `net_amount = gross_amount − shuttle_deduction` is also enforced by the `ck_prize_rank_net_amount` check.
+The service derives all three amounts (ADR-0011). Configuration supplies gross, billing supplies each player's unsettled shuttle usage, and `net_amount = gross_amount − shuttle_deduction` is also enforced by the `ck_prize_rank_net_amount` check.
 
 **Deduction source.**
 
-The deduction reuses billing's shuttle-bucket outstanding ([ADR-0004](../adr/0004-represent-billing-credit-in-independent-buckets.md)) for each of the pair's two players and adds them. One player's shuttle credit does not offset the partner's outstanding. Because the bucket requires the deposit plus usage cost, an unpaid deposit counts toward the deduction even when usage is lower than the deposit.
+The deduction reuses billing's per-player `usage_cost` and shuttle `paid` values ([ADR-0014](../adr/0014-pay-and-void-prize-ranks-against-a-refundable-shuttle-deposit.md)) for each of the pair's two players and adds `max(usage_cost − paid, 0)`. One player's surplus does not offset the partner's shortfall. An unpaid fixed deposit is never deducted: the deposit is refundable, so only usage beyond what the player paid is charged. Billing's shuttle bucket still requires the fixed deposit (#96), so its `outstanding` can differ from the prize deduction.
 
 **Soft delete with explicit restore.**
 
