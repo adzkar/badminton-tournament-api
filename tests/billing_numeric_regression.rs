@@ -51,6 +51,7 @@ async fn insert_transaction_at(
         created_at: Set(timestamp),
         updated_at: Set(timestamp),
         deleted_at: Set(None),
+        prize_rank_id: Set(None),
     }
     .insert(&test.db)
     .await

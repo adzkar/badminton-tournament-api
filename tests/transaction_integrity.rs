@@ -35,6 +35,7 @@ async fn insert_transaction_row(
         created_at: Set(Utc::now().into()),
         updated_at: Set(Utc::now().into()),
         deleted_at: Set(None),
+        prize_rank_id: Set(None),
     }
     .insert(&test.db)
     .await

@@ -1,8 +1,9 @@
 use async_trait::async_trait;
 use chrono::Utc;
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, Condition, DatabaseConnection, EntityTrait, FromQueryResult,
-    IntoActiveModel, Order, PaginatorTrait, QueryFilter, QueryOrder, QuerySelect, Set, Statement,
+    ActiveModelTrait, ColumnTrait, Condition, ConnectionTrait, DatabaseConnection, EntityTrait,
+    FromQueryResult, IntoActiveModel, Order, PaginatorTrait, QueryFilter, QueryOrder, QuerySelect,
+    Set, Statement,
 };
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -38,6 +39,46 @@ fn uuid_array_value(ids: &[Uuid]) -> sea_orm::Value {
     )
 }
 
+/// Positive live ledger totals per player and transaction type. Shared by
+/// billing reads and the in-transaction prize payout (ADR-0014).
+pub(crate) async fn sum_positive_amounts_by_player_and_type(
+    connection: &impl ConnectionTrait,
+    player_ids: &[Uuid],
+    tournament_id: Uuid,
+) -> Result<HashMap<Uuid, HashMap<i16, i64>>, AppError> {
+    if player_ids.is_empty() {
+        return Ok(HashMap::new());
+    }
+
+    let sql = "
+        SELECT player_id, transaction_type, SUM(amount)::BIGINT AS total_amount
+        FROM transaction
+        WHERE tournament_id = $1
+          AND player_id = ANY($2)
+          AND deleted_at IS NULL
+          AND amount > 0
+        GROUP BY player_id, transaction_type
+    ";
+    let stmt = Statement::from_sql_and_values(
+        sea_orm::DatabaseBackend::Postgres,
+        sql,
+        vec![tournament_id.into(), uuid_array_value(player_ids)],
+    );
+    let rows = PlayerTypeAmountRow::find_by_statement(stmt)
+        .all(connection)
+        .await
+        .map_err(AppError::from_db_err)?;
+
+    let mut totals: HashMap<Uuid, HashMap<i16, i64>> = HashMap::new();
+    for row in rows {
+        totals
+            .entry(row.player_id)
+            .or_default()
+            .insert(row.transaction_type, row.total_amount);
+    }
+    Ok(totals)
+}
+
 pub struct SeaTransactionRepository {
     db: Arc<DatabaseConnection>,
 }
@@ -61,6 +102,7 @@ impl SeaTransactionRepository {
             created_at: model.created_at.to_utc(),
             updated_at: model.updated_at.to_utc(),
             deleted_at: model.deleted_at.map(|dt| dt.to_utc()),
+            prize_rank_id: model.prize_rank_id,
         }
     }
 }
@@ -289,6 +331,7 @@ impl TransactionRepository for SeaTransactionRepository {
             created_at: Set(Utc::now().into()),
             updated_at: Set(Utc::now().into()),
             deleted_at: Set(None),
+            prize_rank_id: Set(None),
         };
 
         let result = new_transaction
@@ -465,37 +508,7 @@ impl TransactionRepository for SeaTransactionRepository {
         player_ids: &[Uuid],
         tournament_id: Uuid,
     ) -> Result<HashMap<Uuid, HashMap<i16, i64>>, AppError> {
-        if player_ids.is_empty() {
-            return Ok(HashMap::new());
-        }
-
-        let sql = "
-            SELECT player_id, transaction_type, SUM(amount)::BIGINT AS total_amount
-            FROM transaction
-            WHERE tournament_id = $1
-              AND player_id = ANY($2)
-              AND deleted_at IS NULL
-              AND amount > 0
-            GROUP BY player_id, transaction_type
-        ";
-        let stmt = Statement::from_sql_and_values(
-            sea_orm::DatabaseBackend::Postgres,
-            sql,
-            vec![tournament_id.into(), uuid_array_value(player_ids)],
-        );
-        let rows = PlayerTypeAmountRow::find_by_statement(stmt)
-            .all(self.db.as_ref())
-            .await
-            .map_err(AppError::from_db_err)?;
-
-        let mut totals: HashMap<Uuid, HashMap<i16, i64>> = HashMap::new();
-        for row in rows {
-            totals
-                .entry(row.player_id)
-                .or_default()
-                .insert(row.transaction_type, row.total_amount);
-        }
-        Ok(totals)
+        sum_positive_amounts_by_player_and_type(self.db.as_ref(), player_ids, tournament_id).await
     }
 
     async fn delete(&self, id: Uuid) -> Result<(), AppError> {

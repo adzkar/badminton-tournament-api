@@ -540,6 +540,7 @@ impl<'a> FixtureBuilder<'a> {
             created_at: Set(now()),
             updated_at: Set(now()),
             deleted_at: Set(None),
+            prize_rank_id: Set(None),
         }
         .insert(self.db)
         .await
@@ -559,6 +560,10 @@ impl<'a> FixtureBuilder<'a> {
             created_at: Set(now()),
             updated_at: Set(now()),
             deleted_at: Set(None),
+            paid_at: Set(None),
+            paid_by: Set(None),
+            voided_at: Set(None),
+            voided_by: Set(None),
         }
         .insert(self.db)
         .await

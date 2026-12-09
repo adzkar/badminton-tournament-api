@@ -12,6 +12,7 @@ pub mod prize_rank;
 pub mod role;
 pub mod round;
 pub mod second_place_ranking;
+pub mod shuttle_account;
 pub mod tournament;
 pub mod tournament_prize;
 pub mod transaction;

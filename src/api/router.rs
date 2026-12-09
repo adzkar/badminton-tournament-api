@@ -720,6 +720,14 @@ pub fn prize_rank_routes(
             "/tournaments/{tournament_id}/prize-ranks/{id}/restore",
             post(prize_rank_handler::restore_prize_rank),
         )
+        .route(
+            "/tournaments/{tournament_id}/prize-ranks/{id}/mark-paid",
+            post(prize_rank_handler::mark_prize_rank_paid),
+        )
+        .route(
+            "/tournaments/{tournament_id}/prize-ranks/{id}/void-payout",
+            post(prize_rank_handler::void_prize_rank_payout),
+        )
         .route_layer(axum::middleware::from_fn(require_admin_or_superadmin))
         .route_layer(axum::middleware::from_fn_with_state(
             auth_service,

@@ -4,6 +4,9 @@ use std::sync::Arc;
 use crate::api::dto::billing_dto::*;
 use crate::domain::models::community::Community;
 use crate::domain::models::player::Player;
+use crate::domain::models::shuttle_account::{
+    ShuttleAccount, OVERFLOW_PAYMENT_TYPE, SHUTTLE_DEPOSIT_TYPE,
+};
 use crate::domain::models::transaction::Transaction;
 use crate::domain::models::transaction_type::TransactionType;
 use crate::domain::pagination;
@@ -61,6 +64,7 @@ struct ShuttlePaymentBreakdown {
     overflow_payment: i64,
     usage_cost: i64,
     remaining_deposit: i64,
+    account: ShuttleAccount,
     bucket: PaymentBucket,
 }
 
@@ -89,8 +93,8 @@ fn payment_totals_from_type_amounts(type_amounts: Option<&HashMap<i16, i64>>) ->
     };
     PaymentTotals {
         registration_fee_paid: amount_of(1),
-        shuttle_deposit_paid: amount_of(2),
-        shuttle_overflow_payment: amount_of(5),
+        shuttle_deposit_paid: amount_of(SHUTTLE_DEPOSIT_TYPE),
+        shuttle_overflow_payment: amount_of(OVERFLOW_PAYMENT_TYPE),
         total_positive_paid: type_amounts
             .map(|amounts| amounts.values().sum())
             .unwrap_or(0),
@@ -107,8 +111,8 @@ fn payment_totals(transactions: &[Transaction]) -> PaymentTotals {
         totals.total_positive_paid += amount;
         match transaction.transaction_type {
             1 => totals.registration_fee_paid += amount,
-            2 => totals.shuttle_deposit_paid += amount,
-            5 => totals.shuttle_overflow_payment += amount,
+            SHUTTLE_DEPOSIT_TYPE => totals.shuttle_deposit_paid += amount,
+            OVERFLOW_PAYMENT_TYPE => totals.shuttle_overflow_payment += amount,
             _ => {}
         }
     }
@@ -123,9 +127,14 @@ fn payment_breakdown_for_player(
     totals_by_player: &HashMap<uuid::Uuid, HashMap<i16, i64>>,
     shuttles_by_player: &HashMap<uuid::Uuid, i64>,
 ) -> PlayerPaymentBreakdown {
-    let totals = payment_totals_from_type_amounts(totals_by_player.get(&player_id));
-    let shuttle_usage_cost =
-        shuttles_by_player.get(&player_id).copied().unwrap_or(0) * shuttle_price;
+    let type_totals = totals_by_player.get(&player_id);
+    let totals = payment_totals_from_type_amounts(type_totals);
+    let shuttle_usage_cost = ShuttleAccount::from_type_totals(
+        type_totals,
+        shuttles_by_player.get(&player_id).copied().unwrap_or(0),
+        shuttle_price,
+    )
+    .usage_cost;
     payment_breakdown(
         totals,
         PlayerBillingRates {
@@ -141,15 +150,23 @@ fn payment_breakdown(totals: PaymentTotals, rates: PlayerBillingRates) -> Player
         rates.registration_fee_required,
         totals.registration_fee_paid,
     );
-    let shuttle_paid = totals.shuttle_deposit_paid + totals.shuttle_overflow_payment;
+    let account = ShuttleAccount {
+        deposit_paid: totals.shuttle_deposit_paid,
+        overflow_payment: totals.shuttle_overflow_payment,
+        usage_cost: rates.shuttle_usage_cost,
+    };
+    let shuttle_paid = account.paid();
+    // Billing's "required" still adds the tournament's fixed deposit (#96);
+    // the prize deduction uses `account.unsettled_usage()` instead (ADR-0014).
     let shuttle_required = rates.shuttle_deposit_required + rates.shuttle_usage_cost;
     let shuttle_bucket = payment_bucket(shuttle_required, shuttle_paid);
     let shuttle = ShuttlePaymentBreakdown {
         deposit_required: rates.shuttle_deposit_required,
-        deposit_paid: totals.shuttle_deposit_paid,
-        overflow_payment: totals.shuttle_overflow_payment,
-        usage_cost: rates.shuttle_usage_cost,
-        remaining_deposit: shuttle_paid - rates.shuttle_usage_cost,
+        deposit_paid: account.deposit_paid,
+        overflow_payment: account.overflow_payment,
+        usage_cost: account.usage_cost,
+        remaining_deposit: shuttle_paid - account.usage_cost,
+        account,
         bucket: shuttle_bucket,
     };
     let overall = PaymentBucket {
@@ -229,12 +246,13 @@ impl BillingService {
         Ok(community)
     }
 
-    /// Shuttle-bucket outstanding per player, from the same payment breakdown
-    /// the billing read models report. Players with no outstanding map to `0`.
+    /// Unsettled shuttle usage per player, `max(usage_cost - shuttle_paid, 0)`,
+    /// from the same payment breakdown the billing read models report.
     ///
-    /// Prize ranks use the sum over a pair's two players as the unpaid shuttle
-    /// balance that the prize deduction settles (ADR-0011, ADR-0012).
-    pub async fn shuttle_outstanding_by_player(
+    /// Prize ranks deduct the sum over a pair's two players (ADR-0014). This
+    /// deliberately ignores the tournament's fixed deposit, which billing's
+    /// shuttle `outstanding` still includes until #96.
+    pub async fn unsettled_shuttle_usage_by_player(
         &self,
         context: BillingOperationContext,
         player_ids: &[uuid::Uuid],
@@ -268,7 +286,7 @@ impl BillingService {
                     &totals_by_player,
                     &shuttles_by_player,
                 );
-                (*player_id, breakdown.shuttle.bucket.outstanding)
+                (*player_id, breakdown.shuttle.account.unsettled_usage())
             })
             .collect())
     }

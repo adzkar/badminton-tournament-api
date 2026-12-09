@@ -203,6 +203,7 @@ impl TransactionService {
             created_at: transaction.created_at,
             updated_at: transaction.updated_at,
             deleted_at: transaction.deleted_at,
+            prize_rank_id: transaction.prize_rank_id,
         })
     }
 
@@ -293,6 +294,7 @@ impl TransactionService {
                 created_at: transaction.created_at,
                 updated_at: transaction.updated_at,
                 deleted_at: transaction.deleted_at,
+                prize_rank_id: transaction.prize_rank_id,
             });
         }
 
@@ -390,6 +392,7 @@ impl TransactionService {
         if transaction.tournament_id != context.tournament_id {
             return Err(AppError::TransactionNotFound(id));
         }
+        reject_prize_payout_row(&transaction)?;
 
         let validated_transaction_type = match params.transaction_type {
             Some(transaction_type) => Some(self.validate_transaction_type(transaction_type).await?),
@@ -446,6 +449,7 @@ impl TransactionService {
         if transaction.tournament_id != context.tournament_id {
             return Err(AppError::TransactionNotFound(id));
         }
+        reject_prize_payout_row(&transaction)?;
 
         self.transaction_repo.delete(id).await
     }
@@ -466,8 +470,20 @@ impl TransactionService {
         if transaction.tournament_id != context.tournament_id {
             return Err(AppError::TransactionNotFound(id));
         }
+        // A voided payout row never comes back on its own: that would count it
+        // next to the fresh rows of a later payout, or against an unpaid rank.
+        reject_prize_payout_row(&transaction)?;
 
         let restored = self.transaction_repo.restore(id).await?;
         self.to_dto(restored, true).await
+    }
+}
+
+/// Ledger rows created by a prize payout change only through mark-as-paid and
+/// void (ADR-0014). `prize_rank_id` is set once at insert and never changes.
+fn reject_prize_payout_row(transaction: &Transaction) -> Result<(), AppError> {
+    match transaction.prize_rank_id {
+        Some(_) => Err(AppError::TransactionLinkedToPrizePayout(transaction.id)),
+        None => Ok(()),
     }
 }
