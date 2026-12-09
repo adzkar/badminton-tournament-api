@@ -138,6 +138,8 @@ This table covers every route currently mounted by `build_app`. Method rows are 
 | GET, POST | `/tournaments/{tournament_id}/prize-ranks` | Yes | admin+superadmin; tournament scope | — | — |
 | GET, PUT, DELETE | `/tournaments/{tournament_id}/prize-ranks/{id}` | Yes | admin+superadmin; tournament scope | — | — |
 | POST | `/tournaments/{tournament_id}/prize-ranks/{id}/restore` | Yes | admin+superadmin; tournament scope | — | — |
+| POST | `/tournaments/{tournament_id}/prize-ranks/{id}/mark-paid` | Yes | admin+superadmin; tournament scope | — | — |
+| POST | `/tournaments/{tournament_id}/prize-ranks/{id}/void-payout` | Yes | admin+superadmin; tournament scope | — | — |
 | GET, POST | `/tournaments/{tournament_id}/prize-configs` | Yes | admin+superadmin; tournament scope | — | — |
 | GET, PUT, DELETE | `/tournaments/{tournament_id}/prize-configs/{id}` | Yes | admin+superadmin; tournament scope | — | — |
 | POST | `/tournaments/{tournament_id}/prize-configs/{id}/restore` | Yes | admin+superadmin; tournament scope | — | — |

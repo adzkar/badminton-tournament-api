@@ -16,8 +16,8 @@ This document provides a comprehensive recap of the implementation status, mappi
 | Groups & Standings       | 4      | 4                      | ✅ Complete | Multi-way head-to-head sophistication remains outside the current contract |
 | Courts                   | 1      | 1                      | ✅ Complete | Court/time conflict detection is not implemented |
 | Phases, Rounds & Matches | 3      | 3                      | ⚠️ Routes complete; behavior partly open | Reset stays limited. Walkover correction (DG-17) is open. |
-| Financial Ledger         | 2      | 2                      | ⚠️ Routes complete; semantics interim | Type-5 `other` meaning (DG-08), credit settlement (DG-09), and billing due dates (DG-20) are open. |
-| Prizes                   | 2      | 2                      | ⚠️ Payout step pending | Per-rank configuration and calculated gross/deduction implemented (ADR-0012). Mark as paid, payout locking, and void are pending in #32. |
+| Financial Ledger         | 2      | 2                      | ⚠️ Routes complete; semantics interim | Type-5 `other` meaning (DG-08), credit settlement (DG-09), and billing due dates (DG-20) are open, explicitly deferred by ADR-0014. Billing's fixed required deposit is tracked in #96. |
+| Prizes                   | 2      | 2                      | ✅ Complete | Per-rank configuration, calculated gross/deduction (ADR-0012, ADR-0014), mark as paid, payout locking, and void (ADR-0014). |
 
 ## **Overall Progress: 21/21 physical tables have API/service coverage. That is route coverage, not functional completeness: open decision gates are marked ⚠️ above and listed per module.**
 
@@ -62,12 +62,12 @@ This document provides a comprehensive recap of the implementation status, mappi
 - [x] Outstanding payment calculations and receipt tracking
 - [x] Comprehensive billing summaries with pagination
 
-### Phase 6: Prize Distribution (⚠️ Payout step pending #32)
+### Phase 6: Prize Distribution (✅ Complete)
 
 - [x] Prize rank management (manual placement, ADR-0011)
 - [x] Per-tournament, per-rank prize configuration with `max_pairs` (ADR-0012)
-- [x] System-calculated gross, shuttle deduction, and net, recomputed on read
-- [ ] Mark as paid with ledger rows, payout locking, and void (#32)
+- [x] System-calculated gross, shuttle deduction (per-player unsettled usage, ADR-0014), and net, recomputed on read
+- [x] Mark as paid with ledger rows, payout locking, and void (#32, ADR-0014)
 
 ---
 
@@ -392,6 +392,7 @@ POST   /tournaments/{tournament_id}/transactions/{id}/restore
 - Amount signed: positive = money in, negative = money out. Types 1–2 must be positive and types 3–4 negative. Type 5 `other` accepts either sign pending DG-08. Enforced by the API and by `ck_transaction_type_sign`.
 - Payment methods: transfer, cash
 - Canonical semantics (sign matrix, payments, refunds, credit, shuttle/prize interaction): [Financial Ledger: Ledger Semantics](features/api_financial_ledger.md#ledger-semantics)
+- Rows written by a prize payout carry `prize_rank_id` and change only through mark as paid and void; manual update, delete, and restore of them return `409` (ADR-0014)
 
 **Seed Data for Transaction Types:**
 
@@ -442,15 +443,18 @@ GET /tournaments/{tournament_id}/billing/communities/{community_id}/summary
 - **DG-09:** credit is reported per bucket but never refunded, carried forward, or applied. Refund rows do not reduce billing paid totals or credit.
 - **DG-20:** outstanding-item `due_date` is always `null`.
 
+DG-08, DG-09, and DG-20 are explicitly deferred for the #4 closeout by [ADR-0014](adr/0014-pay-and-void-prize-ranks-against-a-refundable-shuttle-deposit.md). Billing's shuttle `required` still adds the tournament's fixed `shuttle_deposit`, which the prize deduction deliberately ignores; #96 owns that question.
+
 **Priority:** Routes and validation implemented; final ledger semantics depend on the open gates above
 
 ---
 
-### 8. Prizes (⚠️ Manual workflow only)
+### 8. Prizes (✅ Complete)
 
 **Schema Tables:**
 
-- `prize_rank` - Final standings and prize amounts (soft delete)
+- `prize_rank` - Final standings, prize amounts, and payout state (`paid_at`/`paid_by`, `voided_at`/`voided_by`; soft delete)
+- `tournament_prize` - Per-rank prize configuration (soft delete)
 
 **API Routes:**
 
@@ -461,6 +465,8 @@ GET    /tournaments/{tournament_id}/prize-ranks/{id}
 PUT    /tournaments/{tournament_id}/prize-ranks/{id}
 DELETE /tournaments/{tournament_id}/prize-ranks/{id}
 POST   /tournaments/{tournament_id}/prize-ranks/{id}/restore
+POST   /tournaments/{tournament_id}/prize-ranks/{id}/mark-paid
+POST   /tournaments/{tournament_id}/prize-ranks/{id}/void-payout
 GET    /tournaments/{tournament_id}/prize-configs
 POST   /tournaments/{tournament_id}/prize-configs
 GET    /tournaments/{tournament_id}/prize-configs/{id}
@@ -472,17 +478,17 @@ POST   /tournaments/{tournament_id}/prize-configs/{id}/restore
 **Implementation Requirements:**
 
 - Records final standings (1 = champion, 2 = runner-up, etc.)
-- `gross_amount` is the rank's configured `tournament_prize.amount`; `shuttle_deduction` is the pair's unpaid shuttle-bucket balance capped at gross; neither is client input (ADR-0012)
-- Net amount = gross_amount - shuttle_deduction; reads recompute all three live
+- `gross_amount` is the rank's configured `tournament_prize.amount`; `shuttle_deduction` is the sum of each player's `max(usage_cost - shuttle_paid, 0)` capped at gross, with no partner netting; neither is client input (ADR-0012, ADR-0014)
+- Net amount = gross_amount - shuttle_deduction; reads recompute all three live for unpaid rows
 - Each rank holds at most `max_pairs` live prize ranks, enforced under a configuration row lock
 - Placement is manual through POST (ADR-0011). Correcting a final or third-place result does not update prize ranks; the correction response and log flag a manual prize review.
-- Pending #32: prize ranks are not yet linked to `prize_payout` ledger transactions
+- Mark as paid freezes the amounts under the row lock and writes `prize_payout` rows (−gross, split across the pair) plus a positive `shuttle_deposit` row per player for their own deduction, linked through `transaction.prize_rank_id`. A paid row rejects PUT, DELETE, and restore. Void soft-deletes the linked rows and unlocks the rank (ADR-0014)
 
-**Implementation Status:** ✅ Prize-rank and prize-configuration CRUD with RBAC; calculated money
+**Implementation Status:** ✅ Prize-rank and prize-configuration CRUD with RBAC; calculated money; mark as paid, payout locking, and void
 
-**Gaps:** Mark-as-paid ledger rows, payout locking, and void (#32). The void design needs a decision on how offsetting rows fit the transaction sign matrix.
+**Gaps:** The prize deduction deliberately differs from billing's fixed required deposit until #96. Unused-deposit refunds stay manual (DG-09).
 
-**Priority:** Placement and calculation work; the payout step is tracked in #32
+**Priority:** Complete
 
 ---
 

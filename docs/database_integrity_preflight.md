@@ -52,6 +52,7 @@ Use hybrid enforcement:
 | --- | --- |
 | `transaction.player_id` belongs to `transaction.tournament_id` | Composite foreign key |
 | `prize_rank.pair_id` belongs to `prize_rank.tournament_id` | Composite foreign key |
+| `transaction.prize_rank_id` belongs to `transaction.tournament_id` | Composite foreign key `fk_transaction_prize_rank_same_tournament` onto `uq_prize_rank_tournament_id` (`m20261209_000000_add_prize_payout_tracking`, ADR-0014) |
 | `player_pairs.player1_id`/`player2_id` belong to `player_pairs.tournament_id` | Composite foreign keys |
 | `players.community_id` belongs to `players.tournament_id` | Composite foreign key |
 | `player_registration.player_id` belongs to `player_registration.tournament_id` | Composite foreign key |

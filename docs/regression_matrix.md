@@ -19,9 +19,9 @@ Audited against `origin/master` at `db289ca` (#26 closed; #83 merged for #32 L1/
 | DG-05 semantic round identity | **open.** Conservative topology derivation | [match_state_machine.md](match_state_machine.md), [features/bracket_wiring_rules.md](features/bracket_wiring_rules.md) |
 | DG-06 soft-delete uniqueness | decided: live-row partial unique indexes | [database_constraint_inventory.md](database_constraint_inventory.md) |
 | DG-07 DB-enforced cross-tournament integrity | decided: composite FKs where listed, application validation everywhere | [database_constraint_inventory.md](database_constraint_inventory.md) |
-| DG-08 type-5 `other` normalization | **open.** Legacy either-sign semantics documented | [features/api_financial_ledger.md](features/api_financial_ledger.md) |
-| DG-09 credit settlement | **open.** Interim contract decided: independent buckets, no automatic refund or carry-forward | [ADR-0004](adr/0004-represent-billing-credit-in-independent-buckets.md) |
-| DG-10 prize-rank automation | decided: manual placement, derived money | [ADR-0011](adr/0011-keep-prize-placement-manual-and-derive-prize-money.md), [ADR-0012](adr/0012-bound-prize-ranks-by-rank-configuration-and-recompute-prize-money-on-read.md); sign-off on [#32](https://github.com/adzkar/badminton-tournament-api/issues/32) |
+| DG-08 type-5 `other` normalization | **open.** Legacy either-sign semantics documented; explicitly deferred for #4 closeout by [ADR-0014](adr/0014-pay-and-void-prize-ranks-against-a-refundable-shuttle-deposit.md) | [features/api_financial_ledger.md](features/api_financial_ledger.md), [ADR-0014](adr/0014-pay-and-void-prize-ranks-against-a-refundable-shuttle-deposit.md) |
+| DG-09 credit settlement | **open.** Interim contract decided: independent buckets, no automatic refund or carry-forward; unused-deposit refunds stay manual; explicitly deferred for #4 closeout by [ADR-0014](adr/0014-pay-and-void-prize-ranks-against-a-refundable-shuttle-deposit.md) | [ADR-0004](adr/0004-represent-billing-credit-in-independent-buckets.md), [ADR-0014](adr/0014-pay-and-void-prize-ranks-against-a-refundable-shuttle-deposit.md) |
+| DG-10 prize-rank automation | decided: manual placement, derived money, mark as paid / void | [ADR-0011](adr/0011-keep-prize-placement-manual-and-derive-prize-money.md), [ADR-0012](adr/0012-bound-prize-ranks-by-rank-configuration-and-recompute-prize-money-on-read.md), [ADR-0014](adr/0014-pay-and-void-prize-ranks-against-a-refundable-shuttle-deposit.md); sign-off on [#32](https://github.com/adzkar/badminton-tournament-api/issues/32) |
 | DG-11 / DG-23 migrations | decided: forward-only, explicit deployment step | [ADR-0003](adr/0003-use-forward-only-explicit-production-migrations.md), [deployment_runbook.md](deployment_runbook.md) |
 | DG-12 JWT lifecycle | decided: stateless JWT, fresh per-request authorization state | [ADR-0006](adr/0006-use-stateless-jwts-with-fresh-authorization-state.md) |
 | DG-13 rate limiting | decided: Redis-backed limits on auth and public mutations | [ADR-0007](adr/0007-rate-limit-auth-and-public-mutations.md) |
@@ -29,7 +29,7 @@ Audited against `origin/master` at `db289ca` (#26 closed; #83 merged for #32 L1/
 | DG-16 walkover from `pending` / DG-17 walkover correction | **open.** Current behavior is provisional | [match_state_machine.md](match_state_machine.md) |
 | DG-18 shuttle usage | decided: optional walkover `shuttles_used`; usage cost derived, not automated | [ADR-0011](adr/0011-keep-prize-placement-manual-and-derive-prize-money.md) |
 | DG-19 correction audit persistence | **open.** Correction audit events are structured logs and metrics only; database-backed persistence is undecided | [match_state_machine.md](match_state_machine.md) |
-| DG-20 billing due-date semantics | **open.** Interim contract decided: outstanding-item `due_date` is explicitly `null`; no synthetic current date | [ADR-0004](adr/0004-represent-billing-credit-in-independent-buckets.md), [features/api_player_billing.md](features/api_player_billing.md) |
+| DG-20 billing due-date semantics | **open.** Interim contract decided: outstanding-item `due_date` is explicitly `null`; no synthetic current date; explicitly deferred for #4 closeout by [ADR-0014](adr/0014-pay-and-void-prize-ranks-against-a-refundable-shuttle-deposit.md) | [ADR-0004](adr/0004-represent-billing-credit-in-independent-buckets.md), [features/api_player_billing.md](features/api_player_billing.md), [ADR-0014](adr/0014-pay-and-void-prize-ranks-against-a-refundable-shuttle-deposit.md) |
 | DG-21 deployment topology | decided: reference single-host Docker deployment topology | [ADR-0002](adr/0002-support-single-host-docker-deployment.md), [deployment_runbook.md](deployment_runbook.md) |
 | DG-22 success-status compatibility | decided: HTTP 200 for success | [ADR-0005](adr/0005-preserve-http-200-success-compatibility.md) |
 
@@ -136,9 +136,13 @@ Audited against `origin/master` at `db289ca` (#26 closed; #83 merged for #32 L1/
 | Invalid type IDs rejected by the application and the DB | Test | `tests/transaction_integrity.rs::out_of_range_transaction_types_keep_the_documented_wire_contract` |
 | Running balance deterministic; no 32-bit truncation | Test | `tests/billing_numeric_regression.rs::same_timestamp_running_balances_use_deterministic_id_order_without_truncation`, `::billing_payment_totals_above_i32_max_are_not_truncated` |
 | Prize `net = gross - deduction` enforced | Test | `tests/database_constraints.rs::prize_rank_constraints_enforce_amounts_pair_uniqueness_and_shared_ranks` (`ck_prize_rank_net_amount`) |
-| Prize gross from config; deduction = unpaid shuttle balance capped at gross; live on read (ADR-0011/0012) | Test | `tests/prize_config_and_calculation.rs::deduction_is_unpaid_shuttle_balance_capped_at_gross_and_live_on_read`, `::joint_third_pairs_each_get_full_amount_and_rank_is_bounded`, `::prize_rank_rejects_client_money_and_unconfigured_rank` |
+| Prize gross from config; deduction = each player's `max(usage_cost - shuttle_paid, 0)` with no partner netting, capped at gross; live on read (ADR-0011/0012/0014) | Test | `tests/prize_config_and_calculation.rs::deduction_is_each_players_unsettled_usage_capped_at_gross_and_live_on_read`, `::joint_third_pairs_each_get_full_amount_and_rank_is_bounded`, `::prize_rank_rejects_client_money_and_unconfigured_rank`; `src/domain/models/shuttle_account.rs` unit tests |
 | Concurrent prize creates respect `max_pairs` and pair uniqueness | Test | `tests/prize_config_and_calculation.rs::concurrent_creates_never_exceed_max_pairs`, `::concurrent_creates_for_same_pair_produce_one_row` |
-| **Prize payout locking: mark as paid / void** | Gap | Owner: #32 (layer L3), decision-blocked. Void conflicts with `ck_transaction_type_sign` and the ADR-0004 payment rule; [#32 comment](https://github.com/adzkar/badminton-tournament-api/issues/32) asks for a void option and a deduction base. |
+| Mark as paid freezes amounts, writes payout and per-player deduction rows (cash out = net), settles each player's usage; second mark-paid rejected (#32 L3, ADR-0014) | Test | `tests/prize_payout.rs::mark_paid_freezes_values_settles_usage_and_pays_out_net`; split rules in `src/domain/models/prize_rank.rs` unit tests |
+| Paid prize rank locked against PUT, DELETE, restore; config and payment changes do not move frozen values; payout rows not editable | Test | `tests/prize_payout.rs::paid_row_is_locked_and_frozen` |
+| Void soft-deletes payout rows, restores pre-payout billing and running balance; voided rows cannot be restored individually; re-payment writes fresh rows | Test | `tests/prize_payout.rs::void_restores_billing_and_running_balance_and_guards_restore` |
+| Concurrent mark-paid writes once; void racing mark-paid keeps ledger and state consistent | Test | `tests/prize_payout.rs::concurrent_mark_paid_writes_exactly_once`, `::void_racing_mark_paid_keeps_ledger_and_state_consistent` |
+| Prize deduction differs from billing's fixed required deposit | Gap | Owner: product, #96. Billing still adds the tournament `shuttle_deposit` to required; the prize deduction ignores it by design (ADR-0014). |
 | Player/community/tournament mismatch rejected without leaking | Test | `tests/cross_tournament_integrity.rs::transaction_player_must_belong_to_transaction_tournament`, `tests/tournament_authorization_foundation.rs::billing_endpoints_require_assignment_and_path_binding` |
 
 ## Error sanitization
@@ -181,7 +185,7 @@ Audited against `origin/master` at `db289ca` (#26 closed; #83 merged for #32 L1/
 | Forced failure in group creation leaves no orphans | Test | `tests/atomic_group_ranking_writes.rs::group_creation_rolls_back_group_and_members_when_a_member_insert_fails` |
 | Forced failure in user creation leaves no partial state | Test | `tests/user_atomic_writes.rs::user_creation_rolls_back_user_when_role_assignment_fails` |
 | Failed role update leaves the user's role in place | Test | `tests/user_atomic_writes.rs::role_replacement_rolls_back_user_update_and_preserves_original_role` |
-| Cross-tournament reference inserts rejected for each inventory relationship | Test | `tests/cross_tournament_integrity.rs` (10 tests, one per relationship in [database_constraint_inventory.md](database_constraint_inventory.md)) |
+| Cross-tournament reference inserts rejected for each inventory relationship | Test | `tests/cross_tournament_integrity.rs` (11 tests, one per relationship in [database_constraint_inventory.md](database_constraint_inventory.md); `transaction_prize_rank_must_belong_to_transaction_tournament` covers the ADR-0014 payout link) |
 | Restore for players, communities, groups, courts, player pairs | Test | `tests/mutation_authorization.rs::core_nested_resources_enforce_path_binding_and_safe_restore`, `tests/soft_delete_consistency.rs::restoring_a_player_pair_respects_live_uniqueness` |
 | Constraint violations return sanitized, intentional errors | Test | `tests/error_hardening.rs::postgres_unique_constraint_maps_to_safe_domain_error` |
 | Conditional status transitions and standings locks | Test | `tests/concurrency_primitives.rs::conditional_match_status_transition_applies_exactly_once_under_concurrency`, `::inverse_group_standing_results_are_serialized_without_deadlock` |
@@ -190,11 +194,11 @@ Audited against `origin/master` at `db289ca` (#26 closed; #83 merged for #32 L1/
 
 | Gap | Owner | Tracked by |
 | --- | --- | --- |
-| Prize mark-as-paid / void (payout locking) | #32 L3, waiting on a product decision | #32 |
+| Billing fixed required deposit vs refundable, variable deposits (prize deduction deliberately differs) | product, #96 | #96 |
 | DG-02 QR registration token design (gate open) | product, #1 | #92 |
 | DG-01 registration / viewer model (deferred) | product | [ADR-0013](adr/0013-record-registration-public-surface-and-access-error-decisions.md) |
 | Deployed test-credential rotation (pending) | operations, #1 | #1 |
 | DG-04/DG-15, DG-05, DG-16, DG-17, DG-19 | product, #3 | interim invariants in [match_state_machine.md](match_state_machine.md) |
-| DG-08 type-5 normalization | product, #4 | [features/api_financial_ledger.md](features/api_financial_ledger.md) |
-| DG-09 credit settlement; DG-20 billing due-date semantics | product, #4 | [ADR-0004](adr/0004-represent-billing-credit-in-independent-buckets.md), [features/api_player_billing.md](features/api_player_billing.md) |
+| DG-08 type-5 normalization (explicitly deferred by ADR-0014) | product, #4 | [features/api_financial_ledger.md](features/api_financial_ledger.md), [ADR-0014](adr/0014-pay-and-void-prize-ranks-against-a-refundable-shuttle-deposit.md) |
+| DG-09 credit settlement; DG-20 billing due-date semantics (explicitly deferred by ADR-0014) | product, #4 | [ADR-0004](adr/0004-represent-billing-credit-in-independent-buckets.md), [features/api_player_billing.md](features/api_player_billing.md), [ADR-0014](adr/0014-pay-and-void-prize-ranks-against-a-refundable-shuttle-deposit.md) |
 | Singles | product owner | deferred non-goal |

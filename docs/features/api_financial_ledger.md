@@ -27,7 +27,7 @@ This document is the canonical **ledger semantics** reference: transaction types
 | 1 | `registration_fee` | positive | Registration payment received from the player | Final |
 | 2 | `shuttle_deposit` | positive | Shuttle deposit received from the player | Final |
 | 3 | `refund` | negative | Money returned to the player | Final for sign. Settlement meaning is incomplete (see Refunds). |
-| 4 | `prize_payout` | negative | Prize money paid out | Final for sign. Prize linkage is incomplete (see Prize interaction). |
+| 4 | `prize_payout` | negative | Prize money paid out | Final. Rows written by mark as paid are linked to their prize rank (see Prize interaction). |
 | 5 | `other` | positive **or** negative | Legacy type with an overloaded documented meaning: negative = shuttle usage, positive = overflow or manual payment | **Incomplete, pending DG-08.** Either non-zero sign is accepted. No reclassification or new types have been introduced. |
 
 `transaction_type` is a `SMALLINT` foreign key to the seed-only `transaction_type(id SMALLINT PK, name VARCHAR UNIQUE)` table. Unknown IDs return `TRANSACTION_INVALID_TYPE`.
@@ -57,7 +57,7 @@ There is no dedicated adjustment type. A mistaken row is corrected in one of thr
 - soft-delete it, which removes it from running balances and billing;
 - add a compensating row of an appropriate type.
 
-Delete and restore change visibility only and never rewrite financial values. See [Soft-Delete Visibility Rules](../soft_delete_visibility.md). Manual adjustments that fit no type are currently recorded as legacy `other` rows, which is part of the DG-08 ambiguity.
+Delete and restore change visibility only and never rewrite financial values. Rows linked to a prize payout (`prize_rank_id` set) are the exception to manual correction: updating, deleting, or restoring them through `/transactions` returns `409`, and only mark as paid and void change them (see Prize interaction). See [Soft-Delete Visibility Rules](../soft_delete_visibility.md). Manual adjustments that fit no type are currently recorded as legacy `other` rows, which is part of the DG-08 ambiguity.
 
 ### Running-balance ordering
 
@@ -71,9 +71,22 @@ Per [ADR-0011](../adr/0011-keep-prize-placement-manual-and-derive-prize-money.md
 
 ### Prize interaction
 
-Per [ADR-0011](../adr/0011-keep-prize-placement-manual-and-derive-prize-money.md) (DG-10), placement is manual and correcting a final or third-place result does not adjust prize ranks or payouts; the correction response returns `manual_prize_review_required` and the structured log records it (see [Match State Machine](../match_state_machine.md#correction-audit-and-observability)). Prize money is system-calculated ([ADR-0012](../adr/0012-bound-prize-ranks-by-rank-configuration-and-recompute-prize-money-on-read.md)): `gross_amount` comes from the rank's `tournament_prize` configuration, and `shuttle_deduction` is the pair's unpaid shuttle balance. That balance is the sum of both players' shuttle-bucket `outstanding` from the billing calculation above, capped at gross. Prize ranks only read the ledger: they create no transactions, so a prize deduction does not change billing on its own. **Not yet implemented (#32):** "mark as paid" with automatic `prize_payout` and shuttle-settlement rows, payout locking, and void. Until then, `prize_rank` rows and `prize_payout` transactions are not linked, and a payout is recorded as a separate manual `prize_payout` transaction. The void design is still open: offsetting rows cannot be expressed under the current sign matrix.
+Per [ADR-0011](../adr/0011-keep-prize-placement-manual-and-derive-prize-money.md) (DG-10), placement is manual and correcting a final or third-place result does not adjust prize ranks or payouts; the correction response returns `manual_prize_review_required` and the structured log records it (see [Match State Machine](../match_state_machine.md#correction-audit-and-observability)). Prize money is system-calculated ([ADR-0012](../adr/0012-bound-prize-ranks-by-rank-configuration-and-recompute-prize-money-on-read.md), [ADR-0014](../adr/0014-pay-and-void-prize-ranks-against-a-refundable-shuttle-deposit.md)): `gross_amount` comes from the rank's `tournament_prize` configuration, and `shuttle_deduction` is the pair's unsettled shuttle usage, capped at gross.
 
----
+**Deduction base.** The shuttle deposit is refundable. Per player the deduction is `max(usage_cost − shuttle_paid, 0)`, where `usage_cost` is the derived usage above and `shuttle_paid` is that player's own positive `shuttle_deposit` plus positive `other` (overflow) rows. The pair's deduction is player 1 + player 2. The tournament's fixed `shuttle_deposit` is not used, so this deliberately differs from the shuttle bucket's `required`/`outstanding`, which still adds the fixed deposit until #96 resolves it.
+
+**No netting between partners** ([ADR-0004](../adr/0004-represent-billing-credit-in-independent-buckets.md)). One player's surplus never offsets the partner's shortfall. Operating practice: record a deposit paid jointly by a pair split across both players (for example 100,000 as 50,000 + 50,000).
+
+**Mark as paid** (`POST /tournaments/{tournament_id}/prize-ranks/{id}/mark-paid`) writes, in one transaction under the prize rank's row lock, rows linked through `transaction.prize_rank_id`:
+
+- `prize_payout` (type 4, negative) totalling `−gross`: player 2 receives `floor(gross / 2)` and player 1 the remainder;
+- one positive `shuttle_deposit` (type 2) row per player for that player's own deduction share. When the gross cap applies, player 2's share is `floor(deduction × d2 / (d1 + d2))` and player 1 receives the rest.
+
+Zero amounts produce no row. Ledger cash out is `gross − deduction = net`, and each type-2 row counts as shuttle paid, so the player's usage is settled in billing. The prize rank freezes the amounts and is locked.
+
+**Void** (`POST .../void-payout`) soft-deletes every live row linked to the prize rank, records `voided_at`/`voided_by`, and unlocks it. Billing and the running balance drop the voided rows; `include_deleted` lists still show them. This replaces ADR-0011's offsetting-rows design. A voided row can never be restored individually; marking the rank as paid again writes fresh rows.
+
+**Refunds** of an unused deposit stay manual `refund` rows (DG-09).
 
 ## Base Path
 
@@ -115,6 +128,7 @@ All endpoints that return a transaction use this shape:
 | `created_at`            | string  | ISO 8601                                     |
 | `updated_at`            | string  | ISO 8601                                     |
 | `deleted_at`            | string? | ISO 8601, nullable                           |
+| `prize_rank_id`         | uuid?   | Set on rows written by a prize payout; such rows change only through mark as paid and void |
 
 ---
 
@@ -237,6 +251,7 @@ Updates an existing transaction. All fields are optional — only supplied field
 | 400  | `TRANSACTION_INVALID_DATE`           | The effective `transacted_at` is more than one calendar day after the server UTC date |
 | 404  | `TRANSACTION_NOT_FOUND`              | No active transaction with this ID (missing and soft-deleted rows are indistinguishable on update) |
 | 404  | `PLAYER_NOT_FOUND`                   | New `player_id` not found in tournament |
+| 409  | `TRANSACTION_LINKED_TO_PRIZE_PAYOUT` | Row belongs to a prize payout; void the prize rank's payout instead (ADR-0014) |
 
 ---
 
@@ -261,6 +276,7 @@ Soft-deletes a transaction.
 | ---- | ----------------------------- | --------------------------- |
 | 404  | `TRANSACTION_NOT_FOUND`       | No transaction with this ID |
 | 409  | `TRANSACTION_ALREADY_DELETED` | Already soft-deleted        |
+| 409  | `TRANSACTION_LINKED_TO_PRIZE_PAYOUT` | Row belongs to a prize payout; void the prize rank's payout instead (ADR-0014) |
 
 ---
 
@@ -278,6 +294,7 @@ Restores a soft-deleted transaction's visibility without changing its type, amou
 | ---- | ------------------------ | --------------------------- |
 | 404  | `TRANSACTION_NOT_FOUND`  | No transaction with this ID |
 | 409  | `TRANSACTION_NOT_DELETED` | Transaction is not deleted  |
+| 409  | `TRANSACTION_LINKED_TO_PRIZE_PAYOUT` | Row belongs to a prize payout; void or mark the prize rank as paid instead (ADR-0014) |
 
 ---
 

@@ -41,7 +41,11 @@ credit      = max(paid - required, 0)
 
 Credit is never netted across the registration and shuttle buckets. For example, overpaying registration does not silently satisfy a shuttle shortfall; the response can therefore contain both outstanding amount and credit at the same time. `total_credit` fields are rollups of the bucket credits. This is only the interim DG-09 representation: the API does not refund, carry forward, or settle credit automatically.
 
-Prize ranks use the shuttle-bucket `outstanding` as the pair's unpaid shuttle balance: the sum over both players, capped at the prize gross ([ADR-0012](../adr/0012-bound-prize-ranks-by-rank-configuration-and-recompute-prize-money-on-read.md)). They call the same calculation as these read models. Displaying a prize deduction writes no ledger rows, so billing figures are unchanged until a payment is recorded.
+Prize ranks do **not** deduct the shuttle-bucket `outstanding`. The deposit is refundable, so the prize deduction is each player's unsettled usage, `max(usage_cost - paid, 0)`, using the same per-player `usage_cost` and shuttle `paid` values as these read models, summed over the pair and capped at the prize gross ([ADR-0014](../adr/0014-pay-and-void-prize-ranks-against-a-refundable-shuttle-deposit.md)).
+
+**Known divergence (#96).** The shuttle bucket's `required` still adds the tournament's fixed `shuttle_deposit` to usage, but players deposit different amounts and some deposit nothing. The prize deduction deliberately ignores that fixed figure until #96 decides billing's required-deposit semantics. After a payout, a player who never paid a deposit therefore has their usage settled (`remaining_deposit` is `0`) but can still show the fixed deposit as shuttle `outstanding`.
+
+Displaying a prize deduction writes no ledger rows. Marking a prize rank as paid writes one positive `shuttle_deposit` row per player for that player's deduction (plus negative `prize_payout` rows, which are not payments), so the deduction counts toward `deposit_paid` from then on. Voiding the payout soft-deletes those rows and billing returns to its pre-payout figures. See [Financial Ledger](api_financial_ledger.md#prize-interaction).
 
 `remaining_deposit` is the shuttle money available for usage consumption: `shuttle_deposit paid + overflow_payment - shuttle usage cost`. It is informational and is separate from the bucket outstanding/credit calculation.
 

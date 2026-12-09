@@ -49,6 +49,9 @@ This document records the issue #2 constraint-inventory outcome using the physic
 | 33 | `tournament_prize` | positive rank | Implemented: `ck_tournament_prize_rank_positive` (check) |
 | 34 | `tournament_prize` | non-negative amount | Implemented: `ck_tournament_prize_amount_nonnegative` (check) |
 | 35 | `tournament_prize` | at least one pair per rank | Implemented: `ck_tournament_prize_max_pairs_positive` (check) |
+| 36 | `prize_rank` | `paid_at` and `paid_by` both present or both absent | Implemented: `ck_prize_rank_paid_pair` (check, ADR-0014) |
+| 37 | `prize_rank` | `voided_at` and `voided_by` both present or both absent | Implemented: `ck_prize_rank_voided_pair` (check, ADR-0014) |
+| 38 | `transaction` | payout link stays in the transaction's tournament | Implemented: composite FK `fk_transaction_prize_rank_same_tournament` onto unique index `uq_prize_rank_tournament_id` (ADR-0014) |
 
 ## Migration safety notes
 
