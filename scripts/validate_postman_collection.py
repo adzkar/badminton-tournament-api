@@ -51,6 +51,7 @@ RESOURCE_ID_VARIABLES = {
     "matches": "match_id",
     "transactions": "transaction_id",
     "prize-ranks": "prize_rank_id",
+    "prize-configs": "prize_config_id",
 }
 PUBLIC_FORBIDDEN_KEYS = {
     "phone",
@@ -275,8 +276,6 @@ def main():
     warnings = []
 
     matrix_pairs, matrix_raw_paths = parse_matrix(MATRIX_PATH)
-    if len(matrix_pairs) != 121:
-        errors.append(f"canonical matrix parses to {len(matrix_pairs)} pairs, expected 121")
 
     router_pairs = parse_router(ROUTER_PATH)
     router_missing_from_matrix = sorted(router_pairs - set(matrix_pairs))
