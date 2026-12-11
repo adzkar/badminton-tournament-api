@@ -27,6 +27,7 @@ pub struct PhaseDto {
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     pub deleted_at: Option<DateTime<Utc>>,
+    pub second_place_slots: Option<i16>,
 }
 
 #[derive(Deserialize)]

@@ -63,6 +63,7 @@ pub async fn list_phases(
             created_at: p.created_at,
             updated_at: p.updated_at,
             deleted_at: p.deleted_at,
+            second_place_slots: p.second_place_slots,
         })
         .collect();
 
@@ -110,6 +111,7 @@ pub async fn get_phase(
         created_at: phase.created_at,
         updated_at: phase.updated_at,
         deleted_at: phase.deleted_at,
+        second_place_slots: phase.second_place_slots,
     };
 
     Ok(Json(SuccessResponse::new(
@@ -155,6 +157,7 @@ pub async fn create_phase(
         created_at: phase.created_at,
         updated_at: phase.updated_at,
         deleted_at: phase.deleted_at,
+        second_place_slots: phase.second_place_slots,
     };
 
     Ok(Json(SuccessResponse::new(
@@ -204,6 +207,7 @@ pub async fn update_phase(
         created_at: phase.created_at,
         updated_at: phase.updated_at,
         deleted_at: phase.deleted_at,
+        second_place_slots: phase.second_place_slots,
     };
 
     Ok(Json(SuccessResponse::new(
@@ -272,6 +276,7 @@ pub async fn restore_phase(
         created_at: phase.created_at,
         updated_at: phase.updated_at,
         deleted_at: phase.deleted_at,
+        second_place_slots: phase.second_place_slots,
     };
 
     Ok(Json(SuccessResponse::new(

@@ -68,4 +68,6 @@ async fn deleted_at_distinguishes_deleted_users_and_restore_clears_it() {
     .await;
     assert_eq!(StatusCode::OK, status, "{body}");
     assert!(body["data"]["deleted_at"].is_null(), "{body}");
+
+    test.cleanup().await;
 }
