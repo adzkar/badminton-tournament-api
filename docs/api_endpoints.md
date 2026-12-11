@@ -969,7 +969,8 @@ Restore fails if another live pair already uses the same canonical player pair i
       "sequence": 0,
       "created_at": "datetime",
       "updated_at": "datetime",
-      "deleted_at": "datetime"
+      "deleted_at": "datetime",
+      "second_place_slots": "number | null"
     }
   ],
   "total": 0,
@@ -977,6 +978,8 @@ Restore fails if another live pair already uses the same canonical player pair i
   "limit": 10
 }
 ```
+
+`PhaseDto` includes `second_place_slots` on every phase response (list, get, create, update, restore). It is `null` until set via `PUT`; it is not accepted on create.
 
 ---
 
