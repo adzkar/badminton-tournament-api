@@ -50,6 +50,7 @@ pub async fn create_user(
         tournament_ids,
         created_at: user.created_at,
         updated_at: user.updated_at,
+        deleted_at: user.deleted_at,
     };
 
     Ok(Json(SuccessResponse::new(
@@ -96,6 +97,7 @@ pub async fn list_users(
             tournament_ids,
             created_at: user.created_at,
             updated_at: user.updated_at,
+            deleted_at: user.deleted_at,
         });
     }
 
@@ -137,6 +139,7 @@ pub async fn get_user(
         tournament_ids,
         created_at: user.created_at,
         updated_at: user.updated_at,
+        deleted_at: user.deleted_at,
     };
 
     Ok(Json(SuccessResponse::new(
@@ -173,6 +176,7 @@ pub async fn update_user(
         tournament_ids,
         created_at: user.created_at,
         updated_at: user.updated_at,
+        deleted_at: user.deleted_at,
     };
 
     Ok(Json(SuccessResponse::new(
@@ -224,6 +228,7 @@ pub async fn restore_user(
         tournament_ids,
         created_at: user.created_at,
         updated_at: user.updated_at,
+        deleted_at: user.deleted_at,
     };
 
     Ok(Json(SuccessResponse::new(

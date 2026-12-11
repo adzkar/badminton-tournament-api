@@ -242,7 +242,8 @@ Logout is a semantic client contract: clients must discard the access token. The
       "roles": ["string"],
       "tournament_ids": ["uuid"],
       "created_at": "datetime",
-      "updated_at": "datetime"
+      "updated_at": "datetime",
+      "deleted_at": "datetime | null"
     }
   ],
   "total": 0,
@@ -250,6 +251,8 @@ Logout is a semantic client contract: clients must discard the access token. The
   "limit": 10
 }
 ```
+
+`UserDto` includes `deleted_at` on every user response (list, get, create, update, restore). It is `null` for active users; with `include_deleted=true` it identifies soft-deleted users, and a restored user returns `deleted_at: null`.
 
 ---
 

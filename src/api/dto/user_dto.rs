@@ -24,6 +24,7 @@ pub struct UserDto {
     pub tournament_ids: Vec<Uuid>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    pub deleted_at: Option<DateTime<Utc>>,
 }
 
 #[derive(Deserialize)]

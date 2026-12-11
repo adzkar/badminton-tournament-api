@@ -33,6 +33,7 @@ impl SeaUserRepository {
             password_hash: model.password_hash,
             created_at: model.created_at.to_utc(),
             updated_at: model.updated_at.to_utc(),
+            deleted_at: model.deleted_at.map(|d| d.to_utc()),
         }
     }
 
@@ -185,6 +186,7 @@ impl UserRepository for SeaUserRepository {
                 password_hash: m.password_hash,
                 created_at: m.created_at.to_utc(),
                 updated_at: m.updated_at.to_utc(),
+                deleted_at: m.deleted_at.map(|d| d.to_utc()),
             })
             .collect())
     }
@@ -228,6 +230,7 @@ impl UserRepository for SeaUserRepository {
             password_hash: m.password_hash,
             created_at: m.created_at.to_utc(),
             updated_at: m.updated_at.to_utc(),
+            deleted_at: m.deleted_at.map(|d| d.to_utc()),
         }))
     }
 
@@ -246,6 +249,7 @@ impl UserRepository for SeaUserRepository {
             password_hash: result.password_hash,
             created_at: result.created_at.to_utc(),
             updated_at: result.updated_at.to_utc(),
+            deleted_at: result.deleted_at.map(|d| d.to_utc()),
         })
     }
 
@@ -410,6 +414,7 @@ impl UserRepository for SeaUserRepository {
             password_hash: result.password_hash,
             created_at: result.created_at.to_utc(),
             updated_at: result.updated_at.to_utc(),
+            deleted_at: result.deleted_at.map(|d| d.to_utc()),
         })
     }
 }
