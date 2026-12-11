@@ -33,6 +33,7 @@ impl SeaUserRepository {
             password_hash: model.password_hash,
             created_at: model.created_at.to_utc(),
             updated_at: model.updated_at.to_utc(),
+            deleted_at: model.deleted_at.map(|d| d.to_utc()),
         }
     }
 
@@ -176,17 +177,7 @@ impl UserRepository for SeaUserRepository {
             .await
             .map_err(AppError::from_db_err)?;
 
-        Ok(results
-            .into_iter()
-            .map(|m| User {
-                id: m.id,
-                name: m.name,
-                email: m.email,
-                password_hash: m.password_hash,
-                created_at: m.created_at.to_utc(),
-                updated_at: m.updated_at.to_utc(),
-            })
-            .collect())
+        Ok(results.into_iter().map(Self::to_domain).collect())
     }
 
     async fn count(&self, search: Option<&str>, include_deleted: bool) -> Result<u64, AppError> {
@@ -221,14 +212,7 @@ impl UserRepository for SeaUserRepository {
             .await
             .map_err(AppError::from_db_err)?;
 
-        Ok(result.map(|m| User {
-            id: m.id,
-            name: m.name,
-            email: m.email,
-            password_hash: m.password_hash,
-            created_at: m.created_at.to_utc(),
-            updated_at: m.updated_at.to_utc(),
-        }))
+        Ok(result.map(Self::to_domain))
     }
 
     async fn find_by_id(&self, id: Uuid) -> Result<User, AppError> {
@@ -239,14 +223,7 @@ impl UserRepository for SeaUserRepository {
             .map_err(AppError::from_db_err)?
             .ok_or(crate::error::AppError::UserNotFound(id))?;
 
-        Ok(User {
-            id: result.id,
-            name: result.name,
-            email: result.email,
-            password_hash: result.password_hash,
-            created_at: result.created_at.to_utc(),
-            updated_at: result.updated_at.to_utc(),
-        })
+        Ok(Self::to_domain(result))
     }
 
     async fn find_roles_by_user_id(&self, user_id: Uuid) -> Result<Vec<Role>, AppError> {
@@ -403,13 +380,6 @@ impl UserRepository for SeaUserRepository {
             .await
             .map_err(AppError::from_db_err)?;
 
-        Ok(User {
-            id: result.id,
-            name: result.name,
-            email: result.email,
-            password_hash: result.password_hash,
-            created_at: result.created_at.to_utc(),
-            updated_at: result.updated_at.to_utc(),
-        })
+        Ok(Self::to_domain(result))
     }
 }
