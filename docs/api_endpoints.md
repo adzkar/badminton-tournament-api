@@ -979,7 +979,7 @@ Restore fails if another live pair already uses the same canonical player pair i
 }
 ```
 
-`PhaseDto` includes `second_place_slots` on every phase response (list, get, create, update, restore). It is `null` until set via `PUT`; it is not accepted on create.
+`PhaseDto` includes `second_place_slots` on every phase response (list, get, create, update, restore). Create does not accept the field, so the create response is `null`. It becomes non-null when a `PUT` successfully sets it to a non-negative number or when `POST /tournaments/{tournament_id}/brackets/generate` writes the generation request's required value to the phase. On `PUT`, omitting the field and sending explicit `null` have the same effect: the stored value is preserved. Consequently, once non-null, the API cannot clear the value back to `null`.
 
 ---
 
@@ -1014,7 +1014,7 @@ Restore fails if another live pair already uses the same canonical player pair i
   "phase_type": "group | playoff | knockout (O)",
   "name": "string (O)",
   "sequence": "number (O)",
-  "second_place_slots": "number (O)"
+  "second_place_slots": "number | null (O; omission or null preserves the stored value)"
 }
 ```
 
@@ -1533,6 +1533,8 @@ Unlike walkover and correct-score, completion does not keep a previously stored 
   "include_third_place_match": "boolean (R)"
 }
 ```
+
+On success, the request's `second_place_slots` value is stored on the target phase and appears in subsequent `PhaseDto` responses.
 
 **Response:** HTTP 200 with `GeneratedBracketDto` as the complete response body (no standard success envelope)
 
