@@ -50,6 +50,28 @@ async fn second_place_slots_round_trips_through_phase_responses() {
     assert_eq!(StatusCode::OK, status, "{body}");
     assert_eq!(json!(3), body["data"]["second_place_slots"], "{body}");
 
+    let (status, body) = call_app(
+        &test.app,
+        Method::PUT,
+        &uri,
+        Some(&token),
+        Some(json!({"second_place_slots": null})),
+    )
+    .await;
+    assert_eq!(StatusCode::OK, status, "{body}");
+    assert_eq!(json!(3), body["data"]["second_place_slots"], "{body}");
+
+    let (status, body) = call_app(
+        &test.app,
+        Method::PUT,
+        &uri,
+        Some(&token),
+        Some(json!({"name": "Groups"})),
+    )
+    .await;
+    assert_eq!(StatusCode::OK, status, "{body}");
+    assert_eq!(json!(3), body["data"]["second_place_slots"], "{body}");
+
     let (status, body) = call_app(&test.app, Method::GET, &uri, Some(&token), None).await;
     assert_eq!(StatusCode::OK, status, "{body}");
     assert_eq!(json!(3), body["data"]["second_place_slots"], "{body}");
@@ -72,4 +94,6 @@ async fn second_place_slots_round_trips_through_phase_responses() {
     .await;
     assert_eq!(StatusCode::OK, status, "{body}");
     assert_eq!(json!(3), body["data"]["second_place_slots"], "{body}");
+
+    test.cleanup().await;
 }
