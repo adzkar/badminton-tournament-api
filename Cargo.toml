@@ -6,6 +6,7 @@ name = "badminton-tournament-api"
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.88"
+default-run = "badminton-tournament-api"
 
 [dependencies]
 async-trait = "0.1.89"
